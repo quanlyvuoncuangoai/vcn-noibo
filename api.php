@@ -80,6 +80,14 @@ try {
             sheet_data(true);
             out(['ok' => true, 'result' => $r]);
 
+        case 'feedback':
+            $r = cfg('api_url')
+                ? api_call('POST', [], ['action' => 'feedback', 'system' => (string) ($body['system'] ?? ''), 'kind' => (string) ($body['kind'] ?? ''),
+                    'level' => (string) ($body['level'] ?? ''), 'content' => (string) ($body['content'] ?? ''), 'by' => $u['name'], 'role' => ROLES[$u['role']]])
+                : ['code' => 'GY-DEMO', 'demo' => true];
+            sheet_data(true);
+            out(['ok' => true, 'result' => $r]);
+
         case 'logout':
             logout();
             out(['ok' => true]);

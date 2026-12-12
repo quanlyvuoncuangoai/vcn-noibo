@@ -4,7 +4,7 @@
   const $app = document.getElementById('app');
   const LOGO = (document.querySelector('meta[name="vcn-logo"]') || {}).content || 'assets/logo.png';
   const OPS_URL = 'https://docs.google.com/spreadsheets/d/1RWi0NuqUCgtLEJCVQdOGfjjaRw12zLpXwzfgW5-Erc8/edit';
-  const S = { user: null, csrf: '', data: null, loading: false, err: '', taskView: 'mine', custView: 'pipeline', calView: 'cal', q: '', month: null };
+  const S = { user: null, csrf: '', data: null, loading: false, err: '', taskView: 'mine', custView: 'pipeline', calView: 'doan', q: '', month: null };
 
   const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   const IC = {
@@ -14,6 +14,7 @@
     vuon: svg('<path d="M12 22V12"/><path d="M12 12C12 7 8 4 3 4c0 5 4 8 9 8z"/><path d="M12 12c0-4 3-7 8-7 0 4-3 7-8 7z"/>'),
     viec: svg('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'),
     thuchi: svg('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>'),
+    gopy: svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>'),
     quantri: svg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'),
   };
   const PAGES = [
@@ -23,6 +24,7 @@
     { id: 'vuon', name: 'Khu vườn', perm: 'vuon' },
     { id: 'viec', name: 'Việc', perm: 'viec' },
     { id: 'thuchi', name: 'Thu chi', perm: 'thuchi' },
+    { id: 'gopy', name: 'Góp ý' },
     { id: 'quantri', name: 'Quản trị', perm: 'quantri' },
   ];
   let ADMIN = null; // danh mục quyền, vai trò: lấy từ máy chủ khi mở Quản trị
@@ -229,11 +231,11 @@
 
     lich() {
       if (location.hash === '#lich-care') S.calView = 'care';
-      const tabs = [['cal', 'Lịch'], ['list', 'Danh sách']].concat(canSale() ? [['pipe', 'Đang theo đuổi'], ['care', 'Cần chăm lại']] : []);
-      if (!tabs.some((t) => t[0] === S.calView)) S.calView = 'cal';
+      const tabs = [['doan', '🚌 Đoàn trường'], ['le', '👨‍👩‍👧 Khách lẻ & gia đình'], ['list', 'Danh sách']].concat(canSale() ? [['pipe', 'Đang theo đuổi'], ['care', 'Cần chăm lại']] : []);
+      if (!tabs.some((t) => t[0] === S.calView)) S.calView = 'doan';
       const seg = `<div class="seg">${tabs.map(([k, n]) => `<button data-cv="${k}" class="${S.calView === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
       const v = S.calView;
-      if (v === 'cal') return `<div class="filters">${seg}</div>` + calendar();
+      if (v === 'doan' || v === 'le') return `<div class="filters">${seg}</div>` + calendar(v);
       const filt = `<div class="filters">${seg}<input id="q" placeholder="Tìm tên khách, trường, chương trình…" value="${esc(S.q)}"></div>`;
       if (v === 'list') {
         const ev = D.events().filter((e) => matchQ({ n: e.name, ...e.raw }));
@@ -300,6 +302,16 @@
         <p class="small muted">Khoản mới vào tab Nhập nhanh ở trạng thái Chờ đối soát. Tài chính đối soát chứng từ rồi mới ghi sổ.</p>`;
     },
 
+    gopy() {
+      const f = (S.data.feedback || []).slice().reverse();
+      return `<div class="filters"><span class="muted" style="flex:1">Thấy chỗ nào khó dùng, sai, thiếu ở noibo, các file OS, thư mục Drive, website… thì ghi lại đây. Chị và Claude đọc mỗi tuần, hỏi lại rồi sửa.</span><button class="btn sun" id="addf">＋ Gửi góp ý</button></div>
+        <div class="card"><h2>${can('quantri') ? 'Góp ý của cả nhà' : 'Góp ý của tôi'} · ${f.length}</h2>${list(f, (x) => `<li><div class="av">${esc(initials(x['Người gửi']))}</div><div class="body">
+          <div class="row"><span class="chip sun">${esc(x['Hệ thống'])}</span><span class="chip">${esc(x['Loại'])}</span>${/gấp/i.test(x['Mức độ']) ? '<span class="chip red">Gấp</span>' : ''}<span class="small muted">${esc(x['Người gửi'])} · ${esc(x['Thời điểm'])}</span></div>
+          <div style="margin-top:4px;white-space:pre-line">${esc(x['Nội dung'])}</div>
+          ${x['Phản hồi / cách xử lý'] ? `<div class="s" style="margin-top:4px">💬 ${esc(x['Phản hồi / cách xử lý'])}</div>` : ''}
+          </div>${chip(x['Trạng thái'] || 'Mới')}</li>`, 'Chưa có góp ý nào.')}</div>`;
+    },
+
     quantri() {
       return `<div class="filters"><span class="muted" style="flex:1">Ai được vào hệ thống, vai trò gì. Bấm vào một người để sửa, đặt lại PIN hoặc khoá.</span><button class="btn sun" id="add">＋ Thêm người</button></div>
         <div id="ul" class="users"><div class="card empty">Đang tải…</div></div>
@@ -309,31 +321,55 @@
   };
 
   /* ---------- lịch tháng ---------- */
-  function calendar() {
+  const people = (evs) => evs.reduce((a, e) => {
+    const r = e.raw;
+    if (e.kind === 'le') { a.nl += num(r['Người lớn']); a.be += num(r['Bé 3-12']); a.nho += num(r['Bé dưới 3']); }
+    else { a.be += num(r['Trẻ em']); a.nl += num(r['Người lớn']); if (!num(r['Trẻ em']) && !num(r['Người lớn'])) a.chua += num(r['Tổng khách']); }
+    return a;
+  }, { nl: 0, be: 0, nho: 0, chua: 0 });
+  const peopleTxt = (p) => [p.nl && `${p.nl} người lớn`, p.be && `${p.be} bé`, p.nho && `${p.nho} bé dưới 3`, p.chua && `${p.chua} khách chưa tách lớn/bé`].filter(Boolean).join(' · ') || '0 khách';
+
+  /** Gộp món: "Mâm quê × 2, Gà nướng × 1" → { 'Mâm quê': 2, 'Gà nướng': 1 }. */
+  function dishes(evs, field) {
+    const out = {};
+    evs.forEach((e) => String(e.raw[field] || '').split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean).forEach((x) => {
+      const m = x.match(/^(.*?)\s*[×x]\s*(\d+)\s*$/);
+      const name = (m ? m[1] : x).replace(/^bé:\s*/i, 'Bé: ').trim(), n = m ? +m[2] : 1;
+      out[name] = (out[name] || 0) + n;
+    }));
+    return Object.entries(out).sort((a, b) => b[1] - a[1]);
+  }
+  const countBy = (evs, field) => { const o = {}; evs.forEach((e) => { const k = e.raw[field] || 'Chưa rõ'; o[k] = (o[k] || 0) + 1; }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+  const tally = (rows) => rows.length ? `<ul class="tally">${rows.map(([k, n]) => `<li><span>${esc(k)}</span><b>${n}</b></li>`).join('')}</ul>` : '<div class="empty">Chưa có.</div>';
+
+  function calendar(kind) {
     const m = S.month || (S.month = new Date(today().getFullYear(), today().getMonth(), 1));
-    const first = new Date(m), start = new Date(first);
-    start.setDate(1 - ((first.getDay() + 6) % 7)); // bắt đầu từ thứ Hai
+    const start = new Date(m);
+    start.setDate(1 - ((m.getDay() + 6) % 7)); // bắt đầu từ thứ Hai
+    const all = D.events().filter((e) => e.kind === kind);
     const byDay = {};
-    D.events().forEach((e) => { (byDay[key(e.d)] = byDay[key(e.d)] || []).push(e); });
+    all.forEach((e) => { (byDay[key(e.d)] = byDay[key(e.d)] || []).push(e); });
     const cells = [];
     for (let i = 0; i < 42; i++) {
       const d = new Date(start); d.setDate(start.getDate() + i);
       if (i >= 35 && d.getMonth() !== m.getMonth()) break;
       const evs = byDay[key(d)] || [], inM = d.getMonth() === m.getMonth();
-      const total = evs.reduce((a, e) => a + e.n, 0);
+      const p = people(evs);
+      const pills = kind === 'doan'
+        ? evs.slice(0, 3).map((e) => `<div class="ev doan" data-open="${esc(e.id)}">${esc(e.name)} · ${e.n}</div>`).join('') + (evs.length > 3 ? `<div class="ev more">+${evs.length - 3} đoàn</div>` : '')
+        : (evs.length ? `<div class="ev le">${p.nl} NL · ${p.be + p.nho} bé</div><div class="ev le">${evs.length} nhóm</div>` : '');
       cells.push(`<div class="day ${inM ? '' : 'off'} ${days(d) < 0 ? 'past' : ''} ${days(d) === 0 ? 'today' : ''}" ${inM ? `data-day="${key(d)}"` : ''}>
-        ${inM ? `<div class="n">${d.getDate()}${total ? `<em>${total} khách</em>` : ''}</div>
-        ${evs.slice(0, 3).map((e) => `<div class="ev ${e.kind}" data-open="${esc(e.id)}">${e.kind === 'doan' ? '🚌' : '👤'} ${esc(e.name)} · ${e.n}</div>`).join('')}
-        ${evs.length > 3 ? `<div class="ev more">+${evs.length - 3} nữa</div>` : ''}
+        ${inM ? `<div class="n">${d.getDate()}${evs.length ? `<em>${p.nl + p.be + p.nho + p.chua} khách</em>` : ''}</div>${pills}
         <div class="dots">${evs.slice(0, 8).map((e) => `<i class="${e.kind}"></i>`).join('')}</div>` : ''}
       </div>`);
     }
-    const mm = D.events().filter((e) => e.d && e.d.getMonth() === m.getMonth() && e.d.getFullYear() === m.getFullYear());
+    const mm = all.filter((e) => e.d && e.d.getMonth() === m.getMonth() && e.d.getFullYear() === m.getFullYear());
+    const pm = people(mm);
     return `<div class="card"><div class="cal-head"><button class="nb" id="pm" aria-label="Tháng trước">‹</button><h2>Tháng ${m.getMonth() + 1}/${m.getFullYear()}</h2><button class="nb" id="nm" aria-label="Tháng sau">›</button>
         <button class="btn ghost" id="tm" style="min-height:38px;padding:6px 14px">Hôm nay</button>
-        <div class="legend"><span><i style="background:var(--brand)"></i>Đoàn · ${mm.filter((e) => e.kind === 'doan').length}</span><span><i style="background:var(--sun)"></i>Khách lẻ · ${mm.filter((e) => e.kind === 'le').length}</span><span>${mm.reduce((a, e) => a + e.n, 0)} khách cả tháng</span></div></div>
+        <div class="legend"><span><i style="background:${kind === 'doan' ? 'var(--brand)' : 'var(--sun)'}"></i>${mm.length} ${kind === 'doan' ? 'đoàn' : 'nhóm khách lẻ'}</span><span>${peopleTxt(pm)}</span></div></div>
       <div class="cal">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((x) => `<div class="dow">${x}</div>`).join('')}${cells.join('')}</div>
-      <p class="small muted" style="margin:10px 0 0">Bấm vào một ngày để xem các lượt khách, bấm vào tên để xem chi tiết.</p></div>`;
+      <p class="small muted" style="margin:10px 0 0">Bấm vào một ngày để xem ${kind === 'doan' ? 'các đoàn, phần ăn và yêu cầu riêng' : 'tổng người lớn, bé, gói và món cần chuẩn bị'}. Bấm vào tên để xem đầy đủ thông tin.</p></div>`;
   }
 
   /* ---------- hộp thoại ---------- */
@@ -350,12 +386,24 @@
   }
   const kv = (rows) => `<dl class="kv">${rows.filter(([, v]) => v !== '' && v !== undefined && v !== null && v !== 0).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`;
 
-  function openDay(k) {
-    const evs = D.events().filter((e) => key(e.d) === k);
-    const d = evs[0] ? evs[0].d : (() => { const [y, m, dd] = k.split('-'); return new Date(+y, m - 1, +dd); })();
+  function openDay(k, kind) {
+    kind = kind || (S.calView === 'le' ? 'le' : 'doan');
+    const evs = D.events().filter((e) => key(e.d) === k && e.kind === kind);
+    const [y, mo, dd] = k.split('-'); const d = new Date(+y, mo - 1, +dd);
     const g = ((S.data.garden || {}).days || []).find((x) => key(pdate(x['Ngày'])) === k);
-    sheet(`<h2>${fdate(d)}</h2><div class="s">${evs.filter((e) => e.kind === 'doan').length} đoàn · ${evs.filter((e) => e.kind === 'le').length} khách lẻ · ${evs.reduce((a, e) => a + e.n, 0)} người${g ? ` · Vườn ${g['Mở cửa'] === 'Có' ? 'mở cửa' : 'nghỉ'}` : ''}</div>
-      ${list(evs, evLi, 'Ngày này chưa có ai đặt.')}`);
+    const p = people(evs);
+    const head = `<h2>${fdate(d)}</h2><div class="s">${kind === 'doan' ? evs.length + ' đoàn' : evs.length + ' nhóm khách lẻ'}${g ? ` · Vườn ${g['Mở cửa'] === 'Có' ? 'mở cửa' : 'nghỉ'}` : ''}</div>
+      <div class="prep"><div><b>${p.nl}</b><span>người lớn</span></div><div><b>${p.be}</b><span>${kind === 'doan' ? 'bé / học sinh' : 'bé 3–12 tuổi'}</span></div>${kind === 'le' ? `<div><b>${p.nho}</b><span>bé dưới 3</span></div>` : ''}<div><b>${p.nl + p.be + p.nho + p.chua}</b><span>tổng${p.chua ? ` (${p.chua} chưa tách)` : ''}</span></div></div>`;
+    if (kind === 'le') {
+      sheet(head + `<div class="grid g2" style="gap:10px"><div><div class="sec">Gói đã đặt</div>${tally(countBy(evs, 'Gói'))}</div>
+        <div><div class="sec">Món đặt trước (cho bếp)</div>${tally(dishes(evs, 'Món đặt trước'))}</div></div>
+        <div class="sec">Từng nhóm</div>${list(evs, evLi, 'Ngày này chưa có khách lẻ đặt.')}`);
+    } else {
+      const req = evs.filter((e) => e.raw['Yêu cầu riêng']);
+      sheet(head + `<div class="sec">Phần ăn (cho bếp)</div>${tally(dishes(evs, 'Phần ăn'))}
+        ${req.length ? `<div class="sec">Yêu cầu riêng</div>${req.map((e) => `<div class="iss" style="margin-bottom:6px">⚠️ <b>${esc(e.name)}</b>: ${esc(e.raw['Yêu cầu riêng'])}</div>`).join('')}` : ''}
+        <div class="sec">Các đoàn</div>${list(evs, evLi, 'Ngày này chưa có đoàn.')}`);
+    }
   }
 
   function openEvent(id) {
@@ -372,6 +420,8 @@
           ['Phụ trách', esc(r['Phụ trách'])], ['Kênh', esc(r['Kênh booking'])], ['Phần ăn', esc(r['Phần ăn'])],
           ['Yêu cầu riêng', r['Yêu cầu riêng'] ? `<span style="color:var(--red)">⚠️ ${esc(r['Yêu cầu riêng'])}</span>` : ''],
           ['Điện thoại', care ? phoneLinks(care['SĐT ưu tiên']) : ''], ['Đã đặt trước', care ? `${num(care['Số lần đặt thật'])} lần, gần nhất ${esc(care['Ngày đến gần nhất'])}` : ''],
+          ['Sức chứa', r['Sức chứa'] ? `${esc(r['Sức chứa'])} (còn ${esc(r['Còn lại'])})` : ''],
+          ['Hồ sơ', /^https:\/\//.test(r['Link nguồn'] || '') ? `<a href="${esc(r['Link nguồn'])}" target="_blank" rel="noopener">Mở báo giá / hồ sơ đoàn</a>` : ''],
           ['Ghi chú', esc(r['Ghi chú'])]])}
         ${acts.length ? `<div class="sec">Hoạt động</div><ul class="acts">${acts.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}`);
     } else {
@@ -438,6 +488,28 @@
     }
     const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(new Error('Không đọc được ' + f.name)); r.readAsDataURL(f); });
     return { name: f.name, mime: f.type || 'application/octet-stream', data };
+  }
+
+  function openFeedback() {
+    const SYS = ['Trang noibo', 'Sales OS', 'Task OS', 'Financial OS', 'Operation OS', 'Product OS', 'Marketing OS', 'People OS', 'Strategy OS', 'Báo giá trường', 'Website / Hostinger', 'Thư mục Drive', 'SOP / quy trình', 'Khác'];
+    const opt = (a) => a.map((x) => `<option>${esc(x)}</option>`).join('');
+    const el = sheet(`<form class="form" id="ff"><h2>Gửi góp ý</h2>
+      <label>Về hệ thống nào<select name="system">${opt(SYS)}</select></label>
+      <div class="tt" style="grid-template-columns:repeat(4,1fr)">${['Lỗi', 'Khó dùng', 'Đề xuất', 'Khác'].map((k, i) => `<button type="button" data-k="${k}" class="thu ${i === 2 ? 'on' : ''}">${k}</button>`).join('')}</div>
+      <label>Nội dung<textarea name="content" placeholder="Chỗ nào, đang thấy gì, muốn sửa thành sao…" required></textarea></label>
+      <label class="perm"><input type="checkbox" name="urgent"><span>Gấp, ảnh hưởng việc hằng ngày</span></label>
+      <div id="fmsg"></div><button class="btn">Gửi</button></form>`);
+    const f = el.querySelector('#ff');
+    let kind = 'Đề xuất';
+    f.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { kind = b.dataset.k; f.querySelectorAll('[data-k]').forEach((x) => x.classList.toggle('on', x === b)); }));
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = f.querySelector('.btn'); btn.disabled = true;
+      try {
+        await api('feedback', { system: f.system.value, kind, content: f.content.value, level: f.urgent.checked ? 'Gấp' : 'Bình thường' });
+        el.remove(); S.data = (await api('data')).data; render();
+      } catch (err) { el.querySelector('#fmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
+    };
   }
 
   function openQuick() {
@@ -509,7 +581,7 @@
       const pm = document.getElementById('pm'); if (pm) pm.onclick = () => mv(-1);
       const nm = document.getElementById('nm'); if (nm) nm.onclick = () => mv(1);
       const tm = document.getElementById('tm'); if (tm) tm.onclick = () => { S.month = null; render(); };
-      document.querySelectorAll('[data-day]').forEach((c) => (c.onclick = () => openDay(c.dataset.day)));
+      document.querySelectorAll('[data-day]').forEach((c) => (c.onclick = () => openDay(c.dataset.day, S.calView)));
     },
     viec() {
       bindSearch();
@@ -517,6 +589,9 @@
     },
     thuchi() {
       document.getElementById('addq').onclick = openQuick;
+    },
+    gopy() {
+      document.getElementById('addf').onclick = openFeedback;
     },
     quantri() {
       const box = document.getElementById('ul');

@@ -56,9 +56,12 @@
    "Giai đoạn": "Đã cọc",
    "Phụ trách": "Sale A",
    "Kênh booking": "Báo giá trường",
-   "Phần ăn": "Bé: Món Quê × 45",
+   "Phần ăn": "Bé: Món Quê Thương Nhớ × 45, Người lớn: Mâm cơm quê × 7, Ăn xế thêm × 30",
    "Yêu cầu riêng": "2 bé dị ứng tôm",
-   "Hoạt động": "Đón đoàn · Chăm và thu hoạch rau · Cho gà vịt ăn · Bắt cá nông · Ăn trưa · Workshop chậu rau"
+   "Hoạt động": "Đón đoàn · Chăm và thu hoạch rau · Cho gà vịt ăn · Bắt cá nông · Ăn trưa · Workshop chậu rau",
+   "Link nguồn": "https://docs.google.com/spreadsheets/d/1EVDYT2DowJjDfzrrgmhzQpjoYaLHd8DhiYqn_29u5x8/edit",
+   "Sức chứa": "150",
+   "Còn lại": "98"
   },
   {
    "_row": 7,
@@ -237,6 +240,21 @@
    "Tổng": "419000",
    "Thanh toán": "Chưa cọc",
    "Trạng thái": "Đã đặt"
+  },
+  {
+   "Mã đặt chỗ": "VCN-DEMO-A4",
+   "Ngày đến": "2026-12-13",
+   "Thứ": "Chủ nhật",
+   "Họ tên": "Chị Thảo (mẫu)",
+   "SĐT": "0900000004",
+   "Người lớn": "3",
+   "Bé 3-12": "2",
+   "Bé dưới 3": "1",
+   "Gói": "Combo gia đình 2 lớn + 1 bé",
+   "Món đặt trước": "Mâm quê sum vầy × 1, Gà nướng lu × 1",
+   "Tổng": "1500000",
+   "Thanh toán": "Đã cọc",
+   "Trạng thái": "Đã đặt"
   }
  ],
  "areas": {
@@ -294,5 +312,19 @@
     "text": "Xác minh kết quả chỉnh trang khu vườn thuốc Nam."
    }
   ]
- }
+ },
+ "feedback": [
+  {
+   "Mã góp ý": "GY-DEMO-1",
+   "Thời điểm": "11/12/2026 16:20",
+   "Người gửi": "Ngọc Sale",
+   "Vai trò": "Sale · Phát triển SP",
+   "Hệ thống": "Báo giá trường",
+   "Loại": "Khó dùng",
+   "Nội dung": "Tab BẢNG GIÁ nhiều cột quá, khó tìm ô nhập sĩ số (mẫu).",
+   "Mức độ": "Bình thường",
+   "Trạng thái": "Hỏi chị",
+   "Phản hồi / cách xử lý": "Đang hỏi chị có gom ô nhập lên đầu không."
+  }
+ ]
 }

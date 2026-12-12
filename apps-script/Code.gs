@@ -12,6 +12,7 @@ const IDS = {
   STRAT: '1g1CBB5bW-XRzz4LMAOZchw2-w5eqjiw5M7Y0EUawMmA',
   FIN: '1VHsNAKg87wtW_21ty-R6WDT-bZH8D1V3JhpTzQIFoL4',
   OPS: '1RWi0NuqUCgtLEJCVQdOGfjjaRw12zLpXwzfgW5-Erc8',
+  FEEDBACK: '1a44HE863B88UlVAGDsHw93N6Iy7YIcSR6nvlJCA_4Vk', // VCN Nội bộ · Góp ý hệ thống
 };
 
 const TASK_STATUS = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành', 'Cần làm lại', 'Đã hủy'];
@@ -30,6 +31,7 @@ function doGet(e) {
     if (want('tasks')) out.tasks = tasks_();
     if (want('projects')) out.projects = projects_();
     if (want('quick')) out.quick = quick_();
+    if (want('feedback')) out.feedback = feedback_();
     return out;
   });
 }
@@ -39,6 +41,7 @@ function doPost(e) {
     const body = JSON.parse(e.postData.contents || '{}');
     if (body.action === 'updateTask') return updateTask_(body);
     if (body.action === 'quickEntry') return quickEntry_(body);
+    if (body.action === 'feedback') return addFeedback_(body);
     throw new Error('Thao tác không hợp lệ');
   });
 }
@@ -99,7 +102,7 @@ function bookings_() {
     .filter((o) => o['Booking ID'] && !isTest_(o))
     .map((o) => pick_(o, ['Booking ID', 'Khách / đoàn', 'Ngày trải nghiệm', 'Ca', 'Giờ đến', 'Giờ rời', 'Chương trình',
       'Trẻ em', 'Người lớn', 'Tổng khách', 'Tình trạng cọc', 'Giai đoạn', 'Phụ trách', 'Kênh booking',
-      'Phần ăn', 'Yêu cầu riêng', 'Hoạt động', 'Ghi chú']));
+      'Phần ăn', 'Yêu cầu riêng', 'Hoạt động', 'Ghi chú', 'Sức chứa', 'Còn lại', 'Link nguồn']));
 }
 
 /** Khách lẻ đặt vé qua web (Sales OS · Đặt vé Web): chỉ từ 30 ngày trước trở đi. */
@@ -251,6 +254,43 @@ function quickEntry_(b) {
     set('Người nhập', b.by || '');
     set('Câu gốc', 'noibo.vuoncuangoai.com');
     set('Trạng thái', 'Chờ đối soát');
+    sh.appendRow(row);
+    return { code };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------- góp ý hệ thống (file VCN Nội bộ · Góp ý hệ thống) ---------- */
+
+function feedback_() {
+  return table_(IDS.FEEDBACK, 'Góp ý', 1)
+    .filter((o) => o['Mã góp ý'])
+    .slice(-80)
+    .map((o) => pick_(o, ['Mã góp ý', 'Thời điểm', 'Người gửi', 'Vai trò', 'Hệ thống', 'Loại', 'Nội dung', 'Mức độ',
+      'Trạng thái', 'Phản hồi / cách xử lý', 'Ngày xử lý']));
+}
+
+function addFeedback_(b) {
+  if (!b.content || String(b.content).trim().length < 3) throw new Error('Viết nội dung góp ý giúp nha');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.FEEDBACK).getSheetByName('Góp ý');
+    const idx = headerIndex_(sh, 1);
+    const now = new Date();
+    const code = 'GY-' + Utilities.formatDate(now, 'Asia/Ho_Chi_Minh', 'yyMMdd-HHmmss');
+    const row = new Array(sh.getLastColumn()).fill('');
+    const set = (k, v) => { if (idx[k]) row[idx[k] - 1] = v; };
+    set('Mã góp ý', code);
+    set('Thời điểm', Utilities.formatDate(now, 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm'));
+    set('Người gửi', b.by || '');
+    set('Vai trò', b.role || '');
+    set('Hệ thống', String(b.system || 'Khác').slice(0, 80));
+    set('Loại', String(b.kind || 'Đề xuất').slice(0, 40));
+    set('Nội dung', String(b.content).slice(0, 3000));
+    set('Mức độ', String(b.level || 'Bình thường').slice(0, 20));
+    set('Trạng thái', 'Mới');
     sh.appendRow(row);
     return { code };
   } finally {

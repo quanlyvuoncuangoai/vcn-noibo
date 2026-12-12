@@ -232,6 +232,9 @@ function data_for(array $u, array $d): array
         $mine = fn($r) => trim((string) ($r['Người nhập'] ?? '')) === $u['name'];
         $d['quick'] = can($u, 'thuchi') ? array_values(array_filter($d['quick'] ?? [], $mine)) : [];
     }
+    if (!can($u, 'quantri')) {
+        $d['feedback'] = array_values(array_filter($d['feedback'] ?? [], fn($r) => trim((string) ($r['Người gửi'] ?? '')) === $u['name']));
+    }
     if (!can($u, 'khach')) unset($d['pipeline'], $d['care']);
     if (!can($u, 'dinhhuong')) $d['projects'] = [];
     if (!can($u, 'lich')) unset($d['bookings'], $d['walkins']);
