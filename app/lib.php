@@ -204,5 +204,8 @@ function data_for(array $u, array $d): array
             || trim((string) ($r['Người nhập'] ?? '')) === $u['name'];
         $d['quick'] = array_values(array_filter($d['quick'] ?? [], $mine));
     }
+    if ($u['role'] === 'dieuhanh') {
+        unset($d['pipeline'], $d['care']); // khách cần chăm, pipeline: chỉ Sale và chị
+    }
     return $d;
 }

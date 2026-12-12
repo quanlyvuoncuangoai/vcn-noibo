@@ -12,6 +12,8 @@ $v = @filemtime(__DIR__ . '/assets/app.js') ?: 1;
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#2f5d3a">
 <title>Nội bộ · Vườn Của Ngoại</title>
+<meta name="vcn-logo" content="assets/logo.png">
+<link rel="icon" href="assets/logo.png">
 <link rel="stylesheet" href="assets/app.css?v=<?= $v ?>">
 </head>
 <body>

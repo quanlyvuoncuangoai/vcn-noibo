@@ -11,6 +11,7 @@ const IDS = {
   TASK: '1mg4gyCZ2GtAM0qPh2VRbarT777HjBY8k8R1nAKLaYuY',
   STRAT: '1g1CBB5bW-XRzz4LMAOZchw2-w5eqjiw5M7Y0EUawMmA',
   FIN: '1VHsNAKg87wtW_21ty-R6WDT-bZH8D1V3JhpTzQIFoL4',
+  OPS: '1RWi0NuqUCgtLEJCVQdOGfjjaRw12zLpXwzfgW5-Erc8',
 };
 
 const TASK_STATUS = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành', 'Cần làm lại', 'Đã hủy'];
@@ -22,6 +23,8 @@ function doGet(e) {
     const want = (k) => what.includes('all') || what.includes(k);
     if (want('pipeline')) out.pipeline = pipeline_();
     if (want('bookings')) out.bookings = bookings_();
+    if (want('walkins')) out.walkins = walkins_();
+    if (want('areas')) out.areas = areas_();
     if (want('care')) out.care = care_();
     if (want('garden')) out.garden = garden_();
     if (want('tasks')) out.tasks = tasks_();
@@ -97,6 +100,28 @@ function bookings_() {
     .map((o) => pick_(o, ['Booking ID', 'Khách / đoàn', 'Ngày trải nghiệm', 'Ca', 'Giờ đến', 'Giờ rời', 'Chương trình',
       'Trẻ em', 'Người lớn', 'Tổng khách', 'Tình trạng cọc', 'Giai đoạn', 'Phụ trách', 'Kênh booking',
       'Phần ăn', 'Yêu cầu riêng', 'Hoạt động', 'Ghi chú']));
+}
+
+/** Khách lẻ đặt vé qua web (Sales OS · Đặt vé Web): chỉ từ 30 ngày trước trở đi. */
+function walkins_() {
+  const from = new Date(); from.setDate(from.getDate() - 30);
+  return table_(IDS.SALES, 'Đặt vé Web', 1)
+    .filter((o) => o['Mã đặt chỗ'] && !/huỷ|hủy/i.test(o['Trạng thái'] || ''))
+    .filter((o) => { const d = new Date(String(o['Ngày đến']).slice(0, 10)); return isNaN(d) || d >= from; })
+    .map((o) => pick_(o, ['Mã đặt chỗ', 'Ngày đến', 'Thứ', 'Họ tên', 'SĐT', 'Người lớn', 'Bé 3-12', 'Bé dưới 3', 'Gói',
+      'Món đặt trước', 'Tổng', 'Cọc', 'Đã trả', 'Còn lại', 'Thanh toán', 'Trạng thái', 'Check-in lúc', 'Ghi chú khách', 'Nguồn']));
+}
+
+/** Khu vực và sự cố từ Operation OS · Hạng mục & sự cố. */
+function areas_() {
+  const items = table_(IDS.OPS, 'Hạng mục & sự cố', 6, 1, 13)
+    .filter((o) => o['Operation ID'] && o['Tên hạng mục'])
+    .map((o) => pick_(o, ['Operation ID', 'Nhóm hạng mục', 'Tên hạng mục', 'Khu vực', 'Tình trạng', 'Vấn đề hiện tại',
+      'Ưu tiên', 'Lần kiểm gần nhất', 'Ghi chú', 'Người phụ trách · từ People']));
+  const issues = table_(IDS.OPS, 'Hạng mục & sự cố', 6, 14, 16)
+    .filter((o) => o['Issue ID'])
+    .map((o) => ({ id: o['Issue ID'], op: o['Operation ID'], text: o['Vấn đề hoặc điểm cần xác minh'] }));
+  return { items, issues };
 }
 
 function care_() {
