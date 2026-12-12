@@ -378,7 +378,12 @@
       return `<div class="filters"><span class="muted" style="flex:1">Ai được vào hệ thống, vai trò gì. Bấm vào một người để sửa, đặt lại PIN hoặc khoá.</span><button class="btn sun" id="add">＋ Thêm người</button></div>
         <div id="ul" class="users"><div class="card empty">Đang tải…</div></div>
         <div class="sec">Quyền mặc định theo vai trò (tick riêng cho từng người khi bấm vào thẻ)</div>
-        <div class="roles" id="roles"></div>`;
+        <div class="roles" id="roles"></div>
+        ${S.user.role === 'chi' ? `<div class="sec">Kết nối Google</div><form class="card form" id="cf" style="max-width:560px">
+          <p class="small muted" style="margin:0">Chỉ dùng khi đổi khoá hoặc triển khai lại Apps Script. Web kiểm với Google trước khi lưu.</p>
+          <label>Link Apps Script<input name="url" required autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label>
+          <label>Khoá<input name="key" type="password" required autocomplete="off"></label>
+          <div id="cmsg"></div><button class="btn">Lưu kết nối</button></form>` : ''}`;
     },
   };
 
@@ -822,6 +827,14 @@
       };
       draw().catch((e) => (box.innerHTML = `<div class="msg err">${esc(e.message)}</div>`));
       document.getElementById('add').onclick = () => ADMIN && openUser(null, draw);
+      const cf = document.getElementById('cf');
+      if (cf) cf.onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = cf.querySelector('.btn'); btn.disabled = true; btn.textContent = 'Đang kiểm…';
+        try { await api('conn', { url: cf.url.value.trim(), key: cf.key.value.trim() }); cf.querySelector('#cmsg').innerHTML = '<div class="msg ok">Đã nối Google. Đang lấy số liệu thật…</div>'; load(true); }
+        catch (err) { cf.querySelector('#cmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
+        btn.disabled = false; btn.textContent = 'Lưu kết nối';
+      };
     },
   };
 
