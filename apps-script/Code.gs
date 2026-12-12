@@ -146,7 +146,7 @@ function tasks_() {
   return table_(IDS.TASK, 'Giao việc', 5)
     .filter((o) => o['Mã công việc'] && !/Ẩn khỏi/.test(o['Trạng thái nguồn'] || ''))
     .map((o) => pick_(o, ['Mã công việc', 'Công việc', 'Nhóm công việc', 'Người phụ trách', 'Người giao việc',
-      'Ngày bắt đầu', 'Deadline', 'Mức độ ưu tiên', 'Kết quả cần đạt', 'Trạng thái', 'Báo cáo kết quả', 'Cập nhật lúc']));
+      'Ngày bắt đầu', 'Deadline', 'Mức độ ưu tiên', 'Kết quả cần đạt', 'Trạng thái', 'Báo cáo kết quả', 'Hình ảnh / bằng chứng', 'Cập nhật lúc']));
 }
 
 function projects_() {
@@ -189,14 +189,41 @@ function updateTask_(b) {
     if (b.report !== undefined && b.report !== null) {
       sh.getRange(row, idx['Báo cáo kết quả']).setValue(String(b.report).slice(0, 2000));
     }
+    const links = saveFiles_(b.files, code);
+    if (links.length && idx['Hình ảnh / bằng chứng']) {
+      const cell = sh.getRange(row, idx['Hình ảnh / bằng chứng']);
+      const old = cell.getDisplayValue();
+      cell.setValue([old].concat(links).filter(String).join('\n'));
+    }
     if (idx['Cập nhật lúc']) {
       sh.getRange(row, idx['Cập nhật lúc']).setValue(
         Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm') + ' · ' + (b.by || 'noibo'));
     }
-    return { code, status: b.status };
+    return { code, status: b.status, files: links };
   } finally {
     lock.releaseLock();
   }
+}
+
+/** Lưu file đính kèm báo cáo task vào thư mục Drive "VCN Nội bộ · Bằng chứng task". Trả danh sách link. */
+function saveFiles_(files, code) {
+  if (!Array.isArray(files) || !files.length) return [];
+  const props = PropertiesService.getScriptProperties();
+  let folderId = props.getProperty('UPLOAD_FOLDER_ID');
+  let folder;
+  try { folder = folderId && DriveApp.getFolderById(folderId); } catch (e) { folder = null; }
+  if (!folder) {
+    folder = DriveApp.createFolder('VCN Nội bộ · Bằng chứng task');
+    props.setProperty('UPLOAD_FOLDER_ID', folder.getId());
+  }
+  const stamp = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyMMdd-HHmm');
+  return files.slice(0, 5).map((f) => {
+    const bytes = Utilities.base64Decode(String(f.data || ''));
+    if (bytes.length > 10 * 1024 * 1024) throw new Error('File quá 10MB: ' + f.name);
+    const name = code + ' · ' + stamp + ' · ' + String(f.name || 'file').slice(0, 80);
+    const file = folder.createFile(Utilities.newBlob(bytes, f.mime || 'application/octet-stream', name));
+    return file.getUrl();
+  });
 }
 
 function quickEntry_(b) {

@@ -13,6 +13,22 @@ function out($data, int $code = 200): never
 }
 
 $action = $_GET['a'] ?? '';
+
+/** Tối đa 5 file, mỗi file 10MB, chỉ ảnh, PDF, Word, Excel. */
+function clean_files($files): array
+{
+    if (!is_array($files)) return [];
+    $ok = '/^(image\/(jpeg|png|webp|gif|heic)|application\/pdf|application\/vnd\.openxmlformats-officedocument\.[a-z.]+|application\/msword|application\/vnd\.ms-excel)$/';
+    $out = [];
+    foreach (array_slice($files, 0, 5) as $f) {
+        $mime = (string) ($f['mime'] ?? '');
+        $data = (string) ($f['data'] ?? '');
+        if (!preg_match($ok, $mime)) throw new RuntimeException('Loại file chưa hỗ trợ: ' . ($f['name'] ?? ''));
+        if (strlen($data) > 14 * 1024 * 1024) throw new RuntimeException('File quá 10MB: ' . ($f['name'] ?? ''));
+        $out[] = ['name' => mb_substr(basename((string) ($f['name'] ?? 'file')), 0, 80), 'mime' => $mime, 'data' => $data];
+    }
+    return $out;
+}
 $body = json_decode((string) file_get_contents('php://input'), true) ?: [];
 
 try {
@@ -38,21 +54,24 @@ try {
 
     switch ($action) {
         case 'me':
-            out(['ok' => true, 'user' => ['name' => $u['name'], 'role' => $u['role'], 'roleName' => ROLES[$u['role']]], 'csrf' => $_SESSION['csrf']]);
+            out(['ok' => true, 'user' => ['name' => $u['name'], 'role' => $u['role'], 'roleName' => ROLES[$u['role']], 'perms' => perms_of($u)], 'csrf' => $_SESSION['csrf']]);
 
         case 'data':
             $force = !empty($_GET['refresh']);
             out(['ok' => true, 'data' => data_for($u, sheet_data($force))]);
 
         case 'task':
+            if (!can($u, 'viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền cập nhật việc'], 403);
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => 'updateTask', 'row' => (int) $body['row'], 'code' => (string) $body['code'],
-                    'status' => (string) $body['status'], 'report' => $body['report'] ?? null, 'by' => $u['name']])
+                    'status' => (string) $body['status'], 'report' => $body['report'] ?? null, 'by' => $u['name'],
+                    'files' => clean_files($body['files'] ?? [])])
                 : ['code' => $body['code'], 'status' => $body['status'], 'demo' => true];
             sheet_data(true);
             out(['ok' => true, 'result' => $r]);
 
         case 'quick':
+            if (!can($u, 'thuchi')) out(['ok' => false, 'error' => 'Bạn chưa có quyền nhập thu chi'], 403);
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => 'quickEntry', 'type' => (string) $body['type'], 'amount' => (string) $body['amount'],
                     'content' => (string) $body['content'], 'project' => (string) ($body['project'] ?? ''),
@@ -66,17 +85,19 @@ try {
             out(['ok' => true]);
 
         case 'users':
-            if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị xem được'], 403);
+            if (!can($u, 'quantri')) out(['ok' => false, 'error' => 'Bạn chưa có quyền quản trị'], 403);
             $list = [];
-            foreach (users() as $p => $x) $list[] = ['phone' => $p, 'name' => $x['name'], 'role' => $x['role'], 'active' => !empty($x['active'])];
-            out(['ok' => true, 'users' => $list, 'roles' => ROLES]);
+            foreach (users() as $p => $x) $list[] = ['phone' => $p, 'name' => $x['name'], 'role' => $x['role'], 'active' => !empty($x['active']), 'perms' => perms_of($x)];
+            out(['ok' => true, 'users' => $list, 'roles' => ROLES, 'perms' => PERMS, 'rolePerms' => ROLE_PERMS]);
 
         case 'saveUser':
-            if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị sửa được'], 403);
+            if (!can($u, 'quantri')) out(['ok' => false, 'error' => 'Bạn chưa có quyền quản trị'], 403);
+            if (($body['role'] ?? '') === 'chi' && $u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị mới cấp vai trò quản trị'], 403);
             if (norm_phone((string) $body['phone']) === $u['phone'] && (($body['role'] ?? '') !== 'chi' || empty($body['active']))) {
                 out(['ok' => false, 'error' => 'Không tự khoá hoặc hạ quyền tài khoản của chị'], 400);
             }
-            save_user((string) $body['phone'], (string) $body['name'], (string) $body['role'], $body['pin'] ?? null, !empty($body['active']));
+            save_user((string) $body['phone'], (string) $body['name'], (string) $body['role'], $body['pin'] ?? null, !empty($body['active']),
+                isset($body['perms']) && is_array($body['perms']) ? array_map('strval', $body['perms']) : null);
             out(['ok' => true]);
     }
     out(['ok' => false, 'error' => 'Không rõ yêu cầu'], 404);

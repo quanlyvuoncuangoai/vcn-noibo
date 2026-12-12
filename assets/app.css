@@ -124,6 +124,14 @@ a{color:var(--brand-2)}
 .arow.red{border-left-color:var(--red);background:var(--red-2)}
 .arow.blue{border-left-color:#b9a99c;background:#f4eee6}
 
+.drop{border:2px dashed var(--line);border-radius:12px;padding:12px;cursor:pointer;color:var(--ink)!important;background:#fffdf8}
+.drop input{border:0!important;padding:4px 0!important;background:none!important}
+
+.perms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px}
+.perm{display:flex!important;gap:8px;align-items:center;color:var(--ink)!important;background:#faf6ef;border-radius:10px;padding:8px 10px;font-size:13.5px;cursor:pointer}
+.perm input{width:18px!important;height:18px;accent-color:var(--brand);flex-shrink:0;padding:0!important}
+@media(max-width:520px){.perms{grid-template-columns:1fr}}
+
 /* dự án */
 .proj{display:flex;flex-direction:column;gap:6px}
 .proj .t{font-size:16px}

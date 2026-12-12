@@ -18,18 +18,14 @@
   };
   const PAGES = [
     { id: 'homnay', name: 'Hôm nay' },
-    { id: 'dinhhuong', name: 'Định hướng' },
-    { id: 'lich', name: 'Lịch & khách' },
-    { id: 'vuon', name: 'Khu vườn' },
-    { id: 'viec', name: 'Việc' },
-    { id: 'thuchi', name: 'Thu chi' },
-    { id: 'quantri', name: 'Quản trị', only: 'chi' },
+    { id: 'dinhhuong', name: 'Định hướng', perm: 'dinhhuong' },
+    { id: 'lich', name: 'Lịch & khách', perm: 'lich' },
+    { id: 'vuon', name: 'Khu vườn', perm: 'vuon' },
+    { id: 'viec', name: 'Việc', perm: 'viec' },
+    { id: 'thuchi', name: 'Thu chi', perm: 'thuchi' },
+    { id: 'quantri', name: 'Quản trị', perm: 'quantri' },
   ];
-  const ROLE_INFO = {
-    chi: ['Chị (quản trị)', ['Xem mọi trang', 'Xem toàn bộ nhập nhanh thu chi', 'Thêm, khoá người dùng, đặt PIN']],
-    sale: ['Sale · Phát triển SP', ['Định hướng, lịch, khu vườn, việc', 'Pipeline và khách cần chăm', 'Nhập nhanh thu chi, chỉ thấy khoản mình nhập']],
-    dieuhanh: ['Điều hành · Vận hành', ['Định hướng, lịch, khu vườn, việc', 'Không thấy pipeline, khách cần chăm', 'Nhập nhanh thu chi, chỉ thấy khoản mình nhập']],
-  };
+  let ADMIN = null; // danh mục quyền, vai trò: lấy từ máy chủ khi mở Quản trị
 
   /* ---------- tiện ích ---------- */
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -56,7 +52,8 @@
   const matchQ = (o) => !S.q || Object.values(o).some((v) => has(v, S.q));
   const isMine = (who) => S.user && who && has(who, S.user.name.split(' ').slice(-1)[0]);
   const initials = (n) => String(n || '?').trim().split(/\s+/).slice(-1)[0].slice(0, 1).toUpperCase();
-  const canSale = () => S.user && S.user.role !== 'dieuhanh';
+  const can = (p) => !!(S.user && (S.user.perms || []).includes(p));
+  const canSale = () => can('khach');
   const phoneLinks = (p) => (p && String(p).replace(/\D/g, '').length >= 9) ? `<a href="tel:${esc(p)}">${esc(p)}</a> · <a href="https://zalo.me/${esc(String(p).replace(/\D/g, ''))}" target="_blank" rel="noopener">Zalo</a>` : esc(p || '');
 
   function tone(s) {
@@ -104,7 +101,7 @@
 
   /* ---------- khung trang ---------- */
   const route = () => (location.hash.slice(1) || 'homnay').split('-')[0];
-  const pagesFor = () => PAGES.filter((p) => !p.only || p.only === S.user.role);
+  const pagesFor = () => PAGES.filter((p) => !p.perm || can(p.perm));
 
   function frame(title, content) {
     const cur = route();
@@ -206,13 +203,13 @@
           <a class="st" href="#viec"><b>${mine.length}</b><span>việc của tôi${late ? ` · ${late} trễ` : ''}</span></a>
         </div></div>
       <div class="grid g2">
-        <div class="card"><h2>🚌 Đoàn<a class="more" href="#lich">Mở lịch</a></h2>
+        ${can('lich') ? `<div class="card"><h2>🚌 Đoàn<a class="more" href="#lich">Mở lịch</a></h2>
           <div class="sec" style="margin-top:0">Hôm nay</div>${list(doanToday, evLi, 'Hôm nay không có đoàn.')}
           <div class="sec">7 ngày tới</div>${list(week.filter((e) => e.kind === 'doan'), evLi, 'Không có đoàn trong 7 ngày tới.')}</div>
         <div class="card"><h2>👨‍👩‍👧 Khách lẻ<a class="more" href="#lich">Mở lịch</a></h2>
           <div class="sec" style="margin-top:0">Hôm nay</div>${list(leToday, evLi, 'Hôm nay chưa có khách lẻ đặt trước.')}
-          <div class="sec">7 ngày tới</div>${list(week.filter((e) => e.kind === 'le').slice(0, 8), evLi, 'Chưa có khách lẻ đặt trước.')}</div>
-        <div class="card"><h2>✅ Việc cần làm<a class="more" href="#viec">Xem hết</a></h2>${list(mine.slice(0, 7), taskLi, 'Không có việc đang mở. 👏')}</div>
+          <div class="sec">7 ngày tới</div>${list(week.filter((e) => e.kind === 'le').slice(0, 8), evLi, 'Chưa có khách lẻ đặt trước.')}</div>` : ''}
+        ${can('viec') ? `<div class="card"><h2>✅ Việc cần làm<a class="more" href="#viec">Xem hết</a></h2>${list(mine.slice(0, 7), taskLi, 'Không có việc đang mở. 👏')}</div>` : ''}
         ${canSale() ? `<div class="card"><h2>🤝 Khách cần chăm tháng này<a class="more" href="#lich-care">Xem hết</a></h2>${list(care.slice(0, 6), careLi, 'Tháng này chưa có khách cần chăm.')}</div>` : ''}
       </div>`;
     },
@@ -280,10 +277,11 @@
     },
 
     viec() {
+      if (!can('viec_all')) S.taskView = 'mine';
       const mine = S.taskView === 'mine';
       const ts = (mine ? D.myTasks() : D.openTasks()).filter(matchQ).sort((a, b) => (a._d || 9e15) - (b._d || 9e15));
       const done = D.tasks().filter((t) => /Hoàn thành/.test(t['Trạng thái']) && (!mine || isMine(t['Người phụ trách']))).filter(matchQ);
-      return `<div class="filters"><div class="seg"><button data-tv="mine" class="${mine ? 'on' : ''}">Việc của tôi</button><button data-tv="all" class="${mine ? '' : 'on'}">Cả nhà</button></div>
+      return `<div class="filters">${can('viec_all') ? `<div class="seg"><button data-tv="mine" class="${mine ? 'on' : ''}">Việc của tôi</button><button data-tv="all" class="${mine ? '' : 'on'}">Cả nhà</button></div>` : ''}
         <input id="q" placeholder="Tìm việc…" value="${esc(S.q)}"></div>
         <div class="card" style="margin-bottom:14px"><h2>Đang mở · ${ts.length}</h2>${list(ts, taskLi, 'Không có việc đang mở.')}</div>
         <div class="card"><h2>Đã xong gần đây</h2>${list(done.slice(-10).reverse(), taskLi, 'Chưa có.')}</div>
@@ -291,32 +289,22 @@
     },
 
     thuchi() {
-      const q = S.data.quick || [];
-      const pj = D.projects();
-      const d = today(), iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      return `<div class="grid g2">
-        <form class="card form" id="qf"><h2>Nhập nhanh</h2>
-          <div class="tt"><button type="button" data-t="Thu" class="thu">＋ Thu</button><button type="button" data-t="Chi" class="chi on">－ Chi</button></div>
-          <label>Số tiền<input name="amount" inputmode="numeric" placeholder="Ví dụ 350.000" required></label>
-          <label>Nội dung<input name="content" placeholder="Mua phân bón, thu cọc trường ABC…" required></label>
-          <label>Ngày<input name="date" type="date" value="${iso}"></label>
-          <label>Hình thức<select name="method"><option>Tiền mặt</option><option>Chuyển khoản</option><option>Khác</option></select></label>
-          <label>Dự án (nếu có)<select name="project"><option value="">—</option>${pj.map((p) => `<option>${esc(p['Project ID'])}</option>`).join('')}</select></label>
-          <div id="qmsg"></div>
-          <button class="btn">Gửi</button>
-          <p class="small muted" style="margin:0">Khoản này vào tab Nhập nhanh ở trạng thái Chờ đối soát. Tài chính đối soát chứng từ rồi mới ghi sổ.</p>
-        </form>
-        <div class="card"><h2>${S.user.role === 'chi' ? 'Nhập nhanh gần đây (tất cả)' : 'Khoản tôi đã nhập'}</h2>
-          ${q.length ? `<table class="tbl"><tr><th>Ngày</th><th>Nội dung</th><th class="num">Số tiền</th><th class="hide-sm">Trạng thái</th></tr>
-          ${q.slice().reverse().map((x) => `<tr><td>${esc(x['Ngày giao dịch'])}</td><td>${esc(x['Nội dung'])}<div class="s">${esc(x['Người nhập'])}</div></td>
-            <td class="num ${x['Thu / Chi'] === 'Thu' ? 'in' : 'out'}">${x['Thu / Chi'] === 'Thu' ? '+' : '−'}${money(x['Số tiền'])}</td><td class="hide-sm">${chip(x['Trạng thái'])}</td></tr>`).join('')}</table>` : '<div class="empty">Chưa có khoản nào.</div>'}
-        </div></div>`;
+      const q = (S.data.quick || []).slice().reverse().slice(0, 30);
+      const sum = (t) => q.filter((x) => x['Thu / Chi'] === t).reduce((a, x) => a + num(x['Số tiền']), 0);
+      return `<div class="filters"><span class="muted" style="flex:1">${can('thuchi_all') ? 'Thu chi gần đây của cả nhà.' : 'Các khoản thu chi bạn đã nhập gần đây.'}</span><button class="btn sun" id="addq">＋ Nhập thu chi</button></div>
+        <div class="sum"><div class="card"><b class="in">+${money(sum('Thu'))}</b><span class="small muted">thu (${q.filter((x) => x['Thu / Chi'] === 'Thu').length} khoản)</span></div>
+          <div class="card"><b class="out">−${money(sum('Chi'))}</b><span class="small muted">chi (${q.filter((x) => x['Thu / Chi'] === 'Chi').length} khoản)</span></div></div>
+        <div class="card">${q.length ? `<ul class="list">${q.map((x) => `<li><div class="when">${esc(String(x['Ngày giao dịch']).slice(0, 5))}</div><div class="body"><div class="t">${esc(x['Nội dung'])}</div>
+            <div class="s">${esc([x['Người nhập'], x['Hình thức / tài khoản'], x['Mã dự án']].filter(Boolean).join(' · '))}</div></div>
+            <div style="text-align:right"><div class="num ${x['Thu / Chi'] === 'Thu' ? 'in' : 'out'}">${x['Thu / Chi'] === 'Thu' ? '+' : '−'}${money(x['Số tiền'])}</div>${chip(x['Trạng thái'])}</div></li>`).join('')}</ul>` : '<div class="empty">Chưa có khoản nào.</div>'}</div>
+        <p class="small muted">Khoản mới vào tab Nhập nhanh ở trạng thái Chờ đối soát. Tài chính đối soát chứng từ rồi mới ghi sổ.</p>`;
     },
 
     quantri() {
       return `<div class="filters"><span class="muted" style="flex:1">Ai được vào hệ thống, vai trò gì. Bấm vào một người để sửa, đặt lại PIN hoặc khoá.</span><button class="btn sun" id="add">＋ Thêm người</button></div>
         <div id="ul" class="users"><div class="card empty">Đang tải…</div></div>
-        <div class="roles">${Object.entries(ROLE_INFO).map(([k, [n, l]]) => `<div class="card"><h3>${esc(n)}</h3><ul>${l.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>`;
+        <div class="sec">Quyền mặc định theo vai trò (tick riêng cho từng người khi bấm vào thẻ)</div>
+        <div class="roles" id="roles"></div>`;
     },
   };
 
@@ -407,32 +395,101 @@
       ${t['Kết quả cần đạt'] ? `<div>🎯 ${esc(t['Kết quả cần đạt'])}</div>` : ''}
       <label>Trạng thái</label><div class="status-pick">${ST.map((s) => `<button type="button" data-s="${s}" class="${s === st ? 'on' : ''}">${s}</button>`).join('')}</div>
       <label>Báo cáo kết quả<textarea name="report" placeholder="Làm được gì, còn vướng gì…">${esc(t['Báo cáo kết quả'])}</textarea></label>
+      ${evidence(t['Hình ảnh / bằng chứng'])}
+      <label class="drop">📎 Đính kèm ảnh hoặc file (tối đa 5)<input type="file" name="files" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx"><span class="s" id="fl">Chụp ảnh, chọn ảnh, PDF, Word, Excel</span></label>
       <div id="tmsg"></div><button class="btn">Lưu vào Task OS</button></form>`);
+    const fin = el.querySelector('input[type=file]');
+    fin.onchange = () => { el.querySelector('#fl').textContent = fin.files.length ? [...fin.files].map((f) => f.name).join(', ') : 'Chụp ảnh, chọn ảnh, PDF, Word, Excel'; };
     el.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { st = b.dataset.s; el.querySelectorAll('[data-s]').forEach((x) => x.classList.toggle('on', x === b)); }));
     el.querySelector('#tf').onsubmit = async (e) => {
       e.preventDefault();
       const btn = el.querySelector('#tf .btn'); btn.disabled = true;
       try {
-        await api('task', { row: t._row, code, status: st, report: e.target.report.value });
+        const files = [];
+        for (const f of [...fin.files].slice(0, 5)) {
+          btn.textContent = 'Đang gửi ' + f.name + '…';
+          files.push(await packFile(f));
+        }
+        btn.textContent = 'Đang lưu…';
+        await api('task', { row: t._row, code, status: st, report: e.target.report.value, files });
         el.remove(); S.data = (await api('data')).data; render();
-      } catch (err) { el.querySelector('#tmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
+      } catch (err) { el.querySelector('#tmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = 'Lưu vào Task OS'; }
+    };
+  }
+
+  const evidence = (v) => {
+    const links = String(v || '').split(/\s+/).filter((x) => /^https:\/\//.test(x));
+    return links.length ? `<div class="s">Đã đính kèm: ${links.map((l, i) => `<a href="${esc(l)}" target="_blank" rel="noopener">file ${i + 1}</a>`).join(' · ')}</div>` : '';
+  };
+
+  /** Ảnh: thu nhỏ còn cạnh dài 1600px, JPEG. File khác: giữ nguyên. Trả {name, mime, data base64}. */
+  async function packFile(f) {
+    if (f.size > 10 * 1024 * 1024 && !/^image\//.test(f.type)) throw new Error('File quá 10MB: ' + f.name);
+    if (/^image\/(jpeg|png|webp|heic|heif)/.test(f.type)) {
+      try {
+        const bmp = await createImageBitmap(f);
+        const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+        c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        const url = c.toDataURL('image/jpeg', 0.82);
+        return { name: f.name.replace(/\.[^.]+$/, '') + '.jpg', mime: 'image/jpeg', data: url.split(',')[1] };
+      } catch (e) { /* trình duyệt không đọc được ảnh: gửi nguyên file */ }
+    }
+    const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(new Error('Không đọc được ' + f.name)); r.readAsDataURL(f); });
+    return { name: f.name, mime: f.type || 'application/octet-stream', data };
+  }
+
+  function openQuick() {
+    const pj = D.projects();
+    const d = today(), iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const el = sheet(`<form class="form" id="qf"><h2>Nhập thu chi</h2>
+      <div class="tt"><button type="button" data-t="Thu" class="thu">＋ Thu</button><button type="button" data-t="Chi" class="chi on">－ Chi</button></div>
+      <label>Số tiền<input name="amount" inputmode="numeric" placeholder="Ví dụ 350.000" required></label>
+      <label>Nội dung<input name="content" placeholder="Mua phân bón, thu cọc trường ABC…" required></label>
+      <label>Ngày<input name="date" type="date" value="${iso}"></label>
+      <label>Hình thức<select name="method"><option>Tiền mặt</option><option>Chuyển khoản</option><option>Khác</option></select></label>
+      <label>Dự án (nếu có)<select name="project"><option value="">—</option>${pj.map((p) => `<option>${esc(p['Project ID'])}</option>`).join('')}</select></label>
+      <div id="qmsg"></div><button class="btn">Gửi</button></form>`);
+    const f = el.querySelector('#qf');
+    let type = 'Chi';
+    f.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { type = b.dataset.t; f.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === b)); }));
+    f.amount.oninput = () => { const n = num(f.amount.value); f.amount.value = n ? n.toLocaleString('vi-VN') : ''; };
+    setTimeout(() => f.amount.focus(), 50);
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const v = Object.fromEntries(new FormData(f));
+      const [y, m, dd] = (v.date || '').split('-');
+      const btn = f.querySelector('.btn'); btn.disabled = true;
+      try {
+        await api('quick', { ...v, type, date: dd ? `${dd}/${m}/${y}` : '' });
+        el.remove(); S.data = (await api('data')).data; render();
+      } catch (err) { el.querySelector('#qmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
     };
   }
 
   function openUser(u, onSaved) {
     const isNew = !u;
-    u = u || { phone: '', name: '', role: 'sale', active: true };
+    u = u || { phone: '', name: '', role: 'sale', active: true, perms: ADMIN.rolePerms.sale };
+    const permBoxes = (sel, role) => Object.entries(ADMIN.perms).map(([k, n]) => `<label class="perm"><input type="checkbox" name="p_${k}" ${sel.includes(k) ? 'checked' : ''} ${role === 'chi' ? 'disabled' : ''}><span>${esc(n)}</span></label>`).join('');
     const el = sheet(`<form class="form" id="uf"><div class="row"><div class="av lg">${esc(initials(u.name || '+'))}</div><h2 style="margin:0">${isNew ? 'Thêm người dùng' : esc(u.name)}</h2></div>
       <label>Số điện thoại<input name="phone" inputmode="tel" value="${esc(u.phone)}" ${isNew ? '' : 'readonly'} required></label>
       <label>Tên<input name="name" value="${esc(u.name)}" required></label>
-      <label>Vai trò<select name="role">${Object.entries(ROLE_INFO).map(([k, [n]]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <label>Vai trò<select name="role">${Object.entries(ADMIN.roles).filter(([k]) => k !== 'chi' || S.user.role === 'chi').map(([k, n]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <div><div class="row"><b class="small">Quyền</b><button type="button" class="btn ghost" id="rp" style="min-height:0;padding:4px 10px;font-size:12px;margin-left:auto">Đặt lại theo vai trò</button></div>
+        <div class="perms" id="pb">${permBoxes(u.perms || [], u.role)}</div></div>
       <label>${isNew ? 'Mã PIN (4–8 số)' : 'Mã PIN mới (để trống nếu không đổi)'}<input name="pin" class="pin" inputmode="numeric" pattern="\\d{4,8}" ${isNew ? 'required' : ''}></label>
-      <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="active" ${u.active ? 'checked' : ''} style="width:auto"> Cho phép đăng nhập</label>
+      <label class="perm"><input type="checkbox" name="active" ${u.active ? 'checked' : ''}><span>Cho phép đăng nhập</span></label>
       <div id="umsg"></div><button class="btn">Lưu</button>
-      <p class="small muted" style="margin:0">Đổi PIN hoặc khoá thì máy cũ của người đó tự đăng xuất.</p></form>`);
-    el.querySelector('#uf').onsubmit = async (e) => {
-      e.preventDefault(); const f = e.target;
-      try { await api('saveUser', { phone: f.phone.value, name: f.name.value, role: f.role.value, pin: f.pin.value, active: f.active.checked }); el.remove(); onSaved(); }
+      <p class="small muted" style="margin:0">Đổi PIN hoặc khoá thì máy cũ của người đó tự đăng xuất. Quyền mới có hiệu lực khi người đó tải lại trang.</p></form>`);
+    const f = el.querySelector('#uf');
+    const reset = () => { el.querySelector('#pb').innerHTML = permBoxes(ADMIN.rolePerms[f.role.value] || [], f.role.value); };
+    f.role.onchange = reset;
+    el.querySelector('#rp').onclick = reset;
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const perms = Object.keys(ADMIN.perms).filter((k) => f['p_' + k] && f['p_' + k].checked);
+      try { await api('saveUser', { phone: f.phone.value, name: f.name.value, role: f.role.value, pin: f.pin.value, active: f.active.checked, perms }); el.remove(); onSaved(); }
       catch (err) { el.querySelector('#umsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
     };
   }
@@ -459,32 +516,20 @@
       document.querySelectorAll('[data-tv]').forEach((b) => (b.onclick = () => { S.taskView = b.dataset.tv; render(); }));
     },
     thuchi() {
-      const f = document.getElementById('qf');
-      let type = 'Chi';
-      f.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { type = b.dataset.t; f.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === b)); }));
-      f.amount.oninput = () => { const n = num(f.amount.value); f.amount.value = n ? n.toLocaleString('vi-VN') : ''; };
-      f.onsubmit = async (e) => {
-        e.preventDefault();
-        const v = Object.fromEntries(new FormData(f));
-        const [y, m, d] = (v.date || '').split('-');
-        const btn = f.querySelector('.btn'); btn.disabled = true;
-        try {
-          await api('quick', { ...v, type, date: d ? `${d}/${m}/${y}` : '' });
-          S.data = (await api('data')).data; render();
-          document.getElementById('qmsg').innerHTML = '<div class="msg ok">Đã gửi. Cảm ơn nha!</div>';
-        } catch (err) { document.getElementById('qmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
-      };
+      document.getElementById('addq').onclick = openQuick;
     },
     quantri() {
       const box = document.getElementById('ul');
       const draw = async () => {
         const j = await api('users');
+        ADMIN = j;
+        document.getElementById('roles').innerHTML = Object.entries(j.roles).map(([k, n]) => `<div class="card"><h3>${esc(n)}</h3><ul>${(j.rolePerms[k] || []).map((p) => `<li>${esc(j.perms[p])}</li>`).join('')}</ul></div>`).join('');
         box.innerHTML = j.users.length ? j.users.map((u, i) => `<div class="card ucard ${u.active ? '' : 'off'}" data-i="${i}"><div class="av lg">${esc(initials(u.name))}</div>
-          <div class="body"><div class="t">${esc(u.name)}</div><div class="s">${esc(u.phone)}</div><div class="row" style="margin-top:4px"><span class="chip ${u.role === 'chi' ? 'brand' : 'sun'}">${esc(j.roles[u.role])}</span>${u.active ? '' : '<span class="chip red">Đã khoá</span>'}</div></div></div>`).join('') : '<div class="card empty">Chưa có ai.</div>';
+          <div class="body"><div class="t">${esc(u.name)}</div><div class="s">${esc(u.phone)}</div><div class="row" style="margin-top:4px"><span class="chip ${u.role === 'chi' ? 'brand' : 'sun'}">${esc(j.roles[u.role])}</span><span class="chip">${u.perms.length} quyền</span>${u.active ? '' : '<span class="chip red">Đã khoá</span>'}</div></div></div>`).join('') : '<div class="card empty">Chưa có ai.</div>';
         box.querySelectorAll('[data-i]').forEach((c) => (c.onclick = () => openUser(j.users[+c.dataset.i], draw)));
       };
       draw().catch((e) => (box.innerHTML = `<div class="msg err">${esc(e.message)}</div>`));
-      document.getElementById('add').onclick = () => openUser(null, draw);
+      document.getElementById('add').onclick = () => ADMIN && openUser(null, draw);
     },
   };
 

@@ -13,6 +13,34 @@ const ROLES = [
     'dieuhanh' => 'Điều hành · Vận hành',
 ];
 
+/** Quyền chi tiết. Chị tick cho từng người ở trang Quản trị; chưa tick thì theo vai trò. */
+const PERMS = [
+    'dinhhuong'  => 'Xem định hướng, dự án',
+    'lich'       => 'Xem lịch đoàn và khách lẻ',
+    'khach'      => 'Xem pipeline, khách cần chăm',
+    'vuon'       => 'Xem khu vườn',
+    'viec'       => 'Cập nhật việc, gửi báo cáo',
+    'viec_all'   => 'Xem việc của cả nhà',
+    'thuchi'     => 'Nhập thu chi',
+    'thuchi_all' => 'Xem thu chi của cả nhà',
+    'quantri'    => 'Quản trị người dùng',
+];
+
+const ROLE_PERMS = [
+    'chi'      => ['dinhhuong', 'lich', 'khach', 'vuon', 'viec', 'viec_all', 'thuchi', 'thuchi_all', 'quantri'],
+    'sale'     => ['dinhhuong', 'lich', 'khach', 'vuon', 'viec', 'viec_all', 'thuchi'],
+    'dieuhanh' => ['dinhhuong', 'lich', 'vuon', 'viec', 'viec_all', 'thuchi'],
+];
+
+function perms_of(array $u): array
+{
+    if (($u['role'] ?? '') === 'chi') return ROLE_PERMS['chi'];
+    $p = $u['perms'] ?? ROLE_PERMS[$u['role']] ?? [];
+    return array_values(array_intersect(array_keys(PERMS), $p));
+}
+
+function can(array $u, string $perm): bool { return in_array($perm, perms_of($u), true); }
+
 function cfg(string $k, $default = null)
 {
     static $c = null;
@@ -123,7 +151,7 @@ function csrf_ok(): bool
     return !empty($_SESSION['csrf']) && hash_equals($_SESSION['csrf'], $h);
 }
 
-function save_user(string $phone, string $name, string $role, ?string $pin, bool $active): void
+function save_user(string $phone, string $name, string $role, ?string $pin, bool $active, ?array $perms = null): void
 {
     $phone = norm_phone($phone);
     if (strlen($phone) < 9) throw new RuntimeException('Số điện thoại chưa đúng');
@@ -140,6 +168,7 @@ function save_user(string $phone, string $name, string $role, ?string $pin, bool
     $u['name'] = trim($name) ?: $phone;
     $u['role'] = $role;
     $u['active'] = $active;
+    if ($perms !== null) $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms));
     $all[$phone] = $u;
     jsave('users', $all);
 }
@@ -199,13 +228,13 @@ function api_call(string $method, array $params = [], ?array $body = null): arra
 /** Lọc dữ liệu theo vai trò trước khi gửi xuống trình duyệt. */
 function data_for(array $u, array $d): array
 {
-    if ($u['role'] !== 'chi') {
-        $mine = fn($r) => norm_phone((string) ($r['_phone'] ?? '')) === $u['phone']
-            || trim((string) ($r['Người nhập'] ?? '')) === $u['name'];
-        $d['quick'] = array_values(array_filter($d['quick'] ?? [], $mine));
+    if (!can($u, 'thuchi_all')) {
+        $mine = fn($r) => trim((string) ($r['Người nhập'] ?? '')) === $u['name'];
+        $d['quick'] = can($u, 'thuchi') ? array_values(array_filter($d['quick'] ?? [], $mine)) : [];
     }
-    if ($u['role'] === 'dieuhanh') {
-        unset($d['pipeline'], $d['care']); // khách cần chăm, pipeline: chỉ Sale và chị
-    }
+    if (!can($u, 'khach')) unset($d['pipeline'], $d['care']);
+    if (!can($u, 'dinhhuong')) $d['projects'] = [];
+    if (!can($u, 'lich')) unset($d['bookings'], $d['walkins']);
+    if (!can($u, 'vuon')) unset($d['areas'], $d['garden']);
     return $d;
 }
