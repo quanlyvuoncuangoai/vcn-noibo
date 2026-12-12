@@ -1,0 +1,207 @@
+/**
+ * VCN Nội bộ · API
+ * Apps Script đứng cạnh các OS trên Google Sheets, trả JSON cho noibo.vuoncuangoai.com.
+ * Triển khai: Deploy → Web app → Execute as: Me · Who has access: Anyone.
+ * Bảo vệ bằng khoá bí mật: Project Settings → Script properties → API_KEY.
+ * Chỉ đọc, trừ 2 thao tác ghi: cập nhật task và nhập nhanh thu chi.
+ */
+
+const IDS = {
+  SALES: '1DpPzYJsEtpEmTt31-FygK5CbzsD8qoVsQ6UlEqaZw7g',
+  TASK: '1mg4gyCZ2GtAM0qPh2VRbarT777HjBY8k8R1nAKLaYuY',
+  STRAT: '1g1CBB5bW-XRzz4LMAOZchw2-w5eqjiw5M7Y0EUawMmA',
+  FIN: '1VHsNAKg87wtW_21ty-R6WDT-bZH8D1V3JhpTzQIFoL4',
+};
+
+const TASK_STATUS = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành', 'Cần làm lại', 'Đã hủy'];
+
+function doGet(e) {
+  return handle_(e, () => {
+    const what = (e.parameter.what || 'all').split(',');
+    const out = { updated: new Date().toISOString() };
+    const want = (k) => what.includes('all') || what.includes(k);
+    if (want('pipeline')) out.pipeline = pipeline_();
+    if (want('bookings')) out.bookings = bookings_();
+    if (want('care')) out.care = care_();
+    if (want('garden')) out.garden = garden_();
+    if (want('tasks')) out.tasks = tasks_();
+    if (want('projects')) out.projects = projects_();
+    if (want('quick')) out.quick = quick_();
+    return out;
+  });
+}
+
+function doPost(e) {
+  return handle_(e, () => {
+    const body = JSON.parse(e.postData.contents || '{}');
+    if (body.action === 'updateTask') return updateTask_(body);
+    if (body.action === 'quickEntry') return quickEntry_(body);
+    throw new Error('Thao tác không hợp lệ');
+  });
+}
+
+/* ---------- khung chung ---------- */
+
+function handle_(e, fn) {
+  let res;
+  try {
+    const key = PropertiesService.getScriptProperties().getProperty('API_KEY');
+    if (!key || e.parameter.key !== key) throw new Error('Sai khoá');
+    res = { ok: true, data: fn() };
+  } catch (err) {
+    res = { ok: false, error: String(err.message || err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** Đọc bảng: dòng tiêu đề headerRow, dữ liệu từ dòng kế tiếp. Trả mảng object theo tên cột, kèm _row. */
+function table_(id, tab, headerRow, colFrom, colTo) {
+  const sh = SpreadsheetApp.openById(id).getSheetByName(tab);
+  const last = sh.getLastRow();
+  if (last <= headerRow) return [];
+  const c1 = colFrom || 1;
+  const width = (colTo || sh.getLastColumn()) - c1 + 1;
+  const vals = sh.getRange(headerRow, c1, last - headerRow + 1, width).getDisplayValues();
+  const head = vals.shift().map((h) => String(h).trim());
+  return vals
+    .map((r, i) => {
+      const o = { _row: headerRow + 1 + i };
+      head.forEach((h, j) => { if (h) o[h] = r[j]; });
+      return o;
+    })
+    .filter((o) => head.some((h, j) => h && String(o[h]).trim() !== ''));
+}
+
+function pick_(o, keys) {
+  const r = {};
+  keys.forEach((k) => (r[k] = o[k] !== undefined ? o[k] : ''));
+  r._row = o._row;
+  return r;
+}
+
+const isTest_ = (o) => /\[TEST\]/i.test(o['Ghi chú'] || '');
+
+/* ---------- đọc ---------- */
+
+function pipeline_() {
+  return table_(IDS.SALES, 'Sales Pipeline', 5)
+    .filter((o) => o['Opportunity ID'] || o['Khách hàng'])
+    .map((o) => pick_(o, ['Opportunity ID', 'Khách hàng', 'Phân khúc', 'Tỉnh / thành', 'Nhu cầu / chương trình',
+      'Số khách dự kiến', 'Giá trị dự kiến', 'Giai đoạn', 'Phụ trách', 'Hành động tiếp', 'Ngày hành động',
+      'Ngày dự kiến chốt', 'Nguồn', 'Ghi chú']));
+}
+
+function bookings_() {
+  return table_(IDS.SALES, 'Booking Calendar', 5)
+    .filter((o) => o['Booking ID'] && !isTest_(o))
+    .map((o) => pick_(o, ['Booking ID', 'Khách / đoàn', 'Ngày trải nghiệm', 'Ca', 'Giờ đến', 'Giờ rời', 'Chương trình',
+      'Trẻ em', 'Người lớn', 'Tổng khách', 'Tình trạng cọc', 'Giai đoạn', 'Phụ trách', 'Kênh booking',
+      'Phần ăn', 'Yêu cầu riêng', 'Hoạt động', 'Ghi chú']));
+}
+
+function care_() {
+  return table_(IDS.SALES, 'Customer Success', 5)
+    .filter((o) => o['Customer ID'] && o['Trạng thái follow-up'] !== 'Đã xong')
+    .map((o) => pick_(o, ['Customer ID', 'Tên đơn vị', 'Loại khách', 'SĐT ưu tiên', 'Số lần đặt thật',
+      'Ngày đến gần nhất', 'Số khách gần nhất', 'Phụ trách', 'Trạng thái follow-up', 'Ngày follow tiếp',
+      'Hành động tiếp']));
+}
+
+function garden_() {
+  const days = table_(IDS.SALES, 'Vận hành Vườn', 5, 1, 8)
+    .filter((o) => o['Ngày'])
+    .map((o) => pick_(o, ['Ngày', 'Thứ', 'Mở cửa', 'Khách tối đa', 'Đã đặt', 'Còn nhận', 'Trái cây hôm đó', 'Ghi chú']));
+  const trees = table_(IDS.SALES, 'Vận hành Vườn', 5, 10, 15)
+    .filter((o) => o['Cây'])
+    .map((o) => pick_(o, ['Cây', 'Số gốc', 'Tình trạng', 'Cho hái?', 'Mùa', 'Ghi chú']));
+  return { days, trees };
+}
+
+function tasks_() {
+  return table_(IDS.TASK, 'Giao việc', 5)
+    .filter((o) => o['Mã công việc'] && !/Ẩn khỏi/.test(o['Trạng thái nguồn'] || ''))
+    .map((o) => pick_(o, ['Mã công việc', 'Công việc', 'Nhóm công việc', 'Người phụ trách', 'Người giao việc',
+      'Ngày bắt đầu', 'Deadline', 'Mức độ ưu tiên', 'Kết quả cần đạt', 'Trạng thái', 'Báo cáo kết quả', 'Cập nhật lúc']));
+}
+
+function projects_() {
+  return table_(IDS.STRAT, 'Dự án chiến lược', 6)
+    .filter((o) => o['Project ID'] && o['Tên dự án chiến lược'])
+    .map((o) => pick_(o, ['Năm kế hoạch', 'Project ID', 'Tên dự án chiến lược', 'Mục đích và đầu ra', 'KPI',
+      'Mức mục tiêu', 'Kết quả thực tế', 'Bắt đầu dự kiến', 'Kết thúc dự kiến', 'Trạng thái kế hoạch',
+      'Bộ phận đã phân công']));
+}
+
+/** Chỉ trả 60 dòng nhập nhanh gần nhất (máy chủ web lọc theo người xem). */
+function quick_() {
+  return table_(IDS.FIN, 'Nhập nhanh', 4)
+    .filter((o) => o['Mã nhập'])
+    .slice(-60)
+    .map((o) => pick_(o, ['Mã nhập', 'Thời điểm nhập', 'Ngày giao dịch', 'Thu / Chi', 'Số tiền', 'Nội dung',
+      'Mã dự án', 'Hình thức / tài khoản', 'Người nhập', 'Trạng thái']));
+}
+
+/* ---------- ghi ---------- */
+
+function headerIndex_(sh, headerRow) {
+  const head = sh.getRange(headerRow, 1, 1, sh.getLastColumn()).getDisplayValues()[0].map((h) => String(h).trim());
+  const idx = {};
+  head.forEach((h, i) => { if (h && idx[h] === undefined) idx[h] = i + 1; });
+  return idx;
+}
+
+function updateTask_(b) {
+  if (!TASK_STATUS.includes(b.status)) throw new Error('Trạng thái không hợp lệ');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.TASK).getSheetByName('Giao việc');
+    const idx = headerIndex_(sh, 5);
+    const row = Number(b.row);
+    const code = sh.getRange(row, idx['Mã công việc']).getDisplayValue();
+    if (!row || row < 6 || code !== b.code) throw new Error('Không tìm thấy công việc ' + b.code);
+    sh.getRange(row, idx['Trạng thái']).setValue(b.status);
+    if (b.report !== undefined && b.report !== null) {
+      sh.getRange(row, idx['Báo cáo kết quả']).setValue(String(b.report).slice(0, 2000));
+    }
+    if (idx['Cập nhật lúc']) {
+      sh.getRange(row, idx['Cập nhật lúc']).setValue(
+        Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm') + ' · ' + (b.by || 'noibo'));
+    }
+    return { code, status: b.status };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function quickEntry_(b) {
+  if (!['Thu', 'Chi'].includes(b.type)) throw new Error('Chọn Thu hoặc Chi');
+  const amount = Number(String(b.amount).replace(/[^\d]/g, ''));
+  if (!amount) throw new Error('Thiếu số tiền');
+  if (!b.content) throw new Error('Thiếu nội dung');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.FIN).getSheetByName('Nhập nhanh');
+    const idx = headerIndex_(sh, 4);
+    const now = new Date();
+    const code = 'NN-' + Utilities.formatDate(now, 'Asia/Ho_Chi_Minh', 'yyMMdd-HHmmss');
+    const row = new Array(sh.getLastColumn()).fill('');
+    const set = (k, v) => { if (idx[k]) row[idx[k] - 1] = v; };
+    set('Mã nhập', code);
+    set('Thời điểm nhập', Utilities.formatDate(now, 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm'));
+    set('Ngày giao dịch', b.date || Utilities.formatDate(now, 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy'));
+    set('Thu / Chi', b.type);
+    set('Số tiền', amount);
+    set('Nội dung', String(b.content).slice(0, 500));
+    set('Mã dự án', b.project || '');
+    set('Hình thức / tài khoản', b.method || '');
+    set('Người nhập', b.by || '');
+    set('Câu gốc', 'noibo.vuoncuangoai.com');
+    set('Trạng thái', 'Chờ đối soát');
+    sh.appendRow(row);
+    return { code };
+  } finally {
+    lock.releaseLock();
+  }
+}

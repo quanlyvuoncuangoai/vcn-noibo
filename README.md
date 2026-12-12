@@ -1,0 +1,20 @@
+# VCN Nội bộ · noibo.vuoncuangoai.com
+
+Trang nội bộ Vườn Của Ngoại: Hôm nay, Định hướng (dự án chiến lược), Booking, Khách (pipeline + cần chăm), Khu vườn, Việc (cập nhật Task OS), Thu chi (nhập nhanh vào Financial OS), Quản trị người dùng.
+
+## Cách chạy
+- PHP 8.1+, không cần cài thêm gì, không cần build.
+- Dữ liệu: Google Sheets → Apps Script `apps-script/Code.gs` (Web app) → `api.php` lưu đệm 5 phút ở `data/cache.json`.
+- Đăng nhập: số điện thoại + mã PIN (4–8 số), nhớ 30 ngày. Chị tạo người dùng ở trang Quản trị. Sai 5 lần khoá 15 phút.
+- Vai trò: `chi` (tất cả + quản trị), `sale`, `dieuhanh`. Sale và Điều hành xem mọi trang; ở Thu chi chỉ thấy khoản mình nhập.
+
+## Triển khai trên Hostinger (Business)
+1. Apps Script: tạo project mới "VCN Nội bộ · API", dán `apps-script/Code.gs`. Project Settings → Script properties → `API_KEY` = dãy ngẫu nhiên dài. Deploy → New deployment → Web app → Execute as **Me**, Who has access **Anyone** → chép link `/exec`.
+2. hPanel → noibo.vuoncuangoai.com → Advanced → Git: nối repo này, nhánh `main`, thư mục `public_html`. Bật Auto deployment (webhook).
+3. File Manager → `public_html`: chép `config.sample.php` thành `config.php`, điền `api_url`, `api_key`, `setup_code`.
+4. Mở https://noibo.vuoncuangoai.com → nhập mã cài đặt để tạo tài khoản chị → Quản trị → thêm Sale, Điều hành.
+5. Advanced → Cron Jobs: mỗi 5 phút chạy `php public_html/cron.php`.
+
+## Không làm
+- Không đưa `config.php`, `data/` lên GitHub.
+- Ghi vào Sheets chỉ qua 2 thao tác: cập nhật trạng thái/báo cáo task (Task OS · Giao việc) và thêm dòng Nhập nhanh (Financial OS, trạng thái Chờ đối soát).

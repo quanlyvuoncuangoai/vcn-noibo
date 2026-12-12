@@ -1,0 +1,38 @@
+{
+  "pipeline": [
+    {"_row":6,"Opportunity ID":"OPP-DEMO-1","Khách hàng":"Trường Mầm non Hoa Sen (mẫu)","Phân khúc":"Trường học","Tỉnh / thành":"Bình Dương","Nhu cầu / chương trình":"Nông Dân Nhí","Giai đoạn":"Đã gửi báo giá","Phụ trách":"Sale A","Hành động tiếp":"Hỏi đã xem báo giá chưa, xin khung ngày","Ngày hành động":"14/12/2026","Nguồn":"Zalo"},
+    {"_row":7,"Opportunity ID":"OPP-DEMO-2","Khách hàng":"Trường Tiểu học Bình Minh (mẫu)","Phân khúc":"Trường học","Tỉnh / thành":"TP.HCM","Nhu cầu / chương trình":"Tuyến làng nghề","Giai đoạn":"Mới","Phụ trách":"Sale A","Hành động tiếp":"Gửi bộ ba chương trình","Ngày hành động":"13/12/2026","Nguồn":"Facebook"},
+    {"_row":8,"Opportunity ID":"OPP-DEMO-3","Khách hàng":"Trung tâm Anh ngữ Sao Mai (mẫu)","Phân khúc":"Trung tâm","Nhu cầu / chương trình":"Nông Dân Nhí","Giai đoạn":"Giữ chỗ","Phụ trách":"Sale B","Hành động tiếp":"Nhắc cọc","Ngày hành động":"15/12/2026","Nguồn":"Trường cũ"}
+  ],
+  "bookings": [
+    {"_row":6,"Booking ID":"BK-DEMO-1","Khách / đoàn":"Trường Mầm non Hoa Sen (mẫu)","Ngày trải nghiệm":"14/12/2026","Ca":"Sáng","Giờ đến":"08:00","Chương trình":"Nông Dân Nhí","Tổng khách":"52","Tình trạng cọc":"Đã cọc","Giai đoạn":"Đã cọc","Phụ trách":"Sale A","Phần ăn":"Bé: Món Quê × 45","Yêu cầu riêng":"2 bé dị ứng tôm"},
+    {"_row":7,"Booking ID":"BK-DEMO-2","Khách / đoàn":"Gia đình chị Lan (mẫu)","Ngày trải nghiệm":"13/12/2026","Ca":"Chiều","Chương trình":"Trải nghiệm vườn","Tổng khách":"8","Tình trạng cọc":"Chưa cọc","Giai đoạn":"Chờ cọc","Phụ trách":"Quầy"},
+    {"_row":8,"Booking ID":"BK-DEMO-3","Khách / đoàn":"Trường Quốc tế (mẫu)","Ngày trải nghiệm":"19/06/2026","Chương trình":"Nông Dân Nhí","Tổng khách":"64","Tình trạng cọc":"Đã cọc","Giai đoạn":"Hoàn tất"}
+  ],
+  "care": [
+    {"_row":6,"Customer ID":"SCH-DEMO-1","Tên đơn vị":"Trường mầm non Hoa Anh Đào (mẫu)","SĐT ưu tiên":"0900000000","Số lần đặt thật":"1","Ngày đến gần nhất":"22/06/2026","Số khách gần nhất":"39","Trạng thái follow-up":"Cần follow","Hành động tiếp":"Gọi hỏi kế hoạch mùa mới"}
+  ],
+  "garden": {
+    "days": [
+      {"Ngày":"2026-12-12","Thứ":"Thứ Bảy","Mở cửa":"Có","Đã đặt":"0"},
+      {"Ngày":"2026-12-13","Thứ":"Chủ nhật","Mở cửa":"Có","Đã đặt":"8"},
+      {"Ngày":"2026-12-19","Thứ":"Thứ Bảy","Mở cửa":"Có","Đã đặt":"6"}
+    ],
+    "trees": [
+      {"Cây":"Măng cụt","Tình trạng":"Chưa ra hoa","Cho hái?":"Không","Mùa":"Tháng 5 - 7"},
+      {"Cây":"Mít","Tình trạng":"Có trái non","Cho hái?":"Không","Mùa":"Quanh năm"}
+    ]
+  },
+  "tasks": [
+    {"_row":6,"Mã công việc":"TASK-DEMO-1","Công việc":"Rà đường đi, vườn thuốc và nhà nấm","Người phụ trách":"Chị Thương","Deadline":"15/12/2026","Mức độ ưu tiên":"Cao","Kết quả cần đạt":"Hiện trạng, vật tư thiếu","Trạng thái":"Đang làm"},
+    {"_row":7,"Mã công việc":"TASK-DEMO-2","Công việc":"Tiếp cận trường đợt 1","Người phụ trách":"Sale A","Deadline":"10/12/2026","Kết quả cần đạt":"5 offline + 10 online","Trạng thái":"Chưa làm"},
+    {"_row":8,"Mã công việc":"TASK-DEMO-3","Công việc":"Chốt lịch làm và kiểm tồn","Người phụ trách":"Điều hành","Trạng thái":"Hoàn thành"}
+  ],
+  "projects": [
+    {"Project ID":"2026-C12","Tên dự án chiến lược":"Mùa Tết ở Vườn (mẫu)","Mục đích và đầu ra":"Gói trải nghiệm Tết cho gia đình và trường.\nĐầu ra: gói, giá, lịch.","KPI":"Số đoàn đặt","Mức mục tiêu":"20 đoàn","Bắt đầu dự kiến":"01/12/2026","Kết thúc dự kiến":"31/01/2027","Trạng thái kế hoạch":"Đang triển khai","Bộ phận đã phân công":"Sale / Vận hành"},
+    {"Project ID":"2026-C01","Tên dự án chiến lược":"Hành trình Về Ngoại","Trạng thái kế hoạch":"Hoàn thành"}
+  ],
+  "quick": [
+    {"Mã nhập":"NN-DEMO-1","Ngày giao dịch":"11/12/2026","Thu / Chi":"Chi","Số tiền":"350000","Nội dung":"Mua phân bón (mẫu)","Người nhập":"Chị Thương","Trạng thái":"Chờ đối soát"}
+  ]
+}
