@@ -23,11 +23,12 @@ const PERMS = [
     'viec_all'   => 'Xem việc của cả nhà',
     'thuchi'     => 'Nhập thu chi',
     'thuchi_all' => 'Xem thu chi của cả nhà',
+    'duyetchi'   => 'Duyệt đề nghị chi, báo đã thanh toán',
     'quantri'    => 'Quản trị người dùng',
 ];
 
 const ROLE_PERMS = [
-    'chi'      => ['dinhhuong', 'lich', 'khach', 'vuon', 'viec', 'viec_all', 'thuchi', 'thuchi_all', 'quantri'],
+    'chi'      => ['dinhhuong', 'lich', 'khach', 'vuon', 'viec', 'viec_all', 'thuchi', 'thuchi_all', 'duyetchi', 'quantri'],
     'sale'     => ['dinhhuong', 'lich', 'khach', 'vuon', 'viec', 'viec_all', 'thuchi'],
     'dieuhanh' => ['dinhhuong', 'lich', 'vuon', 'viec', 'viec_all', 'thuchi'],
 ];
@@ -231,6 +232,7 @@ function data_for(array $u, array $d): array
     if (!can($u, 'thuchi_all')) {
         $mine = fn($r) => trim((string) ($r['Người nhập'] ?? '')) === $u['name'];
         $d['quick'] = can($u, 'thuchi') ? array_values(array_filter($d['quick'] ?? [], $mine)) : [];
+        $d['requests'] = can($u, 'thuchi') ? array_values(array_filter($d['requests'] ?? [], fn($r) => trim((string) ($r['Người yêu cầu'] ?? '')) === $u['name'])) : [];
     }
     if (!can($u, 'quantri')) {
         $d['feedback'] = array_values(array_filter($d['feedback'] ?? [], fn($r) => trim((string) ($r['Người gửi'] ?? '')) === $u['name']));

@@ -61,7 +61,7 @@
   function tone(s) {
     s = String(s || '');
     if (/khẩn|cần xử lý|hủy|huỷ|thua|làm lại|trễ|^không$|tạm dừng|ngừng/i.test(s)) return 'red';
-    if (/hoàn thành|đã cọc|đã xác nhận|xong|thắng|ổn định|trái chín|^có$|check/i.test(s)) return 'green';
+    if (/đã thanh toán|đồng ý|hoàn thành|đã cọc|đã xác nhận|xong|thắng|ổn định|trái chín|^có$|check/i.test(s)) return 'green';
     if (/chờ|đang|gửi|cần|follow|non|ra hoa|chưa/i.test(s)) return 'amber';
     return 'blue';
   }
@@ -164,6 +164,7 @@
     myTasks: () => D.openTasks().filter((t) => isMine(t['Người phụ trách'])),
     careMonth: () => (S.data.care || []).filter((c) => { const d = pdate(c['Ngày follow tiếp']); if (!d) return /cần/i.test(c['Trạng thái follow-up']); const t = today(); return d.getFullYear() < t.getFullYear() || (d.getFullYear() === t.getFullYear() && d.getMonth() <= t.getMonth()); }),
     pipeOpen: () => (S.data.pipeline || []).filter((p) => !/thắng|thua|hủy|huỷ|hoàn tất|đã chốt/i.test(p['Giai đoạn'])),
+    requests: () => (S.data.requests || []).map((r) => ({ ...r, _st: reqStatus(r) })).reverse(),
     projects: () => (S.data.projects || []).filter((p) => !/hoàn thành|tạm dừng|hủy/i.test(p['Trạng thái kế hoạch'])),
   };
 
@@ -178,6 +179,19 @@
       <div class="s">${esc(t['Người phụ trách'] || 'Chưa giao')}${t['Deadline'] ? ' · hạn ' + esc(t['Deadline']) + (t._d ? ' (' + rel(t._d) + ')' : '') : ''}${t['Mức độ ưu tiên'] ? ' · ' + esc(t['Mức độ ưu tiên']) : ''}</div>
       ${t['Kết quả cần đạt'] ? `<div class="s">🎯 ${esc(t['Kết quả cần đạt'])}</div>` : ''}
     </div>${chip(t._d && days(t._d) < 0 && !/Hoàn thành/.test(t['Trạng thái']) ? 'Trễ hạn' : t['Trạng thái'])}</li>`;
+
+  function reqStatus(r) {
+    const q = r['Quyết định'] || 'Chờ duyệt';
+    if (q === 'Từ chối' || q === 'Hủy') return q;
+    if (q !== 'Đồng ý') return 'Chờ duyệt';
+    return r['Thanh toán'] === 'Đã thanh toán' || r['Mã dòng tiền đã chi'] ? 'Đã thanh toán' : 'Chờ thanh toán';
+  }
+  const reqType = (r) => r['Loại phiếu'] || (/^TU_/.test(r['Mã yêu cầu']) ? 'Tạm ứng' : /^SUA_/.test(r['Mã yêu cầu']) ? 'Sửa phiếu' : 'Đề nghị chi');
+  const reqLi = (r) => `<li class="click" data-req="${esc(r['Mã yêu cầu'])}"><div class="body">
+      <div class="row"><span class="chip ${reqType(r) === 'Tạm ứng' ? 'blue' : reqType(r) === 'Sửa phiếu' ? 'red' : 'sun'}">${esc(reqType(r))}</span><span class="small muted">${esc(r['Mã yêu cầu'])} · ${esc(r['Ngày yêu cầu'])} · ${esc(r['Người yêu cầu'])}</span></div>
+      <div class="t" style="margin-top:3px">${esc(r['Nội dung'])}</div>
+      ${r['Hạn chi'] ? `<div class="s">Hạn chi ${esc(r['Hạn chi'])}</div>` : ''}</div>
+      <div style="text-align:right"><div class="num out">${money(r['Số tiền đề nghị'])}</div>${chip(r._st === 'Chờ thanh toán' ? 'Đã duyệt · chờ thanh toán' : r._st)}</div></li>`;
 
   const careLi = (c) => `<li><div class="av">${esc(initials(c['Tên đơn vị']))}</div><div class="body">
       <div class="t">${esc(c['Tên đơn vị'])}</div>
@@ -291,15 +305,27 @@
     },
 
     thuchi() {
-      const q = (S.data.quick || []).slice().reverse().slice(0, 30);
-      const sum = (t) => q.filter((x) => x['Thu / Chi'] === t).reduce((a, x) => a + num(x['Số tiền']), 0);
-      return `<div class="filters"><span class="muted" style="flex:1">${can('thuchi_all') ? 'Thu chi gần đây của cả nhà.' : 'Các khoản thu chi bạn đã nhập gần đây.'}</span><button class="btn sun" id="addq">＋ Nhập thu chi</button></div>
-        <div class="sum"><div class="card"><b class="in">+${money(sum('Thu'))}</b><span class="small muted">thu (${q.filter((x) => x['Thu / Chi'] === 'Thu').length} khoản)</span></div>
-          <div class="card"><b class="out">−${money(sum('Chi'))}</b><span class="small muted">chi (${q.filter((x) => x['Thu / Chi'] === 'Chi').length} khoản)</span></div></div>
-        <div class="card">${q.length ? `<ul class="list">${q.map((x) => `<li><div class="when">${esc(String(x['Ngày giao dịch']).slice(0, 5))}</div><div class="body"><div class="t">${esc(x['Nội dung'])}</div>
-            <div class="s">${esc([x['Người nhập'], x['Hình thức / tài khoản'], x['Mã dự án']].filter(Boolean).join(' · '))}</div></div>
-            <div style="text-align:right"><div class="num ${x['Thu / Chi'] === 'Thu' ? 'in' : 'out'}">${x['Thu / Chi'] === 'Thu' ? '+' : '−'}${money(x['Số tiền'])}</div>${chip(x['Trạng thái'])}</div></li>`).join('')}</ul>` : '<div class="empty">Chưa có khoản nào.</div>'}</div>
-        <p class="small muted">Khoản mới vào tab Nhập nhanh ở trạng thái Chờ đối soát. Tài chính đối soát chứng từ rồi mới ghi sổ.</p>`;
+      const tv = S.tcView || 'phieu';
+      const seg = `<div class="seg"><button data-tc="phieu" class="${tv === 'phieu' ? 'on' : ''}">Đề nghị chi & tạm ứng</button><button data-tc="nhanh" class="${tv === 'nhanh' ? 'on' : ''}">Thu chi gần đây</button></div>`;
+      const btns = `<div class="row" style="margin-left:auto"><button class="btn ghost" id="addq">＋ Nhập thu chi</button><button class="btn sun" id="addr">＋ Đề nghị chi / tạm ứng</button></div>`;
+      if (tv === 'nhanh') {
+        const q = (S.data.quick || []).slice().reverse().slice(0, 30);
+        const sum = (t) => q.filter((x) => x['Thu / Chi'] === t).reduce((a, x) => a + num(x['Số tiền']), 0);
+        return `<div class="filters">${seg}${btns}</div>
+          <div class="sum"><div class="card"><b class="in">+${money(sum('Thu'))}</b><span class="small muted">thu (${q.filter((x) => x['Thu / Chi'] === 'Thu').length} khoản)</span></div>
+            <div class="card"><b class="out">−${money(sum('Chi'))}</b><span class="small muted">chi (${q.filter((x) => x['Thu / Chi'] === 'Chi').length} khoản)</span></div></div>
+          <div class="card">${q.length ? `<ul class="list">${q.map((x) => `<li><div class="when">${esc(String(x['Ngày giao dịch']).slice(0, 5))}</div><div class="body"><div class="t">${esc(x['Nội dung'])}</div>
+              <div class="s">${esc([x['Người nhập'], x['Hình thức / tài khoản'], x['Mã dự án']].filter(Boolean).join(' · '))}</div></div>
+              <div style="text-align:right"><div class="num ${x['Thu / Chi'] === 'Thu' ? 'in' : 'out'}">${x['Thu / Chi'] === 'Thu' ? '+' : '−'}${money(x['Số tiền'])}</div>${chip(x['Trạng thái'])}</div></li>`).join('')}</ul>` : '<div class="empty">Chưa có khoản nào.</div>'}</div>
+          <p class="small muted">${can('thuchi_all') ? 'Của cả nhà.' : 'Chỉ các khoản bạn nhập.'} Khoản mới vào tab Nhập nhanh ở trạng thái Chờ đối soát.</p>`;
+      }
+      const rs = D.requests();
+      const wait = rs.filter((r) => r._st === 'Chờ duyệt'), topay = rs.filter((r) => r._st === 'Chờ thanh toán');
+      return `<div class="filters">${seg}${btns}</div>
+        <div class="sum"><div class="card"><b style="color:var(--amber)">${wait.length}</b><span class="small muted">chờ duyệt · ${money(wait.reduce((a, r) => a + num(r['Số tiền đề nghị']), 0))}</span></div>
+          <div class="card"><b style="color:var(--blue)">${topay.length}</b><span class="small muted">đã duyệt, chờ thanh toán · ${money(topay.reduce((a, r) => a + num(r['Số tiền đề nghị']), 0))}</span></div></div>
+        <div class="card">${list(rs, reqLi, 'Chưa có phiếu nào.')}</div>
+        <p class="small muted">Phiếu ghi vào Financial OS · YeuCauChi. Số tiền trên phiếu không sửa được: cần sửa thì mở phiếu, bấm Đề nghị sửa để tạo phiếu mới.</p>`;
     },
 
     gopy() {
@@ -512,6 +538,64 @@
     };
   }
 
+  function openRequest(orig) {
+    const pj = D.projects();
+    const types = orig ? ['Sửa phiếu'] : ['Đề nghị chi', 'Tạm ứng'];
+    const el = sheet(`<form class="form" id="rf2"><h2>${orig ? 'Đề nghị sửa phiếu ' + esc(orig['Mã yêu cầu']) : 'Đề nghị chi / tạm ứng'}</h2>
+      ${orig ? `<div class="banner" style="margin:0">Phiếu gốc: ${esc(orig['Nội dung'])} · <b>${money(orig['Số tiền đề nghị'])}</b>. Phiếu gốc giữ nguyên, phiếu sửa này chờ chị duyệt.</div>` : ''}
+      <div class="tt">${types.map((t, i) => `<button type="button" data-y="${t}" class="thu ${i === 0 ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <label>${orig ? 'Số tiền đúng (sau khi sửa)' : 'Số tiền'}<input name="amount" inputmode="numeric" placeholder="Ví dụ 1.500.000" required></label>
+      <label>${orig ? 'Sửa gì, vì sao' : 'Nội dung, chi cho việc gì'}<textarea name="content" required placeholder="${orig ? 'Ví dụ: ghi nhầm 1.500.000, đúng là 1.050.000 theo hoá đơn' : 'Ví dụ: mua 20 bao phân bón cho vườn rau'}"></textarea></label>
+      ${orig ? '' : `<label>Cần chi trước ngày<input name="due" type="date"></label>
+      <label>Mã booking / đơn mua (nếu có)<input name="ref"></label>
+      <label>Dự án (nếu có)<select name="project"><option value="">—</option>${pj.map((p) => `<option>${esc(p['Project ID'])}</option>`).join('')}</select></label>`}
+      <label class="drop">📎 Chứng từ, hoá đơn, báo giá (ảnh hoặc PDF)<input type="file" name="files" multiple accept="image/*,application/pdf"></label>
+      <div id="rmsg"></div><button class="btn">Gửi chị duyệt</button></form>`);
+    const f = el.querySelector('#rf2');
+    let type = types[0];
+    f.querySelectorAll('[data-y]').forEach((b) => (b.onclick = () => { type = b.dataset.y; f.querySelectorAll('[data-y]').forEach((x) => x.classList.toggle('on', x === b)); }));
+    f.amount.oninput = () => { const n = num(f.amount.value); f.amount.value = n ? n.toLocaleString('vi-VN') : ''; };
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = f.querySelector('.btn'); btn.disabled = true;
+      try {
+        const files = [];
+        for (const x of [...f.files.files].slice(0, 5)) files.push(await packFile(x));
+        const due = f.due && f.due.value ? f.due.value.split('-').reverse().join('/') : '';
+        await api('request', { type, amount: f.amount.value, content: f.content.value, due, ref: f.ref ? f.ref.value : '', project: f.project ? f.project.value : '', original: orig ? orig['Mã yêu cầu'] : '', files });
+        el.remove(); S.tcView = 'phieu'; S.data = (await api('data')).data; render();
+      } catch (err) { el.querySelector('#rmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
+    };
+  }
+
+  function openReq(code) {
+    const r = D.requests().find((x) => x['Mã yêu cầu'] === code);
+    if (!r) return;
+    const links = String(r['Chứng từ'] || '').split(/\s+/).filter((x) => /^https:\/\//.test(x));
+    const acts = [];
+    if (can('duyetchi') && r._st === 'Chờ duyệt') acts.push('<button class="btn" data-act="Đồng ý">✓ Đồng ý</button><button class="btn ghost" data-act="Từ chối">Từ chối</button>');
+    if (can('duyetchi') && r._st === 'Chờ thanh toán') acts.push('<select id="pm2" style="border:1px solid var(--line);border-radius:12px;padding:10px"><option>Chuyển khoản</option><option>Tiền mặt</option></select><button class="btn sun" data-act="paid">💸 Đã thanh toán</button>');
+    if (reqType(r) !== 'Sửa phiếu') acts.push('<button class="btn ghost" data-act="sua">✏️ Đề nghị sửa</button>');
+    const el = sheet(`<div class="row"><span class="chip sun">${esc(reqType(r))}</span>${chip(r._st === 'Chờ thanh toán' ? 'Đã duyệt · chờ thanh toán' : r._st)}</div>
+      <h2 style="margin-top:8px">${money(r['Số tiền đề nghị'])}</h2><div>${esc(r['Nội dung'])}</div>
+      ${kv([['Mã phiếu', esc(r['Mã yêu cầu'])], ['Người đề nghị', esc(r['Người yêu cầu'])], ['Ngày', esc(r['Ngày yêu cầu'])], ['Hạn chi', esc(r['Hạn chi'])],
+        ['Booking / đơn', esc(r['Mã booking / mua hàng'])], ['Dự án', esc(r['Mã dự án'])], ['Phiếu gốc', esc(r['Phiếu gốc'])],
+        ['Quyết định', esc([r['Quyết định'], r['Ngày quyết định']].filter(Boolean).join(' · '))], ['Thanh toán', esc([r['Thanh toán'], r['Ngày thanh toán']].filter(Boolean).join(' · '))],
+        ['Sổ dòng tiền', esc([r['Mã dòng tiền đã chi'], r['Kiểm tra']].filter(Boolean).join(' · '))],
+        ['Chứng từ', links.map((l, i) => `<a href="${esc(l)}" target="_blank" rel="noopener">file ${i + 1}</a>`).join(' · ')]])}
+      <div id="amsg" style="margin-top:10px"></div><div class="row" style="margin-top:12px">${acts.join('')}</div>`);
+    el.querySelectorAll('[data-act]').forEach((b) => (b.onclick = async () => {
+      const act = b.dataset.act;
+      if (act === 'sua') { el.remove(); openRequest(r); return; }
+      b.disabled = true;
+      try {
+        if (act === 'paid') await api('paid', { code, method: el.querySelector('#pm2').value });
+        else await api('decide', { code, decision: act });
+        el.remove(); S.data = (await api('data')).data; render();
+      } catch (err) { el.querySelector('#amsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; b.disabled = false; }
+    }));
+  }
+
   function openQuick() {
     const pj = D.projects();
     const d = today(), iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -589,6 +673,9 @@
     },
     thuchi() {
       document.getElementById('addq').onclick = openQuick;
+      document.getElementById('addr').onclick = () => openRequest();
+      document.querySelectorAll('[data-tc]').forEach((b) => (b.onclick = () => { S.tcView = b.dataset.tc; render(); }));
+      document.querySelectorAll('[data-req]').forEach((li) => (li.onclick = () => openReq(li.dataset.req)));
     },
     gopy() {
       document.getElementById('addf').onclick = openFeedback;

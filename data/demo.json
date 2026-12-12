@@ -326,5 +326,28 @@
    "Trạng thái": "Hỏi chị",
    "Phản hồi / cách xử lý": "Đang hỏi chị có gom ô nhập lên đầu không."
   }
+ ],
+ "requests": [
+  {
+   "Mã yêu cầu": "YC_20261210_090000",
+   "Ngày yêu cầu": "10/12/2026",
+   "Người yêu cầu": "Anh An",
+   "Nội dung": "Mua 20 bao phân bón cho vườn rau (mẫu)",
+   "Số tiền đề nghị": "1.800.000",
+   "Hạn chi": "13/12/2026",
+   "Quyết định": "Đồng ý",
+   "Ngày quyết định": "10/12/2026",
+   "Loại phiếu": "Đề nghị chi"
+  },
+  {
+   "Mã yêu cầu": "TU_20261211_140000",
+   "Ngày yêu cầu": "11/12/2026",
+   "Người yêu cầu": "Ngọc Sale",
+   "Nội dung": "Tạm ứng mua quà cho đoàn Hoa Sen (mẫu)",
+   "Số tiền đề nghị": "500.000",
+   "Hạn chi": "14/12/2026",
+   "Quyết định": "Chờ duyệt",
+   "Loại phiếu": "Tạm ứng"
+  }
  ]
 }

@@ -88,6 +88,27 @@ try {
             sheet_data(true);
             out(['ok' => true, 'result' => $r]);
 
+        case 'request':
+            if (!can($u, 'thuchi')) out(['ok' => false, 'error' => 'Bạn chưa có quyền tạo phiếu'], 403);
+            $r = cfg('api_url')
+                ? api_call('POST', [], ['action' => 'request', 'type' => (string) ($body['type'] ?? ''), 'amount' => (string) ($body['amount'] ?? ''),
+                    'content' => (string) ($body['content'] ?? ''), 'due' => (string) ($body['due'] ?? ''), 'ref' => (string) ($body['ref'] ?? ''),
+                    'project' => (string) ($body['project'] ?? ''), 'original' => (string) ($body['original'] ?? ''), 'by' => $u['name'],
+                    'files' => clean_files($body['files'] ?? [])])
+                : ['code' => 'YC-DEMO', 'demo' => true];
+            sheet_data(true);
+            out(['ok' => true, 'result' => $r]);
+
+        case 'decide':
+        case 'paid':
+            if (!can($u, 'duyetchi')) out(['ok' => false, 'error' => 'Chỉ người được giao duyệt chi mới làm được'], 403);
+            $r = cfg('api_url')
+                ? api_call('POST', [], ['action' => $action, 'code' => (string) ($body['code'] ?? ''), 'decision' => (string) ($body['decision'] ?? ''),
+                    'method' => (string) ($body['method'] ?? ''), 'by' => $u['name']])
+                : ['code' => $body['code'] ?? '', 'demo' => true];
+            sheet_data(true);
+            out(['ok' => true, 'result' => $r]);
+
         case 'logout':
             logout();
             out(['ok' => true]);
