@@ -263,33 +263,20 @@
 
     vuon() {
       const a = S.data.areas || { items: [], issues: [] };
-      const g = S.data.garden || { days: [], trees: [] };
       const order = (s) => ({ red: 0, amber: 1, blue: 2, green: 3 }[tone(s)]);
       const items = (a.items || []).slice().sort((x, y) => order(x['Tình trạng']) - order(y['Tình trạng']));
       const cnt = (re) => items.filter((x) => re.test(x['Tình trạng'] || '')).length;
-      const iss = (id) => (a.issues || []).filter((i) => i.op === id);
       return `<div class="sum">
           <div class="card"><b style="color:var(--green)">${cnt(/ổn định/i)}</b><span class="small muted">khu ổn định</span></div>
           <div class="card"><b style="color:var(--amber)">${cnt(/theo dõi|chưa/i)}</b><span class="small muted">cần theo dõi</span></div>
           <div class="card"><b style="color:var(--red)">${cnt(/xử lý|khẩn/i)}</b><span class="small muted">cần xử lý</span></div>
           <a class="card" href="${OPS_URL}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><b style="color:var(--brand)">↗</b><span class="small muted">Mở Operation OS</span></a>
         </div>
-        <div class="grid g3">${items.map((x) => `<div class="card area ${tone(x['Tình trạng'])}">
-          <div class="row">${chip(x['Tình trạng'] || 'Chưa đánh giá')}${x['Ưu tiên'] ? `<span class="chip">${esc(x['Ưu tiên'])}</span>` : ''}<span class="small muted" style="margin-left:auto">${esc(x['Operation ID'])}</span></div>
-          <div class="t">${esc(x['Tên hạng mục'])}</div>
-          <div class="s">📍 ${esc(x['Khu vực'])} · ${esc(x['Nhóm hạng mục'])}</div>
-          ${x['Vấn đề hiện tại'] ? `<div class="iss">⚠️ ${esc(x['Vấn đề hiện tại'])}</div>` : ''}
-          ${x['Ghi chú'] ? `<div class="s">📝 ${esc(x['Ghi chú'])}</div>` : ''}
-          ${iss(x['Operation ID']).map((i) => `<div class="s">🔎 ${esc(i.text)}</div>`).join('')}
-          ${x['Lần kiểm gần nhất'] || x['Người phụ trách · từ People'] ? `<div class="s">${x['Lần kiểm gần nhất'] ? 'Kiểm ' + esc(x['Lần kiểm gần nhất']) : ''}${x['Người phụ trách · từ People'] ? ' · ' + esc(x['Người phụ trách · từ People']) : ''}</div>` : ''}
-        </div>`).join('') || '<div class="card empty">Chưa có dữ liệu khu vực.</div>'}</div>
-        <div class="grid g2" style="margin-top:14px">
-          <div class="card"><h2>📅 Lịch mở cửa</h2><table class="tbl"><tr><th>Ngày</th><th>Mở</th><th class="num">Đã đặt</th><th class="num">Còn nhận</th><th class="hide-sm">Ghi chú</th></tr>
-            ${(g.days || []).map((x) => `<tr><td>${esc(x['Thứ'])} ${esc(x['Ngày'])}</td><td>${chip(x['Mở cửa'])}</td><td class="num">${esc(x['Đã đặt'])}</td><td class="num">${esc(x['Còn nhận'])}</td><td class="hide-sm">${esc(x['Trái cây hôm đó'] || x['Ghi chú'])}</td></tr>`).join('')}</table></div>
-          <div class="card"><h2>🌳 Cây trái</h2><table class="tbl"><tr><th>Cây</th><th>Tình trạng</th><th>Cho hái</th><th class="hide-sm">Mùa</th></tr>
-            ${(g.trees || []).map((x) => `<tr><td><b>${esc(x['Cây'])}</b></td><td>${chip(x['Tình trạng'])}</td><td>${esc(x['Cho hái?'])}</td><td class="hide-sm">${esc(x['Mùa'])}</td></tr>`).join('')}</table></div>
-        </div>
-        <p class="small muted">Khu vực, vấn đề, ghi chú lấy từ Operation OS · Hạng mục & sự cố. Lịch mở cửa và cây trái sửa ở vuoncuangoai.com/quay.</p>`;
+        <div class="card" style="padding:6px 8px">${items.map((x) => `<div class="arow ${tone(x['Tình trạng'] || 'Chưa đánh giá')}">
+          <div class="body"><div class="t">${esc(x['Tên hạng mục'])}</div>
+          <div class="s">${esc(x['Khu vực'])}${x['Vấn đề hiện tại'] || x['Ghi chú'] ? ' · ' + esc(x['Vấn đề hiện tại'] || x['Ghi chú']) : ''}</div></div>
+          ${chip(x['Tình trạng'] || 'Chưa đánh giá')}</div>`).join('') || '<div class="empty">Chưa có dữ liệu khu vực.</div>'}</div>
+        <p class="small muted">Lấy từ Operation OS · Hạng mục & sự cố. Muốn sửa tình trạng khu thì sửa ở Operation OS.</p>`;
     },
 
     viec() {

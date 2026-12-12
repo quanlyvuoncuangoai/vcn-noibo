@@ -119,6 +119,11 @@ a{color:var(--brand-2)}
 .area .t{font-size:15.5px}
 .area .iss{background:var(--red-2);color:var(--red);border-radius:10px;padding:6px 10px;font-size:13px}
 
+.arow{display:flex;gap:12px;align-items:center;padding:11px 14px;border-radius:12px;margin:4px 0;border-left:6px solid var(--green);background:var(--green-2)}
+.arow.amber{border-left-color:var(--sun);background:var(--amber-2)}
+.arow.red{border-left-color:var(--red);background:var(--red-2)}
+.arow.blue{border-left-color:#b9a99c;background:#f4eee6}
+
 /* dự án */
 .proj{display:flex;flex-direction:column;gap:6px}
 .proj .t{font-size:16px}
