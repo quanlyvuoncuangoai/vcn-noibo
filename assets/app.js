@@ -20,11 +20,11 @@
   const PAGES = [
     { id: 'homnay', name: 'Hôm nay' },
     { id: 'dinhhuong', name: 'Định hướng', perm: 'dinhhuong' },
-    { id: 'lich', name: 'Lịch & khách', perm: 'lich' },
+    { id: 'lich', name: 'Lịch & khách', perm: ['lich_doan', 'lich_le', 'khach', 'cham_khach'] },
     { id: 'vuon', name: 'Khu vườn', perm: 'vuon' },
     { id: 'viec', name: 'Việc', perm: 'viec' },
-    { id: 'thuchi', name: 'Thu chi', perm: 'thuchi' },
-    { id: 'gopy', name: 'Góp ý' },
+    { id: 'thuchi', name: 'Thu chi', perm: ['thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan'] },
+    { id: 'gopy', name: 'Góp ý', perm: ['gopy', 'gopy_all'] },
     { id: 'quantri', name: 'Quản trị', perm: 'quantri' },
   ];
   let ADMIN = null; // danh mục quyền, vai trò: lấy từ máy chủ khi mở Quản trị
@@ -55,7 +55,8 @@
   const isMine = (who) => S.user && who && has(who, S.user.name.split(' ').slice(-1)[0]);
   const initials = (n) => String(n || '?').trim().split(/\s+/).slice(-1)[0].slice(0, 1).toUpperCase();
   const can = (p) => !!(S.user && (S.user.perms || []).includes(p));
-  const canSale = () => can('khach');
+  const canAny = (ps) => [].concat(ps).some(can);
+  const canSale = () => can('cham_khach');
   const phoneLinks = (p) => (p && String(p).replace(/\D/g, '').length >= 9) ? `<a href="tel:${esc(p)}">${esc(p)}</a> · <a href="https://zalo.me/${esc(String(p).replace(/\D/g, ''))}" target="_blank" rel="noopener">Zalo</a>` : esc(p || '');
 
   function tone(s) {
@@ -103,7 +104,7 @@
 
   /* ---------- khung trang ---------- */
   const route = () => (location.hash.slice(1) || 'homnay').split('-')[0];
-  const pagesFor = () => PAGES.filter((p) => !p.perm || can(p.perm));
+  const pagesFor = () => PAGES.filter((p) => !p.perm || canAny(p.perm));
 
   function frame(title, content) {
     const cur = route();
@@ -219,10 +220,10 @@
           <a class="st" href="#viec"><b>${mine.length}</b><span>việc của tôi${late ? ` · ${late} trễ` : ''}</span></a>
         </div></div>
       <div class="grid g2">
-        ${can('lich') ? `<div class="card"><h2>🚌 Đoàn<a class="more" href="#lich">Mở lịch</a></h2>
+        ${can('lich_doan') ? `<div class="card"><h2>🚌 Đoàn<a class="more" href="#lich">Mở lịch</a></h2>
           <div class="sec" style="margin-top:0">Hôm nay</div>${list(doanToday, evLi, 'Hôm nay không có đoàn.')}
-          <div class="sec">7 ngày tới</div>${list(week.filter((e) => e.kind === 'doan'), evLi, 'Không có đoàn trong 7 ngày tới.')}</div>
-        <div class="card"><h2>👨‍👩‍👧 Khách lẻ<a class="more" href="#lich">Mở lịch</a></h2>
+          <div class="sec">7 ngày tới</div>${list(week.filter((e) => e.kind === 'doan'), evLi, 'Không có đoàn trong 7 ngày tới.')}</div>` : ''}
+        ${can('lich_le') ? `<div class="card"><h2>👨‍👩‍👧 Khách lẻ<a class="more" href="#lich">Mở lịch</a></h2>
           <div class="sec" style="margin-top:0">Hôm nay</div>${list(leToday, evLi, 'Hôm nay chưa có khách lẻ đặt trước.')}
           <div class="sec">7 ngày tới</div>${list(week.filter((e) => e.kind === 'le').slice(0, 8), evLi, 'Chưa có khách lẻ đặt trước.')}</div>` : ''}
         ${can('viec') ? `<div class="card"><h2>✅ Việc cần làm<a class="more" href="#viec">Xem hết</a></h2>${list(mine.slice(0, 7), taskLi, 'Không có việc đang mở. 👏')}</div>` : ''}
@@ -245,8 +246,9 @@
 
     lich() {
       if (location.hash === '#lich-care') S.calView = 'care';
-      const tabs = [['doan', '🚌 Đoàn trường'], ['le', '👨‍👩‍👧 Khách lẻ & gia đình'], ['list', 'Danh sách']].concat(canSale() ? [['pipe', 'Đang theo đuổi'], ['care', 'Cần chăm lại']] : []);
-      if (!tabs.some((t) => t[0] === S.calView)) S.calView = 'doan';
+      const tabs = [can('lich_doan') && ['doan', '🚌 Đoàn trường'], can('lich_le') && ['le', '👨‍👩‍👧 Khách lẻ & gia đình'], canAny(['lich_doan', 'lich_le']) && ['list', 'Danh sách'],
+        can('khach') && ['pipe', 'Đang theo đuổi'], can('cham_khach') && ['care', 'Cần chăm lại']].filter(Boolean);
+      if (!tabs.some((t) => t[0] === S.calView)) S.calView = tabs[0][0];
       const seg = `<div class="seg">${tabs.map(([k, n]) => `<button data-cv="${k}" class="${S.calView === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
       const v = S.calView;
       if (v === 'doan' || v === 'le') return `<div class="filters">${seg}</div>` + calendar(v);
@@ -305,9 +307,10 @@
     },
 
     thuchi() {
-      const tv = S.tcView || 'phieu';
-      const seg = `<div class="seg"><button data-tc="phieu" class="${tv === 'phieu' ? 'on' : ''}">Đề nghị chi & tạm ứng</button><button data-tc="nhanh" class="${tv === 'nhanh' ? 'on' : ''}">Thu chi gần đây</button></div>`;
-      const btns = `<div class="row" style="margin-left:auto"><button class="btn ghost" id="addq">＋ Nhập thu chi</button><button class="btn sun" id="addr">＋ Đề nghị chi / tạm ứng</button></div>`;
+      const canPhieu = canAny(['denghi', 'denghi_all', 'duyetchi', 'thanhtoan']), canNhanh = canAny(['thuchi', 'thuchi_all']);
+      const tv = !canPhieu ? 'nhanh' : !canNhanh ? 'phieu' : (S.tcView || 'phieu');
+      const seg = canPhieu && canNhanh ? `<div class="seg"><button data-tc="phieu" class="${tv === 'phieu' ? 'on' : ''}">Đề nghị chi & tạm ứng</button><button data-tc="nhanh" class="${tv === 'nhanh' ? 'on' : ''}">Thu chi gần đây</button></div>` : '';
+      const btns = `<div class="row" style="margin-left:auto">${can('thuchi') ? '<button class="btn ghost" id="addq">＋ Nhập thu chi</button>' : ''}${can('denghi') ? '<button class="btn sun" id="addr">＋ Đề nghị chi / tạm ứng</button>' : ''}</div>`;
       if (tv === 'nhanh') {
         const q = (S.data.quick || []).slice().reverse().slice(0, 30);
         const sum = (t) => q.filter((x) => x['Thu / Chi'] === t).reduce((a, x) => a + num(x['Số tiền']), 0);
@@ -330,8 +333,8 @@
 
     gopy() {
       const f = (S.data.feedback || []).slice().reverse();
-      return `<div class="filters"><span class="muted" style="flex:1">Thấy chỗ nào khó dùng, sai, thiếu ở noibo, các file OS, thư mục Drive, website… thì ghi lại đây. Chị và Claude đọc mỗi tuần, hỏi lại rồi sửa.</span><button class="btn sun" id="addf">＋ Gửi góp ý</button></div>
-        <div class="card"><h2>${can('quantri') ? 'Góp ý của cả nhà' : 'Góp ý của tôi'} · ${f.length}</h2>${list(f, (x) => `<li><div class="av">${esc(initials(x['Người gửi']))}</div><div class="body">
+      return `<div class="filters"><span class="muted" style="flex:1">Thấy chỗ nào khó dùng, sai, thiếu ở noibo, các file OS, thư mục Drive, website… thì ghi lại đây. Chị và Claude đọc mỗi tuần, hỏi lại rồi sửa.</span>${can('gopy') ? '<button class="btn sun" id="addf">＋ Gửi góp ý</button>' : ''}</div>
+        <div class="card"><h2>${can('gopy_all') ? 'Góp ý của cả nhà' : 'Góp ý của tôi'} · ${f.length}</h2>${list(f, (x) => `<li><div class="av">${esc(initials(x['Người gửi']))}</div><div class="body">
           <div class="row"><span class="chip sun">${esc(x['Hệ thống'])}</span><span class="chip">${esc(x['Loại'])}</span>${/gấp/i.test(x['Mức độ']) ? '<span class="chip red">Gấp</span>' : ''}<span class="small muted">${esc(x['Người gửi'])} · ${esc(x['Thời điểm'])}</span></div>
           <div style="margin-top:4px;white-space:pre-line">${esc(x['Nội dung'])}</div>
           ${x['Phản hồi / cách xử lý'] ? `<div class="s" style="margin-top:4px">💬 ${esc(x['Phản hồi / cách xử lý'])}</div>` : ''}
@@ -466,16 +469,18 @@
     if (!t) return;
     const ST = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành', 'Cần làm lại', 'Đã hủy'];
     let st = t['Trạng thái'] || 'Chưa làm';
+    const editable = can('viec_sua_khac') || isMine(t['Người phụ trách']);
     const el = sheet(`<form class="form" id="tf"><h2>${esc(t['Công việc'])}</h2>
       <div class="s">${esc(t['Mã công việc'])} · ${esc(t['Người phụ trách'] || 'Chưa giao')}${t['Deadline'] ? ' · hạn ' + esc(t['Deadline']) : ''}</div>
       ${t['Kết quả cần đạt'] ? `<div>🎯 ${esc(t['Kết quả cần đạt'])}</div>` : ''}
       <label>Trạng thái</label><div class="status-pick">${ST.map((s) => `<button type="button" data-s="${s}" class="${s === st ? 'on' : ''}">${s}</button>`).join('')}</div>
       <label>Báo cáo kết quả<textarea name="report" placeholder="Làm được gì, còn vướng gì…">${esc(t['Báo cáo kết quả'])}</textarea></label>
       ${evidence(t['Hình ảnh / bằng chứng'])}
-      <label class="drop">📎 Đính kèm ảnh hoặc file (tối đa 5)<input type="file" name="files" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx"><span class="s" id="fl">Chụp ảnh, chọn ảnh, PDF, Word, Excel</span></label>
-      <div id="tmsg"></div><button class="btn">Lưu vào Task OS</button></form>`);
-    const fin = el.querySelector('input[type=file]');
-    fin.onchange = () => { el.querySelector('#fl').textContent = fin.files.length ? [...fin.files].map((f) => f.name).join(', ') : 'Chụp ảnh, chọn ảnh, PDF, Word, Excel'; };
+      ${can('dinh_kem') ? '<label class="drop">📎 Đính kèm ảnh hoặc file (tối đa 5)<input type="file" name="files" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx"><span class="s" id="fl">Chụp ảnh, chọn ảnh, PDF, Word, Excel</span></label>' : ''}
+      <div id="tmsg"></div>${editable ? '<button class="btn">Lưu vào Task OS</button>' : '<div class="banner" style="margin:0">Việc của người khác: bạn chỉ xem được.</div>'}</form>`);
+    const fin = el.querySelector('input[type=file]') || { files: [] };
+    if (fin.tagName) fin.onchange = () => { el.querySelector('#fl').textContent = fin.files.length ? [...fin.files].map((f) => f.name).join(', ') : 'Chụp ảnh, chọn ảnh, PDF, Word, Excel'; };
+    if (!editable) el.querySelectorAll('[data-s], textarea').forEach((x) => (x.disabled = true));
     el.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { st = b.dataset.s; el.querySelectorAll('[data-s]').forEach((x) => x.classList.toggle('on', x === b)); }));
     el.querySelector('#tf').onsubmit = async (e) => {
       e.preventDefault();
@@ -574,8 +579,8 @@
     const links = String(r['Chứng từ'] || '').split(/\s+/).filter((x) => /^https:\/\//.test(x));
     const acts = [];
     if (can('duyetchi') && r._st === 'Chờ duyệt') acts.push('<button class="btn" data-act="Đồng ý">✓ Đồng ý</button><button class="btn ghost" data-act="Từ chối">Từ chối</button>');
-    if (can('duyetchi') && r._st === 'Chờ thanh toán') acts.push('<select id="pm2" style="border:1px solid var(--line);border-radius:12px;padding:10px"><option>Chuyển khoản</option><option>Tiền mặt</option></select><button class="btn sun" data-act="paid">💸 Đã thanh toán</button>');
-    if (reqType(r) !== 'Sửa phiếu') acts.push('<button class="btn ghost" data-act="sua">✏️ Đề nghị sửa</button>');
+    if (can('thanhtoan') && r._st === 'Chờ thanh toán') acts.push('<select id="pm2" style="border:1px solid var(--line);border-radius:12px;padding:10px"><option>Chuyển khoản</option><option>Tiền mặt</option></select><button class="btn sun" data-act="paid">💸 Đã thanh toán</button>');
+    if (can('denghi') && reqType(r) !== 'Sửa phiếu') acts.push('<button class="btn ghost" data-act="sua">✏️ Đề nghị sửa</button>');
     const el = sheet(`<div class="row"><span class="chip sun">${esc(reqType(r))}</span>${chip(r._st === 'Chờ thanh toán' ? 'Đã duyệt · chờ thanh toán' : r._st)}</div>
       <h2 style="margin-top:8px">${money(r['Số tiền đề nghị'])}</h2><div>${esc(r['Nội dung'])}</div>
       ${kv([['Mã phiếu', esc(r['Mã yêu cầu'])], ['Người đề nghị', esc(r['Người yêu cầu'])], ['Ngày', esc(r['Ngày yêu cầu'])], ['Hạn chi', esc(r['Hạn chi'])],
@@ -627,13 +632,17 @@
   function openUser(u, onSaved) {
     const isNew = !u;
     u = u || { phone: '', name: '', role: 'sale', active: true, perms: ADMIN.rolePerms.sale };
-    const permBoxes = (sel, role) => Object.entries(ADMIN.perms).map(([k, n]) => `<label class="perm"><input type="checkbox" name="p_${k}" ${sel.includes(k) ? 'checked' : ''} ${role === 'chi' ? 'disabled' : ''}><span>${esc(n)}</span></label>`).join('');
+    const permBoxes = (sel, role) => {
+      const groups = {};
+      Object.entries(ADMIN.perms).forEach(([k, v]) => { const [g, n] = v.split('|'); (groups[g] = groups[g] || []).push([k, n]); });
+      return Object.entries(groups).map(([g, items]) => `<div class="pgroup"><div class="pg">${esc(g)}</div><div class="perms">${items.map(([k, n]) => `<label class="perm"><input type="checkbox" name="p_${k}" ${sel.includes(k) ? 'checked' : ''} ${role === 'chi' ? 'disabled' : ''}><span>${esc(n)}</span></label>`).join('')}</div></div>`).join('');
+    };
     const el = sheet(`<form class="form" id="uf"><div class="row"><div class="av lg">${esc(initials(u.name || '+'))}</div><h2 style="margin:0">${isNew ? 'Thêm người dùng' : esc(u.name)}</h2></div>
       <label>Số điện thoại<input name="phone" inputmode="tel" value="${esc(u.phone)}" ${isNew ? '' : 'readonly'} required></label>
       <label>Tên<input name="name" value="${esc(u.name)}" required></label>
       <label>Vai trò<select name="role">${Object.entries(ADMIN.roles).filter(([k]) => k !== 'chi' || S.user.role === 'chi').map(([k, n]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
       <div><div class="row"><b class="small">Quyền</b><button type="button" class="btn ghost" id="rp" style="min-height:0;padding:4px 10px;font-size:12px;margin-left:auto">Đặt lại theo vai trò</button></div>
-        <div class="perms" id="pb">${permBoxes(u.perms || [], u.role)}</div></div>
+        <div id="pb">${permBoxes(u.perms || [], u.role)}</div></div>
       <label>${isNew ? 'Mã PIN (4–8 số)' : 'Mã PIN mới (để trống nếu không đổi)'}<input name="pin" class="pin" inputmode="numeric" pattern="\\d{4,8}" ${isNew ? 'required' : ''}></label>
       <label class="perm"><input type="checkbox" name="active" ${u.active ? 'checked' : ''}><span>Cho phép đăng nhập</span></label>
       <div id="umsg"></div><button class="btn">Lưu</button>
@@ -672,20 +681,20 @@
       document.querySelectorAll('[data-tv]').forEach((b) => (b.onclick = () => { S.taskView = b.dataset.tv; render(); }));
     },
     thuchi() {
-      document.getElementById('addq').onclick = openQuick;
-      document.getElementById('addr').onclick = () => openRequest();
+      const q = document.getElementById('addq'); if (q) q.onclick = openQuick;
+      const r = document.getElementById('addr'); if (r) r.onclick = () => openRequest();
       document.querySelectorAll('[data-tc]').forEach((b) => (b.onclick = () => { S.tcView = b.dataset.tc; render(); }));
       document.querySelectorAll('[data-req]').forEach((li) => (li.onclick = () => openReq(li.dataset.req)));
     },
     gopy() {
-      document.getElementById('addf').onclick = openFeedback;
+      const f = document.getElementById('addf'); if (f) f.onclick = openFeedback;
     },
     quantri() {
       const box = document.getElementById('ul');
       const draw = async () => {
         const j = await api('users');
         ADMIN = j;
-        document.getElementById('roles').innerHTML = Object.entries(j.roles).map(([k, n]) => `<div class="card"><h3>${esc(n)}</h3><ul>${(j.rolePerms[k] || []).map((p) => `<li>${esc(j.perms[p])}</li>`).join('')}</ul></div>`).join('');
+        document.getElementById('roles').innerHTML = Object.entries(j.roles).map(([k, n]) => `<div class="card"><h3>${esc(n)}</h3><ul>${(j.rolePerms[k] || []).map((p) => `<li>${esc(String(j.perms[p]).split('|')[1])}</li>`).join('')}</ul></div>`).join('');
         box.innerHTML = j.users.length ? j.users.map((u, i) => `<div class="card ucard ${u.active ? '' : 'off'}" data-i="${i}"><div class="av lg">${esc(initials(u.name))}</div>
           <div class="body"><div class="t">${esc(u.name)}</div><div class="s">${esc(u.phone)}</div><div class="row" style="margin-top:4px"><span class="chip ${u.role === 'chi' ? 'brand' : 'sun'}">${esc(j.roles[u.role])}</span><span class="chip">${u.perms.length} quyền</span>${u.active ? '' : '<span class="chip red">Đã khoá</span>'}</div></div></div>`).join('') : '<div class="card empty">Chưa có ai.</div>';
         box.querySelectorAll('[data-i]').forEach((c) => (c.onclick = () => openUser(j.users[+c.dataset.i], draw)));

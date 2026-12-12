@@ -13,31 +13,53 @@ const ROLES = [
     'dieuhanh' => 'Điều hành · Vận hành',
 ];
 
-/** Quyền chi tiết. Chị tick cho từng người ở trang Quản trị; chưa tick thì theo vai trò. */
+/** Quyền chi tiết. Chị tick cho từng người ở trang Quản trị; chưa tick thì theo vai trò.
+ *  Nhóm (trước dấu |) chỉ để hiển thị trong Quản trị. */
 const PERMS = [
-    'dinhhuong'  => 'Xem định hướng, dự án',
-    'lich'       => 'Xem lịch đoàn và khách lẻ',
-    'khach'      => 'Xem pipeline, khách cần chăm',
-    'vuon'       => 'Xem khu vườn',
-    'viec'       => 'Cập nhật việc, gửi báo cáo',
-    'viec_all'   => 'Xem việc của cả nhà',
-    'thuchi'     => 'Nhập thu chi',
-    'thuchi_all' => 'Xem thu chi của cả nhà',
-    'duyetchi'   => 'Duyệt đề nghị chi, báo đã thanh toán',
-    'quantri'    => 'Quản trị người dùng',
+    'dinhhuong'     => 'Định hướng|Xem định hướng, dự án chiến lược',
+    'lich_doan'     => 'Lịch & khách|Xem lịch đoàn trường',
+    'lich_le'       => 'Lịch & khách|Xem lịch khách lẻ & gia đình',
+    'lien_he'       => 'Lịch & khách|Xem SĐT, Zalo của khách',
+    'tien_khach'    => 'Lịch & khách|Xem tiền tổng, cọc, còn lại của khách',
+    'khach'         => 'Lịch & khách|Xem khách đang theo đuổi (pipeline)',
+    'cham_khach'    => 'Lịch & khách|Xem khách cần chăm lại',
+    'vuon'          => 'Khu vườn|Xem tình trạng khu vườn',
+    'viec'          => 'Việc|Xem và cập nhật việc của mình',
+    'viec_all'      => 'Việc|Xem việc của cả nhà',
+    'viec_sua_khac' => 'Việc|Cập nhật việc của người khác',
+    'dinh_kem'      => 'Việc|Đính kèm ảnh, file vào báo cáo',
+    'thuchi'        => 'Thu chi|Nhập nhanh thu chi',
+    'thuchi_all'    => 'Thu chi|Xem thu chi của cả nhà',
+    'denghi'        => 'Thu chi|Tạo đề nghị chi, tạm ứng, đề nghị sửa',
+    'denghi_all'    => 'Thu chi|Xem đề nghị chi của cả nhà',
+    'duyetchi'      => 'Thu chi|Duyệt hoặc từ chối đề nghị chi',
+    'thanhtoan'     => 'Thu chi|Báo đã thanh toán',
+    'gopy'          => 'Góp ý|Gửi góp ý hệ thống',
+    'gopy_all'      => 'Góp ý|Xem góp ý của cả nhà',
+    'quantri'       => 'Quản trị|Thêm, khoá người dùng, đặt PIN và quyền',
 ];
 
 const ROLE_PERMS = [
-    'chi'      => ['dinhhuong', 'lich', 'khach', 'vuon', 'viec', 'viec_all', 'thuchi', 'thuchi_all', 'duyetchi', 'quantri'],
-    'sale'     => ['dinhhuong', 'lich', 'khach', 'vuon', 'viec', 'viec_all', 'thuchi'],
-    'dieuhanh' => ['dinhhuong', 'lich', 'vuon', 'viec', 'viec_all', 'thuchi'],
+    'chi'      => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'vuon', 'viec', 'viec_all',
+                   'viec_sua_khac', 'dinh_kem', 'thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan', 'gopy', 'gopy_all', 'quantri'],
+    'sale'     => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'vuon', 'viec', 'viec_all',
+                   'dinh_kem', 'thuchi', 'denghi', 'gopy'],
+    'dieuhanh' => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'vuon', 'viec', 'viec_all', 'dinh_kem', 'thuchi', 'denghi', 'gopy'],
 ];
+
+/** Quyền cũ (bản đầu) đổi sang quyền mới. */
+const LEGACY_PERMS = ['lich' => ['lich_doan', 'lich_le', 'lien_he'], 'khach' => ['khach', 'cham_khach'], 'thuchi' => ['thuchi', 'denghi'],
+    'duyetchi' => ['duyetchi', 'thanhtoan'], 'viec' => ['viec', 'dinh_kem']];
 
 function perms_of(array $u): array
 {
     if (($u['role'] ?? '') === 'chi') return ROLE_PERMS['chi'];
     $p = $u['perms'] ?? ROLE_PERMS[$u['role']] ?? [];
-    return array_values(array_intersect(array_keys(PERMS), $p));
+    if (!isset($u['permsVer'])) {
+        foreach (LEGACY_PERMS as $old => $new) if (in_array($old, $p, true)) $p = array_merge($p, $new);
+        $p[] = 'gopy';
+    }
+    return array_values(array_intersect(array_keys(PERMS), array_unique($p)));
 }
 
 function can(array $u, string $perm): bool { return in_array($perm, perms_of($u), true); }
@@ -169,7 +191,7 @@ function save_user(string $phone, string $name, string $role, ?string $pin, bool
     $u['name'] = trim($name) ?: $phone;
     $u['role'] = $role;
     $u['active'] = $active;
-    if ($perms !== null) $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms));
+    if ($perms !== null) { $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms)); $u['permsVer'] = 2; }
     $all[$phone] = $u;
     jsave('users', $all);
 }
@@ -229,17 +251,26 @@ function api_call(string $method, array $params = [], ?array $body = null): arra
 /** Lọc dữ liệu theo vai trò trước khi gửi xuống trình duyệt. */
 function data_for(array $u, array $d): array
 {
-    if (!can($u, 'thuchi_all')) {
-        $mine = fn($r) => trim((string) ($r['Người nhập'] ?? '')) === $u['name'];
-        $d['quick'] = can($u, 'thuchi') ? array_values(array_filter($d['quick'] ?? [], $mine)) : [];
-        $d['requests'] = can($u, 'thuchi') ? array_values(array_filter($d['requests'] ?? [], fn($r) => trim((string) ($r['Người yêu cầu'] ?? '')) === $u['name'])) : [];
+    $mine = fn(string $col) => fn($r) => trim((string) ($r[$col] ?? '')) === $u['name'];
+    if (!can($u, 'thuchi_all')) $d['quick'] = can($u, 'thuchi') ? array_values(array_filter($d['quick'] ?? [], $mine('Người nhập'))) : [];
+    if (!can($u, 'denghi_all') && !can($u, 'duyetchi') && !can($u, 'thanhtoan')) {
+        $d['requests'] = can($u, 'denghi') ? array_values(array_filter($d['requests'] ?? [], $mine('Người yêu cầu'))) : [];
     }
-    if (!can($u, 'quantri')) {
-        $d['feedback'] = array_values(array_filter($d['feedback'] ?? [], fn($r) => trim((string) ($r['Người gửi'] ?? '')) === $u['name']));
-    }
-    if (!can($u, 'khach')) unset($d['pipeline'], $d['care']);
+    if (!can($u, 'gopy_all')) $d['feedback'] = can($u, 'gopy') ? array_values(array_filter($d['feedback'] ?? [], $mine('Người gửi'))) : [];
+    if (!can($u, 'khach')) unset($d['pipeline']);
+    if (!can($u, 'cham_khach')) unset($d['care']);
     if (!can($u, 'dinhhuong')) $d['projects'] = [];
-    if (!can($u, 'lich')) unset($d['bookings'], $d['walkins']);
+    if (!can($u, 'lich_doan')) unset($d['bookings']);
+    if (!can($u, 'lich_le')) unset($d['walkins']);
     if (!can($u, 'vuon')) unset($d['areas'], $d['garden']);
+    if (!can($u, 'viec')) unset($d['tasks']);
+    $strip = function (array $rows, array $cols): array {
+        return array_map(function ($r) use ($cols) { foreach ($cols as $c) if (isset($r[$c])) $r[$c] = ''; return $r; }, $rows);
+    };
+    if (!can($u, 'lien_he')) {
+        if (isset($d['walkins'])) $d['walkins'] = $strip($d['walkins'], ['SĐT']);
+        if (isset($d['care'])) $d['care'] = $strip($d['care'], ['SĐT ưu tiên']);
+    }
+    if (!can($u, 'tien_khach') && isset($d['walkins'])) $d['walkins'] = $strip($d['walkins'], ['Tổng', 'Cọc', 'Đã trả', 'Còn lại']);
     return $d;
 }

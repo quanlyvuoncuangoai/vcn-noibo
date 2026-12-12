@@ -62,10 +62,12 @@ try {
 
         case 'task':
             if (!can($u, 'viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền cập nhật việc'], 403);
+            if (!empty($body['files']) && !can($u, 'dinh_kem')) out(['ok' => false, 'error' => 'Bạn chưa có quyền đính kèm file'], 403);
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => 'updateTask', 'row' => (int) $body['row'], 'code' => (string) $body['code'],
                     'status' => (string) $body['status'], 'report' => $body['report'] ?? null, 'by' => $u['name'],
-                    'files' => clean_files($body['files'] ?? [])])
+                    'files' => clean_files($body['files'] ?? []),
+                    'mustOwn' => can($u, 'viec_sua_khac') ? '' : $u['name']])
                 : ['code' => $body['code'], 'status' => $body['status'], 'demo' => true];
             sheet_data(true);
             out(['ok' => true, 'result' => $r]);
@@ -81,6 +83,7 @@ try {
             out(['ok' => true, 'result' => $r]);
 
         case 'feedback':
+            if (!can($u, 'gopy')) out(['ok' => false, 'error' => 'Bạn chưa có quyền gửi góp ý'], 403);
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => 'feedback', 'system' => (string) ($body['system'] ?? ''), 'kind' => (string) ($body['kind'] ?? ''),
                     'level' => (string) ($body['level'] ?? ''), 'content' => (string) ($body['content'] ?? ''), 'by' => $u['name'], 'role' => ROLES[$u['role']]])
@@ -89,7 +92,7 @@ try {
             out(['ok' => true, 'result' => $r]);
 
         case 'request':
-            if (!can($u, 'thuchi')) out(['ok' => false, 'error' => 'Bạn chưa có quyền tạo phiếu'], 403);
+            if (!can($u, 'denghi')) out(['ok' => false, 'error' => 'Bạn chưa có quyền tạo phiếu'], 403);
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => 'request', 'type' => (string) ($body['type'] ?? ''), 'amount' => (string) ($body['amount'] ?? ''),
                     'content' => (string) ($body['content'] ?? ''), 'due' => (string) ($body['due'] ?? ''), 'ref' => (string) ($body['ref'] ?? ''),
@@ -101,7 +104,7 @@ try {
 
         case 'decide':
         case 'paid':
-            if (!can($u, 'duyetchi')) out(['ok' => false, 'error' => 'Chỉ người được giao duyệt chi mới làm được'], 403);
+            if (!can($u, $action === 'paid' ? 'thanhtoan' : 'duyetchi')) out(['ok' => false, 'error' => 'Bạn chưa có quyền làm việc này'], 403);
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => $action, 'code' => (string) ($body['code'] ?? ''), 'decision' => (string) ($body['decision'] ?? ''),
                     'method' => (string) ($body['method'] ?? ''), 'by' => $u['name']])

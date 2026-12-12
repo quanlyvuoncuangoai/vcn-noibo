@@ -192,6 +192,11 @@ function updateTask_(b) {
     const row = Number(b.row);
     const code = sh.getRange(row, idx['Mã công việc']).getDisplayValue();
     if (!row || row < 6 || code !== b.code) throw new Error('Không tìm thấy công việc ' + b.code);
+    if (b.mustOwn) {
+      const who = sh.getRange(row, idx['Người phụ trách']).getDisplayValue().toLowerCase();
+      const last = String(b.mustOwn).trim().split(/\s+/).pop().toLowerCase();
+      if (!last || who.indexOf(last) < 0) throw new Error('Việc này không phải của bạn');
+    }
     sh.getRange(row, idx['Trạng thái']).setValue(b.status);
     if (b.report !== undefined && b.report !== null) {
       sh.getRange(row, idx['Báo cáo kết quả']).setValue(String(b.report).slice(0, 2000));
