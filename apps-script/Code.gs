@@ -3,8 +3,17 @@
  * Apps Script đứng cạnh các OS trên Google Sheets, trả JSON cho noibo.vuoncuangoai.com.
  * Triển khai: Deploy → Web app → Execute as: Me · Who has access: Anyone.
  * Bảo vệ bằng khoá bí mật: Project Settings → Script properties → API_KEY.
- * Chỉ đọc, trừ 2 thao tác ghi: cập nhật task và nhập nhanh thu chi.
+ * Ghi: cập nhật task, nhập nhanh thu chi, góp ý, đề nghị chi, sự cố.
+ *
+ * Lần đầu: chạy hàm taoKhoa() một lần (nút Run), mở Execution log, chép khoá dán vào trang cài đặt noibo.
  */
+
+/** Tạo khoá bí mật API_KEY (chạy tay 1 lần). Chạy lại sẽ đổi khoá: nhớ dán khoá mới vào noibo. */
+function taoKhoa() {
+  const key = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  PropertiesService.getScriptProperties().setProperty('API_KEY', key);
+  Logger.log('KHOÁ CỦA CHỊ (chép dán vào trang cài đặt noibo): ' + key);
+}
 
 const IDS = {
   SALES: '1DpPzYJsEtpEmTt31-FygK5CbzsD8qoVsQ6UlEqaZw7g',
@@ -33,6 +42,7 @@ function doGet(e) {
     if (want('quick')) out.quick = quick_();
     if (want('feedback')) out.feedback = feedback_();
     if (want('requests')) out.requests = requests_();
+    if (want('incidents')) out.incidents = incidents_();
     return out;
   });
 }
@@ -46,6 +56,8 @@ function doPost(e) {
     if (body.action === 'request') return addRequest_(body);
     if (body.action === 'decide') return decideRequest_(body);
     if (body.action === 'paid') return markPaid_(body);
+    if (body.action === 'incident') return addIncident_(body);
+    if (body.action === 'incidentUpdate') return updateIncident_(body);
     throw new Error('Thao tác không hợp lệ');
   });
 }
@@ -125,9 +137,9 @@ function areas_() {
     .filter((o) => o['Operation ID'] && o['Tên hạng mục'])
     .map((o) => pick_(o, ['Operation ID', 'Nhóm hạng mục', 'Tên hạng mục', 'Khu vực', 'Tình trạng', 'Vấn đề hiện tại',
       'Ưu tiên', 'Lần kiểm gần nhất', 'Ghi chú', 'Người phụ trách · từ People']));
-  const issues = table_(IDS.OPS, 'Hạng mục & sự cố', 6, 14, 16)
+  const issues = table_(IDS.OPS, 'Hạng mục & sự cố', 6, 14, 18)
     .filter((o) => o['Issue ID'])
-    .map((o) => ({ id: o['Issue ID'], op: o['Operation ID'], text: o['Vấn đề hoặc điểm cần xác minh'] }));
+    .map((o) => ({ id: o['Issue ID'], op: o['Operation ID'], text: o['Vấn đề hoặc điểm cần xác minh'], pri: o['Ưu tiên'] || '' }));
   return { items, issues };
 }
 
@@ -410,4 +422,140 @@ function markPaid_(b) {
   } finally {
     lock.releaseLock();
   }
+}
+
+
+/* ---------- sổ sự cố (file VCN Nội bộ · tab Sổ sự cố) ----------
+ * Sale và Điều hành cùng ghi. Mỗi sự cố luôn vào Sổ sự cố; thêm 1 dòng sang OS đúng chỗ:
+ *  - Khách phàn nàn → Customer & Sales OS · Khiếu nại & phản hồi
+ *  - Cơ sở vật chất, Cây / khu vườn, An toàn → Operation OS · Hạng mục & sự cố (cột N-R, Issue ID mới)
+ * Không ghi SĐT, tên hay ảnh của bé.
+ */
+const INC_KINDS = ['Khách phàn nàn', 'An toàn', 'Cơ sở vật chất', 'Cây / khu vườn', 'Món / bếp', 'Nhân sự / phối hợp', 'Booking / vé', 'Khác'];
+const INC_STATUS = ['Mới', 'Đang xử lý', 'Đã xong', 'Theo dõi thêm'];
+const COMPLAINT_GROUP = { 'Món / bếp': 'Món/nước', 'Booking / vé': 'Booking/QR', 'An toàn': 'An toàn', 'Cơ sở vật chất': 'Trải nghiệm' };
+
+function incidentSheet_() {
+  const ss = SpreadsheetApp.openById(IDS.FEEDBACK);
+  let sh = ss.getSheetByName('Sổ sự cố');
+  if (!sh) {
+    sh = ss.insertSheet('Sổ sự cố', 0);
+    sh.getRange(1, 1, 1, 16).setValues([['Mã sự cố', 'Thời điểm', 'Người ghi', 'Vai trò', 'Loại', 'Khu / hạng mục', 'Mã booking',
+      'Chuyện gì xảy ra', 'Mức độ', 'Đã xử lý tại chỗ', 'Trạng thái', 'Người xử lý', 'Cách xử lý / kết quả', 'Cập nhật lúc', 'Đã ghi sang', 'Bằng chứng']]);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function incidents_() {
+  incidentSheet_();
+  return table_(IDS.FEEDBACK, 'Sổ sự cố', 1)
+    .filter((o) => o['Mã sự cố'])
+    .slice(-150)
+    .map((o) => pick_(o, ['Mã sự cố', 'Thời điểm', 'Người ghi', 'Vai trò', 'Loại', 'Khu / hạng mục', 'Mã booking', 'Chuyện gì xảy ra',
+      'Mức độ', 'Đã xử lý tại chỗ', 'Trạng thái', 'Người xử lý', 'Cách xử lý / kết quả', 'Cập nhật lúc', 'Đã ghi sang', 'Bằng chứng']));
+}
+
+function addIncident_(b) {
+  const kind = INC_KINDS.includes(b.kind) ? b.kind : 'Khác';
+  const text = String(b.content || '').trim();
+  if (text.length < 5) throw new Error('Ghi rõ chuyện gì xảy ra giúp nha');
+  const level = ['Khẩn', 'Cao', 'Thường'].includes(b.level) ? b.level : 'Thường';
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const now = new Date();
+    const tz = 'Asia/Ho_Chi_Minh';
+    const code = 'SC-' + Utilities.formatDate(now, tz, 'yyMMdd-HHmmss');
+    const when = Utilities.formatDate(now, tz, 'dd/MM/yyyy HH:mm');
+    const links = saveFiles_(b.files, code, 'VCN Nội bộ · Ảnh sự cố', 'INC_FOLDER_ID');
+    const sent = [];
+    const short = text.length > 300 ? text.slice(0, 297) + '…' : text;
+
+    if (kind === 'Khách phàn nàn') {
+      const sh = SpreadsheetApp.openById(IDS.SALES).getSheetByName('Khiếu nại & phản hồi');
+      const r = lastFilled_(sh, 1, 8) + 1;
+      sh.getRange(r, 1, 1, 14).setValues([[code, when, ['Tại Quầy', 'Zalo', 'TikTok', 'Google Maps', 'Biểu mẫu'].includes(b.source) ? b.source : 'Khác',
+        '', String(b.booking || ''), '', COMPLAINT_GROUP[b.group] || (['Booking/QR', 'Giá/vé/cọc', 'Quầy/phục vụ', 'Món/nước', 'Trải nghiệm', 'Vệ sinh', 'An toàn', 'Khác'].includes(b.group) ? b.group : 'Khác'),
+        short, level, '', '', 'Mới', '', 'Ghi từ noibo · ' + (b.by || '') + (b.done ? ' · đã xử lý tại chỗ: ' + String(b.done).slice(0, 200) : '')]]);
+      sent.push('Sales OS · Khiếu nại ' + code);
+    }
+    if (['An toàn', 'Cơ sở vật chất', 'Cây / khu vườn'].includes(kind)) {
+      const sh = SpreadsheetApp.openById(IDS.OPS).getSheetByName('Hạng mục & sự cố');
+      const last = lastFilled_(sh, 14, 7);
+      let n = 0;
+      if (last >= 7) sh.getRange(7, 14, last - 6, 1).getValues().forEach((v) => {
+        const m = String(v[0]).match(/ISS-(\d+)/); if (m) n = Math.max(n, Number(m[1]));
+      });
+      const iss = 'ISS-' + String(n + 1).padStart(3, '0');
+      sh.getRange(last + 1, 14, 1, 5).setValues([[iss, String(b.area || ''), '[' + kind + '] ' + short + ' · ' + code, level, b.by || '']]);
+      sent.push('Operation OS · ' + iss);
+    }
+
+    const sh = incidentSheet_();
+    const idx = headerIndex_(sh, 1);
+    const row = new Array(sh.getLastColumn()).fill('');
+    const set = (k, v) => { if (idx[k]) row[idx[k] - 1] = v; };
+    set('Mã sự cố', code);
+    set('Thời điểm', when);
+    set('Người ghi', b.by || '');
+    set('Vai trò', b.role || '');
+    set('Loại', kind);
+    set('Khu / hạng mục', String(b.areaName || b.area || '').slice(0, 120));
+    set('Mã booking', String(b.booking || '').slice(0, 40));
+    set('Chuyện gì xảy ra', text.slice(0, 3000));
+    set('Mức độ', level);
+    set('Đã xử lý tại chỗ', String(b.done || '').slice(0, 1000));
+    set('Trạng thái', 'Mới');
+    set('Cập nhật lúc', when + ' · ' + (b.by || ''));
+    set('Đã ghi sang', sent.join(' · '));
+    set('Bằng chứng', links.join('\n'));
+    sh.appendRow(row);
+    return { code, sent };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function updateIncident_(b) {
+  if (!INC_STATUS.includes(b.status)) throw new Error('Trạng thái không hợp lệ');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = incidentSheet_();
+    const idx = headerIndex_(sh, 1);
+    const last = sh.getLastRow();
+    if (last < 2) throw new Error('Không tìm thấy sự cố');
+    const codes = sh.getRange(2, idx['Mã sự cố'], last - 1, 1).getValues();
+    const i = codes.findIndex((v) => v[0] === b.code);
+    if (i < 0) throw new Error('Không tìm thấy sự cố ' + b.code);
+    const r = i + 2;
+    const when = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
+    sh.getRange(r, idx['Trạng thái']).setValue(b.status);
+    if (b.result) {
+      const cell = sh.getRange(r, idx['Cách xử lý / kết quả']);
+      const old = String(cell.getValue() || '');
+      cell.setValue((old ? old + '\n' : '') + when + ' ' + (b.by || '') + ': ' + String(b.result).slice(0, 1000));
+    }
+    const owner = sh.getRange(r, idx['Người xử lý']);
+    if (!owner.getValue()) owner.setValue(b.by || '');
+    sh.getRange(r, idx['Cập nhật lúc']).setValue(when + ' · ' + (b.by || ''));
+    const links = saveFiles_(b.files, b.code, 'VCN Nội bộ · Ảnh sự cố', 'INC_FOLDER_ID');
+    if (links.length) {
+      const c = sh.getRange(r, idx['Bằng chứng']);
+      c.setValue([String(c.getValue() || ''), ...links].filter(String).join('\n'));
+    }
+    return { code: b.code };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Dòng cuối có chữ ở cột col (tính từ dòng from trở xuống), không tính các cột khác của sheet. */
+function lastFilled_(sh, col, from) {
+  const last = sh.getLastRow();
+  if (last < from) return from - 1;
+  const vals = sh.getRange(from, col, last - from + 1, 1).getValues();
+  for (let i = vals.length - 1; i >= 0; i--) if (String(vals[i][0]).trim() !== '') return from + i;
+  return from - 1;
 }

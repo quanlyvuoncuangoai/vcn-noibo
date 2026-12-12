@@ -14,6 +14,7 @@
     vuon: svg('<path d="M12 22V12"/><path d="M12 12C12 7 8 4 3 4c0 5 4 8 9 8z"/><path d="M12 12c0-4 3-7 8-7 0 4-3 7-8 7z"/>'),
     viec: svg('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'),
     thuchi: svg('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>'),
+    suco: svg('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'),
     gopy: svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>'),
     quantri: svg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'),
   };
@@ -24,6 +25,7 @@
     { id: 'vuon', name: 'Khu vườn', perm: 'vuon' },
     { id: 'viec', name: 'Việc', perm: 'viec' },
     { id: 'thuchi', name: 'Thu chi', perm: ['thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan'] },
+    { id: 'suco', name: 'Sự cố', perm: ['suco', 'suco_all'] },
     { id: 'gopy', name: 'Góp ý', perm: ['gopy', 'gopy_all'] },
     { id: 'quantri', name: 'Quản trị', perm: 'quantri' },
   ];
@@ -89,7 +91,10 @@
       <h1>Hệ thống nội bộ</h1>
       <p>${setup ? 'Cài đặt lần đầu: tạo tài khoản của chị.' : 'Đăng nhập bằng số điện thoại và mã PIN.'}</p>
       ${msg ? `<div class="msg err">${esc(msg)}</div>` : ''}
-      ${setup ? '<label>Mã cài đặt<input name="code" required autocomplete="off"></label><label>Tên hiển thị<input name="name" required></label>' : ''}
+      ${setup ? `<div class="banner" style="margin:0">Bước 1: dán link Apps Script (kết thúc bằng /exec) và khoá chị vừa chép.<br>Bước 2: tạo tài khoản của chị.</div>
+        <label>Link Apps Script<input name="url" required autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label>
+        <label>Khoá<input name="key" type="password" required autocomplete="off"></label>
+        <label>Tên hiển thị<input name="name" required></label>` : ''}
       <label>Số điện thoại<input name="phone" inputmode="tel" autocomplete="username" required></label>
       <label>Mã PIN${setup ? ' (4–8 số)' : ''}<input name="pin" class="pin" type="password" inputmode="numeric" pattern="\\d{4,8}" autocomplete="current-password" required></label>
       <button class="btn">${setup ? 'Tạo và vào' : 'Vào vườn'}</button>
@@ -98,6 +103,7 @@
     document.getElementById('lf').onsubmit = async (e) => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(e.target));
+      const b = e.target.querySelector('.btn'); b.disabled = true; b.textContent = setup ? 'Đang kiểm kết nối Google…' : 'Đang vào…';
       try { await api(setup ? 'setup' : 'login', f); S.needSetup = false; boot(); } catch (err) { renderLogin(err.message); }
     };
   }
@@ -143,6 +149,7 @@
     if (r) r.onclick = () => load(true);
     document.querySelectorAll('[data-open]').forEach((el) => (el.onclick = (e) => { e.stopPropagation(); openEvent(el.dataset.open); }));
     document.querySelectorAll('[data-task]').forEach((li) => (li.onclick = () => openTask(li.dataset.task)));
+    document.querySelectorAll('[data-inc]').forEach((li) => (li.onclick = () => openInc(li.dataset.inc)));
   }
 
   async function load(force) {
@@ -166,6 +173,8 @@
     careMonth: () => (S.data.care || []).filter((c) => { const d = pdate(c['Ngày follow tiếp']); if (!d) return /cần/i.test(c['Trạng thái follow-up']); const t = today(); return d.getFullYear() < t.getFullYear() || (d.getFullYear() === t.getFullYear() && d.getMonth() <= t.getMonth()); }),
     pipeOpen: () => (S.data.pipeline || []).filter((p) => !/thắng|thua|hủy|huỷ|hoàn tất|đã chốt/i.test(p['Giai đoạn'])),
     requests: () => (S.data.requests || []).map((r) => ({ ...r, _st: reqStatus(r) })).reverse(),
+    incidents: () => (S.data.incidents || []).slice().reverse(),
+    incOpen: () => D.incidents().filter((x) => !/Đã xong/.test(x['Trạng thái'])),
     projects: () => (S.data.projects || []).filter((p) => !/hoàn thành|tạm dừng|hủy/i.test(p['Trạng thái kế hoạch'])),
   };
 
@@ -180,6 +189,13 @@
       <div class="s">${esc(t['Người phụ trách'] || 'Chưa giao')}${t['Deadline'] ? ' · hạn ' + esc(t['Deadline']) + (t._d ? ' (' + rel(t._d) + ')' : '') : ''}${t['Mức độ ưu tiên'] ? ' · ' + esc(t['Mức độ ưu tiên']) : ''}</div>
       ${t['Kết quả cần đạt'] ? `<div class="s">🎯 ${esc(t['Kết quả cần đạt'])}</div>` : ''}
     </div>${chip(t._d && days(t._d) < 0 && !/Hoàn thành/.test(t['Trạng thái']) ? 'Trễ hạn' : t['Trạng thái'])}</li>`;
+
+  const LVL = { 'Khẩn': 'red', 'Cao': 'sun', 'Thường': '' };
+  const incLi = (x) => `<li class="click" data-inc="${esc(x['Mã sự cố'])}"><div class="body">
+      <div class="row"><span class="chip ${x['Loại'] === 'Khách phàn nàn' ? 'blue' : x['Loại'] === 'An toàn' ? 'red' : 'sun'}">${esc(x['Loại'])}</span>${x['Mức độ'] && x['Mức độ'] !== 'Thường' ? `<span class="chip ${LVL[x['Mức độ']] || ''}">${esc(x['Mức độ'])}</span>` : ''}<span class="small muted">${esc(x['Thời điểm'])} · ${esc(x['Người ghi'])}${x['Khu / hạng mục'] ? ' · ' + esc(x['Khu / hạng mục']) : ''}</span></div>
+      <div class="t" style="margin-top:3px;white-space:pre-line">${esc(x['Chuyện gì xảy ra'])}</div>
+      ${x['Cách xử lý / kết quả'] ? `<div class="s" style="white-space:pre-line">💬 ${esc(String(x['Cách xử lý / kết quả']).split('\n').slice(-1)[0])}</div>` : x['Đã xử lý tại chỗ'] ? `<div class="s">Tại chỗ: ${esc(x['Đã xử lý tại chỗ'])}</div>` : ''}
+    </div>${chip(x['Trạng thái'] || 'Mới')}</li>`;
 
   function reqStatus(r) {
     const q = r['Quyết định'] || 'Chờ duyệt';
@@ -227,6 +243,7 @@
           <div class="sec" style="margin-top:0">Hôm nay</div>${list(leToday, evLi, 'Hôm nay chưa có khách lẻ đặt trước.')}
           <div class="sec">7 ngày tới</div>${list(week.filter((e) => e.kind === 'le').slice(0, 8), evLi, 'Chưa có khách lẻ đặt trước.')}</div>` : ''}
         ${can('viec') ? `<div class="card"><h2>✅ Việc cần làm<a class="more" href="#viec">Xem hết</a></h2>${list(mine.slice(0, 7), taskLi, 'Không có việc đang mở. 👏')}</div>` : ''}
+        ${canAny(['suco', 'suco_all']) && D.incOpen().length ? `<div class="card"><h2>⚠️ Sự cố đang mở<a class="more" href="#suco">Xem hết</a></h2>${list(D.incOpen().slice(0, 5), incLi)}</div>` : ''}
         ${canSale() ? `<div class="card"><h2>🤝 Khách cần chăm tháng này<a class="more" href="#lich-care">Xem hết</a></h2>${list(care.slice(0, 6), careLi, 'Tháng này chưa có khách cần chăm.')}</div>` : ''}
       </div>`;
     },
@@ -329,6 +346,22 @@
           <div class="card"><b style="color:var(--blue)">${topay.length}</b><span class="small muted">đã duyệt, chờ thanh toán · ${money(topay.reduce((a, r) => a + num(r['Số tiền đề nghị']), 0))}</span></div></div>
         <div class="card">${list(rs, reqLi, 'Chưa có phiếu nào.')}</div>
         <p class="small muted">Phiếu ghi vào Financial OS · YeuCauChi. Số tiền trên phiếu không sửa được: cần sửa thì mở phiếu, bấm Đề nghị sửa để tạo phiếu mới.</p>`;
+    },
+
+    suco() {
+      const all = D.incidents().filter(matchQ);
+      const v = S.incView || 'open';
+      const rows = v === 'open' ? all.filter((x) => !/Đã xong/.test(x['Trạng thái'])) : v === 'done' ? all.filter((x) => /Đã xong/.test(x['Trạng thái'])) : all;
+      const open = D.incOpen();
+      const cnt = (re) => open.filter((x) => re.test(x['Loại'])).length;
+      return `<div class="filters"><div class="seg">${[['open', 'Đang mở'], ['done', 'Đã xong'], ['all', 'Tất cả']].map(([k, n]) => `<button data-iv="${k}" class="${v === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+          <input class="search" id="q" placeholder="Tìm sự cố…" value="${esc(S.q)}">${can('suco') ? '<button class="btn sun" id="addi">＋ Ghi sự cố</button>' : ''}</div>
+        <div class="sum"><div class="card"><b style="color:var(--red)">${open.filter((x) => x['Mức độ'] === 'Khẩn').length}</b><span class="small muted">khẩn đang mở</span></div>
+          <div class="card"><b>${cnt(/Khách/)}</b><span class="small muted">khách phàn nàn</span></div>
+          <div class="card"><b>${cnt(/An toàn|Cơ sở|Cây/)}</b><span class="small muted">khu vườn, cơ sở, an toàn</span></div>
+          <div class="card"><b>${open.length - cnt(/Khách|An toàn|Cơ sở|Cây/)}</b><span class="small muted">bếp, booking, nội bộ</span></div></div>
+        <div class="card">${list(rows, incLi, v === 'open' ? 'Không có sự cố đang mở. 👏' : 'Chưa có gì.')}</div>
+        <p class="small muted">Mọi sự cố ghi vào sổ chung. Khách phàn nàn tự ghi thêm sang Sales OS · Khiếu nại; khu vườn, cơ sở, an toàn tự ghi sang Operation OS · Hạng mục & sự cố. Không ghi số điện thoại, tên hay ảnh của bé.</p>`;
     },
 
     gopy() {
@@ -521,6 +554,89 @@
     return { name: f.name, mime: f.type || 'application/octet-stream', data };
   }
 
+  const INC_KINDS = [['Khách phàn nàn', '🙋'], ['An toàn', '🩹'], ['Cơ sở vật chất', '🔧'], ['Cây / khu vườn', '🌳'], ['Món / bếp', '🍲'], ['Booking / vé', '🎟️'], ['Nhân sự / phối hợp', '👥'], ['Khác', '•']];
+  const fileBox = () => can('dinh_kem') ? '<label class="drop">📷 Ảnh hiện trường (nếu có)<input type="file" name="files" multiple accept="image/*,application/pdf"></label>' : '';
+  async function packAll(input, btn) {
+    const files = [];
+    for (const f of [...((input && input.files) || [])].slice(0, 5)) { btn.textContent = 'Đang gửi ' + f.name + '…'; files.push(await packFile(f)); }
+    return files;
+  }
+
+  function openIncident() {
+    const items = ((S.data.areas || {}).items || []);
+    const opt = (a) => a.map((x) => `<option>${esc(x)}</option>`).join('');
+    const el = sheet(`<form class="form" id="if"><h2>Ghi sự cố, vấn đề</h2>
+      <div class="tt" style="grid-template-columns:repeat(4,1fr)">${INC_KINDS.map(([k, ic], i) => `<button type="button" data-k="${esc(k)}" class="thu ${i === 0 ? 'on' : ''}" style="font-size:13px">${ic} ${esc(k)}</button>`).join('')}</div>
+      <label>Chuyện gì xảy ra<textarea name="content" required placeholder="Ở đâu, lúc nào, ai bị ảnh hưởng, đang thấy gì…"></textarea></label>
+      <div id="ck"><label>Khách báo qua<select name="source">${opt(['Tại Quầy', 'Zalo', 'TikTok', 'Google Maps', 'Biểu mẫu', 'Khác'])}</select></label>
+        <label>Về chuyện gì<select name="group">${opt(['Quầy/phục vụ', 'Món/nước', 'Trải nghiệm', 'Vệ sinh', 'Giá/vé/cọc', 'Booking/QR', 'An toàn', 'Khác'])}</select></label></div>
+      <label>Khu / hạng mục (nếu có)<select name="area"><option value="">—</option>${items.map((a) => `<option value="${esc(a['Operation ID'])}">${esc(a['Tên hạng mục'])}${a['Khu vực'] ? ' · ' + esc(a['Khu vực']) : ''}</option>`).join('')}</select></label>
+      <label>Mã booking / tên đoàn (nếu có)<input name="booking" placeholder="Không ghi số điện thoại, tên bé"></label>
+      <label>Đã làm gì ngay tại chỗ<input name="done" placeholder="Ví dụ: rào lối đi, xin lỗi khách, đổi món"></label>
+      <div class="tt">${['Thường', 'Cao', 'Khẩn'].map((k, i) => `<button type="button" data-l="${k}" class="thu ${i === 0 ? 'on' : ''}">${k}</button>`).join('')}</div>
+      ${fileBox()}
+      <div id="imsg"></div><button class="btn">Ghi lại</button></form>`);
+    const f = el.querySelector('#if');
+    let kind = INC_KINDS[0][0], level = 'Thường';
+    const ck = f.querySelector('#ck');
+    f.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { kind = b.dataset.k; ck.style.display = kind === 'Khách phàn nàn' ? '' : 'none'; f.querySelectorAll('[data-k]').forEach((x) => x.classList.toggle('on', x === b)); }));
+    f.querySelectorAll('[data-l]').forEach((b) => (b.onclick = () => { level = b.dataset.l; f.querySelectorAll('[data-l]').forEach((x) => x.classList.toggle('on', x === b)); }));
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = f.querySelector('.btn'); btn.disabled = true;
+      try {
+        const files = await packAll(f.files, btn);
+        btn.textContent = 'Đang ghi…';
+        const sel = f.area.selectedOptions[0];
+        const j = await api('incident', { kind, level, content: f.content.value, source: f.source.value, group: f.group.value, area: f.area.value,
+          areaName: f.area.value ? sel.textContent : '', booking: f.booking.value, done: f.done.value, files });
+        el.remove(); S.data = (await api('data')).data; render();
+        const sent = (j.result && j.result.sent) || [];
+        S.toast = 'Đã ghi ' + (j.result.code || '') + (sent.length ? ' · ghi thêm sang ' + sent.join(', ') : '');
+        toast();
+      } catch (err) { f.querySelector('#imsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = 'Ghi lại'; }
+    };
+  }
+
+  function toast() {
+    if (!S.toast) return;
+    const t = document.createElement('div'); t.className = 'msg ok toast'; t.textContent = S.toast; S.toast = '';
+    document.body.appendChild(t); setTimeout(() => t.remove(), 4500);
+  }
+
+  function openInc(code) {
+    const x = D.incidents().find((i) => i['Mã sự cố'] === code); if (!x) return;
+    const ed = can('suco_xuly');
+    const links = String(x['Bằng chứng'] || '').split(/\s+/).filter((l) => /^https:\/\//.test(l));
+    const el = sheet(`<form class="form" id="xf"><h2>${esc(x['Loại'])} · ${esc(x['Mã sự cố'])}</h2>
+      <div class="row">${chip(x['Trạng thái'] || 'Mới')}${x['Mức độ'] ? `<span class="chip ${LVL[x['Mức độ']] || ''}">${esc(x['Mức độ'])}</span>` : ''}<span class="small muted">${esc(x['Thời điểm'])} · ${esc(x['Người ghi'])} (${esc(x['Vai trò'])})</span></div>
+      <div style="white-space:pre-line">${esc(x['Chuyện gì xảy ra'])}</div>
+      ${x['Khu / hạng mục'] ? `<div class="s">📍 ${esc(x['Khu / hạng mục'])}</div>` : ''}
+      ${x['Mã booking'] ? `<div class="s">🎟️ ${esc(x['Mã booking'])}</div>` : ''}
+      ${x['Đã xử lý tại chỗ'] ? `<div class="s">Tại chỗ: ${esc(x['Đã xử lý tại chỗ'])}</div>` : ''}
+      ${x['Cách xử lý / kết quả'] ? `<div class="banner" style="margin:0;white-space:pre-line">${esc(x['Cách xử lý / kết quả'])}</div>` : ''}
+      ${links.length ? `<div class="s">Ảnh: ${links.map((l, i) => `<a href="${esc(l)}" target="_blank" rel="noopener">ảnh ${i + 1}</a>`).join(' · ')}</div>` : ''}
+      ${x['Đã ghi sang'] ? `<div class="s small muted">Đã ghi sang: ${esc(x['Đã ghi sang'])}</div>` : ''}
+      ${ed ? `<div class="sec">Cập nhật xử lý</div>
+        <div class="tt" style="grid-template-columns:repeat(4,1fr)">${['Mới', 'Đang xử lý', 'Theo dõi thêm', 'Đã xong'].map((k) => `<button type="button" data-s="${k}" class="thu ${(x['Trạng thái'] || 'Mới') === k ? 'on' : ''}">${k}</button>`).join('')}</div>
+        <label>Đã làm gì, kết quả<textarea name="result" placeholder="Ví dụ: đã thay bóng đèn, khách đồng ý, đã kiểm lại 13/12"></textarea></label>
+        ${fileBox()}<div id="xmsg"></div><button class="btn">Lưu</button>` : ''}</form>`);
+    if (!ed) return;
+    const f = el.querySelector('#xf');
+    let st = x['Trạng thái'] || 'Mới';
+    f.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { st = b.dataset.s; f.querySelectorAll('[data-s]').forEach((y) => y.classList.toggle('on', y === b)); }));
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = f.querySelector('.btn'); btn.disabled = true;
+      try {
+        const files = await packAll(f.files, btn);
+        btn.textContent = 'Đang lưu…';
+        await api('incidentUpdate', { code, status: st, result: f.result.value, files });
+        el.remove(); S.data = (await api('data')).data; render();
+      } catch (err) { f.querySelector('#xmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = 'Lưu'; }
+    };
+  }
+
   function openFeedback() {
     const SYS = ['Trang noibo', 'Sales OS', 'Task OS', 'Financial OS', 'Operation OS', 'Product OS', 'Marketing OS', 'People OS', 'Strategy OS', 'Báo giá trường', 'Website / Hostinger', 'Thư mục Drive', 'SOP / quy trình', 'Khác'];
     const opt = (a) => a.map((x) => `<option>${esc(x)}</option>`).join('');
@@ -685,6 +801,11 @@
       const r = document.getElementById('addr'); if (r) r.onclick = () => openRequest();
       document.querySelectorAll('[data-tc]').forEach((b) => (b.onclick = () => { S.tcView = b.dataset.tc; render(); }));
       document.querySelectorAll('[data-req]').forEach((li) => (li.onclick = () => openReq(li.dataset.req)));
+    },
+    suco() {
+      bindSearch();
+      const a = document.getElementById('addi'); if (a) a.onclick = openIncident;
+      document.querySelectorAll('[data-iv]').forEach((b) => (b.onclick = () => { S.incView = b.dataset.iv; render(); }));
     },
     gopy() {
       const f = document.getElementById('addf'); if (f) f.onclick = openFeedback;

@@ -349,5 +349,61 @@
    "Quyết định": "Chờ duyệt",
    "Loại phiếu": "Tạm ứng"
   }
+ ],
+ "incidents": [
+  {
+   "Mã sự cố": "SC-261210-091500",
+   "Thời điểm": "10/12/2026 09:15",
+   "Người ghi": "Lan (mẫu)",
+   "Vai trò": "Sale",
+   "Loại": "Khách phàn nàn",
+   "Khu / hạng mục": "",
+   "Mã booking": "Đoàn MN Hoa Mai",
+   "Chuyện gì xảy ra": "Phụ huynh phàn nàn món trưa nguội khi tới bàn.",
+   "Mức độ": "Cao",
+   "Đã xử lý tại chỗ": "Xin lỗi, hâm lại món",
+   "Trạng thái": "Đang xử lý",
+   "Người xử lý": "Bếp (mẫu)",
+   "Cách xử lý / kết quả": "10/12/2026 14:00 Bếp: chia món ra 2 đợt",
+   "Cập nhật lúc": "",
+   "Đã ghi sang": "Sales OS · Khiếu nại SC-261210-091500",
+   "Bằng chứng": ""
+  },
+  {
+   "Mã sự cố": "SC-261211-160200",
+   "Thời điểm": "11/12/2026 16:02",
+   "Người ghi": "Tú (mẫu)",
+   "Vai trò": "Điều hành",
+   "Loại": "An toàn",
+   "Khu / hạng mục": "Lối đi khu vườn rau",
+   "Mã booking": "",
+   "Chuyện gì xảy ra": "Ván cầu khỉ lung lay 1 tấm.",
+   "Mức độ": "Khẩn",
+   "Đã xử lý tại chỗ": "Rào tạm, không cho bé qua",
+   "Trạng thái": "Mới",
+   "Người xử lý": "",
+   "Cách xử lý / kết quả": "",
+   "Cập nhật lúc": "",
+   "Đã ghi sang": "Operation OS · ISS-005",
+   "Bằng chứng": ""
+  },
+  {
+   "Mã sự cố": "SC-261205-100000",
+   "Thời điểm": "05/12/2026 10:00",
+   "Người ghi": "Lan (mẫu)",
+   "Vai trò": "Sale",
+   "Loại": "Booking / vé",
+   "Khu / hạng mục": "",
+   "Mã booking": "",
+   "Chuyện gì xảy ra": "Khách đặt vé web 2 lần do không thấy mã QR.",
+   "Mức độ": "Thường",
+   "Đã xử lý tại chỗ": "",
+   "Trạng thái": "Đã xong",
+   "Người xử lý": "Chị (mẫu)",
+   "Cách xử lý / kết quả": "Đã hủy 1 vé trùng",
+   "Cập nhật lúc": "",
+   "Đã ghi sang": "",
+   "Bằng chứng": ""
+  }
  ]
 }

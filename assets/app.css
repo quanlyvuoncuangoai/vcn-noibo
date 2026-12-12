@@ -235,3 +235,5 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
   .tbl .hide-sm{display:none}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.15);max-width:92vw}
+#ck{display:grid;gap:12px}

@@ -34,6 +34,9 @@ const PERMS = [
     'denghi_all'    => 'Thu chi|Xem đề nghị chi của cả nhà',
     'duyetchi'      => 'Thu chi|Duyệt hoặc từ chối đề nghị chi',
     'thanhtoan'     => 'Thu chi|Báo đã thanh toán',
+    'suco'          => 'Sự cố|Ghi sự cố, vấn đề xảy ra',
+    'suco_all'      => 'Sự cố|Xem sự cố của cả nhà',
+    'suco_xuly'     => 'Sự cố|Cập nhật cách xử lý, đóng sự cố',
     'gopy'          => 'Góp ý|Gửi góp ý hệ thống',
     'gopy_all'      => 'Góp ý|Xem góp ý của cả nhà',
     'quantri'       => 'Quản trị|Thêm, khoá người dùng, đặt PIN và quyền',
@@ -41,10 +44,12 @@ const PERMS = [
 
 const ROLE_PERMS = [
     'chi'      => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'vuon', 'viec', 'viec_all',
-                   'viec_sua_khac', 'dinh_kem', 'thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan', 'gopy', 'gopy_all', 'quantri'],
+                   'viec_sua_khac', 'dinh_kem', 'thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan', 'suco', 'suco_all', 'suco_xuly',
+                   'gopy', 'gopy_all', 'quantri'],
     'sale'     => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'vuon', 'viec', 'viec_all',
-                   'dinh_kem', 'thuchi', 'denghi', 'gopy'],
-    'dieuhanh' => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'vuon', 'viec', 'viec_all', 'dinh_kem', 'thuchi', 'denghi', 'gopy'],
+                   'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all', 'suco_xuly', 'gopy'],
+    'dieuhanh' => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'vuon', 'viec', 'viec_all', 'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all',
+                   'suco_xuly', 'gopy'],
 ];
 
 /** Quyền cũ (bản đầu) đổi sang quyền mới. */
@@ -59,6 +64,7 @@ function perms_of(array $u): array
         foreach (LEGACY_PERMS as $old => $new) if (in_array($old, $p, true)) $p = array_merge($p, $new);
         $p[] = 'gopy';
     }
+    if ((int) ($u['permsVer'] ?? 0) < 3) $p = array_merge($p, ['suco', 'suco_all', 'suco_xuly']);
     return array_values(array_intersect(array_keys(PERMS), array_unique($p)));
 }
 
@@ -70,6 +76,9 @@ function cfg(string $k, $default = null)
     if ($c === null) {
         $file = ROOT . '/config.php';
         $c = is_file($file) ? require $file : [];
+        // Kết nối Google lưu từ trang cài đặt (chị tự dán link và khoá), đè lên config.php
+        $j = jload('config');
+        foreach (['api_url', 'api_key'] as $n) if (!empty($j[$n])) $c[$n] = $j[$n];
     }
     return $c[$k] ?? $default;
 }
@@ -191,7 +200,7 @@ function save_user(string $phone, string $name, string $role, ?string $pin, bool
     $u['name'] = trim($name) ?: $phone;
     $u['role'] = $role;
     $u['active'] = $active;
-    if ($perms !== null) { $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms)); $u['permsVer'] = 2; }
+    if ($perms !== null) { $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms)); $u['permsVer'] = 3; }
     $all[$phone] = $u;
     jsave('users', $all);
 }
@@ -256,6 +265,7 @@ function data_for(array $u, array $d): array
     if (!can($u, 'denghi_all') && !can($u, 'duyetchi') && !can($u, 'thanhtoan')) {
         $d['requests'] = can($u, 'denghi') ? array_values(array_filter($d['requests'] ?? [], $mine('Người yêu cầu'))) : [];
     }
+    if (!can($u, 'suco_all')) $d['incidents'] = can($u, 'suco') ? array_values(array_filter($d['incidents'] ?? [], $mine('Người ghi'))) : [];
     if (!can($u, 'gopy_all')) $d['feedback'] = can($u, 'gopy') ? array_values(array_filter($d['feedback'] ?? [], $mine('Người gửi'))) : [];
     if (!can($u, 'khach')) unset($d['pipeline']);
     if (!can($u, 'cham_khach')) unset($d['care']);
@@ -273,4 +283,22 @@ function data_for(array $u, array $d): array
     }
     if (!can($u, 'tien_khach') && isset($d['walkins'])) $d['walkins'] = $strip($d['walkins'], ['Tổng', 'Cọc', 'Đã trả', 'Còn lại']);
     return $d;
+}
+
+/** Thử link Apps Script + khoá: gọi đọc nhẹ, đúng thì trả true. */
+function conn_ok(string $url, string $key): bool
+{
+    if (!preg_match('~^https://script\.google\.com/macros/s/[A-Za-z0-9_-]+/exec$~', $url) || strlen($key) < 16) return false;
+    $ch = curl_init($url . '?' . http_build_query(['key' => $key, 'what' => 'feedback']));
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_TIMEOUT => 40]);
+    $raw = curl_exec($ch);
+    curl_close($ch);
+    $j = json_decode((string) $raw, true);
+    return is_array($j) && !empty($j['ok']);
+}
+
+function save_conn(string $url, string $key): void
+{
+    jsave('config', ['api_url' => $url, 'api_key' => $key, 'saved' => date('c')]);
+    @unlink(DATA . '/cache.json');
 }

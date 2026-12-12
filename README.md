@@ -9,12 +9,13 @@ Trang nội bộ Vườn Của Ngoại: Hôm nay, Định hướng (dự án chi
 - Vai trò: `chi` (tất cả + quản trị), `sale`, `dieuhanh`. Sale và Điều hành xem mọi trang; ở Thu chi chỉ thấy khoản mình nhập.
 
 ## Triển khai trên Hostinger (Business)
-1. Apps Script: tạo project mới "VCN Nội bộ · API", dán `apps-script/Code.gs`. Project Settings → Script properties → `API_KEY` = dãy ngẫu nhiên dài. Deploy → New deployment → Web app → Execute as **Me**, Who has access **Anyone** → chép link `/exec`.
+1. Apps Script: tạo project mới "VCN Nội bộ · API", dán `apps-script/Code.gs`. Chọn hàm `taoKhoa` → Run → cấp quyền → mở Execution log, chép khoá. Deploy → New deployment → Web app → Execute as **Me**, Who has access **Anyone** → chép link `/exec`.
 2. hPanel → noibo.vuoncuangoai.com → Advanced → Git: nối repo này, nhánh `main`, thư mục `public_html`. Bật Auto deployment (webhook).
-3. File Manager → `public_html`: chép `config.sample.php` thành `config.php`, điền `api_url`, `api_key`, `setup_code`.
-4. Mở https://noibo.vuoncuangoai.com → nhập mã cài đặt để tạo tài khoản chị → Quản trị → thêm Sale, Điều hành.
+3. Mở https://noibo.vuoncuangoai.com → dán link `/exec` và khoá (web tự kiểm với Google, lưu vào `data/config.json`) → tạo tài khoản chị → Quản trị → thêm Sale, Điều hành. Không cần sửa file trên Hostinger. (Vẫn dùng được `config.php` như cũ.)
+4. Đổi khoá sau này: chạy lại `taoKhoa`, rồi Quản trị → Kết nối Google.
 5. Advanced → Cron Jobs: mỗi 5 phút chạy `php public_html/cron.php`.
 
 ## Không làm
 - Không đưa `config.php`, `data/` lên GitHub.
-- Ghi vào Sheets chỉ qua 2 thao tác: cập nhật trạng thái/báo cáo task (Task OS · Giao việc) và thêm dòng Nhập nhanh (Financial OS, trạng thái Chờ đối soát).
+- Sự cố: luôn ghi vào file "VCN Nội bộ · Góp ý hệ thống" tab Sổ sự cố. Khách phàn nàn ghi thêm 1 dòng sang Sales OS · Khiếu nại & phản hồi; An toàn, Cơ sở vật chất, Cây / khu vườn ghi thêm sang Operation OS · Hạng mục & sự cố (cột N–R, ISS mới).
+- Ghi vào Sheets chỉ qua các thao tác: cập nhật trạng thái/báo cáo task (Task OS · Giao việc) và thêm dòng Nhập nhanh (Financial OS, trạng thái Chờ đối soát).

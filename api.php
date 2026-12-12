@@ -37,11 +37,20 @@ try {
         out($ok ? ['ok' => true] : ['ok' => false, 'error' => $msg], $ok ? 200 : 401);
     }
 
-    // Lần đầu: chưa có ai thì cho tạo tài khoản chị bằng mã cài đặt trong config.php
+    // Lần đầu: chưa có ai. Chị dán link Apps Script + khoá (đúng khoá mới qua được, nên người lạ không chiếm được),
+    // hoặc mã cài đặt nếu có config.php.
     if ($action === 'setup') {
         if (users()) out(['ok' => false, 'error' => 'Đã cài đặt rồi'], 403);
         $code = (string) cfg('setup_code', '');
-        if ($code === '' || !hash_equals($code, (string) ($body['code'] ?? ''))) out(['ok' => false, 'error' => 'Sai mã cài đặt'], 403);
+        $url = trim((string) ($body['url'] ?? ''));
+        $key = trim((string) ($body['key'] ?? ''));
+        if ($url !== '' || $key !== '') {
+            if (!conn_ok($url, $key)) out(['ok' => false, 'error' => 'Link hoặc khoá chưa đúng. Kiểm lại link kết thúc bằng /exec và khoá vừa chép.'], 403);
+            save_conn($url, $key);
+        } elseif ($code === '' || !hash_equals($code, (string) ($body['code'] ?? ''))) {
+            out(['ok' => false, 'error' => 'Cần link Apps Script và khoá'], 403);
+        }
+        if (!preg_match('/^\d{4,8}$/', (string) ($body['pin'] ?? ''))) out(['ok' => false, 'error' => 'PIN 4 đến 8 số'], 400);
         save_user((string) $body['phone'], (string) $body['name'], 'chi', (string) $body['pin'], true);
         login((string) $body['phone'], (string) $body['pin']);
         out(['ok' => true]);
@@ -111,6 +120,37 @@ try {
                 : ['code' => $body['code'] ?? '', 'demo' => true];
             sheet_data(true);
             out(['ok' => true, 'result' => $r]);
+
+        case 'incident':
+            if (!can($u, 'suco')) out(['ok' => false, 'error' => 'Bạn chưa có quyền ghi sự cố'], 403);
+            $f = fn($k, $n = 300) => mb_substr(trim((string) ($body[$k] ?? '')), 0, $n);
+            $r = cfg('api_url')
+                ? api_call('POST', [], ['action' => 'incident', 'kind' => $f('kind', 40), 'group' => $f('group', 40), 'source' => $f('source', 40),
+                    'area' => $f('area', 40), 'areaName' => $f('areaName', 120), 'booking' => $f('booking', 40), 'content' => $f('content', 3000),
+                    'level' => $f('level', 10), 'done' => $f('done', 1000), 'by' => $u['name'], 'role' => ROLES[$u['role']],
+                    'files' => can($u, 'dinh_kem') ? clean_files($body['files'] ?? []) : []])
+                : ['code' => 'SC-DEMO', 'sent' => [], 'demo' => true];
+            sheet_data(true);
+            out(['ok' => true, 'result' => $r]);
+
+        case 'incidentUpdate':
+            if (!can($u, 'suco_xuly')) out(['ok' => false, 'error' => 'Bạn chưa có quyền cập nhật sự cố'], 403);
+            $r = cfg('api_url')
+                ? api_call('POST', [], ['action' => 'incidentUpdate', 'code' => (string) ($body['code'] ?? ''), 'status' => (string) ($body['status'] ?? ''),
+                    'result' => mb_substr((string) ($body['result'] ?? ''), 0, 1000), 'by' => $u['name'],
+                    'files' => can($u, 'dinh_kem') ? clean_files($body['files'] ?? []) : []])
+                : ['code' => $body['code'] ?? '', 'demo' => true];
+            sheet_data(true);
+            out(['ok' => true, 'result' => $r]);
+
+        case 'conn':
+            if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị mới đổi kết nối Google'], 403);
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') out(['ok' => true, 'connected' => (bool) cfg('api_url'), 'demo' => !cfg('api_url')]);
+            $url = trim((string) ($body['url'] ?? ''));
+            $key = trim((string) ($body['key'] ?? ''));
+            if (!conn_ok($url, $key)) out(['ok' => false, 'error' => 'Link hoặc khoá chưa đúng'], 400);
+            save_conn($url, $key);
+            out(['ok' => true]);
 
         case 'logout':
             logout();
