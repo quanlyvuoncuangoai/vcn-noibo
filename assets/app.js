@@ -167,9 +167,11 @@
       return doan.concat(le).sort((a, b) => (a.d || 0) - (b.d || 0) || (a.kind < b.kind ? -1 : 1));
     },
     between: (a, b) => D.events().filter((e) => { const k = days(e.d); return k !== null && k >= a && k <= b; }),
-    tasks: () => (S.data.tasks || []).map((t) => ({ ...t, _d: pdate(t['Deadline']) })),
-    openTasks: () => D.tasks().filter((t) => !/Hoàn thành|Đã hủy/.test(t['Trạng thái'])),
-    myTasks: () => D.openTasks().filter((t) => isMine(t['Người phụ trách'])),
+    tasks: () => (S.data.tasks || []).map(normTask),
+    giao: () => D.tasks().filter((t) => t['Loại'] === 'Việc giao'),
+    openTasks: () => D.giao().filter((t) => !/Hoàn thành|Đã hủy|Tạm cất/.test(t['Trạng thái'])),
+    myTasks: () => D.openTasks().filter((t) => myDepts().length ? inMyDept(t) : (isMine(t['Người làm']) || t['Bộ phận'] === 'Quản lý')),
+    myDaily: () => D.tasks().filter((t) => t['Loại'] === 'Hằng ngày' && (!myDepts().length || inMyDept(t))),
     careMonth: () => (S.data.care || []).filter((c) => { const d = pdate(c['Ngày follow tiếp']); if (!d) return /cần/i.test(c['Trạng thái follow-up']); const t = today(); return d.getFullYear() < t.getFullYear() || (d.getFullYear() === t.getFullYear() && d.getMonth() <= t.getMonth()); }),
     pipeOpen: () => (S.data.pipeline || []).filter((p) => !/thắng|thua|hủy|huỷ|hoàn tất|đã chốt/i.test(p['Giai đoạn'])),
     requests: () => (S.data.requests || []).map((r) => ({ ...r, _st: reqStatus(r) })).reverse(),
@@ -184,11 +186,60 @@
       ${e.kind === 'doan' && e.raw['Yêu cầu riêng'] ? `<div class="s">⚠️ ${esc(e.raw['Yêu cầu riêng'])}</div>` : ''}
     </div>${chip(e.status)}</li>`;
 
-  const taskLi = (t) => `<li class="click" data-task="${esc(t['Mã công việc'])}"><div class="body">
+  /* ---------- Việc: Bảng việc (hằng ngày · định kỳ · việc giao theo bộ phận) ---------- */
+  const DEPTS = ['Vận hành', 'Chăm vườn', 'Sale', 'Marketing', 'Sản phẩm', 'Kho & mua hàng', 'Quản lý'];
+  const OLD_DEPT = { Operations: 'Vận hành', Sales: 'Sale', Product: 'Sản phẩm', Supply: 'Kho & mua hàng', Marketing: 'Marketing', Management: 'Quản lý', Training: 'Vận hành' };
+  const myDepts = () => (S.user && S.user.depts) || [];
+  const inMyDept = (t) => myDepts().includes(t['Bộ phận']) || isMine(t['Người làm']);
+  /** Kỳ lặp tính bằng ngày; 'w' = trong tuần, 'm' = trong tháng; 0 = không đều (trước mỗi đoàn, chưa chốt). */
+  function period(cyc) {
+    const c = fold(cyc);
+    if (/hang ngay/.test(c)) return 1;
+    const m = c.match(/(\d)\s*[–-]?\s*(\d)?\s*ngay/); if (m) return +(m[2] || m[1]);
+    if (/hai tuan/.test(c)) return 14;
+    if (/hang tuan|cuoi tuan/.test(c)) return 'w';
+    if (/3 thang/.test(c)) return 90;
+    if (/hang thang/.test(c)) return 'm';
+    if (/hai lan\/nam/.test(c)) return 182;
+    if (/hang nam/.test(c)) return 365;
+    return 0;
+  }
+  function doneNow(t) {
+    if (t['Loại'] === 'Việc giao') return /Hoàn thành/.test(t['Trạng thái']);
+    const last = t._last, p = period(t['Chu kỳ']), d = today();
+    if (!last || !p) return false;
+    if (p === 'm') return last.getMonth() === d.getMonth() && last.getFullYear() === d.getFullYear();
+    if (p === 'w') { const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return last >= mon; }
+    return (d - last) / 864e5 < p;
+  }
+  function normTask(t) {
+    if (!t['Mã'] && t['Mã công việc']) {
+      t = { 'Mã': t['Mã công việc'], 'Loại': 'Việc giao', 'Bộ phận': OLD_DEPT[t['Nhóm công việc']] || 'Vận hành', 'Công việc': t['Công việc'], 'Kết quả cần đạt': t['Kết quả cần đạt'],
+        'Người làm': t['Người phụ trách'], 'Trạng thái': t['Trạng thái'], 'Chu kỳ': '', 'Hạn': t['Deadline'], 'Báo cáo kết quả': t['Báo cáo kết quả'],
+        'Bằng chứng': t['Hình ảnh / bằng chứng'], 'Cập nhật lúc': t['Cập nhật lúc'], _row: t._row, _old: true };
+    }
+    const o = { ...t, _d: pdate(t['Hạn']), _last: t['Loại'] !== 'Việc giao' ? pdate(t['Cập nhật lúc']) : null };
+    o._done = doneNow(o);
+    return o;
+  }
+  const ddmm = (d) => d ? `${d.getDate()}/${d.getMonth() + 1}` : '';
+  function dueBox(t) {
+    if (t['Loại'] !== 'Việc giao') {
+      const p = period(t['Chu kỳ']);
+      const st = t._done ? '<span class="chip green">✓ Đã xong</span>' : p ? '<span class="chip amber">Chưa làm</span>' : '';
+      return `<div class="due">${st}<span class="small muted">${esc(t['Chu kỳ'])}</span>${t._last ? `<span class="small muted">lần cuối ${ddmm(t._last)}</span>` : ''}</div>`;
+    }
+    const open = !/Hoàn thành|Đã hủy|Tạm cất/.test(t['Trạng thái']);
+    const late = open && t._d && days(t._d) < 0;
+    return `<div class="due">${chip(late ? 'Trễ hạn' : t['Trạng thái'])}${t._d ? `<b class="${late ? 'late' : ''}">${ddmm(t._d)}</b><span class="small muted">${open ? rel(t._d) : ''}</span>` : '<span class="small muted">chưa có hạn</span>'}</div>`;
+  }
+  const taskLi = (t) => `<li class="click task" data-task="${esc(t['Mã'])}"><div class="body">
       <div class="t">${esc(t['Công việc'])}</div>
-      <div class="s">${esc(t['Người phụ trách'] || 'Chưa giao')}${t['Deadline'] ? ' · hạn ' + esc(t['Deadline']) + (t._d ? ' (' + rel(t._d) + ')' : '') : ''}${t['Mức độ ưu tiên'] ? ' · ' + esc(t['Mức độ ưu tiên']) : ''}</div>
-      ${t['Kết quả cần đạt'] ? `<div class="s">🎯 ${esc(t['Kết quả cần đạt'])}</div>` : ''}
-    </div>${chip(t._d && days(t._d) < 0 && !/Hoàn thành/.test(t['Trạng thái']) ? 'Trễ hạn' : t['Trạng thái'])}</li>`;
+      <div class="s">${esc(t['Người làm'] || '')}${t['Người làm'] && t['Kết quả cần đạt'] ? ' · ' : ''}${t['Kết quả cần đạt'] ? '🎯 ' + esc(String(t['Kết quả cần đạt']).slice(0, 90)) : ''}${t['Trạng thái'] === 'Chờ duyệt' ? ' · <i>chờ chị duyệt</i>' : ''}</div>
+    </div>${dueBox(t)}</li>`;
+  const dailyLine = () => { const a = D.myDaily(), n = a.filter((t) => t._done).length; return a.length ? `<a class="banner" href="#viec" style="display:block;margin:0 0 8px">🔁 Việc hằng ngày: <b>${n}/${a.length}</b> xong hôm nay</a>` : ''; };
+  const byDept = (ts) => DEPTS.concat([...new Set(ts.map((t) => t['Bộ phận']))].filter((d) => !DEPTS.includes(d)))
+    .map((d) => [d, ts.filter((t) => (t['Bộ phận'] || '') === d)]).filter(([, a]) => a.length);
 
   const LVL = { 'Khẩn': 'red', 'Cao': 'sun', 'Thường': '' };
   const incLi = (x) => `<li class="click" data-inc="${esc(x['Mã sự cố'])}"><div class="body">
@@ -242,7 +293,7 @@
         ${can('lich_le') ? `<div class="card"><h2>👨‍👩‍👧 Khách lẻ<a class="more" href="#lich">Mở lịch</a></h2>
           <div class="sec" style="margin-top:0">Hôm nay</div>${list(leToday, evLi, 'Hôm nay chưa có khách lẻ đặt trước.')}
           <div class="sec">7 ngày tới</div>${list(week.filter((e) => e.kind === 'le').slice(0, 8), evLi, 'Chưa có khách lẻ đặt trước.')}</div>` : ''}
-        ${can('viec') ? `<div class="card"><h2>✅ Việc cần làm<a class="more" href="#viec">Xem hết</a></h2>${list(mine.slice(0, 7), taskLi, 'Không có việc đang mở. 👏')}</div>` : ''}
+        ${can('viec') ? `<div class="card"><h2>✅ Việc cần làm<a class="more" href="#viec">Xem hết</a></h2>${dailyLine()}${list(mine.slice(0, 7), taskLi, 'Không có việc giao đang mở. 👏')}</div>` : ''}
         ${canAny(['suco', 'suco_all']) && D.incOpen().length ? `<div class="card"><h2>⚠️ Sự cố đang mở<a class="more" href="#suco">Xem hết</a></h2>${list(D.incOpen().slice(0, 5), incLi)}</div>` : ''}
         ${canSale() ? `<div class="card"><h2>🤝 Khách cần chăm tháng này<a class="more" href="#lich-care">Xem hết</a></h2>${list(care.slice(0, 6), careLi, 'Tháng này chưa có khách cần chăm.')}</div>` : ''}
       </div>`;
@@ -334,15 +385,29 @@
     },
 
     viec() {
-      if (!can('viec_all')) S.taskView = 'mine';
-      const mine = S.taskView === 'mine';
-      const ts = (mine ? D.myTasks() : D.openTasks()).filter(matchQ).sort((a, b) => (a._d || 9e15) - (b._d || 9e15));
-      const done = D.tasks().filter((t) => /Hoàn thành/.test(t['Trạng thái']) && (!mine || isMine(t['Người phụ trách']))).filter(matchQ);
-      return `<div class="filters">${can('viec_all') ? `<div class="seg"><button data-tv="mine" class="${mine ? 'on' : ''}">Việc của tôi</button><button data-tv="all" class="${mine ? '' : 'on'}">Cả nhà</button></div>` : ''}
+      const kind = S.taskKind || 'ngay';
+      const deps = myDepts();
+      if (!can('viec_all') && deps.length) S.taskDept = 'mine';
+      const dsel = S.taskDept !== undefined ? S.taskDept : (deps.length ? 'mine' : '');
+      const inSel = (t) => dsel === 'mine' ? inMyDept(t) : !dsel || t['Bộ phận'] === dsel;
+      const all = D.tasks().filter(inSel).filter(matchQ);
+      const daily = all.filter((t) => t['Loại'] === 'Hằng ngày'), rec = all.filter((t) => t['Loại'] === 'Định kỳ');
+      const giao = all.filter((t) => t['Loại'] === 'Việc giao');
+      const open = giao.filter((t) => !/Hoàn thành|Đã hủy|Tạm cất/.test(t['Trạng thái'])).sort((a, b) => (a._d || 9e15) - (b._d || 9e15));
+      const done = giao.filter((t) => /Hoàn thành/.test(t['Trạng thái']));
+      const left = (a) => a.filter((t) => !t._done && period(t['Chu kỳ'])).length;
+      const tabs = [['ngay', 'Hằng ngày', left(daily)], ['dinhky', 'Định kỳ', left(rec)], ['giao', 'Việc giao', open.length]];
+      const groups = (ts, empty) => byDept(ts).map(([d, a]) => `<div class="card" style="margin-bottom:14px"><h2>${esc(d)} · ${a.length}</h2>${list(a, taskLi)}</div>`).join('') || `<div class="card"><div class="empty">${empty}</div></div>`;
+      const sortRec = (a) => a.slice().sort((x, y) => (x._done - y._done) || String(x['Chu kỳ']).localeCompare(String(y['Chu kỳ'])));
+      let body;
+      if (kind === 'giao') body = groups(open, 'Không có việc giao đang mở. 👏') + (done.length ? `<div class="card"><h2>Đã xong gần đây</h2>${list(done.slice(0, 10), taskLi)}</div>` : '');
+      else body = groups(sortRec(kind === 'ngay' ? daily : rec), 'Chưa có việc ' + (kind === 'ngay' ? 'hằng ngày.' : 'định kỳ.'));
+      const deptOpts = (deps.length ? [['mine', 'Bộ phận của tôi']] : []).concat(can('viec_all') || !deps.length ? [['', 'Tất cả bộ phận']].concat(DEPTS.map((d) => [d, d])) : []);
+      return `<div class="filters"><div class="seg">${tabs.map(([k, n, c]) => `<button data-tk="${k}" class="${kind === k ? 'on' : ''}">${n}${c ? ` <b class="cnt">${c}</b>` : ''}</button>`).join('')}</div>
+        ${deptOpts.length > 1 ? `<select id="tdept">${deptOpts.map(([v, n]) => `<option value="${esc(v)}" ${v === dsel ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}
         <input id="q" placeholder="Tìm việc…" value="${esc(S.q)}"></div>
-        <div class="card" style="margin-bottom:14px"><h2>Đang mở · ${ts.length}</h2>${list(ts, taskLi, 'Không có việc đang mở.')}</div>
-        <div class="card"><h2>Đã xong gần đây</h2>${list(done.slice(-10).reverse(), taskLi, 'Chưa có.')}</div>
-        <p class="small muted">Bấm vào một việc để cập nhật trạng thái và báo cáo. Thay đổi ghi thẳng vào Task OS.</p>`;
+        ${body}
+        <p class="small muted">${kind === 'giao' ? 'Việc giao theo bộ phận, hạn nằm bên phải. Bấm một việc để đổi trạng thái và báo cáo.' : 'Bấm một việc rồi bấm “Xong lượt này”. Hết kỳ (ngày, tuần, tháng) việc tự hiện lại “Chưa làm”.'} Mọi thay đổi ghi thẳng vào Task OS, tab Bảng việc.</p>`;
     },
 
     thuchi() {
@@ -525,26 +590,32 @@
   }
 
   function openTask(code) {
-    const t = D.tasks().find((x) => x['Mã công việc'] === code);
+    const t = D.tasks().find((x) => x['Mã'] === code);
     if (!t) return;
+    const rep = t['Loại'] !== 'Việc giao';
     const ST = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành', 'Cần làm lại', 'Đã hủy'];
     let st = t['Trạng thái'] || 'Chưa làm';
-    const editable = can('viec_sua_khac') || isMine(t['Người phụ trách']);
+    const editable = !t._old && (can('viec_sua_khac') || inMyDept(t));
+    const hist = rep ? String(t['Báo cáo kết quả'] || '').split('\n').filter(String).slice(0, 5) : [];
     const el = sheet(`<form class="form" id="tf"><h2>${esc(t['Công việc'])}</h2>
-      <div class="s">${esc(t['Mã công việc'])} · ${esc(t['Người phụ trách'] || 'Chưa giao')}${t['Deadline'] ? ' · hạn ' + esc(t['Deadline']) : ''}</div>
+      <div class="s">${esc([t['Mã'], t['Bộ phận'], t['Người làm']].filter(Boolean).join(' · '))}${rep ? ' · ' + esc(t['Chu kỳ']) : t['Hạn'] ? ' · <b>hạn ' + esc(t['Hạn']) + '</b>' : ''}</div>
       ${t['Kết quả cần đạt'] ? `<div>🎯 ${esc(t['Kết quả cần đạt'])}</div>` : ''}
-      <label>Trạng thái</label><div class="status-pick">${ST.map((s) => `<button type="button" data-s="${s}" class="${s === st ? 'on' : ''}">${s}</button>`).join('')}</div>
-      <label>Báo cáo kết quả<textarea name="report" placeholder="Làm được gì, còn vướng gì…">${esc(t['Báo cáo kết quả'])}</textarea></label>
-      ${evidence(t['Hình ảnh / bằng chứng'])}
+      ${rep ? `<div class="banner" style="margin:0">${t._done ? '✓ Lượt này đã xong' : 'Lượt này chưa xong'}${t._last ? ' · lần cuối ' + esc(t['Cập nhật lúc']) : ''}</div>
+        ${hist.length ? `<div class="s" style="white-space:pre-line">${esc(hist.join('\n'))}</div>` : ''}`
+        : `<label>Trạng thái</label><div class="status-pick">${ST.map((s) => `<button type="button" data-s="${s}" class="${s === st ? 'on' : ''}">${s}</button>`).join('')}</div>`}
+      <label>${rep ? 'Ghi chú ngắn (không bắt buộc)' : 'Báo cáo kết quả'}<textarea name="report" placeholder="${rep ? 'Ví dụ: đã tưới, thiếu 1 vòi…' : 'Làm được gì, còn vướng gì…'}">${rep ? '' : esc(t['Báo cáo kết quả'])}</textarea></label>
+      ${evidence(t['Bằng chứng'])}
       ${can('dinh_kem') ? '<label class="drop">📎 Đính kèm ảnh hoặc file (tối đa 5)<input type="file" name="files" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx"><span class="s" id="fl">Chụp ảnh, chọn ảnh, PDF, Word, Excel</span></label>' : ''}
-      <div id="tmsg"></div>${editable ? '<button class="btn">Lưu vào Task OS</button>' : '<div class="banner" style="margin:0">Việc của người khác: bạn chỉ xem được.</div>'}</form>`);
+      <div id="tmsg"></div>
+      ${t._old ? '<div class="banner" style="margin:0">Đang chờ Google cập nhật bảng mới. Tải lại trang sau ít phút.</div>' : editable ? `<button class="btn">${rep ? '✓ Xong lượt này' : 'Lưu vào Task OS'}</button>` : '<div class="banner" style="margin:0">Việc của bộ phận khác: bạn chỉ xem được.</div>'}</form>`);
     const fin = el.querySelector('input[type=file]') || { files: [] };
     if (fin.tagName) fin.onchange = () => { el.querySelector('#fl').textContent = fin.files.length ? [...fin.files].map((f) => f.name).join(', ') : 'Chụp ảnh, chọn ảnh, PDF, Word, Excel'; };
     if (!editable) el.querySelectorAll('[data-s], textarea').forEach((x) => (x.disabled = true));
     el.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { st = b.dataset.s; el.querySelectorAll('[data-s]').forEach((x) => x.classList.toggle('on', x === b)); }));
     el.querySelector('#tf').onsubmit = async (e) => {
       e.preventDefault();
-      const btn = el.querySelector('#tf .btn'); btn.disabled = true;
+      const btn = el.querySelector('#tf .btn'); if (!btn) return; btn.disabled = true;
+      const label = btn.textContent;
       try {
         const files = [];
         for (const f of [...fin.files].slice(0, 5)) {
@@ -552,9 +623,9 @@
           files.push(await packFile(f));
         }
         btn.textContent = 'Đang lưu…';
-        await api('task', { row: t._row, code, status: st, report: e.target.report.value, files });
-        el.remove(); S.data = (await api('data')).data; render();
-      } catch (err) { el.querySelector('#tmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = 'Lưu vào Task OS'; }
+        await api('task', { row: t._row, code, status: rep ? 'Xong lượt này' : st, report: e.target.report.value, files });
+        el.remove(); S.data = (await api('data')).data; render(); S.toast = rep ? 'Đã ghi xong lượt này' : 'Đã lưu vào Task OS'; toast();
+      } catch (err) { el.querySelector('#tmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = label; }
     };
   }
 
@@ -821,7 +892,8 @@
     },
     viec() {
       bindSearch();
-      document.querySelectorAll('[data-tv]').forEach((b) => (b.onclick = () => { S.taskView = b.dataset.tv; render(); }));
+      document.querySelectorAll('[data-tk]').forEach((b) => (b.onclick = () => { S.taskKind = b.dataset.tk; render(); }));
+      const sel = document.getElementById('tdept'); if (sel) sel.onchange = () => { S.taskDept = sel.value; render(); };
     },
     thuchi() {
       const q = document.getElementById('addq'); if (q) q.onclick = openQuick;

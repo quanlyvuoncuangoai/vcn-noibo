@@ -24,7 +24,10 @@ const IDS = {
   FEEDBACK: '1a44HE863B88UlVAGDsHw93N6Iy7YIcSR6nvlJCA_4Vk', // VCN Nội bộ · Góp ý hệ thống
 };
 
-const TASK_STATUS = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành', 'Cần làm lại', 'Đã hủy'];
+const TASK_STATUS = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành', 'Cần làm lại', 'Đã hủy', 'Tạm cất'];
+const TASK_TAB = 'Bảng việc'; // Task OS: hằng ngày, định kỳ, việc giao theo bộ phận (tiêu đề hàng 1)
+const TASK_COLS = ['Mã', 'Loại', 'Bộ phận', 'Công việc', 'Kết quả cần đạt', 'Người làm', 'Trạng thái', 'Chu kỳ', 'Hạn',
+  'Báo cáo kết quả', 'Bằng chứng', 'Cập nhật lúc'];
 
 function doGet(e) {
   return handle_(e, () => {
@@ -163,10 +166,9 @@ function garden_() {
 }
 
 function tasks_() {
-  return table_(IDS.TASK, 'Giao việc', 5)
-    .filter((o) => o['Mã công việc'] && !/Ẩn khỏi/.test(o['Trạng thái nguồn'] || ''))
-    .map((o) => pick_(o, ['Mã công việc', 'Công việc', 'Nhóm công việc', 'Người phụ trách', 'Người giao việc',
-      'Ngày bắt đầu', 'Deadline', 'Mức độ ưu tiên', 'Kết quả cần đạt', 'Trạng thái', 'Báo cáo kết quả', 'Hình ảnh / bằng chứng', 'Cập nhật lúc']));
+  return table_(IDS.TASK, TASK_TAB, 1)
+    .filter((o) => o['Mã'] && o['Công việc'] && o['Trạng thái'] !== 'Tạm cất')
+    .map((o) => Object.assign(pick_(o, TASK_COLS), { _row: o._row }));
 }
 
 function projects_() {
@@ -201,35 +203,46 @@ function headerIndex_(sh, headerRow) {
   return idx;
 }
 
+/**
+ * Cập nhật một dòng của tab Bảng việc.
+ * Việc giao: đổi trạng thái + báo cáo. Việc hằng ngày/định kỳ: b.status = 'Xong lượt này' → ghi giờ xong và báo cáo, giữ trạng thái.
+ * b.depts: danh sách bộ phận người này được cập nhật (rỗng = được hết); b.by: tên người làm.
+ */
 function updateTask_(b) {
-  if (!TASK_STATUS.includes(b.status)) throw new Error('Trạng thái không hợp lệ');
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const sh = SpreadsheetApp.openById(IDS.TASK).getSheetByName('Giao việc');
-    const idx = headerIndex_(sh, 5);
+    const sh = SpreadsheetApp.openById(IDS.TASK).getSheetByName(TASK_TAB);
+    const idx = headerIndex_(sh, 1);
     const row = Number(b.row);
-    const code = sh.getRange(row, idx['Mã công việc']).getDisplayValue();
-    if (!row || row < 6 || code !== b.code) throw new Error('Không tìm thấy công việc ' + b.code);
-    if (b.mustOwn) {
-      const who = sh.getRange(row, idx['Người phụ trách']).getDisplayValue().toLowerCase();
-      const last = String(b.mustOwn).trim().split(/\s+/).pop().toLowerCase();
-      if (!last || who.indexOf(last) < 0) throw new Error('Việc này không phải của bạn');
+    const code = row >= 2 ? sh.getRange(row, idx['Mã']).getDisplayValue() : '';
+    if (!row || row < 2 || code !== b.code) throw new Error('Không tìm thấy việc ' + b.code + '. Tải lại trang rồi thử lại.');
+    const get = (k) => sh.getRange(row, idx[k]).getDisplayValue();
+    const loai = get('Loại');
+    const depts = b.depts || [];
+    if (depts.length) {
+      const who = get('Người làm').toLowerCase();
+      const last = String(b.by || '').trim().split(/\s+/).pop().toLowerCase();
+      if (depts.indexOf(get('Bộ phận')) < 0 && !(last && who.indexOf(last) >= 0)) throw new Error('Việc này thuộc bộ phận khác');
     }
-    sh.getRange(row, idx['Trạng thái']).setValue(b.status);
-    if (b.report !== undefined && b.report !== null) {
-      sh.getRange(row, idx['Báo cáo kết quả']).setValue(String(b.report).slice(0, 2000));
+    const stamp = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
+    const report = b.report !== undefined && b.report !== null ? String(b.report).trim().slice(0, 1000) : '';
+    const repCell = sh.getRange(row, idx['Báo cáo kết quả']);
+    if (loai !== 'Việc giao') {
+      if (b.status !== 'Xong lượt này') throw new Error('Việc lặp lại chỉ bấm được "Xong lượt này"');
+      const line = stamp + ' · ' + (b.by || 'noibo') + (report ? ': ' + report : ': xong');
+      repCell.setValue([line].concat(repCell.getDisplayValue().split('\n').filter(String)).slice(0, 15).join('\n'));
+    } else {
+      if (!TASK_STATUS.includes(b.status)) throw new Error('Trạng thái không hợp lệ');
+      sh.getRange(row, idx['Trạng thái']).setValue(b.status);
+      if (b.report !== undefined && b.report !== null) repCell.setValue(report);
     }
     const links = saveFiles_(b.files, code);
-    if (links.length && idx['Hình ảnh / bằng chứng']) {
-      const cell = sh.getRange(row, idx['Hình ảnh / bằng chứng']);
-      const old = cell.getDisplayValue();
-      cell.setValue([old].concat(links).filter(String).join('\n'));
+    if (links.length) {
+      const cell = sh.getRange(row, idx['Bằng chứng']);
+      cell.setValue([cell.getDisplayValue()].concat(links).filter(String).join('\n'));
     }
-    if (idx['Cập nhật lúc']) {
-      sh.getRange(row, idx['Cập nhật lúc']).setValue(
-        Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm') + ' · ' + (b.by || 'noibo'));
-    }
+    sh.getRange(row, idx['Cập nhật lúc']).setValue(stamp + ' · ' + (b.by || 'noibo'));
     return { code, status: b.status, files: links };
   } finally {
     lock.releaseLock();

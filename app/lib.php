@@ -13,6 +13,13 @@ const ROLES = [
     'dieuhanh' => 'Điều hành · Vận hành',
 ];
 
+/** Bộ phận trong tab Bảng việc mà mỗi vai trò phụ trách (rỗng = tất cả). */
+const ROLE_DEPTS = [
+    'chi'      => [],
+    'sale'     => ['Sale', 'Marketing', 'Sản phẩm'],
+    'dieuhanh' => ['Vận hành', 'Chăm vườn', 'Kho & mua hàng', 'Quản lý'],
+];
+
 /** Quyền chi tiết. Chị tick cho từng người ở trang Quản trị; chưa tick thì theo vai trò.
  *  Nhóm (trước dấu |) chỉ để hiển thị trong Quản trị. */
 const PERMS = [

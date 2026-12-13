@@ -63,7 +63,7 @@ try {
 
     switch ($action) {
         case 'me':
-            out(['ok' => true, 'user' => ['name' => $u['name'], 'role' => $u['role'], 'roleName' => ROLES[$u['role']], 'perms' => perms_of($u)], 'csrf' => $_SESSION['csrf']]);
+            out(['ok' => true, 'user' => ['name' => $u['name'], 'role' => $u['role'], 'roleName' => ROLES[$u['role']], 'perms' => perms_of($u), 'depts' => ROLE_DEPTS[$u['role']] ?? []], 'csrf' => $_SESSION['csrf']]);
 
         case 'data':
             $force = !empty($_GET['refresh']);
@@ -76,7 +76,7 @@ try {
                 ? api_call('POST', [], ['action' => 'updateTask', 'row' => (int) $body['row'], 'code' => (string) $body['code'],
                     'status' => (string) $body['status'], 'report' => $body['report'] ?? null, 'by' => $u['name'],
                     'files' => clean_files($body['files'] ?? []),
-                    'mustOwn' => can($u, 'viec_sua_khac') ? '' : $u['name']])
+                    'depts' => can($u, 'viec_sua_khac') ? [] : (ROLE_DEPTS[$u['role']] ?? ['—'])])
                 : ['code' => $body['code'], 'status' => $body['status'], 'demo' => true];
             sheet_data(true);
             out(['ok' => true, 'result' => $r]);

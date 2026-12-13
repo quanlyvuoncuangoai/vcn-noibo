@@ -242,3 +242,10 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .qs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .q{background:var(--sun-2,#fff4dc);border-radius:10px;padding:8px 10px;font-size:13.5px}
 .hero p{margin:6px 0 0;opacity:.92}
+
+/* Việc: hạn / chu kỳ nằm bên phải */
+.list li.task{align-items:center}
+.due{margin-left:auto;min-width:86px;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex-shrink:0}
+.due b{font-size:17px;color:var(--brand);line-height:1.1}
+.due b.late{color:#b42318}
+.seg .cnt{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--sun);color:#3b2400;font-size:11.5px;margin-left:3px}
