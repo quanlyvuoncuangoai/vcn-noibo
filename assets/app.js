@@ -249,16 +249,38 @@
     },
 
     dinhhuong() {
-      const ps = D.projects(), all = S.data.projects || [];
-      return `<p class="muted" style="margin:-8px 0 16px">Các dự án chiến lược đang chạy. Mỗi bạn xem mình đóng góp vào đâu.</p>
-      <div class="grid g2">${ps.length ? ps.map((p) => `<div class="card proj">
+      const st = S.data.strategy || { vision: [], five: [], years: [] };
+      const all = S.data.projects || [];
+      const byId = Object.fromEntries(all.map((p) => [p['Project ID'], p]));
+      const years = [...new Set(st.years.map((x) => String(x.year)))].sort();
+      const now = String(new Date().getFullYear() + (new Date().getMonth() >= 10 ? 1 : 0));
+      const y = S.stYear && years.includes(S.stYear) ? S.stYear : (years.includes(now) ? now : years[years.length - 1]);
+      const used = new Set();
+      const projCard = (p) => `<div class="card proj">
           <div class="row">${chip(p['Trạng thái kế hoạch'])}<span class="chip">${esc(p['Project ID'])}</span>${p['Bộ phận đã phân công'] ? `<span class="chip sun">${esc(p['Bộ phận đã phân công'])}</span>` : ''}</div>
           <div class="t">${esc(p['Tên dự án chiến lược'])}</div>
           <p>${esc(String(p['Mục đích và đầu ra'] || '').split('\n')[0])}</p>
           ${p['KPI'] ? `<div class="s">🎯 ${esc(p['KPI'])}${p['Mức mục tiêu'] ? ' · mục tiêu ' + esc(p['Mức mục tiêu']) : ''}${p['Kết quả thực tế'] ? ' · đạt ' + esc(p['Kết quả thực tế']) : ''}</div>` : ''}
           ${p['Kết thúc dự kiến'] ? `<div class="s">⏱ ${esc(p['Bắt đầu dự kiến'])} → ${esc(p['Kết thúc dự kiến'])}</div>` : ''}
-        </div>`).join('') : '<div class="card empty">Chưa có dự án đang chạy.</div>'}</div>
-      <p class="small muted">${all.length - ps.length} dự án đã xong hoặc tạm dừng không hiện ở đây.</p>`;
+        </div>`;
+      const projRow = (id) => { const p = byId[id]; used.add(id); return `<li><div class="body"><div class="t">${esc(p ? p['Tên dự án chiến lược'] : id)}</div><div class="s">${esc(id)}${p && p['Bộ phận đã phân công'] ? ' · ' + esc(p['Bộ phận đã phân công']) : ''}${p && p['Kết thúc dự kiến'] ? ' · đến ' + esc(p['Kết thúc dự kiến']) : ''}</div></div>${p ? chip(p['Trạng thái kế hoạch']) : ''}</li>`; };
+      const lines = (t) => String(t || '').split(/\n|→/).map((x) => x.replace(/^[-•\s]+/, '').trim()).filter(Boolean);
+      const strat = st.years.filter((x) => String(x.year) === y);
+      const five = st.five || [];
+      return `${st.vision.length || five.length ? `<div class="hero"><div style="position:relative;z-index:1">
+          ${st.vision.filter((v) => /Tầm nhìn/i.test(v.topic)).map((v) => `<h2>🌱 ${esc(v.text)}</h2>`).join('')}
+          ${st.vision.filter((v) => !/Tầm nhìn/i.test(v.topic)).map((v) => `<p><b>${esc(v.topic)}:</b> ${esc(v.text)}</p>`).join('')}</div></div>` : ''}
+        ${five.length ? `<div class="card"><h2>🧭 Định hướng 5 năm</h2><ul class="list">${five.map((r) => { const v = Object.values(r); return `<li><div class="body"><div class="t">${esc(v[0])}</div><div class="s" style="white-space:pre-line">${esc(v.slice(1).filter(Boolean).join(' · '))}</div></div></li>`; }).join('')}</ul></div>` : ''}
+        ${years.length > 1 ? `<div class="filters"><div class="seg">${years.map((k) => `<button data-sy="${k}" class="${k === y ? 'on' : ''}">Năm ${k}</button>`).join('')}</div></div>` : ''}
+        ${strat.length ? strat.map((x) => `<div class="card strat">
+          <div class="row"><span class="chip brand">${esc(x.id)}</span>${chip(x.status)}${x.owner ? `<span class="small muted">👤 ${esc(x.owner)}</span>` : ''}</div>
+          <h2 style="margin:8px 0 4px">${esc(String(x.name).split('\n')[0])}</h2>
+          ${lines(x.goal).length ? `<ul class="dots">${lines(x.goal).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
+          ${x.target ? `<div class="sec">🎯 Cần đạt</div><div style="white-space:pre-line">${esc(x.target)}</div>${x.actual ? `<div class="s">Đã đạt: <b>${esc(x.actual)}</b></div>` : ''}` : ''}
+          ${x.quarters ? `<div class="sec">Mốc theo quý</div><div class="qs">${lines(x.quarters).map((q) => `<div class="q">${esc(q)}</div>`).join('')}</div>` : ''}
+          <div class="sec">Dự án (${x.projects.length})</div>${x.projects.length ? `<ul class="list">${x.projects.map(projRow).join('')}</ul>` : '<div class="empty">Chưa có dự án.</div>'}
+        </div>`).join('') : '<div class="card empty">Chưa đọc được chiến lược năm.</div>'}
+        ${(() => { const rest = D.projects().filter((p) => !used.has(p['Project ID'])); return rest.length ? `<div class="sec">Dự án khác đang chạy</div><div class="grid g2">${rest.map(projCard).join('')}</div>` : ''; })()}`;
     },
 
     lich() {
@@ -806,6 +828,9 @@
       const r = document.getElementById('addr'); if (r) r.onclick = () => openRequest();
       document.querySelectorAll('[data-tc]').forEach((b) => (b.onclick = () => { S.tcView = b.dataset.tc; render(); }));
       document.querySelectorAll('[data-req]').forEach((li) => (li.onclick = () => openReq(li.dataset.req)));
+    },
+    dinhhuong() {
+      document.querySelectorAll('[data-sy]').forEach((b) => (b.onclick = () => { S.stYear = b.dataset.sy; render(); }));
     },
     suco() {
       bindSearch();

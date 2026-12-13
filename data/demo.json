@@ -405,5 +405,35 @@
    "Đã ghi sang": "",
    "Bằng chứng": ""
   }
- ]
+ ],
+ "strategy": {
+  "vision": [
+   {
+    "topic": "Tầm nhìn và sứ mệnh",
+    "text": "Củng cố một vườn hiện hữu: trải nghiệm thiên nhiên, văn hóa và đời sống quê chân thật (mẫu)."
+   },
+   {
+    "topic": "Khách hàng trọng tâm",
+    "text": "Trường học và gia đình (mẫu)."
+   }
+  ],
+  "five": [],
+  "years": [
+   {
+    "year": "2027",
+    "id": "2027-S01",
+    "name": "SP-01 Mở rộng thị trường (mẫu)",
+    "goal": "- Khai thác lại tệp trường\n- Tiếp cận trường khu vực mới",
+    "kpi": "Trường mới có booking",
+    "target": "40 trường mới, ≥100 ngày đón trường",
+    "actual": "",
+    "owner": "Duy + Founder",
+    "status": "Dự thảo",
+    "quarters": "Q1 tái ra mắt → Q2 cao điểm → Q3 pipeline 50 trường → Q4 ≥100 ngày",
+    "projects": [
+     "2027-C11"
+    ]
+   }
+  ]
+ }
 }

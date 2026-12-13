@@ -269,7 +269,7 @@ function data_for(array $u, array $d): array
     if (!can($u, 'gopy_all')) $d['feedback'] = can($u, 'gopy') ? array_values(array_filter($d['feedback'] ?? [], $mine('Người gửi'))) : [];
     if (!can($u, 'khach')) unset($d['pipeline']);
     if (!can($u, 'cham_khach')) unset($d['care']);
-    if (!can($u, 'dinhhuong')) $d['projects'] = [];
+    if (!can($u, 'dinhhuong')) { $d['projects'] = []; unset($d['strategy']); }
     if (!can($u, 'lich_doan')) unset($d['bookings']);
     if (!can($u, 'lich_le')) unset($d['walkins']);
     if (!can($u, 'vuon')) unset($d['areas'], $d['garden']);

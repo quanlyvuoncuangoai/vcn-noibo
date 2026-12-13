@@ -43,6 +43,7 @@ function doGet(e) {
     if (want('feedback')) out.feedback = feedback_();
     if (want('requests')) out.requests = requests_();
     if (want('incidents')) out.incidents = incidents_();
+    if (want('strategy')) out.strategy = strategy_();
     return out;
   });
 }
@@ -558,4 +559,30 @@ function lastFilled_(sh, col, from) {
   const vals = sh.getRange(from, col, last - from + 1, 1).getValues();
   for (let i = vals.length - 1; i >= 0; i--) if (String(vals[i][0]).trim() !== '') return from + i;
   return from - 1;
+}
+
+
+/* ---------- định hướng (Strategy OS) ----------
+ * vision: các dòng Định hướng / Giá trị / Mục tiêu ở tab 00 Tong quan
+ * five: tab "Định hướng 5 năm" nếu có (tiêu đề hàng 1)
+ * years: tab Chiến lược năm (tiêu đề hàng 6)
+ */
+function strategy_() {
+  const ss = SpreadsheetApp.openById(IDS.STRAT);
+  const vision = [];
+  const tq = ss.getSheetByName('00 Tong quan');
+  if (tq) tq.getRange(1, 1, Math.min(tq.getLastRow(), 80), 3).getDisplayValues().forEach((r) => {
+    if (/^(Định hướng|Giá trị|Mục tiêu):/.test(r[0]) && r[2]) vision.push({ topic: r[0].replace(/^[^:]+:\s*/, ''), text: r[2] });
+  });
+  let five = [];
+  if (ss.getSheetByName('Định hướng 5 năm')) five = table_(IDS.STRAT, 'Định hướng 5 năm', 1).map((o) => { delete o._row; return o; });
+  const years = table_(IDS.STRAT, 'Chiến lược năm', 6, 1, 26)
+    .filter((o) => o['Mã'] && o['Chiến lược'])
+    .map((o) => ({
+      year: o['Năm'], id: o['Mã'], name: o['Chiến lược'], goal: o['Nội dung và mục tiêu'], kpi: o['KPI · Đo bằng gì?'],
+      target: o['KPI • Mức cần đạt'], actual: o['Kết quả thực tế'], owner: o['Người phụ trách'], status: o['Trạng thái'],
+      quarters: o['Outcome • mốc quý'],
+      projects: String(o['Dự án liên quan ↗'] || '').split('\n').map((x) => (x.match(/^\s*(\d{4}-C\d+)/) || [])[1]).filter(Boolean),
+    }));
+  return { vision, five, years };
 }
