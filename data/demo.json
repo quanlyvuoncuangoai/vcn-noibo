@@ -1613,44 +1613,37 @@
  "depts": [
   {
    "Bộ phận": "Điều hành",
-   "Người phụ trách": "Duy",
-   "Người cùng làm": "Trang",
+   "Nhân sự": "Duy, Trang",
    "Lo việc gì": "Ngày đón khách, quầy, vệ sinh các khu, đón đoàn, ca trực"
   },
   {
    "Bộ phận": "Chăm vườn",
-   "Người phụ trách": "Anh An",
-   "Người cùng làm": "Trọng",
+   "Nhân sự": "Anh An, Trọng",
    "Lo việc gì": "Rau, cây thuốc Nam, cây ăn trái, nhà nấm, động vật, hồ cá, lối đi"
   },
   {
    "Bộ phận": "Kho & mua hàng",
-   "Người phụ trách": "Duy",
-   "Người cùng làm": "Trọng",
+   "Nhân sự": "Duy, Trọng",
    "Lo việc gì": "Kho, vật tư, mua hàng, kiểm kê"
   },
   {
    "Bộ phận": "Sale",
-   "Người phụ trách": "Ngọc",
-   "Người cùng làm": "Trang",
+   "Nhân sự": "Ngọc, Trang",
    "Lo việc gì": "Khách trường, khách lẻ, báo giá, booking, cọc"
   },
   {
    "Bộ phận": "Sản phẩm",
-   "Người phụ trách": "Trang",
-   "Người cùng làm": "Ngọc",
+   "Nhân sự": "Trang, Ngọc",
    "Lo việc gì": "Sản phẩm mới, kit, bao bì, tính giá"
   },
   {
    "Bộ phận": "Marketing",
-   "Người phụ trách": "Trang",
-   "Người cùng làm": "",
+   "Nhân sự": "Trang",
    "Lo việc gì": "Nội dung, livestream, KOC, mạng xã hội"
   },
   {
    "Bộ phận": "Quản lý",
-   "Người phụ trách": "Chị Thương",
-   "Người cùng làm": "Duy",
+   "Nhân sự": "Chị Thương, Duy",
    "Lo việc gì": "Duyệt việc, chốt mốc, báo cáo, thu chi"
   }
  ]

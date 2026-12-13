@@ -193,11 +193,13 @@
   const DEPT_LIST = () => { const a = deptTable().map((d) => d['Bộ phận']).filter(Boolean); return a.length ? a : DEPTS_DEFAULT; };
   const deptInfo = (name) => deptTable().find((d) => d['Bộ phận'] === name);
   const OLD_DEPT = { Operations: 'Điều hành', Sales: 'Sale', Product: 'Sản phẩm', Supply: 'Kho & mua hàng', Marketing: 'Marketing', Management: 'Quản lý', Training: 'Điều hành', 'Vận hành': 'Điều hành' };
-  /** Bộ phận của tôi = theo vai trò + bộ phận có tên mình ở cột Người phụ trách / Người cùng làm. Chị (rỗng) = tất cả. */
+  /** Tên nhân sự của bộ phận (cột Nhân sự; bảng cũ: Người phụ trách + Người cùng làm). */
+  const deptPeople = (d) => d ? (d['Nhân sự'] || [d['Người phụ trách'], d['Người cùng làm']].filter(Boolean).join(', ')) : '';
+  /** Bộ phận của tôi = theo vai trò + bộ phận có tên mình ở cột Nhân sự. Chị (rỗng) = tất cả. */
   const myDepts = () => {
     const role = (S.user && S.user.depts) || [];
     if (!role.length) return role;
-    const byName = deptTable().filter((d) => isMine(d['Người phụ trách']) || isMine(d['Người cùng làm'])).map((d) => d['Bộ phận']);
+    const byName = deptTable().filter((d) => deptPeople(d).split(/\s*,\s*/).some(isMine)).map((d) => d['Bộ phận']);
     return [...new Set(role.map((d) => OLD_DEPT[d] || d).concat(byName))];
   };
   const inMyDept = (t) => myDepts().includes(t['Bộ phận']) || isMine(t['Người làm']);
@@ -253,7 +255,7 @@
   const dailyLine = () => { const a = D.myDaily(), n = a.filter((t) => t._done).length; return a.length ? `<a class="banner" href="#viec" style="display:block;margin:0 0 8px">🔁 Việc hằng ngày: <b>${n}/${a.length}</b> xong hôm nay</a>` : ''; };
   const byDept = (ts) => { const L = DEPT_LIST(); return L.concat([...new Set(ts.map((t) => t['Bộ phận']))].filter((d) => !L.includes(d)))
     .map((d) => [d, ts.filter((t) => (t['Bộ phận'] || '') === d)]).filter(([, a]) => a.length); };
-  const deptHead = (d) => { const i = deptInfo(d); return i && i['Người phụ trách'] ? `<div class="small muted" style="margin:-6px 0 8px">👤 Phụ trách: <b>${esc(i['Người phụ trách'])}</b>${i['Người cùng làm'] ? ' · cùng làm: ' + esc(i['Người cùng làm']) : ''}</div>` : ''; };
+  const deptHead = (d) => { const n = deptPeople(deptInfo(d)); return n ? `<div class="small muted" style="margin:-6px 0 8px">👤 ${esc(n)}</div>` : ''; };
 
   const LVL = { 'Khẩn': 'red', 'Cao': 'sun', 'Thường': '' };
   const incLi = (x) => `<li class="click" data-inc="${esc(x['Mã sự cố'])}"><div class="body">
@@ -414,9 +416,16 @@
       const groups = (ts, empty) => byDept(ts).map(([d, a]) => `<div class="card" style="margin-bottom:14px"><h2>${esc(d)} · ${a.length}</h2>${deptHead(d)}${list(a, taskLi)}</div>`).join('') || `<div class="card"><div class="empty">${empty}</div></div>`;
       const rank = (t) => { const p = period(t['Chu kỳ']); return ({ w: 7, m: 30, q: 91 })[p] || p || 9999; };
       const sortRec = (a) => a.slice().sort((x, y) => (x._done - y._done) || (rank(x) - rank(y)) || String(x['Chu kỳ']).localeCompare(String(y['Chu kỳ'])));
-      let body;
-      if (kind === 'giao') body = groups(open, 'Không có việc giao đang mở. 👏') + (done.length ? `<div class="card"><h2>Đã xong gần đây</h2>${list(done.slice(0, 10), taskLi)}</div>` : '');
-      else body = groups(sortRec(kind === 'ngay' ? daily : rec), 'Chưa có việc ' + (kind === 'ngay' ? 'hằng ngày.' : 'định kỳ.'));
+      // Chỉ hiện việc chưa làm; việc đã xong chỉ ghi tổng số
+      let body, doneN;
+      if (kind === 'giao') { doneN = done.length; body = groups(open, 'Không còn việc giao nào chưa làm. 👏'); }
+      else {
+        const src = kind === 'ngay' ? daily : rec;
+        doneN = src.filter((t) => t._done).length;
+        body = groups(sortRec(src.filter((t) => !t._done)), 'Xong hết việc ' + (kind === 'ngay' ? 'hôm nay' : 'kỳ này') + ' rồi. 👏');
+      }
+      const doneLine = doneN ? `<div class="banner" style="margin:0 0 10px">✓ Đã xong <b>${doneN}</b> việc${kind === 'giao' ? '' : kind === 'ngay' ? ' hôm nay' : ' trong kỳ này'}</div>` : '';
+      body = doneLine + body;
       const deptOpts = (deps.length ? [['mine', 'Bộ phận của tôi']] : []).concat(can('viec_all') || !deps.length ? [['', 'Tất cả bộ phận']].concat(DEPT_LIST().map((d) => [d, d])) : []);
       return `<div class="filters"><div class="seg">${tabs.map(([k, n, c]) => `<button data-tk="${k}" class="${kind === k ? 'on' : ''}">${n}${c ? ` <b class="cnt">${c}</b>` : ''}</button>`).join('')}</div>
         ${deptOpts.length > 1 ? `<select id="tdept">${deptOpts.map(([v, n]) => `<option value="${esc(v)}" ${v === dsel ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}
