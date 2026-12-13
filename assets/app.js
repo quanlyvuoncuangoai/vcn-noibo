@@ -187,18 +187,29 @@
     </div>${chip(e.status)}</li>`;
 
   /* ---------- Việc: Bảng việc (hằng ngày · định kỳ · việc giao theo bộ phận) ---------- */
-  const DEPTS = ['Vận hành', 'Chăm vườn', 'Sale', 'Marketing', 'Sản phẩm', 'Kho & mua hàng', 'Quản lý'];
-  const OLD_DEPT = { Operations: 'Vận hành', Sales: 'Sale', Product: 'Sản phẩm', Supply: 'Kho & mua hàng', Marketing: 'Marketing', Management: 'Quản lý', Training: 'Vận hành' };
-  const myDepts = () => (S.user && S.user.depts) || [];
+  const DEPTS_DEFAULT = ['Điều hành', 'Chăm vườn', 'Kho & mua hàng', 'Sale', 'Sản phẩm', 'Marketing', 'Quản lý'];
+  /** Tab Bộ phận trong Task OS: tên bộ phận → người phụ trách, người cùng làm. */
+  const deptTable = () => (S.data && S.data.depts) || [];
+  const DEPT_LIST = () => { const a = deptTable().map((d) => d['Bộ phận']).filter(Boolean); return a.length ? a : DEPTS_DEFAULT; };
+  const deptInfo = (name) => deptTable().find((d) => d['Bộ phận'] === name);
+  const OLD_DEPT = { Operations: 'Điều hành', Sales: 'Sale', Product: 'Sản phẩm', Supply: 'Kho & mua hàng', Marketing: 'Marketing', Management: 'Quản lý', Training: 'Điều hành', 'Vận hành': 'Điều hành' };
+  /** Bộ phận của tôi = theo vai trò + bộ phận có tên mình ở cột Người phụ trách / Người cùng làm. Chị (rỗng) = tất cả. */
+  const myDepts = () => {
+    const role = (S.user && S.user.depts) || [];
+    if (!role.length) return role;
+    const byName = deptTable().filter((d) => isMine(d['Người phụ trách']) || isMine(d['Người cùng làm'])).map((d) => d['Bộ phận']);
+    return [...new Set(role.map((d) => OLD_DEPT[d] || d).concat(byName))];
+  };
   const inMyDept = (t) => myDepts().includes(t['Bộ phận']) || isMine(t['Người làm']);
-  /** Kỳ lặp tính bằng ngày; 'w' = trong tuần, 'm' = trong tháng; 0 = không đều (trước mỗi đoàn, chưa chốt). */
+  /** Kỳ lặp tính bằng ngày; 'w' = trong tuần, 'm' = trong tháng, 'q' = trong quý; 0 = không đều (trước mỗi đoàn, chưa chốt). */
   function period(cyc) {
     const c = fold(cyc);
     if (/hang ngay/.test(c)) return 1;
     const m = c.match(/(\d)\s*[–-]?\s*(\d)?\s*ngay/); if (m) return +(m[2] || m[1]);
     if (/hai tuan/.test(c)) return 14;
     if (/hang tuan|cuoi tuan/.test(c)) return 'w';
-    if (/3 thang/.test(c)) return 90;
+    if (/hang quy|3 thang/.test(c)) return 'q';
+    if (/6 thang/.test(c)) return 182;
     if (/hang thang/.test(c)) return 'm';
     if (/hai lan\/nam/.test(c)) return 182;
     if (/hang nam/.test(c)) return 365;
@@ -208,16 +219,18 @@
     if (t['Loại'] === 'Việc giao') return /Hoàn thành/.test(t['Trạng thái']);
     const last = t._last, p = period(t['Chu kỳ']), d = today();
     if (!last || !p) return false;
+    if (p === 'q') return Math.floor(last.getMonth() / 3) === Math.floor(d.getMonth() / 3) && last.getFullYear() === d.getFullYear();
     if (p === 'm') return last.getMonth() === d.getMonth() && last.getFullYear() === d.getFullYear();
     if (p === 'w') { const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return last >= mon; }
     return (d - last) / 864e5 < p;
   }
   function normTask(t) {
     if (!t['Mã'] && t['Mã công việc']) {
-      t = { 'Mã': t['Mã công việc'], 'Loại': 'Việc giao', 'Bộ phận': OLD_DEPT[t['Nhóm công việc']] || 'Vận hành', 'Công việc': t['Công việc'], 'Kết quả cần đạt': t['Kết quả cần đạt'],
+      t = { 'Mã': t['Mã công việc'], 'Loại': 'Việc giao', 'Bộ phận': OLD_DEPT[t['Nhóm công việc']] || 'Điều hành', 'Công việc': t['Công việc'], 'Kết quả cần đạt': t['Kết quả cần đạt'],
         'Người làm': t['Người phụ trách'], 'Trạng thái': t['Trạng thái'], 'Chu kỳ': '', 'Hạn': t['Deadline'], 'Báo cáo kết quả': t['Báo cáo kết quả'],
         'Bằng chứng': t['Hình ảnh / bằng chứng'], 'Cập nhật lúc': t['Cập nhật lúc'], _row: t._row, _old: true };
     }
+    if (t['Bộ phận'] === 'Vận hành') t = { ...t, 'Bộ phận': 'Điều hành' };
     const o = { ...t, _d: pdate(t['Hạn']), _last: t['Loại'] !== 'Việc giao' ? pdate(t['Cập nhật lúc']) : null };
     o._done = doneNow(o);
     return o;
@@ -238,8 +251,9 @@
       <div class="s">${esc(t['Người làm'] || '')}${t['Người làm'] && t['Kết quả cần đạt'] ? ' · ' : ''}${t['Kết quả cần đạt'] ? '🎯 ' + esc(String(t['Kết quả cần đạt']).slice(0, 90)) : ''}${t['Trạng thái'] === 'Chờ duyệt' ? ' · <i>chờ chị duyệt</i>' : ''}</div>
     </div>${dueBox(t)}</li>`;
   const dailyLine = () => { const a = D.myDaily(), n = a.filter((t) => t._done).length; return a.length ? `<a class="banner" href="#viec" style="display:block;margin:0 0 8px">🔁 Việc hằng ngày: <b>${n}/${a.length}</b> xong hôm nay</a>` : ''; };
-  const byDept = (ts) => DEPTS.concat([...new Set(ts.map((t) => t['Bộ phận']))].filter((d) => !DEPTS.includes(d)))
-    .map((d) => [d, ts.filter((t) => (t['Bộ phận'] || '') === d)]).filter(([, a]) => a.length);
+  const byDept = (ts) => { const L = DEPT_LIST(); return L.concat([...new Set(ts.map((t) => t['Bộ phận']))].filter((d) => !L.includes(d)))
+    .map((d) => [d, ts.filter((t) => (t['Bộ phận'] || '') === d)]).filter(([, a]) => a.length); };
+  const deptHead = (d) => { const i = deptInfo(d); return i && i['Người phụ trách'] ? `<div class="small muted" style="margin:-6px 0 8px">👤 Phụ trách: <b>${esc(i['Người phụ trách'])}</b>${i['Người cùng làm'] ? ' · cùng làm: ' + esc(i['Người cùng làm']) : ''}</div>` : ''; };
 
   const LVL = { 'Khẩn': 'red', 'Cao': 'sun', 'Thường': '' };
   const incLi = (x) => `<li class="click" data-inc="${esc(x['Mã sự cố'])}"><div class="body">
@@ -397,17 +411,17 @@
       const done = giao.filter((t) => /Hoàn thành/.test(t['Trạng thái']));
       const left = (a) => a.filter((t) => !t._done && period(t['Chu kỳ'])).length;
       const tabs = [['ngay', 'Hằng ngày', left(daily)], ['dinhky', 'Định kỳ', left(rec)], ['giao', 'Việc giao', open.length]];
-      const groups = (ts, empty) => byDept(ts).map(([d, a]) => `<div class="card" style="margin-bottom:14px"><h2>${esc(d)} · ${a.length}</h2>${list(a, taskLi)}</div>`).join('') || `<div class="card"><div class="empty">${empty}</div></div>`;
+      const groups = (ts, empty) => byDept(ts).map(([d, a]) => `<div class="card" style="margin-bottom:14px"><h2>${esc(d)} · ${a.length}</h2>${deptHead(d)}${list(a, taskLi)}</div>`).join('') || `<div class="card"><div class="empty">${empty}</div></div>`;
       const sortRec = (a) => a.slice().sort((x, y) => (x._done - y._done) || String(x['Chu kỳ']).localeCompare(String(y['Chu kỳ'])));
       let body;
       if (kind === 'giao') body = groups(open, 'Không có việc giao đang mở. 👏') + (done.length ? `<div class="card"><h2>Đã xong gần đây</h2>${list(done.slice(0, 10), taskLi)}</div>` : '');
       else body = groups(sortRec(kind === 'ngay' ? daily : rec), 'Chưa có việc ' + (kind === 'ngay' ? 'hằng ngày.' : 'định kỳ.'));
-      const deptOpts = (deps.length ? [['mine', 'Bộ phận của tôi']] : []).concat(can('viec_all') || !deps.length ? [['', 'Tất cả bộ phận']].concat(DEPTS.map((d) => [d, d])) : []);
+      const deptOpts = (deps.length ? [['mine', 'Bộ phận của tôi']] : []).concat(can('viec_all') || !deps.length ? [['', 'Tất cả bộ phận']].concat(DEPT_LIST().map((d) => [d, d])) : []);
       return `<div class="filters"><div class="seg">${tabs.map(([k, n, c]) => `<button data-tk="${k}" class="${kind === k ? 'on' : ''}">${n}${c ? ` <b class="cnt">${c}</b>` : ''}</button>`).join('')}</div>
         ${deptOpts.length > 1 ? `<select id="tdept">${deptOpts.map(([v, n]) => `<option value="${esc(v)}" ${v === dsel ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}
         <input id="q" placeholder="Tìm việc…" value="${esc(S.q)}"></div>
         ${body}
-        <p class="small muted">${kind === 'giao' ? 'Việc giao theo bộ phận, hạn nằm bên phải. Bấm một việc để đổi trạng thái và báo cáo.' : 'Bấm một việc rồi bấm “Xong lượt này”. Hết kỳ (ngày, tuần, tháng) việc tự hiện lại “Chưa làm”.'} Mọi thay đổi ghi thẳng vào Task OS, tab Bảng việc.</p>`;
+        <p class="small muted">${kind === 'giao' ? 'Việc giao theo bộ phận, hạn nằm bên phải. Bấm một việc để đổi trạng thái và báo cáo.' : 'Bấm một việc rồi bấm “Xong lượt này”. Hết kỳ (ngày, tuần, tháng, quý) việc tự hiện lại “Chưa làm”.'} Mọi thay đổi ghi thẳng vào Task OS, tab Bảng việc.</p>`;
     },
 
     thuchi() {

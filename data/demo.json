@@ -142,7 +142,7 @@
   {
    "Mã": "REC-0001",
    "Loại": "Định kỳ",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Dọn nhà vệ sinh",
    "Kết quả cần đạt": "Nhà vệ sinh sạch, gọn",
    "Người làm": "",
@@ -157,7 +157,7 @@
   {
    "Mã": "REC-0002",
    "Loại": "Định kỳ",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Xử lý rác nhà vệ sinh",
    "Kết quả cần đạt": "Rác được thu gom, xử lý; thùng rác sạch",
    "Người làm": "",
@@ -172,7 +172,7 @@
   {
    "Mã": "REC-0003",
    "Loại": "Định kỳ",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Kiểm tra và bổ sung giấy vệ sinh",
    "Kết quả cần đạt": "Kiểm lượng giấy và bổ sung phù hợp",
    "Người làm": "",
@@ -187,7 +187,7 @@
   {
    "Mã": "REC-0004",
    "Loại": "Định kỳ",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Kiểm tra giấy vệ sinh trái mùa",
    "Kết quả cần đạt": "Kiểm lượng giấy; chỉ bổ sung nếu cần",
    "Người làm": "",
@@ -202,7 +202,7 @@
   {
    "Mã": "REC-0005",
    "Loại": "Định kỳ",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Kiểm tra thiết bị vệ sinh",
    "Kết quả cần đạt": "Ghi nhận nghẹt/hư và hạng mục cần xử lý",
    "Người làm": "Duy",
@@ -217,7 +217,7 @@
   {
    "Mã": "REC-0006",
    "Loại": "Định kỳ",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Kiểm tra thiết bị điện nhà vệ sinh",
    "Kết quả cần đạt": "Ghi nhận tình trạng và hạng mục cần chuyên môn",
    "Người làm": "Duy",
@@ -232,7 +232,7 @@
   {
    "Mã": "REC-0007",
    "Loại": "Hằng ngày",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Mở cửa cho phòng thông thoáng",
    "Kết quả cần đạt": "Phòng được thông thoáng",
    "Người làm": "",
@@ -247,7 +247,7 @@
   {
    "Mã": "REC-0008",
    "Loại": "Định kỳ",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Lau dọn bề mặt",
    "Kết quả cần đạt": "Các bề mặt sạch, gọn",
    "Người làm": "",
@@ -262,7 +262,7 @@
   {
    "Mã": "REC-0009",
    "Loại": "Định kỳ",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Dọn dẹp phòng",
    "Kết quả cần đạt": "Phòng sạch, đồ dùng được sắp xếp gọn",
    "Người làm": "",
@@ -277,7 +277,7 @@
   {
    "Mã": "REC-0010",
    "Loại": "Định kỳ",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Giặt giũ đồ dùng và chăn ga",
    "Kết quả cần đạt": "Đồ dùng, chăn ga được giặt sạch và làm khô",
    "Người làm": "",
@@ -322,7 +322,7 @@
   {
    "Mã": "REC-0013",
    "Loại": "Định kỳ",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Kiểm mốc, số lượng và tình trạng đồ",
    "Kết quả cần đạt": "Ghi nhận đồ mốc/hỏng, số lượng và phương án xử lý",
    "Người làm": "",
@@ -382,7 +382,7 @@
   {
    "Mã": "REC-0017",
    "Loại": "Định kỳ",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Kiểm thiết bị bếp và quạt",
    "Kết quả cần đạt": "Ghi tình trạng thiết bị và hạng mục cần xử lý",
    "Người làm": "",
@@ -412,7 +412,7 @@
   {
    "Mã": "REC-0019",
    "Loại": "Định kỳ",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Sạc thiết bị cần sạc",
    "Kết quả cần đạt": "Thiết bị cần dùng được sạc phù hợp",
    "Người làm": "",
@@ -502,7 +502,7 @@
   {
    "Mã": "REC-0025",
    "Loại": "Định kỳ",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Tổng vệ sinh các khu",
    "Kết quả cần đạt": "Các khu được tổng vệ sinh sạch",
    "Người làm": "",
@@ -622,7 +622,7 @@
   {
    "Mã": "REC-0033",
    "Loại": "Định kỳ",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Lau dọn nhà chung",
    "Kết quả cần đạt": "Các bề mặt sạch, gọn",
    "Người làm": "",
@@ -637,7 +637,7 @@
   {
    "Mã": "REC-0034",
    "Loại": "Định kỳ",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Tổng vệ sinh nhà chung",
    "Kết quả cần đạt": "Nhà chung được tổng vệ sinh sạch",
    "Người làm": "",
@@ -697,7 +697,7 @@
   {
    "Mã": "REC-0038",
    "Loại": "Định kỳ",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Sạc loa và micro",
    "Kết quả cần đạt": "Loa và micro sẵn sàng sử dụng",
    "Người làm": "Duy",
@@ -712,7 +712,7 @@
   {
    "Mã": "REC-0039",
    "Loại": "Định kỳ",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Dọn khu quầy",
    "Kết quả cần đạt": "Quầy sạch, gọn",
    "Người làm": "",
@@ -742,7 +742,7 @@
   {
    "Mã": "TASK-0053",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Cho động vật ăn",
    "Kết quả cần đạt": "Động vật được cho ăn hằng ngày",
    "Người làm": "Chị Thương",
@@ -757,7 +757,7 @@
   {
    "Mã": "TASK-0054",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Thay nước uống cho động vật",
    "Kết quả cần đạt": "Nước uống được thay hằng ngày",
    "Người làm": "Chị Thương",
@@ -772,7 +772,7 @@
   {
    "Mã": "TASK-0055",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Tưới cây gần nhà chung",
    "Kết quả cần đạt": "Cây được tưới phù hợp",
    "Người làm": "Chị Thương",
@@ -787,7 +787,7 @@
   {
    "Mã": "TASK-0056",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Dọn nhà vệ sinh",
    "Kết quả cần đạt": "Nhà vệ sinh sạch, gọn",
    "Người làm": "Chị Thương",
@@ -817,7 +817,7 @@
   {
    "Mã": "TASK-0065",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Mời thầy cô đến Vườn · Nộp kịch bản",
    "Kết quả cần đạt": "Bản kịch bản đón thầy cô để chị xem và góp ý.",
    "Người làm": "",
@@ -832,7 +832,7 @@
   {
    "Mã": "TASK-0092",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Lên danh sách hàng quầy",
    "Kết quả cần đạt": "File danh sách + số lượng cho 2 cuối tuần · Chiến dịch CD-MOCUA",
    "Người làm": "Duy",
@@ -862,7 +862,7 @@
   {
    "Mã": "TASK-0097",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Đếm áo bà ba có sẵn theo size, ghi số thiếu",
    "Kết quả cần đạt": "Bảng size/số lượng · Chiến dịch CD-MOCUA",
    "Người làm": "Duy",
@@ -877,7 +877,7 @@
   {
    "Mã": "TASK-0100",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "In proposal và bộ tài liệu gửi trường",
    "Kết quả cần đạt": "Bộ in sẵn để sale mang đi · Chiến dịch CD-TRUONG",
    "Người làm": "Duy",
@@ -922,7 +922,7 @@
   {
    "Mã": "TASK-0095",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Dọn và sắp xếp lại quầy: kệ, tủ lạnh, bảng giá, khu thu ngân",
    "Kết quả cần đạt": "Ảnh quầy trước/sau · Chiến dịch CD-MOCUA",
    "Người làm": "Duy",
@@ -937,7 +937,7 @@
   {
    "Mã": "TASK-0099",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Sửa ngày 2 buổi Thầy cô về thăm nhà Ngoại trên thiệp và link đăng ký",
    "Kết quả cần đạt": "Thiệp mới + link đã sửa, báo chị ngày · Chiến dịch CD-TRUONG",
    "Người làm": "Duy",
@@ -1057,7 +1057,7 @@
   {
    "Mã": "TASK-0159",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Rà khu thuốc Nam, khu hoa, khu nấm: việc còn dở trước mở cửa",
    "Kết quả cần đạt": "Danh sách việc dở + ngày xong · CD-MOCUA",
    "Người làm": "Duy",
@@ -1102,7 +1102,7 @@
   {
    "Mã": "TASK-0105",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Hỏi xưởng gốm giá đất, men, nung cho 35 người; chốt người hướng dẫn…",
    "Kết quả cần đạt": "Báo giá + tên, SĐT người hướng dẫn · Chiến dịch CD-TRUONG",
    "Người làm": "Duy",
@@ -1117,7 +1117,7 @@
   {
    "Mã": "TASK-0106",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Chốt người hướng dẫn đổ bánh xèo và bánh ít",
    "Kết quả cần đạt": "Tên, SĐT, ngày rảnh từng người · Giá: bánh xèo 200.000đ/buổi, bánh ít 300.000đ/buổi · Chiến dịch CD-TRUONG",
    "Người làm": "Duy",
@@ -1162,7 +1162,7 @@
   {
    "Mã": "TASK-0155",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Kiểm tra chỗ ngồi, bóng mát, quạt, nhà vệ sinh cho 35 thầy cô + 10 bé",
    "Kết quả cần đạt": "Ảnh + checklist · CD-TRUONG",
    "Người làm": "Duy",
@@ -1177,7 +1177,7 @@
   {
    "Mã": "TASK-0156",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Lấy báo giá và chốt nơi giao món bàn 10 người",
    "Kết quả cần đạt": "Báo giá 4 bàn, ngày giao · CD-TRUONG",
    "Người làm": "Duy",
@@ -1192,7 +1192,7 @@
   {
    "Mã": "TASK-0158",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Kiểm tra vườn rau",
    "Kết quả cần đạt": "Ảnh từng luống, số luống sẵn · CD-TRUONG",
    "Người làm": "Duy",
@@ -1207,7 +1207,7 @@
   {
    "Mã": "TASK-0113",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Chạy thử quầy một buổi với nhân viên",
    "Kết quả cần đạt": "Ghi chú lỗi cần sửa · Chiến dịch CD-MOCUA",
    "Người làm": "Duy",
@@ -1222,7 +1222,7 @@
   {
    "Mã": "TASK-0101",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "In 1.500 tờ giới thiệu phụ huynh",
    "Kết quả cần đạt": "Tờ in xong, đếm đủ · Chiến dịch CD-TRUONG",
    "Người làm": "Duy",
@@ -1237,7 +1237,7 @@
   {
    "Mã": "TASK-0108",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Dọn lối đi khu hoa, khu nấm; phát quang, kiểm tra an toàn",
    "Kết quả cần đạt": "Ảnh trước/sau từng khu · Chiến dịch CD-MOCUA",
    "Người làm": "Duy",
@@ -1252,7 +1252,7 @@
   {
    "Mã": "TASK-0115",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Lên lịch nhân sự 19/12, 26–27/12 và 2–3/1",
    "Kết quả cần đạt": "Bảng phân ca · Chiến dịch CD-MOCUA",
    "Người làm": "Duy",
@@ -1282,7 +1282,7 @@
   {
    "Mã": "TASK-0157",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Bố trí trạm đổ bánh xèo và trạm làm gốm",
    "Kết quả cần đạt": "Sơ đồ + ảnh 2 trạm · CD-TRUONG",
    "Người làm": "Duy",
@@ -1312,7 +1312,7 @@
   {
    "Mã": "TASK-0096",
    "Loại": "Việc giao",
-   "Bộ phận": "Vận hành",
+   "Bộ phận": "Điều hành",
    "Công việc": "Nhập hàng hóa quầy lên KiotViet cùng Claude, in bảng giá quầy",
    "Kết quả cần đạt": "Hàng có trên KiotViet + bảng giá in · Chiến dịch CD-MOCUA",
    "Người làm": "Duy",
@@ -1609,5 +1609,49 @@
     ]
    }
   ]
- }
+ },
+ "depts": [
+  {
+   "Bộ phận": "Điều hành",
+   "Người phụ trách": "Duy",
+   "Người cùng làm": "Trang",
+   "Lo việc gì": "Ngày đón khách, quầy, vệ sinh các khu, đón đoàn, ca trực"
+  },
+  {
+   "Bộ phận": "Chăm vườn",
+   "Người phụ trách": "Anh An",
+   "Người cùng làm": "Trọng",
+   "Lo việc gì": "Rau, cây thuốc Nam, cây ăn trái, nhà nấm, động vật, hồ cá, lối đi"
+  },
+  {
+   "Bộ phận": "Kho & mua hàng",
+   "Người phụ trách": "Duy",
+   "Người cùng làm": "Trọng",
+   "Lo việc gì": "Kho, vật tư, mua hàng, kiểm kê"
+  },
+  {
+   "Bộ phận": "Sale",
+   "Người phụ trách": "Ngọc",
+   "Người cùng làm": "Trang",
+   "Lo việc gì": "Khách trường, khách lẻ, báo giá, booking, cọc"
+  },
+  {
+   "Bộ phận": "Sản phẩm",
+   "Người phụ trách": "Trang",
+   "Người cùng làm": "Ngọc",
+   "Lo việc gì": "Sản phẩm mới, kit, bao bì, tính giá"
+  },
+  {
+   "Bộ phận": "Marketing",
+   "Người phụ trách": "Trang",
+   "Người cùng làm": "",
+   "Lo việc gì": "Nội dung, livestream, KOC, mạng xã hội"
+  },
+  {
+   "Bộ phận": "Quản lý",
+   "Người phụ trách": "Chị Thương",
+   "Người cùng làm": "Duy",
+   "Lo việc gì": "Duyệt việc, chốt mốc, báo cáo, thu chi"
+  }
+ ]
 }

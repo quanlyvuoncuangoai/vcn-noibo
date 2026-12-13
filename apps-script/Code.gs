@@ -40,7 +40,7 @@ function doGet(e) {
     if (want('areas')) out.areas = areas_();
     if (want('care')) out.care = care_();
     if (want('garden')) out.garden = garden_();
-    if (want('tasks')) out.tasks = tasks_();
+    if (want('tasks')) { out.tasks = tasks_(); out.depts = depts_(); }
     if (want('projects')) out.projects = projects_();
     if (want('quick')) out.quick = quick_();
     if (want('feedback')) out.feedback = feedback_();
@@ -171,6 +171,16 @@ function tasks_() {
     .map((o) => Object.assign(pick_(o, TASK_COLS), { _row: o._row }));
 }
 
+/** Tab Bộ phận: mỗi bộ phận trỏ ra người phụ trách và người cùng làm. */
+const DEPT_TAB = 'Bộ phận';
+function depts_() {
+  try {
+    return table_(IDS.TASK, DEPT_TAB, 1)
+      .filter((o) => o['Bộ phận'])
+      .map((o) => pick_(o, ['Bộ phận', 'Người phụ trách', 'Người cùng làm', 'Lo việc gì']));
+  } catch (err) { return []; }
+}
+
 function projects_() {
   // Tên cột mới (12/2026) → tên cũ web đang dùng; đọc được cả hai kiểu
   const v = (o, ...ks) => { for (const k of ks) if (o[k] !== undefined && o[k] !== '') return o[k]; return ''; };
@@ -223,7 +233,11 @@ function updateTask_(b) {
     if (depts.length) {
       const who = get('Người làm').toLowerCase();
       const last = String(b.by || '').trim().split(/\s+/).pop().toLowerCase();
-      if (depts.indexOf(get('Bộ phận')) < 0 && !(last && who.indexOf(last) >= 0)) throw new Error('Việc này thuộc bộ phận khác');
+      // Được sửa khi: bộ phận thuộc vai trò, hoặc tên mình có trong Người làm, hoặc tên mình có ở tab Bộ phận của bộ phận đó
+      const dept = get('Bộ phận');
+      const named = last && depts_().some((d) => d['Bộ phận'] === dept &&
+        (String(d['Người phụ trách']) + ' ' + String(d['Người cùng làm'])).toLowerCase().indexOf(last) >= 0);
+      if (depts.indexOf(dept) < 0 && !(last && who.indexOf(last) >= 0) && !named) throw new Error('Việc này thuộc bộ phận khác');
     }
     const stamp = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
     const report = b.report !== undefined && b.report !== null ? String(b.report).trim().slice(0, 1000) : '';

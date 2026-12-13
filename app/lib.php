@@ -17,7 +17,7 @@ const ROLES = [
 const ROLE_DEPTS = [
     'chi'      => [],
     'sale'     => ['Sale', 'Marketing', 'Sản phẩm'],
-    'dieuhanh' => ['Vận hành', 'Chăm vườn', 'Kho & mua hàng', 'Quản lý'],
+    'dieuhanh' => ['Điều hành', 'Chăm vườn', 'Kho & mua hàng', 'Quản lý'],
 ];
 
 /** Quyền chi tiết. Chị tick cho từng người ở trang Quản trị; chưa tick thì theo vai trò.
@@ -280,7 +280,7 @@ function data_for(array $u, array $d): array
     if (!can($u, 'lich_doan')) unset($d['bookings']);
     if (!can($u, 'lich_le')) unset($d['walkins']);
     if (!can($u, 'vuon')) unset($d['areas'], $d['garden']);
-    if (!can($u, 'viec')) unset($d['tasks']);
+    if (!can($u, 'viec')) unset($d['tasks'], $d['depts']);
     $strip = function (array $rows, array $cols): array {
         return array_map(function ($r) use ($cols) { foreach ($cols as $c) if (isset($r[$c])) $r[$c] = ''; return $r; }, $rows);
     };
