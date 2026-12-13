@@ -25,7 +25,8 @@ const IDS = {
 };
 
 const TASK_STATUS = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành', 'Cần làm lại', 'Đã hủy', 'Tạm cất'];
-const TASK_TAB = 'Bảng việc'; // Task OS: hằng ngày, định kỳ, việc giao theo bộ phận (tiêu đề hàng 1)
+const TASK_TAB = 'Bảng việc'; // Task OS: việc giao theo bộ phận (tiêu đề hàng 1)
+const REC_TAB = 'Định kỳ'; // Task OS: việc hằng ngày và định kỳ, cùng cột với Bảng việc
 const TASK_COLS = ['Mã', 'Loại', 'Bộ phận', 'Công việc', 'Kết quả cần đạt', 'Người làm', 'Trạng thái', 'Chu kỳ', 'Hạn',
   'Báo cáo kết quả', 'Bằng chứng', 'Cập nhật lúc'];
 
@@ -166,8 +167,9 @@ function garden_() {
 }
 
 function tasks_() {
-  return table_(IDS.TASK, TASK_TAB, 1)
-    .filter((o) => o['Mã'] && o['Công việc'] && o['Trạng thái'] !== 'Tạm cất')
+  const read = (tab) => { try { return table_(IDS.TASK, tab, 1); } catch (err) { return []; } };
+  return read(REC_TAB).concat(read(TASK_TAB))
+    .filter((o) => o['Mã'] && o['Công việc'] && o['Trạng thái'] !== 'Tạm cất' && o['Trạng thái'] !== 'Đã hủy')
     .map((o) => Object.assign(pick_(o, TASK_COLS), { _row: o._row }));
 }
 
@@ -222,11 +224,18 @@ function updateTask_(b) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const sh = SpreadsheetApp.openById(IDS.TASK).getSheetByName(TASK_TAB);
-    const idx = headerIndex_(sh, 1);
+    // Việc giao nằm ở tab Bảng việc, việc hằng ngày/định kỳ ở tab Định kỳ: chọn tab có đúng mã ở dòng đó
+    const ss = SpreadsheetApp.openById(IDS.TASK);
     const row = Number(b.row);
-    const code = row >= 2 ? sh.getRange(row, idx['Mã']).getDisplayValue() : '';
-    if (!row || row < 2 || code !== b.code) throw new Error('Không tìm thấy việc ' + b.code + '. Tải lại trang rồi thử lại.');
+    let sh = null, idx = null, code = '';
+    [TASK_TAB, REC_TAB].some((tab) => {
+      const s = ss.getSheetByName(tab);
+      if (!s || !row || row < 2 || row > s.getLastRow()) return false;
+      const ix = headerIndex_(s, 1);
+      if (!ix['Mã'] || s.getRange(row, ix['Mã']).getDisplayValue() !== b.code) return false;
+      sh = s; idx = ix; code = b.code; return true;
+    });
+    if (!sh) throw new Error('Không tìm thấy việc ' + b.code + '. Tải lại trang rồi thử lại.');
     const get = (k) => sh.getRange(row, idx[k]).getDisplayValue();
     const loai = get('Loại');
     const depts = b.depts || [];
