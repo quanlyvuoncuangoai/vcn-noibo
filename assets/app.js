@@ -412,7 +412,8 @@
       const left = (a) => a.filter((t) => !t._done && period(t['Chu kỳ'])).length;
       const tabs = [['ngay', 'Hằng ngày', left(daily)], ['dinhky', 'Định kỳ', left(rec)], ['giao', 'Việc giao', open.length]];
       const groups = (ts, empty) => byDept(ts).map(([d, a]) => `<div class="card" style="margin-bottom:14px"><h2>${esc(d)} · ${a.length}</h2>${deptHead(d)}${list(a, taskLi)}</div>`).join('') || `<div class="card"><div class="empty">${empty}</div></div>`;
-      const sortRec = (a) => a.slice().sort((x, y) => (x._done - y._done) || String(x['Chu kỳ']).localeCompare(String(y['Chu kỳ'])));
+      const rank = (t) => { const p = period(t['Chu kỳ']); return ({ w: 7, m: 30, q: 91 })[p] || p || 9999; };
+      const sortRec = (a) => a.slice().sort((x, y) => (x._done - y._done) || (rank(x) - rank(y)) || String(x['Chu kỳ']).localeCompare(String(y['Chu kỳ'])));
       let body;
       if (kind === 'giao') body = groups(open, 'Không có việc giao đang mở. 👏') + (done.length ? `<div class="card"><h2>Đã xong gần đây</h2>${list(done.slice(0, 10), taskLi)}</div>` : '');
       else body = groups(sortRec(kind === 'ngay' ? daily : rec), 'Chưa có việc ' + (kind === 'ngay' ? 'hằng ngày.' : 'định kỳ.'));
