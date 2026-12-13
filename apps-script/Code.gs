@@ -170,11 +170,17 @@ function tasks_() {
 }
 
 function projects_() {
+  // Tên cột mới (12/2026) → tên cũ web đang dùng; đọc được cả hai kiểu
+  const v = (o, ...ks) => { for (const k of ks) if (o[k] !== undefined && o[k] !== '') return o[k]; return ''; };
   return table_(IDS.STRAT, 'Dự án chiến lược', 6)
-    .filter((o) => o['Project ID'] && o['Tên dự án chiến lược'])
-    .map((o) => pick_(o, ['Năm kế hoạch', 'Project ID', 'Tên dự án chiến lược', 'Mục đích và đầu ra', 'KPI',
-      'Mức mục tiêu', 'Kết quả thực tế', 'Bắt đầu dự kiến', 'Kết thúc dự kiến', 'Trạng thái kế hoạch',
-      'Bộ phận đã phân công']));
+    .filter((o) => v(o, 'Mã dự án', 'Project ID') && v(o, 'Tên dự án', 'Tên dự án chiến lược'))
+    .map((o) => ({
+      'Năm kế hoạch': v(o, 'Năm', 'Năm kế hoạch'), 'Project ID': v(o, 'Mã dự án', 'Project ID'), 'Mã chiến lược': v(o, 'Mã chiến lược'),
+      'Tên dự án chiến lược': v(o, 'Tên dự án', 'Tên dự án chiến lược'), 'Mục đích và đầu ra': v(o, 'Mục tiêu và đầu ra', 'Mục đích và đầu ra'),
+      'KPI': v(o, 'KPI · Đo bằng gì?', 'KPI'), 'Mức mục tiêu': v(o, 'KPI • Mức cần đạt', 'Mức mục tiêu'), 'Kết quả thực tế': v(o, 'Thực tế', 'Kết quả thực tế'),
+      'Bắt đầu dự kiến': v(o, 'Bắt đầu dự kiến'), 'Kết thúc dự kiến': v(o, 'Kết thúc dự kiến'), 'Trạng thái kế hoạch': v(o, 'Trạng thái', 'Trạng thái kế hoạch'),
+      'Bộ phận đã phân công': v(o, 'Bộ phận đã phân công'), _row: o._row,
+    }));
 }
 
 /** Chỉ trả 60 dòng nhập nhanh gần nhất (máy chủ web lọc theo người xem). */

@@ -265,7 +265,7 @@
         </div>`;
       const projRow = (id) => { const p = byId[id]; used.add(id); return `<li><div class="body"><div class="t">${esc(p ? p['Tên dự án chiến lược'] : id)}</div><div class="s">${esc(id)}${p && p['Bộ phận đã phân công'] ? ' · ' + esc(p['Bộ phận đã phân công']) : ''}${p && p['Kết thúc dự kiến'] ? ' · đến ' + esc(p['Kết thúc dự kiến']) : ''}</div></div>${p ? chip(p['Trạng thái kế hoạch']) : ''}</li>`; };
       const lines = (t) => String(t || '').split(/\n|→/).map((x) => x.replace(/^[-•\s]+/, '').trim()).filter(Boolean);
-      const strat = st.years.filter((x) => String(x.year) === y);
+      const strat = st.years.filter((x) => String(x.year) === y).map((x) => ({ ...x, projects: [...new Set([...x.projects, ...all.filter((p) => p['Mã chiến lược'] === x.id).map((p) => p['Project ID'])])] }));
       const five = st.five || [];
       return `${st.vision.length || five.length ? `<div class="hero"><div style="position:relative;z-index:1">
           ${st.vision.filter((v) => /Tầm nhìn/i.test(v.topic)).map((v) => `<h2>🌱 ${esc(v.text)}</h2>`).join('')}
