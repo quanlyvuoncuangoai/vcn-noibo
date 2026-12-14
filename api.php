@@ -72,12 +72,41 @@ try {
         case 'task':
             if (!can($u, 'viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền cập nhật việc'], 403);
             if (!empty($body['files']) && !can($u, 'dinh_kem')) out(['ok' => false, 'error' => 'Bạn chưa có quyền đính kèm file'], 403);
+            if (($body['status'] ?? '') === 'Đã hủy') {
+                $t = null;
+                foreach ((sheet_data(false)['tasks'] ?? []) as $x) if (($x['Mã'] ?? '') === ($body['code'] ?? '')) { $t = $x; break; }
+                if (!$t || !can_edit_task($u, $t)) out(['ok' => false, 'error' => 'Chỉ người giao việc mới hủy được việc này'], 403);
+            }
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => 'updateTask', 'row' => (int) $body['row'], 'code' => (string) $body['code'],
                     'status' => (string) $body['status'], 'report' => $body['report'] ?? null, 'by' => $u['name'],
                     'files' => clean_files($body['files'] ?? []),
                     'depts' => can($u, 'viec_sua_khac') ? [] : (ROLE_DEPTS[$u['role']] ?? ['—'])])
                 : ['code' => $body['code'], 'status' => $body['status'], 'demo' => true];
+            sheet_data(true);
+            out(['ok' => true, 'result' => $r]);
+
+        case 'taskAdd':
+        case 'taskEdit':
+            if (!can($u, 'giao_viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền giao việc'], 403);
+            $in = is_array($body['fields'] ?? null) ? $body['fields'] : [];
+            $fields = [];
+            foreach (['Bộ phận' => 40, 'Công việc' => 300, 'Kết quả cần đạt' => 1000, 'Người làm' => 120, 'Hạn' => 10, 'Ghi chú' => 1000] as $k => $n)
+                if (isset($in[$k])) $fields[$k] = mb_substr(trim((string) $in[$k]), 0, $n);
+            $mine = ROLE_DEPTS[$u['role']] ?? [];
+            if (isset($fields['Bộ phận']) && $mine && !in_array($fields['Bộ phận'], $mine, true))
+                out(['ok' => false, 'error' => 'Bạn chỉ giao việc cho bộ phận ' . implode(', ', $mine)], 403);
+            if ($action === 'taskEdit') {
+                $t = null;
+                foreach ((sheet_data(false)['tasks'] ?? []) as $x) if (($x['Mã'] ?? '') === ($body['code'] ?? '')) { $t = $x; break; }
+                if (!$t) out(['ok' => false, 'error' => 'Không tìm thấy việc, tải lại trang'], 404);
+                if (!can_edit_task($u, $t)) out(['ok' => false, 'error' => 'Việc này do ' . (($t['Người giao'] ?? '') ?: 'chị') . ' giao, chỉ người giao mới sửa được'], 403);
+            }
+            $r = cfg('api_url')
+                ? api_call('POST', [], ['action' => $action === 'taskAdd' ? 'addTask' : 'editTask', 'row' => (int) ($body['row'] ?? 0),
+                    'code' => (string) ($body['code'] ?? ''), 'fields' => $fields, 'cancel' => !empty($body['cancel']),
+                    'by' => giver_name($u), 'all' => $u['role'] === 'chi'])
+                : ['code' => $body['code'] ?? 'TASK-DEMO', 'demo' => true];
             sheet_data(true);
             out(['ok' => true, 'result' => $r]);
 

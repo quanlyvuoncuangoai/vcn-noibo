@@ -429,9 +429,9 @@
       const deptOpts = (deps.length ? [['mine', 'Bộ phận của tôi']] : []).concat(can('viec_all') || !deps.length ? [['', 'Tất cả bộ phận']].concat(DEPT_LIST().map((d) => [d, d])) : []);
       return `<div class="filters"><div class="seg">${tabs.map(([k, n, c]) => `<button data-tk="${k}" class="${kind === k ? 'on' : ''}">${n}${c ? ` <b class="cnt">${c}</b>` : ''}</button>`).join('')}</div>
         ${deptOpts.length > 1 ? `<select id="tdept">${deptOpts.map(([v, n]) => `<option value="${esc(v)}" ${v === dsel ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}
-        <input id="q" placeholder="Tìm việc…" value="${esc(S.q)}"></div>
+        <input id="q" placeholder="Tìm việc…" value="${esc(S.q)}">${can('giao_viec') ? '<button class="btn sun" id="addt">＋ Thêm việc</button>' : ''}</div>
         ${body}
-        <p class="small muted">${kind === 'giao' ? 'Việc giao theo bộ phận, hạn nằm bên phải. Bấm một việc để đổi trạng thái và báo cáo.' : 'Bấm một việc rồi bấm “Xong lượt này”. Hết kỳ (ngày, tuần, tháng, quý) việc tự hiện lại “Chưa làm”.'} Mọi thay đổi ghi thẳng vào Task OS, tab Bảng việc.</p>`;
+        <p class="small muted">${kind === 'giao' ? 'Việc giao theo bộ phận, hạn nằm bên phải. Bấm một việc để đổi trạng thái và báo cáo.' : 'Bấm một việc rồi bấm “Xong lượt này”. Hết kỳ (ngày, tuần, tháng, quý) việc tự hiện lại “Chưa làm”.'} Mọi thay đổi ghi thẳng vào Task OS (việc giao ở tab Bảng việc, việc lặp lại ở tab Định kỳ).</p>`;
     },
 
     thuchi() {
@@ -617,13 +617,15 @@
     const t = D.tasks().find((x) => x['Mã'] === code);
     if (!t) return;
     const rep = t['Loại'] !== 'Việc giao';
-    const ST = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành', 'Cần làm lại', 'Đã hủy'];
+    const own = !rep && canEditTask(t);
+    const ST = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành', 'Cần làm lại'].concat(own ? ['Đã hủy'] : []);
     let st = t['Trạng thái'] || 'Chưa làm';
     const editable = !t._old && (can('viec_sua_khac') || inMyDept(t));
     const hist = rep ? String(t['Báo cáo kết quả'] || '').split('\n').filter(String).slice(0, 5) : [];
     const el = sheet(`<form class="form" id="tf"><h2>${esc(t['Công việc'])}</h2>
       <div class="s">${esc([t['Mã'], t['Bộ phận'], t['Người làm']].filter(Boolean).join(' · '))}${rep ? ' · ' + esc(t['Chu kỳ']) : t['Hạn'] ? ' · <b>hạn ' + esc(t['Hạn']) + '</b>' : ''}</div>
       ${t['Kết quả cần đạt'] ? `<div>🎯 ${esc(t['Kết quả cần đạt'])}</div>` : ''}
+      ${!rep && t['Người giao'] ? `<div class="s">Người giao: <b>${esc(t['Người giao'])}</b>${own ? ' · <a href="#" id="tedit">✏️ Sửa việc</a>' : ''}</div>` : own ? '<div class="s"><a href="#" id="tedit">✏️ Sửa việc</a></div>' : ''}
       ${rep ? `<div class="banner" style="margin:0">${t._done ? '✓ Lượt này đã xong' : 'Lượt này chưa xong'}${t._last ? ' · lần cuối ' + esc(t['Cập nhật lúc']) : ''}</div>
         ${hist.length ? `<div class="s" style="white-space:pre-line">${esc(hist.join('\n'))}</div>` : ''}`
         : `<label>Trạng thái</label><div class="status-pick">${ST.map((s) => `<button type="button" data-s="${s}" class="${s === st ? 'on' : ''}">${s}</button>`).join('')}</div>`}
@@ -632,6 +634,7 @@
       ${can('dinh_kem') ? '<label class="drop">📎 Đính kèm ảnh hoặc file (tối đa 5)<input type="file" name="files" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx"><span class="s" id="fl">Chụp ảnh, chọn ảnh, PDF, Word, Excel</span></label>' : ''}
       <div id="tmsg"></div>
       ${t._old ? '<div class="banner" style="margin:0">Đang chờ Google cập nhật bảng mới. Tải lại trang sau ít phút.</div>' : editable ? `<button class="btn">${rep ? '✓ Xong lượt này' : 'Lưu vào Task OS'}</button>` : '<div class="banner" style="margin:0">Việc của bộ phận khác: bạn chỉ xem được.</div>'}</form>`);
+    const te = el.querySelector('#tedit'); if (te) te.onclick = (e) => { e.preventDefault(); el.remove(); openTaskForm(t); };
     const fin = el.querySelector('input[type=file]') || { files: [] };
     if (fin.tagName) fin.onchange = () => { el.querySelector('#fl').textContent = fin.files.length ? [...fin.files].map((f) => f.name).join(', ') : 'Chụp ảnh, chọn ảnh, PDF, Word, Excel'; };
     if (!editable) el.querySelectorAll('[data-s], textarea').forEach((x) => (x.disabled = true));
@@ -651,6 +654,40 @@
         el.remove(); S.data = (await api('data')).data; render(); S.toast = rep ? 'Đã ghi xong lượt này' : 'Đã lưu vào Task OS'; toast();
       } catch (err) { el.querySelector('#tmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = label; }
     };
+  }
+
+  /** Chị sửa được mọi việc giao; người có quyền giao việc chỉ sửa việc do chính mình giao. */
+  const giverName = () => (S.user && S.user.role === 'chi' ? 'Chị Thương' : (S.user || {}).name);
+  const canEditTask = (t) => t['Loại'] === 'Việc giao' && !t._old && (S.user.role === 'chi' || (can('giao_viec') && !!t['Người giao'] && t['Người giao'] === giverName()));
+  const toDMY = (v) => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+  const toISO = (v) => { const m = String(v || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
+
+  function openTaskForm(t) {
+    const mine = (S.user.depts || []).length ? S.user.depts : DEPT_LIST();
+    const dept0 = t ? t['Bộ phận'] : (mine[0] || '');
+    const names = [...new Set(deptTable().flatMap((d) => deptPeople(d).split(/\s*,\s*/)).filter(Boolean))];
+    const v = (k) => esc(t ? t[k] || '' : '');
+    const el = sheet(`<form class="form" id="nf"><h2>${t ? 'Sửa việc ' + esc(t['Mã']) : 'Thêm việc mới'}</h2>
+      <label>Bộ phận<select name="dept">${mine.map((d) => `<option ${d === dept0 ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
+      <label>Công việc<input name="title" required maxlength="300" value="${v('Công việc')}" placeholder="Ví dụ: Tưới luống rau mới gieo khu B"></label>
+      <label>Kết quả cần đạt<textarea name="result" placeholder="Làm xong thì thấy gì, nộp gì (ảnh, số liệu…)">${v('Kết quả cần đạt')}</textarea></label>
+      <label>Người làm<input name="who" required list="ppl" value="${v('Người làm')}" placeholder="Một người là rõ nhất"><datalist id="ppl">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></label>
+      <label>Hạn<input name="due" type="date" value="${t ? toISO(t['Hạn']) : ''}"></label>
+      <label>Ghi chú<textarea name="note">${v('Ghi chú')}</textarea></label>
+      <div class="s">Người giao: <b>${esc(t ? t['Người giao'] || giverName() : giverName())}</b>. Việc này chỉ người giao${S.user.role === 'chi' ? '' : ' và chị'} mới sửa, hủy được.</div>
+      <div id="nmsg"></div><button class="btn">${t ? 'Lưu thay đổi' : 'Giao việc'}</button>
+      ${t ? '<button type="button" class="btn ghost" id="ncancel" style="margin-top:8px">Hủy việc này</button>' : ''}</form>`);
+    const send = async (cancel) => {
+      const f = el.querySelector('#nf'), btn = f.querySelector('.btn'); btn.disabled = true;
+      const fields = { 'Bộ phận': f.dept.value, 'Công việc': f.title.value, 'Kết quả cần đạt': f.result.value, 'Người làm': f.who.value, 'Hạn': toDMY(f.due.value), 'Ghi chú': f.note.value };
+      try {
+        await api(t ? 'taskEdit' : 'taskAdd', t ? { row: t._row, code: t['Mã'], fields, cancel } : { fields });
+        el.remove(); S.data = (await api('data')).data; S.taskKind = 'giao'; render();
+        S.toast = cancel ? 'Đã hủy việc' : t ? 'Đã lưu việc' : 'Đã giao việc'; toast();
+      } catch (err) { el.querySelector('#nmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
+    };
+    el.querySelector('#nf').onsubmit = (e) => { e.preventDefault(); send(false); };
+    const c = el.querySelector('#ncancel'); if (c) c.onclick = () => { if (c.dataset.sure) send(true); else { c.dataset.sure = 1; c.textContent = 'Bấm lần nữa để hủy việc'; } };
   }
 
   const evidence = (v) => {
@@ -918,6 +955,7 @@
       bindSearch();
       document.querySelectorAll('[data-tk]').forEach((b) => (b.onclick = () => { S.taskKind = b.dataset.tk; render(); }));
       const sel = document.getElementById('tdept'); if (sel) sel.onchange = () => { S.taskDept = sel.value; render(); };
+      const add = document.getElementById('addt'); if (add) add.onclick = () => openTaskForm();
     },
     thuchi() {
       const q = document.getElementById('addq'); if (q) q.onclick = openQuick;

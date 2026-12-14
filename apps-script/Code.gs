@@ -28,7 +28,7 @@ const TASK_STATUS = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thà
 const TASK_TAB = 'Bảng việc'; // Task OS: việc giao theo bộ phận (tiêu đề hàng 1)
 const REC_TAB = 'Định kỳ'; // Task OS: việc hằng ngày và định kỳ, cùng cột với Bảng việc
 const TASK_COLS = ['Mã', 'Loại', 'Bộ phận', 'Công việc', 'Kết quả cần đạt', 'Người làm', 'Trạng thái', 'Chu kỳ', 'Hạn',
-  'Báo cáo kết quả', 'Bằng chứng', 'Cập nhật lúc'];
+  'Báo cáo kết quả', 'Bằng chứng', 'Cập nhật lúc', 'Ghi chú', 'Người giao'];
 
 function doGet(e) {
   return handle_(e, () => {
@@ -56,6 +56,8 @@ function doPost(e) {
   return handle_(e, () => {
     const body = JSON.parse(e.postData.contents || '{}');
     if (body.action === 'updateTask') return updateTask_(body);
+    if (body.action === 'addTask') return addTask_(body);
+    if (body.action === 'editTask') return editTask_(body);
     if (body.action === 'quickEntry') return quickEntry_(body);
     if (body.action === 'feedback') return addFeedback_(body);
     if (body.action === 'request') return addRequest_(body);
@@ -171,6 +173,70 @@ function tasks_() {
   return read(REC_TAB).concat(read(TASK_TAB))
     .filter((o) => o['Mã'] && o['Công việc'] && o['Trạng thái'] !== 'Tạm cất' && o['Trạng thái'] !== 'Đã hủy')
     .map((o) => Object.assign(pick_(o, TASK_COLS), { _row: o._row }));
+}
+
+/* ---------- thêm, sửa việc giao (chỉ người có quyền giao việc; máy chủ web đã kiểm quyền) ---------- */
+
+const TASK_EDIT_FIELDS = ['Bộ phận', 'Công việc', 'Kết quả cần đạt', 'Người làm', 'Hạn', 'Ghi chú'];
+function taskFields_(f) {
+  const o = {};
+  TASK_EDIT_FIELDS.forEach((k) => { if (f && f[k] !== undefined && f[k] !== null) o[k] = String(f[k]).trim().slice(0, k === 'Ghi chú' || k === 'Kết quả cần đạt' ? 1000 : 300); });
+  if (o['Hạn'] && !/^\d{2}\/\d{2}\/\d{4}$/.test(o['Hạn'])) throw new Error('Hạn ghi theo kiểu 25/12/2026');
+  return o;
+}
+
+function addTask_(b) {
+  const f = taskFields_(b.fields);
+  if (!f['Công việc'] || f['Công việc'].length < 4) throw new Error('Ghi tên việc rõ ràng giúp nha');
+  if (!f['Bộ phận']) throw new Error('Chọn bộ phận');
+  if (!f['Người làm']) throw new Error('Chọn người làm');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = SpreadsheetApp.openById(IDS.TASK);
+    let n = 0;
+    [TASK_TAB, REC_TAB, 'Lưu trữ'].forEach((tab) => {
+      const sh = ss.getSheetByName(tab);
+      if (!sh || sh.getLastRow() < 2) return;
+      sh.getRange(2, 1, sh.getLastRow() - 1, 1).getDisplayValues().forEach((v) => {
+        const m = String(v[0]).match(/^TASK-(\d+)$/); if (m) n = Math.max(n, Number(m[1]));
+      });
+    });
+    const code = 'TASK-' + String(n + 1).padStart(4, '0');
+    const sh = ss.getSheetByName(TASK_TAB);
+    const idx = headerIndex_(sh, 1);
+    if (!idx['Người giao']) throw new Error('Tab Bảng việc thiếu cột Người giao');
+    const row = new Array(sh.getLastColumn()).fill('');
+    const set = (k, v) => { if (idx[k]) row[idx[k] - 1] = v; };
+    const stamp = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
+    set('Mã', code); set('Loại', 'Việc giao'); set('Trạng thái', 'Chưa làm');
+    Object.keys(f).forEach((k) => set(k, k === 'Hạn' && f[k] ? "'" + f[k] : f[k]));
+    set('Người giao', b.by || ''); set('Cập nhật lúc', stamp + ' · ' + (b.by || 'noibo') + ' giao việc');
+    // Việc mới chèn lên đầu bảng (dòng 2) cho dễ thấy
+    sh.insertRowBefore(2);
+    sh.getRange(2, 1, 1, row.length).setValues([row]);
+    return { code };
+  } finally { lock.releaseLock(); }
+}
+
+function editTask_(b) {
+  const f = taskFields_(b.fields);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.TASK).getSheetByName(TASK_TAB);
+    const idx = headerIndex_(sh, 1);
+    const row = Number(b.row);
+    if (!row || row < 2 || row > sh.getLastRow() || sh.getRange(row, idx['Mã']).getDisplayValue() !== b.code)
+      throw new Error('Không tìm thấy việc ' + b.code + '. Tải lại trang rồi thử lại.');
+    const owner = idx['Người giao'] ? sh.getRange(row, idx['Người giao']).getDisplayValue() : '';
+    if (!b.all && owner !== b.by) throw new Error('Việc này do ' + (owner || 'chị') + ' giao, bạn không sửa được');
+    Object.keys(f).forEach((k) => { if (idx[k]) sh.getRange(row, idx[k]).setValue(k === 'Hạn' && f[k] ? "'" + f[k] : f[k]); });
+    if (b.cancel) sh.getRange(row, idx['Trạng thái']).setValue('Đã hủy');
+    const stamp = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
+    sh.getRange(row, idx['Cập nhật lúc']).setValue(stamp + ' · ' + (b.by || 'noibo') + (b.cancel ? ' hủy việc' : ' sửa việc'));
+    return { code: b.code };
+  } finally { lock.releaseLock(); }
 }
 
 /** Tab Bộ phận: mỗi bộ phận trỏ ra nhân sự đảm nhận (cột Nhân sự, tên cách nhau dấu phẩy). */

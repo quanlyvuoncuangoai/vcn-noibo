@@ -34,6 +34,7 @@ const PERMS = [
     'viec'          => 'Việc|Xem và cập nhật việc của mình',
     'viec_all'      => 'Việc|Xem việc của cả nhà',
     'viec_sua_khac' => 'Việc|Cập nhật việc của người khác',
+    'giao_viec'     => 'Việc|Thêm việc mới, sửa việc do mình giao',
     'dinh_kem'      => 'Việc|Đính kèm ảnh, file vào báo cáo',
     'thuchi'        => 'Thu chi|Nhập nhanh thu chi',
     'thuchi_all'    => 'Thu chi|Xem thu chi của cả nhà',
@@ -51,11 +52,11 @@ const PERMS = [
 
 const ROLE_PERMS = [
     'chi'      => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'vuon', 'viec', 'viec_all',
-                   'viec_sua_khac', 'dinh_kem', 'thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan', 'suco', 'suco_all', 'suco_xuly',
+                   'viec_sua_khac', 'giao_viec', 'dinh_kem', 'thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan', 'suco', 'suco_all', 'suco_xuly',
                    'gopy', 'gopy_all', 'quantri'],
     'sale'     => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'vuon', 'viec', 'viec_all',
                    'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all', 'suco_xuly', 'gopy'],
-    'dieuhanh' => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'vuon', 'viec', 'viec_all', 'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all',
+    'dieuhanh' => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'vuon', 'viec', 'viec_all', 'giao_viec', 'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all',
                    'suco_xuly', 'gopy'],
 ];
 
@@ -72,10 +73,21 @@ function perms_of(array $u): array
         $p[] = 'gopy';
     }
     if ((int) ($u['permsVer'] ?? 0) < 3) $p = array_merge($p, ['suco', 'suco_all', 'suco_xuly']);
+    if ((int) ($u['permsVer'] ?? 0) < 4 && ($u['role'] ?? '') === 'dieuhanh') $p[] = 'giao_viec';
     return array_values(array_intersect(array_keys(PERMS), array_unique($p)));
 }
 
 function can(array $u, string $perm): bool { return in_array($perm, perms_of($u), true); }
+
+/** Tên ghi vào cột Người giao. Chị (quản trị) ghi là Chị Thương. */
+function giver_name(array $u): string { return ($u['role'] ?? '') === 'chi' ? 'Chị Thương' : (string) $u['name']; }
+
+/** Được sửa, hủy một việc giao: chị sửa được hết; người khác chỉ việc do chính mình giao. */
+function can_edit_task(array $u, array $t): bool
+{
+    if (($u['role'] ?? '') === 'chi') return true;
+    return can($u, 'giao_viec') && ($t['Người giao'] ?? '') !== '' && ($t['Người giao'] ?? '') === giver_name($u);
+}
 
 function cfg(string $k, $default = null)
 {
@@ -207,7 +219,7 @@ function save_user(string $phone, string $name, string $role, ?string $pin, bool
     $u['name'] = trim($name) ?: $phone;
     $u['role'] = $role;
     $u['active'] = $active;
-    if ($perms !== null) { $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms)); $u['permsVer'] = 3; }
+    if ($perms !== null) { $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms)); $u['permsVer'] = 4; }
     $all[$phone] = $u;
     jsave('users', $all);
 }
