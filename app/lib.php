@@ -77,6 +77,8 @@ function perms_of(array $u): array
     if ((int) ($u['permsVer'] ?? 0) < 4 && ($u['role'] ?? '') === 'dieuhanh') $p[] = 'giao_viec';
     // Bản 5: chỉ chị xem việc của cả nhà; nhân viên chỉ thấy việc của mình (chị bật lại được trong Quản trị)
     if ((int) ($u['permsVer'] ?? 0) < 5) $p = array_diff($p, ['viec_all']);
+    // Chị dặn 14/12: Duy được sửa tình trạng khu vườn (Operation OS) đầy đủ
+    if (person_key((string) ($u['name'] ?? '')) === 'duy') $p[] = 'vuon_sua';
     return array_values(array_intersect(array_keys(PERMS), array_unique($p)));
 }
 
