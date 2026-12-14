@@ -396,9 +396,23 @@
       const lines = (t) => String(t || '').split(/\n|→/).map((x) => x.replace(/^[-•\s]+/, '').trim()).filter(Boolean);
       const strat = st.years.filter((x) => String(x.year) === y).map((x) => ({ ...x, projects: [...new Set([...x.projects, ...all.filter((p) => p['Mã chiến lược'] === x.id).map((p) => p['Project ID'])])] }));
       const five = st.five || [];
+      // KPI theo bộ phận: bộ phận ghi ở dự án (Strategy OS), nếu trống thì lấy theo việc trong Task OS có gắn Mã dự án
+      const act = D.projects().filter((p) => /^\d{4}-C\d+$/.test(p['Project ID'] || ''));
+      const giao = D.giao(), openT = D.openTasks();
+      const deptOf = (p) => { const own = String(p['Bộ phận đã phân công'] || '').split(/[,;]/).map((x) => x.trim()).filter(Boolean);
+        return own.length ? own : [...new Set(giao.filter((t) => t['Mã dự án'] === p['Project ID']).map((t) => t['Bộ phận']).filter(Boolean))]; };
+      const kpiRows = DEPT_LIST().map((d) => [d, act.filter((p) => deptOf(p).includes(d))]).filter(([, a]) => a.length);
+      const kpiLi = (d) => (p) => { const n = openT.filter((t) => t['Mã dự án'] === p['Project ID'] && t['Bộ phận'] === d).length;
+        return `<li><div class="body"><div class="t">${esc(p['Tên dự án chiến lược'])} <span class="small muted">${esc(p['Project ID'])}</span></div>
+          ${p['KPI'] ? `<div class="s">🎯 ${esc(String(p['KPI']).split('\n').filter(Boolean).join(' · '))}</div>` : ''}
+          ${p['Mức mục tiêu'] ? `<div class="s">Mục tiêu: <b>${esc(p['Mức mục tiêu'])}</b>${p['Kết quả thực tế'] ? ' · Đã đạt: <b>' + esc(p['Kết quả thực tế']) + '</b>' : ''}</div>` : ''}</div>
+          <div class="due"><span class="small muted">${p['Kết thúc dự kiến'] ? 'hạn ' + esc(p['Kết thúc dự kiến']) : ''}</span>${n ? `<span class="chip amber">còn ${n} việc</span>` : ''}</div></li>`; };
+      const kpiBlock = kpiRows.length ? `<div class="sec">🎯 KPI theo bộ phận</div><div class="grid g2">${kpiRows.map(([d, a]) => `<div class="card"><h2>${esc(d)} · ${a.length} dự án</h2><ul class="list">${a.map(kpiLi(d)).join('')}</ul></div>`).join('')}</div>
+        <p class="small muted">Dự án và KPI lấy từ Strategy OS; bộ phận lấy theo cột "Bộ phận đã phân công", nếu trống thì theo các việc trong Task OS có gắn Mã dự án.</p>` : '';
       return `${st.vision.length || five.length ? `<div class="hero"><div style="position:relative;z-index:1">
           ${st.vision.filter((v) => /Tầm nhìn/i.test(v.topic)).map((v) => `<h2>🌱 ${esc(v.text)}</h2>`).join('')}
           ${st.vision.filter((v) => !/Tầm nhìn/i.test(v.topic)).map((v) => `<p><b>${esc(v.topic)}:</b> ${esc(v.text)}</p>`).join('')}</div></div>` : ''}
+        ${kpiBlock}
         ${five.length ? `<div class="card"><h2>🧭 Định hướng 5 năm</h2><ul class="list">${five.map((r) => { const v = Object.values(r); return `<li><div class="body"><div class="t">${esc(v[0])}</div><div class="s" style="white-space:pre-line">${esc(v.slice(1).filter(Boolean).join(' · '))}</div></div></li>`; }).join('')}</ul></div>` : ''}
         ${years.length > 1 ? `<div class="filters"><div class="seg">${years.map((k) => `<button data-sy="${k}" class="${k === y ? 'on' : ''}">Năm ${k}</button>`).join('')}</div></div>` : ''}
         ${strat.length ? strat.map((x) => `<div class="card strat">
