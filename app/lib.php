@@ -32,7 +32,7 @@ const PERMS = [
     'cham_khach'    => 'Lịch & khách|Xem khách cần chăm lại',
     'vuon'          => 'Khu vườn|Xem tình trạng khu vườn',
     'viec'          => 'Việc|Xem và cập nhật việc của mình',
-    'viec_all'      => 'Việc|Xem việc của cả nhà',
+    'viec_all'      => 'Việc|Xem việc của cả nhà và bộ lọc (không có thì chỉ thấy việc của mình)',
     'viec_sua_khac' => 'Việc|Cập nhật việc của người khác',
     'giao_viec'     => 'Việc|Thêm việc mới, sửa việc do mình giao',
     'dinh_kem'      => 'Việc|Đính kèm ảnh, file vào báo cáo',
@@ -54,9 +54,9 @@ const ROLE_PERMS = [
     'chi'      => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'vuon', 'viec', 'viec_all',
                    'viec_sua_khac', 'giao_viec', 'dinh_kem', 'thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan', 'suco', 'suco_all', 'suco_xuly',
                    'gopy', 'gopy_all', 'quantri'],
-    'sale'     => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'vuon', 'viec', 'viec_all',
+    'sale'     => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'vuon', 'viec',
                    'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all', 'suco_xuly', 'gopy'],
-    'dieuhanh' => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'vuon', 'viec', 'viec_all', 'giao_viec', 'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all',
+    'dieuhanh' => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'vuon', 'viec', 'giao_viec', 'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all',
                    'suco_xuly', 'gopy'],
 ];
 
@@ -74,12 +74,32 @@ function perms_of(array $u): array
     }
     if ((int) ($u['permsVer'] ?? 0) < 3) $p = array_merge($p, ['suco', 'suco_all', 'suco_xuly']);
     if ((int) ($u['permsVer'] ?? 0) < 4 && ($u['role'] ?? '') === 'dieuhanh') $p[] = 'giao_viec';
+    // Bản 5: chỉ chị xem việc của cả nhà; nhân viên chỉ thấy việc của mình (chị bật lại được trong Quản trị)
+    if ((int) ($u['permsVer'] ?? 0) < 5) $p = array_diff($p, ['viec_all']);
     return array_values(array_intersect(array_keys(PERMS), array_unique($p)));
 }
 
 function can(array $u, string $perm): bool { return in_array($perm, perms_of($u), true); }
 
 /** Tên ghi vào cột Người giao. Chị (quản trị) ghi là Chị Thương. */
+/** Tên gọi để so người làm: chữ cuối, thường, bỏ dấu ("Nguyễn Văn Duy" → "duy", "Anh An" → "an"). */
+function person_key(string $s): string
+{
+    $parts = preg_split('/\s+/u', trim($s));
+    $w = mb_strtolower((string) end($parts));
+    if (class_exists('Normalizer')) $w = preg_replace('/\p{Mn}/u', '', Normalizer::normalize($w, Normalizer::FORM_D));
+    return str_replace('đ', 'd', $w);
+}
+
+/** Việc này có tên mình trong cột Người làm, hoặc do mình giao. */
+function task_is_mine(array $u, array $t): bool
+{
+    $me = person_key((string) $u['name']);
+    foreach (preg_split('/[,;\/+&]|\bvà\b/u', (string) ($t['Người làm'] ?? '')) as $who)
+        if (trim($who) !== '' && person_key($who) === $me) return true;
+    return ($t['Người giao'] ?? '') !== '' && ($t['Người giao'] ?? '') === giver_name($u);
+}
+
 function giver_name(array $u): string { return ($u['role'] ?? '') === 'chi' ? 'Chị Thương' : (string) $u['name']; }
 
 /** Được sửa, hủy một việc giao: chị sửa được hết; người khác chỉ việc do chính mình giao. */
@@ -219,7 +239,7 @@ function save_user(string $phone, string $name, string $role, ?string $pin, bool
     $u['name'] = trim($name) ?: $phone;
     $u['role'] = $role;
     $u['active'] = $active;
-    if ($perms !== null) { $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms)); $u['permsVer'] = 4; }
+    if ($perms !== null) { $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms)); $u['permsVer'] = 5; }
     $all[$phone] = $u;
     jsave('users', $all);
 }
@@ -293,6 +313,7 @@ function data_for(array $u, array $d): array
     if (!can($u, 'lich_le')) unset($d['walkins']);
     if (!can($u, 'vuon')) unset($d['areas'], $d['garden']);
     if (!can($u, 'viec')) unset($d['tasks'], $d['depts']);
+    elseif (!can($u, 'viec_all')) $d['tasks'] = array_values(array_filter($d['tasks'] ?? [], fn($t) => task_is_mine($u, $t)));
     $strip = function (array $rows, array $cols): array {
         return array_map(function ($r) use ($cols) { foreach ($cols as $c) if (isset($r[$c])) $r[$c] = ''; return $r; }, $rows);
     };
