@@ -119,6 +119,17 @@ try {
             cache_stale();
             out(['ok' => true, 'result' => $r]);
 
+        case 'area':
+            if (!can($u, 'vuon_sua')) out(['ok' => false, 'error' => 'Chỉ chị và người được cấp quyền mới sửa khu vườn'], 403);
+            $r = cfg('api_url')
+                ? api_call('POST', [], ['action' => 'area', 'row' => (int) ($body['row'] ?? 0), 'op' => (string) ($body['op'] ?? ''),
+                    'status' => (string) ($body['status'] ?? ''), 'pri' => (string) ($body['pri'] ?? ''),
+                    'problem' => mb_substr((string) ($body['problem'] ?? ''), 0, 500), 'note' => mb_substr((string) ($body['note'] ?? ''), 0, 500),
+                    'issue' => !empty($body['issue']), 'by' => giver_name($u)])
+                : ['demo' => true];
+            cache_stale();
+            out(['ok' => true, 'result' => $r]);
+
         case 'leave':
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => 'leave', 'from' => (string) ($body['from'] ?? ''), 'to' => (string) ($body['to'] ?? ''),

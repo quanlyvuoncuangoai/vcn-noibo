@@ -31,6 +31,7 @@ const PERMS = [
     'khach'         => 'Lịch & khách|Xem khách đang theo đuổi (pipeline)',
     'cham_khach'    => 'Lịch & khách|Xem khách cần chăm lại',
     'vuon'          => 'Khu vườn|Xem tình trạng khu vườn',
+    'vuon_sua'      => 'Khu vườn|Sửa tình trạng khu, ghi vấn đề',
     'viec'          => 'Việc|Xem và cập nhật việc của mình',
     'viec_all'      => 'Việc|Xem việc của cả nhà và bộ lọc (không có thì chỉ thấy việc của mình)',
     'viec_sua_khac' => 'Việc|Cập nhật việc của người khác',
@@ -51,7 +52,7 @@ const PERMS = [
 ];
 
 const ROLE_PERMS = [
-    'chi'      => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'vuon', 'viec', 'viec_all',
+    'chi'      => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'vuon', 'vuon_sua', 'viec', 'viec_all',
                    'viec_sua_khac', 'giao_viec', 'dinh_kem', 'thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan', 'suco', 'suco_all', 'suco_xuly',
                    'gopy', 'gopy_all', 'quantri'],
     'sale'     => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'vuon', 'viec',

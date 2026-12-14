@@ -287,3 +287,4 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 @media(max-width:760px){.tcal-wrap{display:none}.tcal-m{display:block}.tcal-m .card{margin-bottom:12px}}
 .ev.ok{background:var(--green-2);color:var(--green);border:1px solid #b9d9bf}
 .ev.wait{background:var(--amber-2);color:var(--amber);border:1px solid #f6d88e}
+.arow.click{cursor:pointer}.arow.click:hover{filter:brightness(.98)}

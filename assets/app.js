@@ -469,11 +469,14 @@
           <div class="card"><b style="color:var(--red)">${cnt(/xử lý|khẩn/i)}</b><span class="small muted">cần xử lý</span></div>
           <a class="card" href="${OPS_URL}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><b style="color:var(--brand)">↗</b><span class="small muted">Mở Operation OS</span></a>
         </div>
-        <div class="card" style="padding:6px 8px">${items.map((x) => `<div class="arow ${tone(x['Tình trạng'] || 'Chưa đánh giá')}">
+        <div class="card" style="padding:6px 8px">${items.map((x) => { const iss = (a.issues || []).filter((i) => i.op === x['Operation ID']);
+          return `<div class="arow ${tone(x['Tình trạng'] || 'Chưa đánh giá')}${can('vuon_sua') ? ' click' : ''}" ${can('vuon_sua') ? `data-area="${esc(x['Operation ID'])}"` : ''}>
           <div class="body"><div class="t">${esc(x['Tên hạng mục'])}</div>
-          <div class="s">${esc(x['Khu vực'])}${x['Vấn đề hiện tại'] || x['Ghi chú'] ? ' · ' + esc(x['Vấn đề hiện tại'] || x['Ghi chú']) : ''}</div></div>
-          ${chip(x['Tình trạng'] || 'Chưa đánh giá')}</div>`).join('') || '<div class="empty">Chưa có dữ liệu khu vực.</div>'}</div>
-        <p class="small muted">Lấy từ Operation OS · Hạng mục & sự cố. Muốn sửa tình trạng khu thì sửa ở Operation OS.</p>`;
+          <div class="s">${esc(x['Khu vực'])}${x['Vấn đề hiện tại'] ? ' · ⚠️ ' + esc(x['Vấn đề hiện tại']) : x['Ghi chú'] ? ' · ' + esc(x['Ghi chú']) : ''}</div>
+          ${iss.length ? `<div class="s">📌 ${iss.length} vấn đề: ${iss.slice(0, 2).map((i) => esc(String(i.text).slice(0, 70))).join(' · ')}${iss.length > 2 ? '…' : ''}</div>` : ''}
+          ${x['Lần kiểm gần nhất'] ? `<div class="s">Kiểm gần nhất: ${esc(x['Lần kiểm gần nhất'])}</div>` : ''}</div>
+          ${chip(x['Tình trạng'] || 'Chưa đánh giá')}${can('vuon_sua') ? '<span class="small muted" style="margin-left:8px">✏️</span>' : ''}</div>`; }).join('') || '<div class="empty">Chưa có dữ liệu khu vực.</div>'}</div>
+        <p class="small muted">Lấy từ Operation OS · Hạng mục & sự cố. ${can('vuon_sua') ? 'Bấm một khu để đổi tình trạng, ghi vấn đề; web ghi thẳng vào Operation OS.' : 'Chỉ chị và Duy được sửa tình trạng khu.'}</p>`;
     },
 
     viec() {
@@ -780,6 +783,31 @@
         if (raw) { if (!rep) raw['Trạng thái'] = st; raw['Cập nhật lúc'] = stamp + ' · ' + S.user.name; if (e.target.report.value.trim()) raw['Báo cáo kết quả'] = e.target.report.value.trim() + (raw['Báo cáo kết quả'] ? '\n' + raw['Báo cáo kết quả'] : ''); }
         render(); S.toast = rep ? 'Đã ghi xong lượt này' : 'Đã lưu vào Task OS'; toast(); load();
       } catch (err) { el.querySelector('#tmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = label; }
+    };
+  }
+
+  /* ---------- Khu vườn: sửa tình trạng, ghi vấn đề (quyền vuon_sua) ---------- */
+  function openArea(op) {
+    const a = (S.data.areas || {}), x = (a.items || []).find((i) => i['Operation ID'] === op); if (!x) return;
+    const iss = (a.issues || []).filter((i) => i.op === op);
+    const opt = (list, cur) => list.map((v) => `<option ${v === cur ? 'selected' : ''}>${v}</option>`).join('');
+    const el = sheet(`<form class="form" id="af"><h2>${esc(x['Tên hạng mục'])}</h2><div class="s">${esc(x['Khu vực'])} · ${esc(op)}</div>
+      <label>Tình trạng<select name="status">${opt(['Ổn định', 'Cần theo dõi', 'Cần xử lý', 'Khẩn cấp', 'Ngừng sử dụng'], x['Tình trạng'])}</select></label>
+      <label>Ưu tiên<select name="pri">${opt(['Thấp', 'Vừa', 'Cao', 'Khẩn cấp'], x['Ưu tiên'])}</select></label>
+      <label>Vấn đề hiện tại<textarea name="problem" placeholder="Ví dụ: cỏ mọc cao lối vào, 3 cây chết cần dặm">${esc(x['Vấn đề hiện tại'] || '')}</textarea></label>
+      <label class="perm" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="issue"><span>Ghi thêm vào danh sách vấn đề cần xử lý</span></label>
+      <label>Ghi chú<textarea name="note">${esc(x['Ghi chú'] || '')}</textarea></label>
+      ${iss.length ? `<div class="sec">Vấn đề đã ghi</div><ul class="list">${iss.map((i) => `<li><div class="body"><div class="s"><b>${esc(i.id)}</b> · ${esc(i.text)}</div></div>${chip(i.pri)}</li>`).join('')}</ul>` : ''}
+      <div id="amsg"></div><button class="btn">Lưu vào Operation OS</button></form>`);
+    const f = el.querySelector('#af');
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = f.querySelector('.btn'); if (btn.disabled) return; btn.disabled = true; btn.textContent = 'Đang lưu…';
+      try {
+        await api('area', { row: x._row, op, status: f.status.value, pri: f.pri.value, problem: f.problem.value, note: f.note.value, issue: f.issue.checked });
+        Object.assign(x, { 'Tình trạng': f.status.value, 'Ưu tiên': f.pri.value, 'Vấn đề hiện tại': f.problem.value, 'Ghi chú': f.note.value });
+        el.remove(); render(); S.toast = 'Đã lưu ' + x['Tên hạng mục']; toast(); load();
+      } catch (err) { el.querySelector('#amsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = 'Lưu vào Operation OS'; }
     };
   }
 
@@ -1118,6 +1146,9 @@
   }
 
   const BIND = {
+    vuon() {
+      document.querySelectorAll('[data-area]').forEach((r) => (r.onclick = () => openArea(r.dataset.area)));
+    },
     nghi() {
       const a = document.getElementById('addl'); if (a) a.onclick = openLeaveForm;
       document.querySelectorAll('[data-lv]').forEach((b) => (b.onclick = () => { S.leaveView = b.dataset.lv; render(); }));

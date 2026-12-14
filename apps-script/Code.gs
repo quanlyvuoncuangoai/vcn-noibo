@@ -62,6 +62,7 @@ function doPost(e) {
     if (body.action === 'quickEntry') return quickEntry_(body);
     if (body.action === 'feedback') return addFeedback_(body);
     if (body.action === 'leave') return addLeave_(body);
+    if (body.action === 'area') return updateArea_(body);
     if (body.action === 'leaveDecide') return decideLeave_(body);
     if (body.action === 'request') return addRequest_(body);
     if (body.action === 'decide') return decideRequest_(body);
@@ -145,12 +146,49 @@ function walkins_() {
 function areas_() {
   const items = table_(IDS.OPS, 'Hạng mục & sự cố', 6, 1, 13)
     .filter((o) => o['Operation ID'] && o['Tên hạng mục'])
-    .map((o) => pick_(o, ['Operation ID', 'Nhóm hạng mục', 'Tên hạng mục', 'Khu vực', 'Tình trạng', 'Vấn đề hiện tại',
-      'Ưu tiên', 'Lần kiểm gần nhất', 'Ghi chú', 'Người phụ trách · từ People']));
+    .map((o) => Object.assign(pick_(o, ['Operation ID', 'Nhóm hạng mục', 'Tên hạng mục', 'Khu vực', 'Tình trạng', 'Vấn đề hiện tại',
+      'Ưu tiên', 'Lần kiểm gần nhất', 'Ghi chú', 'Người phụ trách · từ People']), { _row: o._row }));
   const issues = table_(IDS.OPS, 'Hạng mục & sự cố', 6, 14, 18)
     .filter((o) => o['Issue ID'])
     .map((o) => ({ id: o['Issue ID'], op: o['Operation ID'], text: o['Vấn đề hoặc điểm cần xác minh'], pri: o['Ưu tiên'] || '' }));
   return { items, issues };
+}
+
+/**
+ * Sửa một khu ở Operation OS · Hạng mục & sự cố (tiêu đề hàng 6): tình trạng, ưu tiên, vấn đề hiện tại, ghi chú, ngày kiểm.
+ * b.issue = true: ghi thêm một dòng vào danh sách vấn đề (cột N:Q) với mã ISS mới.
+ */
+const AREA_STATUS = ['Ổn định', 'Cần theo dõi', 'Cần xử lý', 'Khẩn cấp', 'Ngừng sử dụng'];
+const AREA_PRI = ['Thấp', 'Vừa', 'Cao', 'Khẩn cấp'];
+function updateArea_(b) {
+  if (b.status && !AREA_STATUS.includes(b.status)) throw new Error('Tình trạng không đúng');
+  if (b.pri && !AREA_PRI.includes(b.pri)) throw new Error('Ưu tiên không đúng');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.OPS).getSheetByName('Hạng mục & sự cố');
+    const idx = headerIndex_(sh, 6); // tên trùng (Operation ID, Ưu tiên) lấy cột đầu = phần hạng mục
+    const row = Number(b.row);
+    if (!row || row < 7 || row > sh.getLastRow() || sh.getRange(row, idx['Operation ID']).getDisplayValue() !== b.op)
+      throw new Error('Không tìm thấy khu ' + b.op + ', tải lại trang');
+    const tz = 'Asia/Ho_Chi_Minh', today = Utilities.formatDate(new Date(), tz, 'dd/MM/yyyy');
+    const set = (k, v) => { if (idx[k] && v !== undefined && v !== null) sh.getRange(row, idx[k]).setValue(v); };
+    set('Tình trạng', b.status || null);
+    set('Ưu tiên', b.pri || null);
+    set('Vấn đề hiện tại', b.problem !== undefined ? String(b.problem).slice(0, 500) : null);
+    set('Ghi chú', b.note !== undefined ? String(b.note).slice(0, 500) : null);
+    set('Lần kiểm gần nhất', "'" + today + ' · ' + (b.by || 'noibo'));
+    let iss = '';
+    if (b.issue && String(b.problem || '').trim()) {
+      const ids = sh.getRange(7, 14, Math.max(1, sh.getLastRow() - 6), 1).getDisplayValues().map((r) => r[0]);
+      let n = 0, free = 0;
+      ids.forEach((v, i) => { const m = String(v).match(/^ISS-(\d+)$/); if (m) n = Math.max(n, +m[1]); else if (!v && !free) free = i + 7; });
+      const r = free || sh.getLastRow() + 1;
+      iss = 'ISS-' + String(n + 1).padStart(3, '0');
+      sh.getRange(r, 14, 1, 4).setValues([[iss, b.op, String(b.problem).slice(0, 500) + ' (' + today + ' · ' + (b.by || '') + ')', b.pri || '']]);
+    }
+    return { op: b.op, issue: iss };
+  } finally { lock.releaseLock(); }
 }
 
 function care_() {
