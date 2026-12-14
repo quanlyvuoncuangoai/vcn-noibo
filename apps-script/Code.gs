@@ -22,6 +22,7 @@ const IDS = {
   FIN: '1VHsNAKg87wtW_21ty-R6WDT-bZH8D1V3JhpTzQIFoL4',
   OPS: '1RWi0NuqUCgtLEJCVQdOGfjjaRw12zLpXwzfgW5-Erc8',
   FEEDBACK: '1a44HE863B88UlVAGDsHw93N6Iy7YIcSR6nvlJCA_4Vk', // VCN Nội bộ · Góp ý hệ thống
+  PEOPLE: '19M3mFaq-9XAl7w0pP-NCs2-8eGt3DwMtXeCrxiyKX5g', // VCN People OS (tab Lịch nghỉ)
 };
 
 const TASK_STATUS = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành', 'Cần làm lại', 'Đã hủy', 'Tạm cất'];
@@ -216,13 +217,13 @@ function archiveDone_() {
   } finally { lock.releaseLock(); }
 }
 
-/* ---------- Lịch nghỉ (Task OS · tab Lịch nghỉ): đăng ký trước ít nhất 7 ngày, chị duyệt ---------- */
+/* ---------- Lịch nghỉ (People OS · tab Lịch nghỉ): đăng ký trước ít nhất 7 ngày, chị duyệt ---------- */
 
 const LEAVE_TAB = 'Lịch nghỉ';
 const LEAVE_COLS = ['Mã', 'Người nghỉ', 'Từ ngày', 'Đến ngày', 'Số ngày', 'Buổi', 'Lý do', 'Trạng thái', 'Gửi lúc', 'Người duyệt', 'Ghi chú duyệt'];
 const LEAVE_NOTICE_DAYS = 7;
 function leaveSheet_() {
-  const ss = SpreadsheetApp.openById(IDS.TASK);
+  const ss = SpreadsheetApp.openById(IDS.PEOPLE);
   let sh = ss.getSheetByName(LEAVE_TAB);
   if (!sh) {
     sh = ss.insertSheet(LEAVE_TAB);
@@ -233,7 +234,7 @@ function leaveSheet_() {
 }
 function leaves_() {
   leaveSheet_();
-  return table_(IDS.TASK, LEAVE_TAB, 1).filter((o) => o['Mã']).map((o) => Object.assign(pick_(o, LEAVE_COLS), { _row: o._row }));
+  return table_(IDS.PEOPLE, LEAVE_TAB, 1).filter((o) => o['Mã']).map((o) => Object.assign(pick_(o, LEAVE_COLS), { _row: o._row }));
 }
 function addLeave_(b) {
   const p = (v) => { const m = String(v || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; };

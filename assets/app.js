@@ -514,7 +514,7 @@
         ${boss && wait.length ? `<div class="card" style="margin-bottom:14px"><h2>⏳ Chờ chị duyệt · ${wait.length}</h2>${list(wait, li)}</div>` : ''}
         <div class="card" style="margin-bottom:14px"><h2>${boss ? 'Lịch nghỉ sắp tới của mọi người' : 'Lịch nghỉ sắp tới của bạn'}</h2>${list(up, li, 'Chưa có ai đăng ký nghỉ.')}</div>
         ${past.length ? `<div class="card"><h2>Đã qua, đã hủy, không duyệt</h2>${list(past, li)}</div>` : ''}
-        <p class="small muted">Lưu ở Task OS · tab Lịch nghỉ. ${boss ? 'Bấm một đơn để duyệt hoặc không duyệt.' : 'Đơn còn chờ duyệt thì bấm vào để hủy.'}</p>`;
+        <p class="small muted">Lưu ở People OS · tab Lịch nghỉ. ${boss ? 'Bấm một đơn để duyệt hoặc không duyệt.' : 'Đơn còn chờ duyệt thì bấm vào để hủy.'}</p>`;
     },
 
     thuchi() {
