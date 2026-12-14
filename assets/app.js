@@ -728,12 +728,15 @@
     const dept0 = t ? t['Bộ phận'] : (mine[0] || '');
     const names = [...new Set(deptTable().flatMap((d) => deptPeople(d).split(/\s*,\s*/)).filter(Boolean))];
     const v = (k) => esc(t ? t[k] || '' : '');
+    const cur = t ? t['Mã dự án'] : '';
+    const projs = (S.data.projects || []).filter((p) => /^\d{4}-C\d+$/.test(p['Project ID'] || '') && (/Đã duyệt|Đang/i.test(p['Trạng thái kế hoạch'] || '') || p['Project ID'] === cur));
     const el = sheet(`<form class="form" id="nf"><h2>${t ? 'Sửa việc ' + esc(t['Mã']) : 'Thêm việc mới'}</h2>
       <label>Bộ phận<select name="dept">${mine.map((d) => `<option ${d === dept0 ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
       <label>Công việc<input name="title" required maxlength="300" value="${v('Công việc')}" placeholder="Ví dụ: Tưới luống rau mới gieo khu B"></label>
       <label>Kết quả cần đạt<textarea name="result" placeholder="Làm xong thì thấy gì, nộp gì (ảnh, số liệu…)">${v('Kết quả cần đạt')}</textarea></label>
       <label>Người làm<input name="who" required list="ppl" value="${v('Người làm')}" placeholder="Một người là rõ nhất"><datalist id="ppl">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></label>
       <label>Hạn<input name="due" type="date" value="${t ? toISO(t['Hạn']) : ''}"></label>
+      ${projs.length ? `<label>Mã dự án<select name="proj"><option value="">Không thuộc dự án nào</option>${projs.map((p) => `<option value="${esc(p['Project ID'])}" ${p['Project ID'] === (t ? t['Mã dự án'] : '') ? 'selected' : ''}>${esc(p['Project ID'] + ' · ' + p['Tên dự án chiến lược'])}</option>`).join('')}</select></label>` : ''}
       <label>Ghi chú<textarea name="note">${v('Ghi chú')}</textarea></label>
       <div class="s">Người giao: <b>${esc(t ? t['Người giao'] || giverName() : giverName())}</b>. Việc này chỉ người giao${S.user.role === 'chi' ? '' : ' và chị'} mới sửa, hủy được.</div>
       <div id="nmsg"></div><button class="btn">${t ? 'Lưu thay đổi' : 'Giao việc'}</button>
@@ -741,6 +744,7 @@
     const send = async (cancel) => {
       const f = el.querySelector('#nf'), btn = f.querySelector('.btn'); btn.disabled = true;
       const fields = { 'Bộ phận': f.dept.value, 'Công việc': f.title.value, 'Kết quả cần đạt': f.result.value, 'Người làm': f.who.value, 'Hạn': toDMY(f.due.value), 'Ghi chú': f.note.value };
+      if (f.proj) fields['Mã dự án'] = f.proj.value;
       try {
         await api(t ? 'taskEdit' : 'taskAdd', t ? { row: t._row, code: t['Mã'], fields, cancel } : { fields });
         el.remove(); S.data = (await api('data')).data; S.taskKind = 'giao'; render();
