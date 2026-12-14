@@ -454,6 +454,7 @@
           <div class="t">${esc(p['Khách hàng'])}</div>
           <div class="s">${esc(p['Nhu cầu / chương trình'])}</div>
           ${p['Hành động tiếp'] ? `<div class="s">👉 ${esc(p['Hành động tiếp'])}${p['Ngày hành động'] ? ' · ' + esc(p['Ngày hành động']) : ''}</div>` : ''}
+          ${p['SĐT liên hệ'] ? `<div class="s">📞 ${phoneLinks(p['SĐT liên hệ'])}</div>` : can('lien_he') ? '<div class="s muted">📞 chưa có số, ghi vào cột “SĐT liên hệ” ở Sales Pipeline</div>' : ''}
           <div class="s">${esc([p['Phụ trách'], p['Tỉnh / thành'], p['Nguồn']].filter(Boolean).join(' · '))}</div></div>`).join('')}</div>`;
       }).join('') || '<div class="empty">Chưa có cơ hội đang mở.</div>'}</div>`;
     },

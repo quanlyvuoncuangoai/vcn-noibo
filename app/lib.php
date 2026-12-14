@@ -331,6 +331,7 @@ function data_for(array $u, array $d): array
     if (!can($u, 'lien_he')) {
         if (isset($d['walkins'])) $d['walkins'] = $strip($d['walkins'], ['SĐT']);
         if (isset($d['care'])) $d['care'] = $strip($d['care'], ['SĐT ưu tiên']);
+        if (isset($d['pipeline'])) $d['pipeline'] = $strip($d['pipeline'], ['SĐT liên hệ']);
     }
     if (!can($u, 'tien_khach') && isset($d['walkins'])) $d['walkins'] = $strip($d['walkins'], ['Tổng', 'Cọc', 'Đã trả', 'Còn lại']);
     return $d;

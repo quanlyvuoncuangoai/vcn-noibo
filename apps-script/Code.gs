@@ -117,12 +117,41 @@ const isTest_ = (o) => /\[TEST\]/i.test(o['Ghi chú'] || '');
 /* ---------- đọc ---------- */
 
 function pipeline_() {
-  return table_(IDS.SALES, 'Sales Pipeline', 5)
-    .filter((o) => o['Opportunity ID'] || o['Khách hàng'])
-    .map((o) => pick_(o, ['Opportunity ID', 'Khách hàng', 'Phân khúc', 'Tỉnh / thành', 'Nhu cầu / chương trình',
+  const rows = table_(IDS.SALES, 'Sales Pipeline', 5).filter((o) => o['Opportunity ID'] || o['Khách hàng']);
+  const need = rows.some((o) => !String(o['SĐT liên hệ'] || '').trim());
+  const book = need ? phoneBook_() : null;
+  return rows.map((o) => {
+    const r = pick_(o, ['Opportunity ID', 'Customer ID', 'Khách hàng', 'Phân khúc', 'Tỉnh / thành', 'Nhu cầu / chương trình',
       'Số khách dự kiến', 'Giá trị dự kiến', 'Giai đoạn', 'Phụ trách', 'Hành động tiếp', 'Ngày hành động',
-      'Ngày dự kiến chốt', 'Nguồn', 'Ghi chú']));
+      'Ngày dự kiến chốt', 'Nguồn', 'Ghi chú', 'SĐT liên hệ']);
+    if (!String(r['SĐT liên hệ']).trim() && book) {
+      r['SĐT liên hệ'] = book.id[r['Customer ID']] || book.name[nameKey_(r['Khách hàng'])] || '';
+    }
+    return r;
+  });
 }
+
+/** Danh bạ SĐT trường: Customer Success (SĐT ưu tiên) trước, rồi _CRM_Backend (SĐT theo nguồn). Tra theo mã, không có thì theo tên. */
+function phoneBook_() {
+  const id = {}, name = {};
+  const first = (v) => String(v || '').split('|')[0].trim();
+  const ok = (v) => first(v).replace(/\D/g, '').length >= 9;
+  const add = (k, n, v) => {
+    if (!ok(v)) return;
+    if (k && !id[k]) id[k] = first(v);
+    const nk = nameKey_(n);
+    if (nk) name[nk] = (name[nk] === undefined || name[nk] === first(v)) ? first(v) : '';  // trùng tên khác số thì bỏ, tránh gọi nhầm
+  };
+  const ss = SpreadsheetApp.openById(IDS.SALES);
+  const cs = ss.getSheetByName('Customer Success');
+  if (cs && cs.getLastRow() > 5) cs.getRange(6, 1, cs.getLastRow() - 5, 5).getDisplayValues().forEach((r) => add(r[0], r[1], r[4]));
+  const be = ss.getSheetByName('_CRM_Backend');
+  if (be && be.getLastRow() > 1) be.getRange(2, 1, be.getLastRow() - 1, 10).getDisplayValues().forEach((r) => add(r[0], r[1], r[9]));
+  return { id, name };
+}
+
+const nameKey_ = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
+  .replace(/[^a-z0-9]/g, '');
 
 function bookings_() {
   return table_(IDS.SALES, 'Booking Calendar', 5)
