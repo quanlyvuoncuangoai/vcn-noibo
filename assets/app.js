@@ -509,7 +509,32 @@
           <div class="t">${boss ? esc(l['Người nghỉ']) + ' · ' : ''}${l._f ? WD[l._f.getDay()] + ' ' + ddmm(l._f) : ''}${l._t && l._f && l._t > l._f ? ' – ' + WD[l._t.getDay()] + ' ' + ddmm(l._t) : ''} <span class="small muted">· ${esc(l['Số ngày'])} ngày${l['Buổi'] && l['Buổi'] !== 'Cả ngày' ? ' (' + esc(l['Buổi']).toLowerCase() + ')' : ''}</span></div>
           <div class="s">${esc(l['Lý do'])}${l['Ghi chú duyệt'] ? ' · 💬 ' + esc(l['Ghi chú duyệt']) : ''}</div></div>${chip(l['Trạng thái'])}</li>`;
       const min = new Date(t0); min.setDate(min.getDate() + 7);
-      return `<div class="filters"><span class="small muted">Đăng ký nghỉ phải báo trước ít nhất <b>7 ngày</b> (sớm nhất từ ${WD[min.getDay()]} ${ddmm(min)}). Việc gấp thì nhắn trực tiếp chị.</span>
+      const lv = S.leaveView || 'lich';
+      const seg = `<div class="seg"><button data-lv="lich" class="${lv === 'lich' ? 'on' : ''}">📅 Lịch tháng</button><button data-lv="ds" class="${lv === 'ds' ? 'on' : ''}">☰ Danh sách</button></div>`;
+      if (lv === 'lich') {
+        const m = S.leaveMonth || (S.leaveMonth = new Date(t0.getFullYear(), t0.getMonth(), 1));
+        const start = new Date(m); start.setDate(1 - ((m.getDay() + 6) % 7));
+        const act = ls.filter((l) => l._f && !/Đã hủy|Không duyệt/.test(l['Trạng thái']));
+        const cells = [];
+        for (let i = 0; i < 42; i++) {
+          const d = new Date(start); d.setDate(start.getDate() + i);
+          if (i >= 35 && d.getMonth() !== m.getMonth()) break;
+          const inM = d.getMonth() === m.getMonth();
+          const on = act.filter((l) => d >= l._f && d <= l._t);
+          cells.push(`<div class="day ${inM ? '' : 'off'} ${days(d) < 0 ? 'past' : ''} ${days(d) === 0 ? 'today' : ''}" style="cursor:default">
+            ${inM ? `<div class="n">${d.getDate()}${on.length ? `<em>${on.length} nghỉ</em>` : ''}</div>${on.map((l) => `<div class="ev ${l['Trạng thái'] === 'Đã duyệt' ? 'ok' : 'wait'}" data-leave="${esc(l['Mã'])}" title="${esc(l['Lý do'])}">${esc(l['Người nghỉ'])}${l['Buổi'] && l['Buổi'] !== 'Cả ngày' ? ' (' + esc(l['Buổi']).toLowerCase() + ')' : ''}</div>`).join('')}` : ''}</div>`);
+        }
+        const inMonth = act.filter((l) => l._f <= new Date(m.getFullYear(), m.getMonth() + 1, 0) && l._t >= m);
+        return `<div class="filters">${seg}<span class="small muted">Báo trước ít nhất <b>7 ngày</b> (sớm nhất từ ${WD[min.getDay()]} ${ddmm(min)}).</span>
+            <button class="btn sun" id="addl" style="margin-left:auto">＋ Đăng ký nghỉ</button></div>
+          ${boss && wait.length ? `<div class="banner" style="margin:0 0 10px">⏳ Có <b>${wait.length}</b> đơn nghỉ chờ chị duyệt · bấm tên trên lịch để duyệt</div>` : ''}
+          <div class="card"><div class="cal-head"><button class="nb" data-lm="-1" aria-label="Tháng trước">‹</button><h2>Tháng ${m.getMonth() + 1}/${m.getFullYear()}</h2><button class="nb" data-lm="1" aria-label="Tháng sau">›</button>
+            <button class="btn ghost" data-lm="0" style="min-height:38px;padding:6px 14px">Tháng này</button>
+            <div class="legend"><span><i style="background:var(--green-2);border:1px solid var(--green)"></i>Đã duyệt</span><span><i style="background:var(--amber-2);border:1px solid var(--amber)"></i>Chờ duyệt</span><span>${inMonth.length} đơn trong tháng</span></div></div>
+          <div class="cal">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((x) => `<div class="dow">${x}</div>`).join('')}${cells.join('')}</div></div>
+          <p class="small muted">Lưu ở People OS · tab Lịch nghỉ. ${boss ? 'Bấm tên trên lịch để duyệt hoặc không duyệt.' : 'Bấm tên mình để xem; đơn còn chờ duyệt thì hủy được.'}</p>`;
+      }
+      return `<div class="filters">${seg}<span class="small muted">Đăng ký nghỉ phải báo trước ít nhất <b>7 ngày</b> (sớm nhất từ ${WD[min.getDay()]} ${ddmm(min)}). Việc gấp thì nhắn trực tiếp chị.</span>
           <button class="btn sun" id="addl" style="margin-left:auto">＋ Đăng ký nghỉ</button></div>
         ${boss && wait.length ? `<div class="card" style="margin-bottom:14px"><h2>⏳ Chờ chị duyệt · ${wait.length}</h2>${list(wait, li)}</div>` : ''}
         <div class="card" style="margin-bottom:14px"><h2>${boss ? 'Lịch nghỉ sắp tới của mọi người' : 'Lịch nghỉ sắp tới của bạn'}</h2>${list(up, li, 'Chưa có ai đăng ký nghỉ.')}</div>
@@ -1081,6 +1106,8 @@
   const BIND = {
     nghi() {
       const a = document.getElementById('addl'); if (a) a.onclick = openLeaveForm;
+      document.querySelectorAll('[data-lv]').forEach((b) => (b.onclick = () => { S.leaveView = b.dataset.lv; render(); }));
+      document.querySelectorAll('[data-lm]').forEach((b) => (b.onclick = () => { const v = +b.dataset.lm, m = S.leaveMonth; S.leaveMonth = v ? new Date(m.getFullYear(), m.getMonth() + v, 1) : null; render(); }));
       document.querySelectorAll('[data-leave]').forEach((li) => (li.onclick = () => openLeave(li.dataset.leave)));
     },
     lich() {
