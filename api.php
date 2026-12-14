@@ -61,6 +61,15 @@ try {
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_ok()) out(['ok' => false, 'error' => 'Phiên đã cũ, tải lại trang'], 403);
 
+    // Chống ghi 2 lần: cùng một nội dung gửi lại trong 2 phút (bấm 2 lần, mạng chậm) chỉ ghi 1 lần.
+    $rid = '';
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action !== 'userSave') {
+        $rid = sha1($action . '|' . json_encode($body, JSON_UNESCAPED_UNICODE));
+        $_SESSION['rids'] = array_filter($_SESSION['rids'] ?? [], fn($t) => $t > time() - 120);
+        if (isset($_SESSION['rids'][$rid])) out(['ok' => true, 'result' => ['dup' => true]]);
+        $_SESSION['rids'][$rid] = time();
+    }
+
     switch ($action) {
         case 'me':
             out(['ok' => true, 'user' => ['name' => $u['name'], 'role' => $u['role'], 'roleName' => ROLES[$u['role']], 'perms' => perms_of($u), 'depts' => ROLE_DEPTS[$u['role']] ?? []], 'csrf' => $_SESSION['csrf']]);
@@ -83,7 +92,7 @@ try {
                     'files' => clean_files($body['files'] ?? []),
                     'depts' => can($u, 'viec_sua_khac') ? [] : (ROLE_DEPTS[$u['role']] ?? ['—'])])
                 : ['code' => $body['code'], 'status' => $body['status'], 'demo' => true];
-            sheet_data(true);
+            cache_stale();
             out(['ok' => true, 'result' => $r]);
 
         case 'taskAdd':
@@ -107,7 +116,29 @@ try {
                     'code' => (string) ($body['code'] ?? ''), 'fields' => $fields, 'cancel' => !empty($body['cancel']),
                     'by' => giver_name($u), 'all' => $u['role'] === 'chi'])
                 : ['code' => $body['code'] ?? 'TASK-DEMO', 'demo' => true];
-            sheet_data(true);
+            cache_stale();
+            out(['ok' => true, 'result' => $r]);
+
+        case 'leave':
+            $r = cfg('api_url')
+                ? api_call('POST', [], ['action' => 'leave', 'from' => (string) ($body['from'] ?? ''), 'to' => (string) ($body['to'] ?? ''),
+                    'half' => (string) ($body['half'] ?? ''), 'reason' => mb_substr((string) ($body['reason'] ?? ''), 0, 500), 'by' => $u['name']])
+                : ['code' => 'NGHI-DEMO', 'demo' => true];
+            cache_stale();
+            out(['ok' => true, 'result' => $r]);
+
+        case 'leaveDecide':
+            $st = (string) ($body['status'] ?? '');
+            $l = null;
+            foreach ((sheet_data(false)['leaves'] ?? []) as $x) if (($x['Mã'] ?? '') === ($body['code'] ?? '')) { $l = $x; break; }
+            if (!$l) out(['ok' => false, 'error' => 'Không tìm thấy đơn nghỉ, tải lại trang'], 404);
+            $own = ($l['Người nghỉ'] ?? '') === $u['name'] && ($l['Trạng thái'] ?? '') === 'Chờ duyệt' && $st === 'Đã hủy';
+            if ($u['role'] !== 'chi' && !$own) out(['ok' => false, 'error' => 'Chỉ chị duyệt đơn nghỉ'], 403);
+            $r = cfg('api_url')
+                ? api_call('POST', [], ['action' => 'leaveDecide', 'row' => (int) ($l['_row'] ?? 0), 'code' => (string) $l['Mã'], 'status' => $st,
+                    'note' => mb_substr((string) ($body['note'] ?? ''), 0, 300), 'by' => giver_name($u)])
+                : ['demo' => true];
+            cache_stale();
             out(['ok' => true, 'result' => $r]);
 
         case 'quick':
@@ -117,7 +148,7 @@ try {
                     'content' => (string) $body['content'], 'project' => (string) ($body['project'] ?? ''),
                     'method' => (string) ($body['method'] ?? ''), 'date' => (string) ($body['date'] ?? ''), 'by' => $u['name']])
                 : ['code' => 'NN-DEMO', 'demo' => true];
-            sheet_data(true);
+            cache_stale();
             out(['ok' => true, 'result' => $r]);
 
         case 'feedback':
@@ -126,7 +157,7 @@ try {
                 ? api_call('POST', [], ['action' => 'feedback', 'system' => (string) ($body['system'] ?? ''), 'kind' => (string) ($body['kind'] ?? ''),
                     'level' => (string) ($body['level'] ?? ''), 'content' => (string) ($body['content'] ?? ''), 'by' => $u['name'], 'role' => ROLES[$u['role']]])
                 : ['code' => 'GY-DEMO', 'demo' => true];
-            sheet_data(true);
+            cache_stale();
             out(['ok' => true, 'result' => $r]);
 
         case 'request':
@@ -137,7 +168,7 @@ try {
                     'project' => (string) ($body['project'] ?? ''), 'original' => (string) ($body['original'] ?? ''), 'by' => $u['name'],
                     'files' => clean_files($body['files'] ?? [])])
                 : ['code' => 'YC-DEMO', 'demo' => true];
-            sheet_data(true);
+            cache_stale();
             out(['ok' => true, 'result' => $r]);
 
         case 'decide':
@@ -147,7 +178,7 @@ try {
                 ? api_call('POST', [], ['action' => $action, 'code' => (string) ($body['code'] ?? ''), 'decision' => (string) ($body['decision'] ?? ''),
                     'method' => (string) ($body['method'] ?? ''), 'by' => $u['name']])
                 : ['code' => $body['code'] ?? '', 'demo' => true];
-            sheet_data(true);
+            cache_stale();
             out(['ok' => true, 'result' => $r]);
 
         case 'incident':
@@ -159,7 +190,7 @@ try {
                     'level' => $f('level', 10), 'done' => $f('done', 1000), 'by' => $u['name'], 'role' => ROLES[$u['role']],
                     'files' => can($u, 'dinh_kem') ? clean_files($body['files'] ?? []) : []])
                 : ['code' => 'SC-DEMO', 'sent' => [], 'demo' => true];
-            sheet_data(true);
+            cache_stale();
             out(['ok' => true, 'result' => $r]);
 
         case 'incidentUpdate':
@@ -169,7 +200,7 @@ try {
                     'result' => mb_substr((string) ($body['result'] ?? ''), 0, 1000), 'by' => $u['name'],
                     'files' => can($u, 'dinh_kem') ? clean_files($body['files'] ?? []) : []])
                 : ['code' => $body['code'] ?? '', 'demo' => true];
-            sheet_data(true);
+            cache_stale();
             out(['ok' => true, 'result' => $r]);
 
         case 'conn':
@@ -203,5 +234,6 @@ try {
     }
     out(['ok' => false, 'error' => 'Không rõ yêu cầu'], 404);
 } catch (Throwable $e) {
+    if (!empty($rid)) unset($_SESSION['rids'][$rid]); // ghi lỗi thì cho gửi lại
     out(['ok' => false, 'error' => $e->getMessage()], 500);
 }

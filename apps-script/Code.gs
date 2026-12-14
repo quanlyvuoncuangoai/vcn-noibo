@@ -41,7 +41,7 @@ function doGet(e) {
     if (want('areas')) out.areas = areas_();
     if (want('care')) out.care = care_();
     if (want('garden')) out.garden = garden_();
-    if (want('tasks')) { out.tasks = tasks_(); out.depts = depts_(); }
+    if (want('tasks')) { out.tasks = tasks_(); out.depts = depts_(); try { out.leaves = leaves_(); } catch (err) { out.leaves = []; } }
     if (want('projects')) out.projects = projects_();
     if (want('quick')) out.quick = quick_();
     if (want('feedback')) out.feedback = feedback_();
@@ -60,6 +60,8 @@ function doPost(e) {
     if (body.action === 'editTask') return editTask_(body);
     if (body.action === 'quickEntry') return quickEntry_(body);
     if (body.action === 'feedback') return addFeedback_(body);
+    if (body.action === 'leave') return addLeave_(body);
+    if (body.action === 'leaveDecide') return decideLeave_(body);
     if (body.action === 'request') return addRequest_(body);
     if (body.action === 'decide') return decideRequest_(body);
     if (body.action === 'paid') return markPaid_(body);
@@ -169,10 +171,113 @@ function garden_() {
 }
 
 function tasks_() {
+  try { archiveDone_(); } catch (err) { /* không chặn việc đọc */ }
   const read = (tab) => { try { return table_(IDS.TASK, tab, 1); } catch (err) { return []; } };
   return read(REC_TAB).concat(read(TASK_TAB))
     .filter((o) => o['Mã'] && o['Công việc'] && o['Trạng thái'] !== 'Tạm cất' && o['Trạng thái'] !== 'Đã hủy')
     .map((o) => Object.assign(pick_(o, TASK_COLS), { _row: o._row }));
+}
+
+/**
+ * Bảng việc chỉ giữ việc chưa xong và việc hoàn thành trong 3 ngày gần nhất.
+ * Việc hoàn thành cũ hơn và việc đã hủy chuyển sang tab Lưu trữ (chép đủ cột theo tên tiêu đề rồi mới xoá dòng ở Bảng việc).
+ */
+const DONE_KEEP_DAYS = 3;
+function archiveDone_() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(3000)) return 0;
+  try {
+    const ss = SpreadsheetApp.openById(IDS.TASK);
+    const sh = ss.getSheetByName(TASK_TAB), ar = ss.getSheetByName('Lưu trữ');
+    if (!sh || !ar || sh.getLastRow() < 2) return 0;
+    const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0].map((h) => String(h).trim());
+    const rows = sh.getRange(2, 1, sh.getLastRow() - 1, head.length).getValues();
+    const disp = sh.getRange(2, 1, sh.getLastRow() - 1, head.length).getDisplayValues();
+    const col = (k) => head.indexOf(k);
+    const cutoff = new Date(); cutoff.setHours(0, 0, 0, 0); cutoff.setDate(cutoff.getDate() - DONE_KEEP_DAYS);
+    const day = (v) => { const m = String(v || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; };
+    const move = [];
+    disp.forEach((r, i) => {
+      if (!r[col('Mã')]) return;
+      const st = r[col('Trạng thái')];
+      if (st === 'Đã hủy') return move.push(i);
+      if (st !== 'Hoàn thành') return;
+      const d = day(r[col('Cập nhật lúc')]) || day(r[col('Hạn')]);
+      if (!d || d < cutoff) move.push(i);
+    });
+    if (!move.length) return 0;
+    // Lưu trữ thiếu cột nào thì thêm tiêu đề cột đó ở cuối
+    let ah = ar.getRange(1, 1, 1, Math.max(1, ar.getLastColumn())).getDisplayValues()[0].map((h) => String(h).trim());
+    head.forEach((h) => { if (h && ah.indexOf(h) < 0) { if (ar.getMaxColumns() <= ah.length) ar.insertColumnAfter(ar.getMaxColumns()); ar.getRange(1, ah.length + 1).setValue(h); ah.push(h); } });
+    const out = move.map((i) => ah.map((h) => { const j = head.indexOf(h); if (j < 0) return ''; const v = rows[i][j]; return h === 'Hạn' && disp[i][j] ? "'" + disp[i][j] : v; }));
+    ar.getRange(ar.getLastRow() + 1, 1, out.length, ah.length).setValues(out);
+    move.slice().reverse().forEach((i) => sh.deleteRow(i + 2));
+    return move.length;
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- Lịch nghỉ (Task OS · tab Lịch nghỉ): đăng ký trước ít nhất 7 ngày, chị duyệt ---------- */
+
+const LEAVE_TAB = 'Lịch nghỉ';
+const LEAVE_COLS = ['Mã', 'Người nghỉ', 'Từ ngày', 'Đến ngày', 'Số ngày', 'Buổi', 'Lý do', 'Trạng thái', 'Gửi lúc', 'Người duyệt', 'Ghi chú duyệt'];
+const LEAVE_NOTICE_DAYS = 7;
+function leaveSheet_() {
+  const ss = SpreadsheetApp.openById(IDS.TASK);
+  let sh = ss.getSheetByName(LEAVE_TAB);
+  if (!sh) {
+    sh = ss.insertSheet(LEAVE_TAB);
+    sh.getRange(1, 1, 1, LEAVE_COLS.length).setValues([LEAVE_COLS]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function leaves_() {
+  leaveSheet_();
+  return table_(IDS.TASK, LEAVE_TAB, 1).filter((o) => o['Mã']).map((o) => Object.assign(pick_(o, LEAVE_COLS), { _row: o._row }));
+}
+function addLeave_(b) {
+  const p = (v) => { const m = String(v || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; };
+  const from = p(b.from), to = p(b.to) || from;
+  if (!from) throw new Error('Chọn ngày bắt đầu nghỉ');
+  if (to < from) throw new Error('Ngày kết thúc phải sau ngày bắt đầu');
+  const min = new Date(); min.setHours(0, 0, 0, 0); min.setDate(min.getDate() + LEAVE_NOTICE_DAYS);
+  if (from < min) throw new Error('Nghỉ phải báo trước ít nhất ' + LEAVE_NOTICE_DAYS + ' ngày (sớm nhất từ ' + Utilities.formatDate(min, 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy') + '). Việc gấp thì nhắn trực tiếp chị.');
+  if ((to - from) / 864e5 > 30) throw new Error('Mỗi lần đăng ký tối đa 31 ngày');
+  const reason = String(b.reason || '').trim();
+  if (reason.length < 3) throw new Error('Ghi lý do nghỉ giúp nha');
+  const half = ['Cả ngày', 'Sáng', 'Chiều'].includes(b.half) ? b.half : 'Cả ngày';
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = leaveSheet_();
+    const idx = headerIndex_(sh, 1);
+    const now = new Date(), tz = 'Asia/Ho_Chi_Minh';
+    const code = 'NGHI-' + Utilities.formatDate(now, tz, 'yyMMdd-HHmmss');
+    const row = new Array(sh.getLastColumn()).fill('');
+    const set = (k, v) => { if (idx[k]) row[idx[k] - 1] = v; };
+    const fmt = (d) => "'" + Utilities.formatDate(d, tz, 'dd/MM/yyyy');
+    const n = Math.round((to - from) / 864e5) + 1;
+    set('Mã', code); set('Người nghỉ', b.by || ''); set('Từ ngày', fmt(from)); set('Đến ngày', fmt(to));
+    set('Số ngày', half === 'Cả ngày' ? n : n / 2); set('Buổi', half); set('Lý do', reason.slice(0, 500));
+    set('Trạng thái', 'Chờ duyệt'); set('Gửi lúc', Utilities.formatDate(now, tz, 'dd/MM/yyyy HH:mm'));
+    sh.appendRow(row);
+    return { code };
+  } finally { lock.releaseLock(); }
+}
+function decideLeave_(b) {
+  if (!['Đã duyệt', 'Không duyệt', 'Đã hủy'].includes(b.status)) throw new Error('Trạng thái không đúng');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = leaveSheet_();
+    const idx = headerIndex_(sh, 1);
+    const row = Number(b.row);
+    if (!row || row < 2 || row > sh.getLastRow() || sh.getRange(row, idx['Mã']).getDisplayValue() !== b.code) throw new Error('Không tìm thấy đơn nghỉ, tải lại trang');
+    sh.getRange(row, idx['Trạng thái']).setValue(b.status);
+    sh.getRange(row, idx['Người duyệt']).setValue((b.by || '') + ' · ' + Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm'));
+    if (b.note) sh.getRange(row, idx['Ghi chú duyệt']).setValue(String(b.note).slice(0, 300));
+    return { code: b.code };
+  } finally { lock.releaseLock(); }
 }
 
 /* ---------- thêm, sửa việc giao (chỉ người có quyền giao việc; máy chủ web đã kiểm quyền) ---------- */

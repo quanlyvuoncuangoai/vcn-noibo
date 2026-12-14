@@ -246,6 +246,13 @@ function save_user(string $phone, string $name, string $role, ?string $pin, bool
 
 /* ---------- dữ liệu từ Google Sheets (qua Apps Script) ---------- */
 
+/** Sau khi ghi: chỉ đánh dấu bộ nhớ đệm cũ, lần đọc sau tự lấy mới (không bắt người dùng chờ tải lại cả hệ thống). */
+function cache_stale(): void
+{
+    $c = jload('cache', null);
+    if (is_array($c)) { $c['_at'] = 0; jsave('cache', $c); }
+}
+
 function sheet_data(bool $force = false): array
 {
     $cache = jload('cache', null);
@@ -312,6 +319,7 @@ function data_for(array $u, array $d): array
     if (!can($u, 'lich_doan')) unset($d['bookings']);
     if (!can($u, 'lich_le')) unset($d['walkins']);
     if (!can($u, 'vuon')) unset($d['areas'], $d['garden']);
+    if (($u['role'] ?? '') !== 'chi') $d['leaves'] = array_values(array_filter($d['leaves'] ?? [], $mine('Người nghỉ')));
     if (!can($u, 'viec')) unset($d['tasks'], $d['depts']);
     elseif (!can($u, 'viec_all')) $d['tasks'] = array_values(array_filter($d['tasks'] ?? [], fn($t) => task_is_mine($u, $t)));
     $strip = function (array $rows, array $cols): array {

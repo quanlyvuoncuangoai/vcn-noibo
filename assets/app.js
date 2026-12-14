@@ -13,6 +13,7 @@
     lich: svg('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'),
     vuon: svg('<path d="M12 22V12"/><path d="M12 12C12 7 8 4 3 4c0 5 4 8 9 8z"/><path d="M12 12c0-4 3-7 8-7 0 4-3 7-8 7z"/>'),
     viec: svg('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'),
+    nghi: svg('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 15l2 2 4-4"/>'),
     thuchi: svg('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>'),
     suco: svg('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'),
     gopy: svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>'),
@@ -24,6 +25,7 @@
     { id: 'lich', name: 'Lịch & khách', perm: ['lich_doan', 'lich_le', 'khach', 'cham_khach'] },
     { id: 'vuon', name: 'Khu vườn', perm: 'vuon' },
     { id: 'viec', name: 'Việc', perm: 'viec' },
+    { id: 'nghi', name: 'Lịch nghỉ' },
     { id: 'thuchi', name: 'Thu chi', perm: ['thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan'] },
     { id: 'suco', name: 'Sự cố', perm: ['suco', 'suco_all'] },
     { id: 'gopy', name: 'Góp ý', perm: ['gopy', 'gopy_all'] },
@@ -65,8 +67,8 @@
 
   function tone(s) {
     s = String(s || '');
-    if (/khẩn|cần xử lý|hủy|huỷ|thua|làm lại|trễ|^không$|tạm dừng|ngừng/i.test(s)) return 'red';
-    if (/đã thanh toán|đồng ý|hoàn thành|đã cọc|đã xác nhận|xong|thắng|ổn định|trái chín|^có$|check/i.test(s)) return 'green';
+    if (/khẩn|cần xử lý|hủy|huỷ|thua|làm lại|trễ|^không$|không duyệt|tạm dừng|ngừng/i.test(s)) return 'red';
+    if (/đã thanh toán|đã duyệt|đồng ý|hoàn thành|đã cọc|đã xác nhận|xong|thắng|ổn định|trái chín|^có$|check/i.test(s)) return 'green';
     if (/chờ|đang|gửi|cần|follow|non|ra hoa|chưa/i.test(s)) return 'amber';
     return 'blue';
   }
@@ -482,7 +484,7 @@
         doneN = src.filter((t) => t._done).length;
         body = taskTable(sortRec(src.filter((t) => !t._done)), 'Xong hết việc ' + (kind === 'ngay' ? 'hôm nay' : 'kỳ này') + ' rồi. 👏');
       }
-      const doneLine = doneN ? `<div class="banner" style="margin:0 0 10px">✓ Đã xong <b>${doneN}</b> việc${kind === 'giao' ? '' : kind === 'ngay' ? ' hôm nay' : ' trong kỳ này'}</div>` : '';
+      const doneLine = doneN ? `<div class="banner" style="margin:0 0 10px">✓ Đã xong <b>${doneN}</b> việc${kind === 'giao' ? ' trong 3 ngày qua' : kind === 'ngay' ? ' hôm nay' : ' trong kỳ này'}</div>` : '';
       const who = boss ? [...new Set(D.tasks().flatMap((t) => whoList(t['Người làm'])).map((p) => p.replace(/\s+/g, ' ')))].sort((a, b) => a.localeCompare(b, 'vi')) : [];
       const filters = boss ? `<select id="tdept"><option value="">Tất cả bộ phận</option>${DEPT_LIST().map((d) => `<option ${d === dsel ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
           <select id="twho"><option value="">Tất cả mọi người</option>${who.map((p) => `<option ${p === psel ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : '';
@@ -493,6 +495,26 @@
         ${boss ? '' : '<p class="small muted" style="margin:-6px 0 10px">Đây là việc của bạn (và việc bạn giao).</p>'}
         ${doneLine}${body}
         <p class="small muted">${kind === 'giao' ? 'Lịch xếp việc theo hạn chót, mỗi hàng một bộ phận. Bấm một việc để đổi trạng thái và báo cáo.' : 'Hạn chót là cuối kỳ của việc. Bấm một việc rồi bấm “Xong lượt này”; hết kỳ việc tự hiện lại “Chưa làm”.'} Mọi thay đổi ghi thẳng vào Task OS.</p>`;
+    },
+
+    nghi() {
+      const boss = S.user.role === 'chi';
+      const ls = (S.data.leaves || []).map((l) => ({ ...l, _f: pdate(l['Từ ngày']), _t: pdate(l['Đến ngày']) || pdate(l['Từ ngày']) }))
+        .sort((a, b) => (a._f || 0) - (b._f || 0));
+      const t0 = today();
+      const up = ls.filter((l) => l._t && l._t >= t0 && !/Đã hủy|Không duyệt/.test(l['Trạng thái']));
+      const wait = up.filter((l) => l['Trạng thái'] === 'Chờ duyệt');
+      const past = ls.filter((l) => !up.includes(l)).reverse().slice(0, 20);
+      const li = (l) => `<li class="click" data-leave="${esc(l['Mã'])}">${whenBox(l._f)}<div class="body">
+          <div class="t">${boss ? esc(l['Người nghỉ']) + ' · ' : ''}${l._f ? WD[l._f.getDay()] + ' ' + ddmm(l._f) : ''}${l._t && l._f && l._t > l._f ? ' – ' + WD[l._t.getDay()] + ' ' + ddmm(l._t) : ''} <span class="small muted">· ${esc(l['Số ngày'])} ngày${l['Buổi'] && l['Buổi'] !== 'Cả ngày' ? ' (' + esc(l['Buổi']).toLowerCase() + ')' : ''}</span></div>
+          <div class="s">${esc(l['Lý do'])}${l['Ghi chú duyệt'] ? ' · 💬 ' + esc(l['Ghi chú duyệt']) : ''}</div></div>${chip(l['Trạng thái'])}</li>`;
+      const min = new Date(t0); min.setDate(min.getDate() + 7);
+      return `<div class="filters"><span class="small muted">Đăng ký nghỉ phải báo trước ít nhất <b>7 ngày</b> (sớm nhất từ ${WD[min.getDay()]} ${ddmm(min)}). Việc gấp thì nhắn trực tiếp chị.</span>
+          <button class="btn sun" id="addl" style="margin-left:auto">＋ Đăng ký nghỉ</button></div>
+        ${boss && wait.length ? `<div class="card" style="margin-bottom:14px"><h2>⏳ Chờ chị duyệt · ${wait.length}</h2>${list(wait, li)}</div>` : ''}
+        <div class="card" style="margin-bottom:14px"><h2>${boss ? 'Lịch nghỉ sắp tới của mọi người' : 'Lịch nghỉ sắp tới của bạn'}</h2>${list(up, li, 'Chưa có ai đăng ký nghỉ.')}</div>
+        ${past.length ? `<div class="card"><h2>Đã qua, đã hủy, không duyệt</h2>${list(past, li)}</div>` : ''}
+        <p class="small muted">Lưu ở Task OS · tab Lịch nghỉ. ${boss ? 'Bấm một đơn để duyệt hoặc không duyệt.' : 'Đơn còn chờ duyệt thì bấm vào để hủy.'}</p>`;
     },
 
     thuchi() {
@@ -712,9 +734,56 @@
         }
         btn.textContent = 'Đang lưu…';
         await api('task', { row: t._row, code, status: rep ? 'Xong lượt này' : st, report: e.target.report.value, files });
-        el.remove(); S.data = (await api('data')).data; render(); S.toast = rep ? 'Đã ghi xong lượt này' : 'Đã lưu vào Task OS'; toast();
+        el.remove();
+        // Hiện ngay trên máy, rồi lấy bản mới từ Task OS ở nền
+        const now = new Date(), stamp = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        const raw = (S.data.tasks || []).find((x) => x['Mã'] === code);
+        if (raw) { if (!rep) raw['Trạng thái'] = st; raw['Cập nhật lúc'] = stamp + ' · ' + S.user.name; if (e.target.report.value.trim()) raw['Báo cáo kết quả'] = e.target.report.value.trim() + (raw['Báo cáo kết quả'] ? '\n' + raw['Báo cáo kết quả'] : ''); }
+        render(); S.toast = rep ? 'Đã ghi xong lượt này' : 'Đã lưu vào Task OS'; toast(); load();
       } catch (err) { el.querySelector('#tmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = label; }
     };
+  }
+
+  /* ---------- Lịch nghỉ ---------- */
+  function openLeaveForm() {
+    const min = new Date(today()); min.setDate(min.getDate() + 7);
+    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const el = sheet(`<form class="form" id="lf"><h2>Đăng ký nghỉ</h2>
+      <div class="s">Người nghỉ: <b>${esc(S.user.name)}</b>. Phải báo trước ít nhất 7 ngày.</div>
+      <label>Từ ngày<input name="from" type="date" required min="${iso(min)}" value="${iso(min)}"></label>
+      <label>Đến ngày<input name="to" type="date" required min="${iso(min)}" value="${iso(min)}"></label>
+      <label>Nghỉ<select name="half"><option>Cả ngày</option><option>Sáng</option><option>Chiều</option></select></label>
+      <label>Lý do<textarea name="reason" required placeholder="Ví dụ: về quê đám cưới em gái"></textarea></label>
+      <div id="lmsg"></div><button class="btn">Gửi chị duyệt</button></form>`);
+    const f = el.querySelector('#lf');
+    f.from.onchange = () => { f.to.min = f.from.value; if (f.to.value < f.from.value) f.to.value = f.from.value; };
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = f.querySelector('.btn'); if (btn.disabled) return; btn.disabled = true; btn.textContent = 'Đang gửi…';
+      try {
+        await api('leave', { from: toDMY(f.from.value), to: toDMY(f.to.value), half: f.half.value, reason: f.reason.value });
+        el.remove(); S.toast = 'Đã gửi đơn nghỉ, chờ chị duyệt'; toast(); load();
+      } catch (err) { el.querySelector('#lmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = 'Gửi chị duyệt'; }
+    };
+  }
+  function openLeave(code) {
+    const l = (S.data.leaves || []).find((x) => x['Mã'] === code); if (!l) return;
+    const boss = S.user.role === 'chi', own = l['Người nghỉ'] === S.user.name && l['Trạng thái'] === 'Chờ duyệt';
+    const el = sheet(`<h2>Đơn nghỉ · ${esc(l['Người nghỉ'])}</h2>
+      <div class="s">${esc(l['Từ ngày'])}${l['Đến ngày'] && l['Đến ngày'] !== l['Từ ngày'] ? ' – ' + esc(l['Đến ngày']) : ''} · ${esc(l['Số ngày'])} ngày · ${esc(l['Buổi'])}</div>
+      <p>${esc(l['Lý do'])}</p><div class="s">Gửi lúc ${esc(l['Gửi lúc'])} · ${chip(l['Trạng thái'])}${l['Người duyệt'] ? ' · ' + esc(l['Người duyệt']) : ''}</div>
+      ${boss && !/Đã hủy/.test(l['Trạng thái']) ? `<label class="form" style="margin-top:12px">Ghi chú (không bắt buộc)<input id="lnote" maxlength="300"></label>
+        <div class="row" style="margin-top:12px"><button class="btn" data-ld="Đã duyệt">✓ Duyệt</button><button class="btn ghost" data-ld="Không duyệt">Không duyệt</button></div>` : ''}
+      ${!boss && own ? '<div class="row" style="margin-top:12px"><button class="btn ghost" data-ld="Đã hủy">Hủy đơn này</button></div>' : ''}
+      <div id="ldmsg"></div>`);
+    el.querySelectorAll('[data-ld]').forEach((b) => (b.onclick = async () => {
+      el.querySelectorAll('[data-ld]').forEach((x) => (x.disabled = true));
+      try {
+        const note = el.querySelector('#lnote');
+        await api('leaveDecide', { code, status: b.dataset.ld, note: note ? note.value : '' });
+        l['Trạng thái'] = b.dataset.ld; el.remove(); render(); S.toast = 'Đã ghi: ' + b.dataset.ld; toast(); load();
+      } catch (err) { el.querySelector('#ldmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; el.querySelectorAll('[data-ld]').forEach((x) => (x.disabled = false)); }
+    }));
   }
 
   /** Chị sửa được mọi việc giao; người có quyền giao việc chỉ sửa việc do chính mình giao. */
@@ -747,7 +816,7 @@
       if (f.proj) fields['Mã dự án'] = f.proj.value;
       try {
         await api(t ? 'taskEdit' : 'taskAdd', t ? { row: t._row, code: t['Mã'], fields, cancel } : { fields });
-        el.remove(); S.data = (await api('data')).data; S.taskKind = 'giao'; render();
+        el.remove(); S.taskKind = 'giao'; render(); load();
         S.toast = cancel ? 'Đã hủy việc' : t ? 'Đã lưu việc' : 'Đã giao việc'; toast();
       } catch (err) { el.querySelector('#nmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
     };
@@ -814,7 +883,7 @@
         const sel = f.area.selectedOptions[0];
         const j = await api('incident', { kind, level, content: f.content.value, source: f.source.value, group: f.group.value, area: f.area.value,
           areaName: f.area.value ? sel.textContent : '', booking: f.booking.value, done: f.done.value, files });
-        el.remove(); S.data = (await api('data')).data; render();
+        el.remove(); render(); load();
         const sent = (j.result && j.result.sent) || [];
         S.toast = 'Đã ghi ' + (j.result.code || '') + (sent.length ? ' · ghi thêm sang ' + sent.join(', ') : '');
         toast();
@@ -856,7 +925,7 @@
         const files = await packAll(f.files, btn);
         btn.textContent = 'Đang lưu…';
         await api('incidentUpdate', { code, status: st, result: f.result.value, files });
-        el.remove(); S.data = (await api('data')).data; render();
+        el.remove(); render(); load();
       } catch (err) { f.querySelector('#xmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = 'Lưu'; }
     };
   }
@@ -878,7 +947,7 @@
       const btn = f.querySelector('.btn'); btn.disabled = true;
       try {
         await api('feedback', { system: f.system.value, kind, content: f.content.value, level: f.urgent.checked ? 'Gấp' : 'Bình thường' });
-        el.remove(); S.data = (await api('data')).data; render();
+        el.remove(); render(); load();
       } catch (err) { el.querySelector('#fmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
     };
   }
@@ -908,7 +977,7 @@
         for (const x of [...f.files.files].slice(0, 5)) files.push(await packFile(x));
         const due = f.due && f.due.value ? f.due.value.split('-').reverse().join('/') : '';
         await api('request', { type, amount: f.amount.value, content: f.content.value, due, ref: f.ref ? f.ref.value : '', project: f.project ? f.project.value : '', original: orig ? orig['Mã yêu cầu'] : '', files });
-        el.remove(); S.tcView = 'phieu'; S.data = (await api('data')).data; render();
+        el.remove(); S.tcView = 'phieu'; render(); load();
       } catch (err) { el.querySelector('#rmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
     };
   }
@@ -936,7 +1005,7 @@
       try {
         if (act === 'paid') await api('paid', { code, method: el.querySelector('#pm2').value });
         else await api('decide', { code, decision: act });
-        el.remove(); S.data = (await api('data')).data; render();
+        el.remove(); render(); load();
       } catch (err) { el.querySelector('#amsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; b.disabled = false; }
     }));
   }
@@ -961,11 +1030,14 @@
       e.preventDefault();
       const v = Object.fromEntries(new FormData(f));
       const [y, m, dd] = (v.date || '').split('-');
-      const btn = f.querySelector('.btn'); btn.disabled = true;
+      const btn = f.querySelector('.btn'); if (btn.disabled) return; btn.disabled = true; const label = btn.textContent; btn.textContent = 'Đang ghi…';
       try {
         await api('quick', { ...v, type, date: dd ? `${dd}/${m}/${y}` : '' });
-        el.remove(); S.data = (await api('data')).data; render();
-      } catch (err) { el.querySelector('#qmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
+        const t0 = new Date();
+        (S.data.quick = S.data.quick || []).push({ 'Ngày giao dịch': dd ? `${dd}/${m}/${y}` : `${String(t0.getDate()).padStart(2, '0')}/${String(t0.getMonth() + 1).padStart(2, '0')}/${t0.getFullYear()}`,
+          'Nội dung': v.content, 'Số tiền': num(v.amount), 'Thu / Chi': type, 'Người nhập': S.user.name, 'Hình thức / tài khoản': v.method || '', 'Mã dự án': v.project || '', 'Trạng thái': 'Chờ đối soát' });
+        el.remove(); S.tcView = 'nhanh'; render(); S.toast = 'Đã ghi ' + type.toLowerCase() + ' ' + money(num(v.amount)); toast(); load();
+      } catch (err) { el.querySelector('#qmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = label; }
     };
   }
 
@@ -1007,6 +1079,10 @@
   }
 
   const BIND = {
+    nghi() {
+      const a = document.getElementById('addl'); if (a) a.onclick = openLeaveForm;
+      document.querySelectorAll('[data-leave]').forEach((li) => (li.onclick = () => openLeave(li.dataset.leave)));
+    },
     lich() {
       bindSearch();
       document.querySelectorAll('[data-cv]').forEach((b) => (b.onclick = () => { S.calView = b.dataset.cv; S.q = ''; if (location.hash !== '#lich') history.replaceState(null, '', '#lich'); render(); }));
