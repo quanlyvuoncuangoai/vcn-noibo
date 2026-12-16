@@ -931,7 +931,7 @@ function updateCare_(b) {
     const set = (k, v) => { if (v !== undefined && v !== null && idx[k]) sh.getRange(row, idx[k]).setValue(v); };
     if (b.phone !== undefined) set('SĐT ưu tiên', b.phone ? "'" + String(b.phone).replace(/[^\d |+]/g, '').slice(0, 40) : '');
     if (b.status) set('Trạng thái follow-up', b.status);
-    if (b.next !== undefined) set('Ngày follow tiếp', next ? "'" + next : '');
+    if (b.next !== undefined) set('Ngày follow tiếp', next ? new Date(+next.slice(6), +next.slice(3, 5) - 1, +next.slice(0, 2)) : '');
     if (b.note !== undefined) set('Lưu ý', String(b.note).trim().slice(0, 500));
     return { id: b.id };
   } finally { lock.releaseLock(); }
