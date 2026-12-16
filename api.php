@@ -151,7 +151,7 @@ try {
 
         case 'lead':
             if (!can($u, 'them_khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền thêm khách'], 403);
-            $args = ['action' => 'lead', 'by' => $u['name']];
+            $args = ['action' => 'lead', 'by' => giver_name($u)];
             foreach (['name' => 150, 'phone' => 40, 'segment' => 60, 'city' => 60, 'need' => 300, 'owner' => 60, 'next' => 300, 'source' => 80, 'note' => 500] as $k => $n)
                 $args[$k] = mb_substr(trim((string) ($body[$k] ?? '')), 0, $n);
             $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => 'OPP-DEMO', 'demo' => true];
