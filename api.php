@@ -130,6 +130,44 @@ try {
             cache_stale();
             out(['ok' => true, 'result' => $r]);
 
+        case 'taskDecide':
+            if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị duyệt việc này'], 403);
+            $r = cfg('api_url')
+                ? api_call('POST', [], ['action' => 'taskDecide', 'row' => (int) ($body['row'] ?? 0), 'code' => (string) ($body['code'] ?? ''),
+                    'ok' => !empty($body['ok']), 'who' => mb_substr(trim((string) ($body['who'] ?? '')), 0, 120),
+                    'due' => (string) ($body['due'] ?? ''), 'note' => mb_substr((string) ($body['note'] ?? ''), 0, 500), 'by' => giver_name($u)])
+                : ['demo' => true];
+            cache_stale();
+            out(['ok' => true, 'result' => $r]);
+
+        case 'care':
+            if (!can($u, 'cham_khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền sửa khách cần chăm'], 403);
+            $args = ['action' => 'care', 'row' => (int) ($body['row'] ?? 0), 'id' => (string) ($body['id'] ?? ''), 'by' => $u['name']];
+            foreach (['status' => 40, 'next' => 10, 'note' => 500] as $k => $n) if (isset($body[$k])) $args[$k] = mb_substr(trim((string) $body[$k]), 0, $n);
+            if (isset($body['phone']) && can($u, 'lien_he')) $args['phone'] = mb_substr(trim((string) $body['phone']), 0, 40);
+            $r = cfg('api_url') ? api_call('POST', [], $args) : ['demo' => true];
+            cache_stale();
+            out(['ok' => true, 'result' => $r]);
+
+        case 'lead':
+            if (!can($u, 'them_khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền thêm khách'], 403);
+            $args = ['action' => 'lead', 'by' => $u['name']];
+            foreach (['name' => 150, 'phone' => 40, 'segment' => 60, 'city' => 60, 'need' => 300, 'owner' => 60, 'next' => 300, 'source' => 80, 'note' => 500] as $k => $n)
+                $args[$k] = mb_substr(trim((string) ($body[$k] ?? '')), 0, $n);
+            $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => 'OPP-DEMO', 'demo' => true];
+            cache_stale();
+            out(['ok' => true, 'result' => $r]);
+
+        case 'idea':
+        case 'ideaUpdate':
+            if (!can($u, 'chienluoc')) out(['ok' => false, 'error' => 'Chỉ chị vào Phòng Chiến lược'], 403);
+            $args = ['action' => $action, 'by' => giver_name($u), 'row' => (int) ($body['row'] ?? 0), 'code' => (string) ($body['code'] ?? '')];
+            foreach (['kind' => 30, 'text' => 1000, 'why' => 1000, 'link' => 200, 'next' => 500, 'status' => 40] as $k => $n)
+                if (isset($body[$k])) $args[$k] = mb_substr(trim((string) $body[$k]), 0, $n);
+            $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => 'Y-DEMO', 'demo' => true];
+            cache_stale();
+            out(['ok' => true, 'result' => $r]);
+
         case 'leave':
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => 'leave', 'from' => (string) ($body['from'] ?? ''), 'to' => (string) ($body['to'] ?? ''),

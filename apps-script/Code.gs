@@ -29,7 +29,7 @@ const TASK_STATUS = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thà
 const TASK_TAB = 'Bảng việc'; // Task OS: việc giao theo bộ phận (tiêu đề hàng 1)
 const REC_TAB = 'Định kỳ'; // Task OS: việc hằng ngày và định kỳ, cùng cột với Bảng việc
 const TASK_COLS = ['Mã', 'Loại', 'Bộ phận', 'Công việc', 'Kết quả cần đạt', 'Người làm', 'Trạng thái', 'Chu kỳ', 'Hạn',
-  'Báo cáo kết quả', 'Bằng chứng', 'Cập nhật lúc', 'Ghi chú', 'Người giao', 'Mã dự án'];
+  'Báo cáo kết quả', 'Bằng chứng', 'Cập nhật lúc', 'Ghi chú', 'Người giao', 'Mã dự án', 'Cần chị duyệt'];
 
 function doGet(e) {
   return handle_(e, () => {
@@ -48,7 +48,7 @@ function doGet(e) {
     if (want('feedback')) out.feedback = feedback_();
     if (want('requests')) out.requests = requests_();
     if (want('incidents')) out.incidents = incidents_();
-    if (want('strategy')) out.strategy = strategy_();
+    if (want('strategy')) { out.strategy = strategy_(); try { out.ideas = ideas_(); } catch (err) { out.ideas = []; } }
     return out;
   });
 }
@@ -69,6 +69,11 @@ function doPost(e) {
     if (body.action === 'paid') return markPaid_(body);
     if (body.action === 'incident') return addIncident_(body);
     if (body.action === 'incidentUpdate') return updateIncident_(body);
+    if (body.action === 'taskDecide') return decideTask_(body);
+    if (body.action === 'care') return updateCare_(body);
+    if (body.action === 'lead') return addLead_(body);
+    if (body.action === 'idea') return addIdea_(body);
+    if (body.action === 'ideaUpdate') return updateIdea_(body);
     throw new Error('Thao tác không hợp lệ');
   });
 }
@@ -225,7 +230,7 @@ function care_() {
     .filter((o) => o['Customer ID'] && o['Trạng thái follow-up'] !== 'Đã xong')
     .map((o) => pick_(o, ['Customer ID', 'Tên đơn vị', 'Loại khách', 'SĐT ưu tiên', 'Số lần đặt thật',
       'Ngày đến gần nhất', 'Số khách gần nhất', 'Phụ trách', 'Trạng thái follow-up', 'Ngày follow tiếp',
-      'Hành động tiếp']));
+      'Hành động tiếp', 'Lưu ý']));
 }
 
 function garden_() {
@@ -433,7 +438,7 @@ function projects_() {
       'Tên dự án chiến lược': v(o, 'Tên dự án', 'Tên dự án chiến lược'), 'Mục đích và đầu ra': v(o, 'Mục tiêu và đầu ra', 'Mục đích và đầu ra'),
       'KPI': v(o, 'KPI · Đo bằng gì?', 'KPI'), 'Mức mục tiêu': v(o, 'KPI • Mức cần đạt', 'Mức mục tiêu'), 'Kết quả thực tế': v(o, 'Thực tế', 'Kết quả thực tế'),
       'Bắt đầu dự kiến': v(o, 'Bắt đầu dự kiến'), 'Kết thúc dự kiến': v(o, 'Kết thúc dự kiến'), 'Trạng thái kế hoạch': v(o, 'Trạng thái', 'Trạng thái kế hoạch'),
-      'Bộ phận đã phân công': v(o, 'Bộ phận đã phân công'), _row: o._row,
+      'Bộ phận đã phân công': v(o, 'Bộ phận đã phân công'), 'Ngân sách': v(o, 'Ngân sách được duyệt (VND)'), 'Duyệt': v(o, 'Duyệt'), _row: o._row,
     }));
 }
 
@@ -863,8 +868,153 @@ function strategy_() {
     .map((o) => ({
       year: o['Năm'], id: o['Mã'], name: o['Chiến lược'], goal: o['Nội dung và mục tiêu'], kpi: o['KPI · Đo bằng gì?'],
       target: o['KPI • Mức cần đạt'], actual: o['Kết quả thực tế'], owner: o['Người phụ trách'], status: o['Trạng thái'],
-      quarters: o['Outcome • mốc quý'],
+      quarters: o['Outcome • mốc quý'], approve: o['Duyệt'],
       projects: String(o['Dự án liên quan ↗'] || '').split('\n').map((x) => (x.match(/^\s*(\d{4}-C\d+)/) || [])[1]).filter(Boolean),
     }));
   return { vision, five, years };
+}
+
+
+/* ---------- việc chờ chị duyệt (Task OS · Bảng việc, Loại = Chờ duyệt) ---------- */
+
+/**
+ * Chị quyết một việc chờ duyệt. b.ok = true/false; b.who = giao cho ai; b.due = hạn dd/MM/yyyy; b.note = lời chị.
+ * Không duyệt → Đã hủy. Duyệt + có người làm → thành Việc giao, Chưa làm. Duyệt mà không cần ai làm (quyết định) → Hoàn thành.
+ */
+function decideTask_(b) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.TASK).getSheetByName(TASK_TAB);
+    const idx = headerIndex_(sh, 1);
+    const row = Number(b.row);
+    if (!row || row < 2 || row > sh.getLastRow() || sh.getRange(row, idx['Mã']).getDisplayValue() !== b.code)
+      throw new Error('Không tìm thấy việc ' + b.code + '. Tải lại trang rồi thử lại.');
+    const cell = (k) => sh.getRange(row, idx[k]);
+    if (cell('Loại').getDisplayValue() !== 'Chờ duyệt') throw new Error('Việc này không còn chờ duyệt');
+    const due = String(b.due || '').trim();
+    if (due && !/^\d{2}\/\d{2}\/\d{4}$/.test(due)) throw new Error('Hạn ghi theo kiểu 25/12/2026');
+    const stamp = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
+    const who = String(b.who || '').trim().slice(0, 120) || cell('Người làm').getDisplayValue();
+    const note = String(b.note || '').trim().slice(0, 500);
+    let result;
+    if (!b.ok) { cell('Trạng thái').setValue('Đã hủy'); result = 'Không duyệt'; }
+    else if (who && !/^chị/i.test(who) || b.who) {
+      cell('Loại').setValue('Việc giao'); cell('Trạng thái').setValue('Chưa làm'); cell('Người làm').setValue(who);
+      if (due) cell('Hạn').setValue("'" + due);
+      if (idx['Người giao']) cell('Người giao').setValue(b.by || 'Chị Thương');
+      result = 'Duyệt, giao ' + who;
+    } else { cell('Trạng thái').setValue('Hoàn thành'); result = 'Đã duyệt'; }
+    const g = cell('Ghi chú');
+    g.setValue([stamp + ' · ' + (b.by || 'Chị') + ': ' + result + (note ? ' · ' + note : '')].concat(g.getDisplayValue().split('\n').filter(String)).join('\n'));
+    cell('Cập nhật lúc').setValue(stamp + ' · ' + (b.by || 'Chị') + ' ' + result.toLowerCase());
+    return { code: b.code, result };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- khách cần chăm: sửa SĐT, tình trạng, lưu ý ngay trên web (Sales OS · Customer Success, tiêu đề hàng 5) ---------- */
+
+const CARE_STATUS = ['Cần follow', 'Đã liên hệ', 'Hẹn lại', 'Có nhu cầu', 'Không phản hồi', 'Tạm dừng', 'Đã tái đặt'];
+function updateCare_(b) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.SALES).getSheetByName('Customer Success');
+    const idx = headerIndex_(sh, 5);
+    const row = Number(b.row);
+    if (!row || row < 6 || row > sh.getLastRow() || sh.getRange(row, idx['Customer ID']).getDisplayValue() !== b.id)
+      throw new Error('Không tìm thấy khách ' + b.id + '. Tải lại trang rồi thử lại.');
+    if (b.status !== undefined && b.status !== '' && CARE_STATUS.indexOf(b.status) < 0) throw new Error('Tình trạng không hợp lệ');
+    const next = String(b.next || '').trim();
+    if (next && !/^\d{2}\/\d{2}\/\d{4}$/.test(next)) throw new Error('Ngày gọi lại ghi theo kiểu 25/12/2026');
+    if (!idx['Lưu ý']) { sh.getRange(5, sh.getLastColumn() + 1).setValue('Lưu ý'); idx['Lưu ý'] = sh.getLastColumn(); }
+    const set = (k, v) => { if (v !== undefined && v !== null && idx[k]) sh.getRange(row, idx[k]).setValue(v); };
+    if (b.phone !== undefined) set('SĐT ưu tiên', b.phone ? "'" + String(b.phone).replace(/[^\d |+]/g, '').slice(0, 40) : '');
+    if (b.status) set('Trạng thái follow-up', b.status);
+    if (b.next !== undefined) set('Ngày follow tiếp', next ? "'" + next : '');
+    if (b.note !== undefined) set('Lưu ý', String(b.note).trim().slice(0, 500));
+    return { id: b.id };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- thêm khách mới vào Sales Pipeline (tiêu đề hàng 5) ---------- */
+
+function addLead_(b) {
+  const name = String(b.name || '').trim().slice(0, 150);
+  if (name.length < 3) throw new Error('Ghi tên khách hoặc tên trường giúp nha');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.SALES).getSheetByName('Sales Pipeline');
+    const idx = headerIndex_(sh, 5);
+    const today = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyyMMdd');
+    let n = 0;
+    if (sh.getLastRow() > 5) sh.getRange(6, idx['Opportunity ID'], sh.getLastRow() - 5, 1).getDisplayValues().forEach((v) => {
+      const m = String(v[0]).match(new RegExp('^OPP-' + today + '-(\\d+)$')); if (m) n = Math.max(n, Number(m[1]));
+    });
+    const code = 'OPP-' + today + '-' + String(n + 1).padStart(2, '0');
+    // ghi vào dòng trống đầu tiên sau dữ liệu (theo cột Khách hàng)
+    const names = sh.getRange(6, idx['Khách hàng'], Math.max(sh.getLastRow() - 5, 1), 1).getDisplayValues();
+    let last = 5; names.forEach((v, i) => { if (String(v[0]).trim()) last = 6 + i; });
+    const row = last + 1;
+    const set = (k, v) => { if (idx[k] && v !== undefined && v !== '') sh.getRange(row, idx[k]).setValue(v); };
+    set('Opportunity ID', code); set('Khách hàng', name);
+    set('Phân khúc', String(b.segment || '').slice(0, 60)); set('Tỉnh / thành', String(b.city || '').slice(0, 60));
+    set('Nhu cầu / chương trình', String(b.need || '').slice(0, 300)); set('Giai đoạn', 'Mới');
+    set('Phụ trách', String(b.owner || b.by || '').slice(0, 60)); set('Hành động tiếp', String(b.next || '').slice(0, 300));
+    set('Nguồn', String(b.source || 'Nhập trên noibo').slice(0, 80));
+    set('Ghi chú', String(b.note || '').slice(0, 500));
+    if (b.phone) set('SĐT liên hệ', "'" + String(b.phone).replace(/[^\d |+]/g, '').slice(0, 40));
+    return { code, row };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- Phòng Chiến lược: ý tưởng, emergent, quyết định (Strategy OS · Ý tưởng & Emergent, tiêu đề hàng 1) ---------- */
+
+const IDEA_TAB = 'Ý tưởng & Emergent';
+const IDEA_KIND = ['Ý tưởng', 'Emergent', 'Chiến lược mới', 'Quyết định'];
+const IDEA_STATUS = ['Mới', 'Đang cân nhắc', 'Thử nghiệm', 'Đưa vào chiến lược', 'Đã chốt', 'Bỏ'];
+function ideas_() {
+  return table_(IDS.STRAT, IDEA_TAB, 1).filter((o) => o['Mã'] && o['Nội dung'])
+    .map((o) => pick_(o, ['Mã', 'Ngày ghi', 'Loại', 'Nội dung', 'Vì sao / cơ hội', 'Liên quan', 'Trạng thái', 'Bước tiếp', 'Người ghi', 'Cập nhật lúc']));
+}
+function addIdea_(b) {
+  const text = String(b.text || '').trim().slice(0, 1000);
+  if (text.length < 4) throw new Error('Ghi nội dung rõ hơn giúp chị nha');
+  const kind = IDEA_KIND.indexOf(b.kind) >= 0 ? b.kind : 'Ý tưởng';
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.STRAT).getSheetByName(IDEA_TAB);
+    if (!sh) throw new Error('Strategy OS chưa có tab ' + IDEA_TAB);
+    const idx = headerIndex_(sh, 1);
+    const now = new Date();
+    const code = 'Y-' + Utilities.formatDate(now, 'Asia/Ho_Chi_Minh', 'yyMMdd-HHmmss');
+    const row = new Array(sh.getLastColumn()).fill('');
+    const set = (k, v) => { if (idx[k]) row[idx[k] - 1] = v; };
+    set('Mã', code); set('Ngày ghi', "'" + Utilities.formatDate(now, 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy'));
+    set('Loại', kind); set('Nội dung', text); set('Vì sao / cơ hội', String(b.why || '').trim().slice(0, 1000));
+    set('Liên quan', String(b.link || '').trim().slice(0, 200));
+    set('Trạng thái', kind === 'Quyết định' ? 'Đã chốt' : 'Mới'); set('Bước tiếp', String(b.next || '').trim().slice(0, 500));
+    set('Người ghi', b.by || ''); set('Cập nhật lúc', Utilities.formatDate(now, 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm'));
+    sh.insertRowBefore(2);
+    sh.getRange(2, 1, 1, row.length).setValues([row]);
+    return { code };
+  } finally { lock.releaseLock(); }
+}
+function updateIdea_(b) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.STRAT).getSheetByName(IDEA_TAB);
+    const idx = headerIndex_(sh, 1);
+    const row = Number(b.row);
+    if (!row || row < 2 || row > sh.getLastRow() || sh.getRange(row, idx['Mã']).getDisplayValue() !== b.code)
+      throw new Error('Không tìm thấy ý tưởng ' + b.code + '. Tải lại trang rồi thử lại.');
+    if (b.status && IDEA_STATUS.indexOf(b.status) < 0) throw new Error('Trạng thái không hợp lệ');
+    if (b.status) sh.getRange(row, idx['Trạng thái']).setValue(b.status);
+    if (b.next !== undefined) sh.getRange(row, idx['Bước tiếp']).setValue(String(b.next).trim().slice(0, 500));
+    sh.getRange(row, idx['Cập nhật lúc']).setValue(Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm') + ' · ' + (b.by || ''));
+    return { code: b.code };
+  } finally { lock.releaseLock(); }
 }

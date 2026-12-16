@@ -288,3 +288,34 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .ev.ok{background:var(--green-2);color:var(--green);border:1px solid #b9d9bf}
 .ev.wait{background:var(--amber-2);color:var(--amber);border:1px solid #f6d88e}
 .arow.click{cursor:pointer}.arow.click:hover{filter:brightness(.98)}
+
+/* ---------- 16/12: nút tắt, chờ chị duyệt, các phòng, Phòng Chiến lược ---------- */
+.shortcuts{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.shortcuts .sc{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;border-radius:14px;padding:10px 14px;font-weight:600;cursor:pointer;box-shadow:var(--sh)}
+.shortcuts .sc span{font-size:18px}
+.shortcuts .sc:hover{border-color:var(--sun);background:var(--sun-2)}
+.card.approve{border:2px solid var(--sun)}
+.rooms .room{display:block;text-decoration:none;color:inherit;transition:transform .12s}
+.rooms .room:hover{transform:translateY(-2px);border-color:var(--sun)}
+.room .ric{font-size:30px;line-height:1}
+.room .t{font-weight:800;font-size:17px;margin-top:6px}
+.room .s{color:var(--muted);font-size:13.5px}
+.crumb{margin:-6px 0 10px}.crumb a{color:var(--brand);font-weight:600;text-decoration:none}
+.room-hero{display:block}
+.kcard{padding:16px 18px}.kcard .kic{font-size:22px}.kcard b{display:block;font-size:26px;line-height:1.2;margin:4px 0 2px}
+.flows{padding:4px 16px}
+.flows a{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--line);cursor:pointer;color:inherit}
+.flows a:first-child{border-top:0}
+.flows a span{font-size:24px}.flows a div{flex:1}.flows a b{display:block}.flows a small{color:var(--muted)}
+.card.review{background:#2b1d1a;color:#f6efe7}
+.card.review h2{color:#fff}
+.review .rq{padding:8px 0;border-top:1px solid rgba(255,255,255,.12)}
+.review .rq:first-of-type{border-top:0}
+.review .rq ul{margin:4px 0 0 26px;padding:0;color:#e6d9cc;font-size:14px}
+.review .muted{color:#bfae9e}
+.sl-actions{margin-top:14px}
+.sc-big{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:24px;cursor:pointer;border:1px solid var(--line);font-weight:600}
+.sc-big span{font-size:15px}
+.sc-big:hover{border-color:var(--sun);background:var(--sun-2)}
+@media (max-width:760px){.rooms.g3{grid-template-columns:1fr}.shortcuts .sc{flex:1 1 calc(50% - 8px);justify-content:center}}
+.sc .cnt{display:inline-block;min-width:18px;padding:0 6px;border-radius:9px;background:var(--red);color:#fff;font-size:11.5px}
