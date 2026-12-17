@@ -268,7 +268,7 @@ const route=keepScroll=>{const h=decodeURIComponent(location.hash.slice(1)),[a,b
  else if(a==='ban')pg.innerHTML=vBan7(b||'');
  else if(a==='duan')pg.innerHTML=vDuan5(b);
  else if(a==='ptrien')pg.innerHTML=b==='moi'?vIdeaNew():vPtrien6(b);
- else if(a==='mkt'||a==='day'){tab='mkt';pg.innerHTML=vMkt()+mkLink()+vVoucher()}
+ else if(a==='mkt'||a==='day'){tab='mkt';pg.innerHTML=vMkt()+mkLink()+vVoucher9()}
  else if(a==='luu'){tab='luu';pg.innerHTML=vLuu()}
  else if(a==='duyet'||a==='xuly'||a==='audit'){tab='xuly';pg.innerHTML=vXuly(b)}
  else if(a==='sop'){tab='xuly';pg.innerHTML=vSop(b)}

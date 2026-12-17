@@ -93,4 +93,4 @@ pg.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='fprice8')retu
  let n=0;for(const r of rows)if(await save('prices',uid(),{pid:id,type:r.type,ch:r.ch,price:r.price,from:r.from,to:r.to,by:V('pr8_by'),reason:V('pr8_reason')}))n++;
  st.pr8=null;toast('Đã ghi '+n+' giá mới, chờ chị duyệt');route(true)},true);
 
-applyEdits();route();
+
