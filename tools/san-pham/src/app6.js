@@ -108,7 +108,7 @@ const vIdeaNew=()=>`<a class="back" href="#ptrien">← Phát triển</a>`+head('
 
 /* --- sự kiện --- */
 const rowsOf=(sel,attr)=>[...document.querySelectorAll(sel+' tbody tr')].map(tr=>{const o=Object.fromEntries([...tr.querySelectorAll('['+attr+']')].map(i=>[i.getAttribute(attr),i.value]));if(attr==='data-v'){o.code=(o.code||'').toUpperCase();o.at=[...tr.querySelectorAll('[data-vt]')].filter(i=>i.checked).map(i=>i.dataset.vt)}return o});
-const readProg=()=>({proj:V('g_proj'),launch:{name:V('g_ln'),date:V('g_ld'),ch:V('g_lc'),txt:V('g_lx')},vouchers:rowsOf('#v_rows','data-v'),rows:rowsOf('#pg_rows','data-g'),dur:V('g_dur'),cap:V('g_cap'),staff:V('g_staff'),safe:V('g_safe'),how:V('g_how'),serve:V('g_serve')});
+const readProg=()=>({proj:V('g_proj'),launch:{name:V('g_ln'),date:V('g_ld'),ch:V('g_lc'),txt:V('g_lx')},vouchers:$('v_rows')?rowsOf('#v_rows','data-v'):(dv($('fst').dataset.id).prog?.vouchers||[]),rows:rowsOf('#pg_rows','data-g'),dur:V('g_dur'),cap:V('g_cap'),staff:V('g_staff'),safe:V('g_safe'),how:V('g_how'),serve:V('g_serve')});
 const readStep=s=>{const r={};if(s==='0')r.idea={who:V('s_who'),why:V('s_why'),diff:V('s_diff'),season:V('s_season'),by:V('s_by')};
  if(s==='2'){const g=readProg();g.rows=g.rows.filter(x=>x.what||x.t);g.vouchers=g.vouchers.filter(x=>x.code||x.off);r.prog=g}
  if(s==='3'){r.cost=Object.fromEntries(['ppl','hrs','wage','per','reuseBuy','reuseUses','partner','pack','loss','ovh','fixed','fc'].map(k=>[k,V('dv_'+k)]));r.ch4={};document.querySelectorAll('[data-c4]').forEach(i=>{(r.ch4[i.dataset.c4]=r.ch4[i.dataset.c4]||{})[i.dataset.c4f]=i.value.trim()});r.price={mid:r.ch4.le?.p||''}}

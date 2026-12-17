@@ -4,6 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/app/lib.php';
 require __DIR__ . '/app/viec.php';
 require __DIR__ . '/app/sanpham.php';
+require __DIR__ . '/app/marketing.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
@@ -87,6 +88,61 @@ try {
             if ($rec['id'] === '') sp_out(['ok' => false, 'error' => 'Drive không trả thư mục'], 500);
             sp_write('folders', $id, $rec, (string) $u['name']);
             sp_out(['ok' => true, 'folder' => $rec, 'made' => !empty($r['made'])]);
+
+        case 'offers':
+            // Ưu đãi chung: tab Mã ưu đãi (Marketing OS) đọc từ bản trên web của Phòng Marketing, đã ghép thay đổi đang chờ
+            $mk = mk_load();
+            $rows = $mk['snap']['tabs']['Mã ưu đãi'] ?? [];
+            foreach ($mk['queue'] as $it) if (($it['tab'] ?? '') === 'Mã ưu đãi') { $f = false; foreach ($rows as $r) if (trim((string) ($r['Mã'] ?? '')) === $it['id']) $f = true; if (!$f) $rows[] = ['Mã' => $it['id']] + $it['cols']; }
+            $out = [];
+            foreach ($rows as $r) {
+                $o = [];
+                foreach (['Mã', 'Tên ưu đãi', 'Loại giảm', 'Mức', 'Áp cho ai', 'Từ bao nhiêu khách', 'Từ ngày', 'Đến ngày', 'Cộng dồn', 'Quyền áp', 'Tình trạng', 'Ghi chú', 'Người tạo', 'Thuộc chiến dịch', 'Gắn loại', 'Gắn mã', 'Link'] as $k) $o[$k] = (string) ($r[$k] ?? '');
+                if (trim($o['Mã']) !== '') $out[] = $o;
+            }
+            $pend = [];
+            foreach ($mk['queue'] as $it) if (($it['tab'] ?? '') === 'Mã ưu đãi') $pend[] = $it['id'];
+            sp_out(['ok' => true, 'offers' => $out, 'pending' => $pend, 'loaded' => (bool) $mk['snap']]);
+
+        case 'offerSave':
+            // Phòng Sản phẩm tạo ưu đãi: ghi vào ưu đãi chung (hàng chờ Phòng Marketing → tab Mã ưu đãi), gắn mã sản phẩm
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') sp_out(['ok' => false, 'error' => 'Sai cách gọi'], 405);
+            $o = is_array($body['offer'] ?? null) ? $body['offer'] : [];
+            $code = strtoupper(trim((string) ($o['code'] ?? '')));
+            $pid = (string) ($o['pid'] ?? '');
+            if (!preg_match('/^[A-Z0-9][A-Z0-9_-]{2,29}$/', $code)) sp_out(['ok' => false, 'error' => 'Mã ưu đãi 3–30 ký tự, chỉ chữ không dấu, số, gạch ngang'], 400);
+            if (!preg_match('/^[A-Za-z0-9:_-]{2,40}$/', $pid)) sp_out(['ok' => false, 'error' => 'Thiếu mã sản phẩm'], 400);
+            $name = trim((string) ($o['name'] ?? ''));
+            if (mb_strlen($name) < 3) sp_out(['ok' => false, 'error' => 'Ghi tên ưu đãi'], 400);
+            $pick = fn($k, array $ok, $def) => in_array((string) ($o[$k] ?? ''), $ok, true) ? (string) $o[$k] : $def;
+            $dmy = function ($v) { $v = trim((string) $v); if ($v === '') return ''; if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m)) throw new RuntimeException('Ngày không đúng'); return $v; }; // Marketing OS ghi ngày dạng yyyy-mm-dd
+            $mk = mk_load();
+            foreach (($mk['snap']['tabs']['Mã ưu đãi'] ?? []) as $r)
+                if (strtoupper(trim((string) ($r['Mã'] ?? ''))) === $code) {
+                    if (empty($o['edit'])) sp_out(['ok' => false, 'error' => 'Mã ' . $code . ' đã có trong ưu đãi chung, chọn mã khác'], 409);
+                    if (trim((string) ($r['Gắn mã'] ?? '')) !== $pid) sp_out(['ok' => false, 'error' => 'Mã này của Phòng Marketing, sửa ở Phòng Marketing nhé'], 403);
+                }
+            $stamp = (new DateTime('now', new DateTimeZone('Asia/Ho_Chi_Minh')))->format('H:i d/m/Y');
+            $cols = [
+                'Tên ưu đãi' => mb_substr($name, 0, 120),
+                'Loại giảm' => $pick('kind', ['Giảm %', 'Giảm mỗi khách (đ)', 'Giảm tổng (đ)', 'Tặng suất', 'Quà'], 'Giảm %'),
+                'Mức' => mb_substr(trim((string) ($o['val'] ?? '')), 0, 40),
+                'Áp cho ai' => $pick('who', ['Tất cả', 'Đoàn trường', 'Đoàn khách', 'Khách lẻ', 'Khách quay lại'], 'Tất cả'),
+                'Từ bao nhiêu khách' => preg_replace('/\D/', '', (string) ($o['min'] ?? '')),
+                'Từ ngày' => $dmy($o['from'] ?? ''), 'Đến ngày' => $dmy($o['to'] ?? ''),
+                'Cộng dồn' => $pick('stack', ['Không', 'Có'], 'Không'),
+                'Quyền áp' => $pick('right', ['Sale tự áp', 'Cần chị duyệt'], 'Cần chị duyệt'),
+                'Tình trạng' => $isChi ? $pick('st', ['Chưa duyệt', 'Đang chạy', 'Tạm dừng', 'Hết hạn'], 'Chưa duyệt') : 'Chưa duyệt',
+                'Ghi chú' => mb_substr(trim((string) ($o['note'] ?? '')), 0, 500),
+                'Gói áp dụng' => mb_substr(trim((string) ($o['pkg'] ?? '')), 0, 120),
+                'Thuộc chiến dịch' => '', // mã do Phòng Sản phẩm tạo là mã chung
+                'Gắn loại' => 'Sản phẩm', 'Gắn mã' => $pid,
+                'Link' => preg_match('~^https?://~', (string) ($o['url'] ?? '')) ? mb_substr((string) $o['url'], 0, 300) : '',
+                'Người sửa' => giver_name($u), 'Cập nhật lúc' => $stamp,
+            ];
+            if (empty($o['edit'])) $cols['Người tạo'] = 'Phòng Sản phẩm';
+            $n = mk_put([['tab' => 'Mã ưu đãi', 'id' => $code, 'cols' => $cols]]);
+            sp_out(['ok' => true, 'code' => $code, 'pending' => $n]);
 
         case 'queue':
             $s = sp_load();
