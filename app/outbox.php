@@ -1,0 +1,251 @@
+<?php
+declare(strict_types=1);
+/**
+ * Hàng chờ chung của noibo: lưu trên web trước, gửi về Google Sheets theo đợt.
+ *
+ * Mỗi lần bấm lưu: thêm 1 dòng vào hàng chờ (data/outbox.json) và ghép ngay thay đổi vào bản dữ liệu trên web
+ * (data/cache.json), nên mọi người mở trang là thấy liền. cron.php mỗi 30 phút gửi hàng chờ về Apps Script theo đúng thứ tự.
+ * Khi lấy bản mới từ Sheets, các thay đổi còn chờ được ghép lại lên trên, nên không bị mất.
+ *
+ * Bật từng phòng bằng OB_ROOMS (chị dặn chuyển dần, báo trước từng phòng).
+ */
+
+const OB_ROOMS = ['viec'];
+const OB_EVERY = 1800; // 30 phút
+const OB_MAX_TRIES = 3; // lỗi do dữ liệu (không phải mất mạng) thử 3 đợt rồi chuyển sang "Chưa gửi được"
+
+function ob_on(string $room): bool { return in_array($room, OB_ROOMS, true) && (bool) cfg('api_url'); }
+
+function ob_load(): array
+{
+    $d = jload('outbox', []);
+    return ['queue' => $d['queue'] ?? [], 'failed' => $d['failed'] ?? [], 'last' => $d['last'] ?? null, 'seq' => (int) ($d['seq'] ?? 0), 'taskN' => (int) ($d['taskN'] ?? 0)];
+}
+
+/** Chạy $fn dưới khoá, để 2 người lưu cùng lúc (hoặc lúc cron đang gửi) không đè nhau. */
+function ob_locked(callable $fn)
+{
+    if (!is_dir(DATA)) mkdir(DATA, 0750, true);
+    $fp = fopen(DATA . '/outbox.lock', 'c');
+    flock($fp, LOCK_EX);
+    try { return $fn(); } finally { flock($fp, LOCK_UN); fclose($fp); }
+}
+
+function ob_now(): DateTime { return new DateTime('now', new DateTimeZone('Asia/Ho_Chi_Minh')); }
+function ob_stamp(): string { return ob_now()->format('d/m/Y H:i'); }
+
+/* ---------- ghép thay đổi vào dữ liệu ---------- */
+
+/**
+ * Một thay đổi trên dữ liệu web:
+ *   ['op' => 'set', 'list' => 'tasks', 'key' => 'Mã', 'id' => 'TASK-0123', 'cols' => [...]]   sửa dòng có mã đó
+ *   ['op' => 'add', 'list' => 'tasks', 'key' => 'Mã', 'id' => 'TASK-0124', 'row' => [...]]    thêm dòng (lên đầu), có rồi thì thôi
+ *   ['op' => 'del', 'list' => 'tasks', 'key' => 'Mã', 'id' => 'TASK-0123']                     bỏ dòng (đã hủy)
+ */
+function ob_apply(array &$data, array $p): void
+{
+    $list = (string) ($p['list'] ?? '');
+    if ($list === '' || str_starts_with($list, '_')) return;
+    $rows = is_array($data[$list] ?? null) ? $data[$list] : [];
+    $key = (string) $p['key']; $id = (string) $p['id'];
+    $at = null;
+    foreach ($rows as $i => $r) if ((string) ($r[$key] ?? '') === $id) { $at = $i; break; }
+    switch ($p['op']) {
+        case 'set':
+            if ($at !== null) $rows[$at] = array_merge($rows[$at], $p['cols']);
+            break;
+        case 'add':
+            if ($at === null) array_unshift($rows, $p['row'] + ['_row' => 0, '_web' => 1]);
+            break;
+        case 'del':
+            if ($at !== null) array_splice($rows, $at, 1);
+            break;
+    }
+    $data[$list] = array_values($rows);
+}
+
+/** Ghép mọi thay đổi còn chờ vào dữ liệu vừa lấy từ Sheets. */
+function ob_overlay(array &$data, ?array $queue = null): void
+{
+    foreach ($queue ?? ob_load()['queue'] as $it) foreach ($it['patch'] ?? [] as $p) ob_apply($data, $p);
+}
+
+/** Dòng hiện tại trên web (đã ghép thay đổi), để tính giá trị mới. */
+function ob_find(string $list, string $key, string $id): ?array
+{
+    foreach ((sheet_data(false)[$list] ?? []) as $r) if ((string) ($r[$key] ?? '') === $id) return $r;
+    return null;
+}
+
+/* ---------- thêm vào hàng chờ ---------- */
+
+/** File đính kèm để riêng (có thể nặng), gửi kèm lúc gửi đợt. */
+function ob_files_path(string $id): string { return DATA . '/outbox-files/' . preg_replace('/[^\w-]/', '', $id) . '.json'; }
+
+/**
+ * Lưu trên web: thêm 1 việc gửi Apps Script vào hàng chờ và ghép $patch vào dữ liệu web ngay.
+ * $args là đúng thân lệnh gửi Apps Script (action, row, code…). Trả mã dòng hàng chờ.
+ */
+function ob_push(string $room, array $args, array $patch, string $by): string
+{
+    $files = $args['files'] ?? [];
+    unset($args['files']);
+    $args['at'] = ob_stamp(); // Apps Script ghi giờ lúc bấm lưu, không phải giờ gửi đợt
+    return ob_locked(function () use ($room, $args, $patch, $by, $files) {
+        $d = ob_load();
+        if (count($d['queue']) >= 3000) throw new RuntimeException('Hàng chờ gửi về Sheets đã đầy, chị bấm Gửi ngay giúp em');
+        if ($files && ob_files_size() > OB_DISK_LIMIT) throw new RuntimeException('Chỗ lưu file trên web đã đầy (5 GB), chờ đợt gửi kế rồi gửi lại file giúp em');
+        $d['seq']++;
+        $id = 'Q' . date('ymdHis') . '-' . $d['seq'];
+        if ($files) {
+            if (!is_dir(DATA . '/outbox-files')) mkdir(DATA . '/outbox-files', 0750, true);
+            file_put_contents(ob_files_path($id), json_encode($files));
+        }
+        $d['queue'][] = ['id' => $id, 't' => time(), 'by' => $by, 'room' => $room, 'args' => $args, 'patch' => $patch, 'files' => count($files), 'tries' => 0];
+        if (preg_match('/^TASK-(\d+)$/', (string) ($args['code'] ?? ''), $m) && ($args['action'] ?? '') === 'addTask') $d['taskN'] = max($d['taskN'], (int) $m[1]);
+        jsave('outbox', $d);
+        $c = jload('cache', null);
+        if (is_array($c)) { foreach ($patch as $p) ob_apply($c, $p); jsave('cache', $c); }
+        return $id;
+    });
+}
+
+/** Mã việc mới do web cấp: lớn hơn mọi mã đang thấy và mọi mã đã cấp. Apps Script trùng thì tự đổi số, web đổi theo. */
+function ob_next_task_code(): string
+{
+    $n = ob_load()['taskN'];
+    foreach ((sheet_data(false)['tasks'] ?? []) as $t) if (preg_match('/^TASK-(\d+)$/', (string) ($t['Mã'] ?? ''), $m)) $n = max($n, (int) $m[1]);
+    return 'TASK-' . str_pad((string) ($n + 1), 4, '0', STR_PAD_LEFT);
+}
+
+/* ---------- gửi đợt ---------- */
+
+/** Đổi mã (Apps Script cấp mã khác) trong mọi chỗ còn chờ và trong dữ liệu web. */
+function ob_rename($v, string $old, string $new)
+{
+    if (is_string($v)) return $v === $old ? $new : $v;
+    if (is_array($v)) foreach ($v as $k => $x) $v[$k] = ob_rename($x, $old, $new);
+    return $v;
+}
+
+/** Lỗi mạng, sai khoá, Google bận: dừng đợt này, giữ nguyên hàng chờ, đợt sau gửi lại. */
+function ob_transient(string $m): bool
+{
+    return (bool) preg_match('/Không kết nối được Google|dữ liệu lạ|Sai khoá|Chưa nối|lock|Lock|bận|timed out|Service|quota|Too many/u', $m);
+}
+
+/**
+ * Gửi hàng chờ về Sheets theo thứ tự. Một lúc chỉ một đợt chạy. Gửi được dòng nào xoá dòng đó.
+ * Xong thì lấy bản mới từ Sheets (các thay đổi còn chờ tự ghép lại).
+ */
+function ob_sync(string $by, int $maxSeconds = 240): array
+{
+    if (!cfg('api_url')) throw new RuntimeException('Chưa nối Apps Script');
+    $lk = fopen(DATA . '/outbox-sync.lock', 'c');
+    if (!$lk || !flock($lk, LOCK_EX | LOCK_NB)) return ['busy' => true] + (ob_load()['last'] ?? []);
+    @set_time_limit($maxSeconds + 120);
+    $start = time(); $sent = 0; $err = ''; $failedNow = [];
+    try {
+        while (time() - $start < $maxSeconds) {
+            $it = ob_load()['queue'][0] ?? null;
+            if (!$it) break;
+            $args = $it['args'];
+            if (!empty($it['files']) && is_file(ob_files_path($it['id']))) $args['files'] = json_decode((string) file_get_contents(ob_files_path($it['id'])), true) ?: [];
+            try {
+                $r = api_call('POST', [], $args);
+            } catch (Throwable $e) {
+                $m = $e->getMessage();
+                if (ob_transient($m)) { $err = $m; break; }
+                // Lỗi do dữ liệu: thử lại đợt sau, quá 3 lần thì để riêng cho chị xem
+                $gaveUp = ob_locked(function () use ($it, $m) {
+                    $d = ob_load();
+                    if (($d['queue'][0]['id'] ?? '') !== $it['id']) return false;
+                    $d['queue'][0]['tries'] = ($d['queue'][0]['tries'] ?? 0) + 1;
+                    $d['queue'][0]['err'] = $m;
+                    $out = $d['queue'][0]['tries'] >= OB_MAX_TRIES;
+                    if ($out) { $d['failed'][] = array_shift($d['queue']) + ['failedAt' => time()]; }
+                    jsave('outbox', $d);
+                    return $out;
+                });
+                if ($gaveUp) { $failedNow[] = $m; continue; }
+                $err = $m; break; // giữ thứ tự: việc sau có thể dựa vào việc này
+            }
+            ob_locked(function () use ($it, $r) {
+                $d = ob_load();
+                if (($d['queue'][0]['id'] ?? '') === $it['id']) array_shift($d['queue']);
+                // Apps Script cấp mã khác mã web đã cấp (mã trùng): đổi theo ở các dòng còn chờ và trên web
+                $old = (string) ($it['args']['code'] ?? ''); $new = (string) ($r['code'] ?? '');
+                if ($old !== '' && $new !== '' && $old !== $new && in_array($it['args']['action'] ?? '', ['addTask', 'leave'], true)) {
+                    $d['queue'] = ob_rename($d['queue'], $old, $new);
+                    $c = jload('cache', null);
+                    if (is_array($c)) jsave('cache', ob_rename($c, $old, $new));
+                }
+                jsave('outbox', $d);
+            });
+            @unlink(ob_files_path($it['id']));
+            $sent++;
+        }
+        try { sheet_fetch(jload('cache', null)); } catch (Throwable $e) { $err = $err ?: $e->getMessage(); }
+        $last = ['at' => time(), 'by' => $by, 'n' => $sent, 'err' => $err, 'failed' => $failedNow];
+        ob_locked(function () use ($last) { $d = ob_load(); $d['last'] = $last; jsave('outbox', $d); });
+        return $last + ['left' => count(ob_load()['queue'])];
+    } finally { flock($lk, LOCK_UN); fclose($lk); }
+}
+
+function ob_due(): bool
+{
+    $d = ob_load();
+    return $d['queue'] && time() - (int) ($d['last']['at'] ?? 0) >= OB_EVERY - 60;
+}
+
+/** Tình trạng cho dòng nhỏ trên trang: số thay đổi chờ gửi, lần gửi gần nhất, dòng chưa gửi được (chỉ chị thấy chi tiết). */
+function ob_status(bool $isChi): array
+{
+    $d = ob_load();
+    $s = ['pending' => count($d['queue']), 'last' => $d['last'], 'oldest' => $d['queue'][0]['t'] ?? null, 'rooms' => OB_ROOMS, 'every' => OB_EVERY];
+    if ($isChi) {
+        $s['failed'] = array_map(fn($f) => ['id' => $f['id'], 'by' => $f['by'], 't' => $f['t'], 'action' => $f['args']['action'] ?? '', 'code' => $f['args']['code'] ?? '', 'err' => $f['err'] ?? ''], $d['failed']);
+        $s['stuck'] = $d['queue'] && !empty($d['queue'][0]['err']) ? $d['queue'][0]['err'] : '';
+    }
+    return $s;
+}
+
+/** Chị bỏ một dòng chưa gửi được (đã xem, không cần nữa). */
+function ob_drop_failed(string $id): void
+{
+    ob_locked(function () use ($id) {
+        $d = ob_load();
+        $d['failed'] = array_values(array_filter($d['failed'], fn($f) => $f['id'] !== $id));
+        jsave('outbox', $d);
+        @unlink(ob_files_path($id));
+    });
+}
+
+/* ---------- giới hạn chỗ lưu (chị dặn 17/12, quy tắc chung với Phòng Marketing) ----------
+ * Dòng gửi xong thì xoá ngay khỏi hàng chờ, file đính kèm lên Drive xong thì xoá ngay (xem ob_sync).
+ * Bản dữ liệu chỉ giữ 1 bản mới nhất (data/cache.json). Trần 5 GB cho file chờ gửi: chạm trần thì không nhận file mới,
+ * KHÔNG BAO GIỜ xoá file chưa lên Drive (kể cả dòng "chưa gửi được": chỉ chị bấm bỏ mới xoá).
+ */
+
+const OB_DISK_LIMIT = 5 * 1024 ** 3;
+
+function ob_files_size(): int
+{
+    $n = 0;
+    foreach (glob(DATA . '/outbox-files/*.json') ?: [] as $f) $n += (int) @filesize($f);
+    return $n;
+}
+
+/** Dọn file mồ côi: file không còn thuộc dòng nào đang chờ hay chưa gửi được (đã lên Drive hoặc chị đã bỏ). */
+function ob_cleanup(): array
+{
+    return ob_locked(function () {
+        $d = ob_load();
+        $keep = [];
+        foreach (array_merge($d['queue'], $d['failed']) as $x) $keep[ob_files_path($x['id'])] = 1;
+        $removed = 0;
+        foreach (glob(DATA . '/outbox-files/*.json') ?: [] as $f)
+            if (!isset($keep[$f]) && filemtime($f) < time() - 3600) { @unlink($f); $removed++; }
+        return ['removed' => $removed, 'size' => ob_files_size()];
+    });
+}

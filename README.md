@@ -15,6 +15,16 @@ Trang nội bộ Vườn Của Ngoại: Hôm nay, Định hướng (dự án chi
 4. Đổi khoá sau này: chạy lại `taoKhoa`, rồi Quản trị → Kết nối Google.
 5. Advanced → Cron Jobs: mỗi 5 phút chạy `php public_html/cron.php`.
 
+## Lưu trên web trước (hàng chờ chung)
+
+Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên thấy ngay), Google Sheets chỉ là bản lưu trữ, nhận theo đợt.
+- `app/outbox.php`: hàng chờ `data/outbox.json`. Bấm lưu thì thêm 1 dòng và ghép ngay vào `data/cache.json`; lấy bản mới từ Sheets thì các dòng còn chờ được ghép lại lên trên.
+- `cron.php` (mỗi 5 phút) gửi hàng chờ khi đã 30 phút từ đợt trước, theo đúng thứ tự. Chị bấm "Gửi ngay" trên trang.
+- Lỗi mạng: giữ nguyên, đợt sau gửi lại. Lỗi do dữ liệu: thử 3 đợt rồi để ở "chưa gửi được" cho chị xem, chị bấm Bỏ.
+- File đính kèm nằm tạm ở `data/outbox-files/`, lên Drive xong thì xoá. Trần 5 GB: chạm trần thì không nhận file mới, không bao giờ xoá file chưa lên Drive.
+- Phòng nào đã chuyển: `OB_ROOMS` trong `app/outbox.php` (hiện có `viec`: giao, sửa, cập nhật, duyệt việc, đơn nghỉ). Mã việc mới do web cấp; Apps Script trùng mã thì cấp số khác và web đổi theo.
+- Apps Script cần bản có `rowByCode_` và `stampOf_` (tìm dòng theo mã, ghi giờ lúc bấm lưu).
+
 ## Phòng Sản phẩm (sanpham.php)
 - Trang đầy đủ trong khung của phòng 'sanpham', cần quyền `sanpham` (mặc định chỉ chị). Mã nguồn ở `tools/san-pham/src`, ghép bằng `python3 tools/san-pham/build.py` ra `app/san-pham.html`.
 - Sửa trên trang lưu vào `data/sanpham.json` qua `sanpham-api.php` (state + hàng chờ). Cron gửi hàng chờ lên Drive lúc 12:00 và 21:00 (Apps Script `spSync`, thư mục "Phòng Sản phẩm · Hàng chờ ghi OS"), gửi xong xoá hàng chờ. Không ghi thẳng vào Product OS; Claude đọc file đợt rồi ghi sau khi chị xác nhận.

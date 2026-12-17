@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/app/lib.php';
+require __DIR__ . '/app/viec.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -77,7 +78,7 @@ try {
 
         case 'data':
             $force = !empty($_GET['refresh']);
-            out(['ok' => true, 'data' => data_for($u, sheet_data($force))]);
+            out(['ok' => true, 'data' => data_for($u, sheet_data($force)), 'outbox' => ob_status($u['role'] === 'chi')]);
 
         case 'task':
             if (!can($u, 'viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền cập nhật việc'], 403);
@@ -86,6 +87,13 @@ try {
                 $t = null;
                 foreach ((sheet_data(false)['tasks'] ?? []) as $x) if (($x['Mã'] ?? '') === ($body['code'] ?? '')) { $t = $x; break; }
                 if (!$t || !can_edit_task($u, $t)) out(['ok' => false, 'error' => 'Chỉ người giao việc mới hủy được việc này'], 403);
+            }
+            // Phòng Việc lưu trên web trước, gửi về Task OS theo đợt 30 phút
+            if (ob_on('viec')) {
+                $t = qv_task((string) ($body['code'] ?? ''));
+                if (!$t) out(['ok' => false, 'error' => 'Không tìm thấy việc, tải lại trang'], 404);
+                $r = qv_update($u, $t, $body, clean_files($body['files'] ?? []), can($u, 'viec_sua_khac') ? [] : (ROLE_DEPTS[$u['role']] ?? ['—']));
+                out(['ok' => true, 'result' => $r]);
             }
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => 'updateTask', 'row' => (int) $body['row'], 'code' => (string) $body['code'],
@@ -113,6 +121,10 @@ try {
                 if (!$t) out(['ok' => false, 'error' => 'Không tìm thấy việc, tải lại trang'], 404);
                 if (!can_edit_task($u, $t)) out(['ok' => false, 'error' => 'Việc này do ' . (($t['Người giao'] ?? '') ?: 'chị') . ' giao, chỉ người giao mới sửa được'], 403);
             }
+            if (ob_on('viec')) {
+                $r = $action === 'taskAdd' ? qv_add($fields, giver_name($u)) : qv_edit($t, $fields, !empty($body['cancel']), giver_name($u), $u['role'] === 'chi');
+                out(['ok' => true, 'result' => $r]);
+            }
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => $action === 'taskAdd' ? 'addTask' : 'editTask', 'row' => (int) ($body['row'] ?? 0),
                     'code' => (string) ($body['code'] ?? ''), 'fields' => $fields, 'cancel' => !empty($body['cancel']),
@@ -134,6 +146,11 @@ try {
 
         case 'taskDecide':
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị duyệt việc này'], 403);
+            if (ob_on('viec')) {
+                $t = qv_task((string) ($body['code'] ?? ''));
+                if (!$t) out(['ok' => false, 'error' => 'Không tìm thấy việc, tải lại trang'], 404);
+                out(['ok' => true, 'result' => qv_decide($t, $body, giver_name($u))]);
+            }
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => 'taskDecide', 'row' => (int) ($body['row'] ?? 0), 'code' => (string) ($body['code'] ?? ''),
                     'ok' => !empty($body['ok']), 'who' => mb_substr(trim((string) ($body['who'] ?? '')), 0, 120),
@@ -208,7 +225,8 @@ try {
                     $note = implode("\n", array_map(fn($x) => '☐ ' . $x, $items)) . "\nKhách: " . $name . ' · ' . $id . ($p['Customer ID'] ?? '' ? ' · ' . $p['Customer ID'] : '');
                     $fields = ['Bộ phận' => 'Sale', 'Công việc' => mb_substr('Chốt đoàn ' . $name, 0, 300), 'Người làm' => $who,
                         'Kết quả cần đạt' => 'Khách đã cọc, Điều hành nắm đủ thông tin đoàn', 'Hạn' => date('d/m/Y', strtotime('+2 days')), 'Ghi chú' => $note];
-                    $task = cfg('api_url') ? api_call('POST', [], ['action' => 'addTask', 'fields' => $fields, 'by' => giver_name($u)]) : ['code' => 'TASK-DEMO', 'demo' => true];
+                    $task = ob_on('viec') ? qv_add($fields, giver_name($u))
+                        : (cfg('api_url') ? api_call('POST', [], ['action' => 'addTask', 'fields' => $fields, 'by' => giver_name($u)]) : ['code' => 'TASK-DEMO', 'demo' => true]);
                 }
             }
             cache_stale();
@@ -258,6 +276,7 @@ try {
             if (in_array($body['custKind'] ?? '', ['Đoàn trường', 'Đoàn khách', 'Khách lẻ'], true)) $fields['Loại khách'] = (string) $body['custKind'];
             $cid = mb_substr(trim((string) ($body['custId'] ?? '')), 0, 40);
             if ($cid !== '') $fields['Mã khách'] = $cid;
+            if (ob_on('viec')) out(['ok' => true, 'result' => qv_add($fields, giver_name($u))]);
             $r = cfg('api_url') ? api_call('POST', [], ['action' => 'addTask', 'fields' => $fields, 'by' => giver_name($u)]) : ['code' => 'TASK-DEMO', 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
@@ -321,6 +340,7 @@ try {
             out(['ok' => true, 'result' => $r]);
 
         case 'leave':
+            if (ob_on('viec')) out(['ok' => true, 'result' => qv_leave($body, (string) $u['name'])]);
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => 'leave', 'from' => (string) ($body['from'] ?? ''), 'to' => (string) ($body['to'] ?? ''),
                     'half' => (string) ($body['half'] ?? ''), 'reason' => mb_substr((string) ($body['reason'] ?? ''), 0, 500), 'by' => $u['name']])
@@ -335,6 +355,7 @@ try {
             if (!$l) out(['ok' => false, 'error' => 'Không tìm thấy đơn nghỉ, tải lại trang'], 404);
             $own = ($l['Người nghỉ'] ?? '') === $u['name'] && ($l['Trạng thái'] ?? '') === 'Chờ duyệt' && $st === 'Đã hủy';
             if ($u['role'] !== 'chi' && !$own) out(['ok' => false, 'error' => 'Chỉ chị duyệt đơn nghỉ'], 403);
+            if (ob_on('viec')) out(['ok' => true, 'result' => qv_leave_decide($l, $st, trim((string) ($body['note'] ?? '')), giver_name($u))]);
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => 'leaveDecide', 'row' => (int) ($l['_row'] ?? 0), 'code' => (string) $l['Mã'], 'status' => $st,
                     'note' => mb_substr((string) ($body['note'] ?? ''), 0, 300), 'by' => giver_name($u)])
@@ -415,6 +436,21 @@ try {
                 : ['code' => $body['code'] ?? '', 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
+
+        // Hàng chờ chung: tình trạng gửi về Sheets, chị bấm Gửi ngay hoặc bỏ dòng chưa gửi được
+        case 'outbox':
+            out(['ok' => true, 'outbox' => ob_status($u['role'] === 'chi')]);
+
+        case 'obSync':
+            if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị bấm gửi ngay'], 403);
+            if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+            $r = ob_sync(giver_name($u), 100);
+            out(['ok' => true, 'result' => $r, 'outbox' => ob_status(true)]);
+
+        case 'obDrop':
+            if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị bỏ được'], 403);
+            ob_drop_failed((string) ($body['id'] ?? ''));
+            out(['ok' => true, 'outbox' => ob_status(true)]);
 
         case 'conn':
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị mới đổi kết nối Google'], 403);

@@ -336,7 +336,9 @@ function addLeave_(b) {
   const from = p(b.from), to = p(b.to) || from;
   if (!from) throw new Error('Chọn ngày bắt đầu nghỉ');
   if (to < from) throw new Error('Ngày kết thúc phải sau ngày bắt đầu');
-  const min = new Date(); min.setHours(0, 0, 0, 0); min.setDate(min.getDate() + LEAVE_NOTICE_DAYS);
+  // Đơn lưu trên web trước: tính báo trước theo ngày người bấm gửi (b.at), không theo giờ gửi đợt
+  const at = String(b.at || '').match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  const min = at ? new Date(+at[3], +at[2] - 1, +at[1]) : new Date(); min.setHours(0, 0, 0, 0); min.setDate(min.getDate() + LEAVE_NOTICE_DAYS);
   if (from < min) throw new Error('Nghỉ phải báo trước ít nhất ' + LEAVE_NOTICE_DAYS + ' ngày (sớm nhất từ ' + Utilities.formatDate(min, 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy') + '). Việc gấp thì nhắn trực tiếp chị.');
   if ((to - from) / 864e5 > 30) throw new Error('Mỗi lần đăng ký tối đa 31 ngày');
   const reason = String(b.reason || '').trim();
@@ -348,14 +350,18 @@ function addLeave_(b) {
     const sh = leaveSheet_();
     const idx = headerIndex_(sh, 1);
     const now = new Date(), tz = 'Asia/Ho_Chi_Minh';
-    const code = 'NGHI-' + Utilities.formatDate(now, tz, 'yyMMdd-HHmmss');
+    let code = /^NGHI-\d{6}-\d{6}$/.test(String(b.code || '')) ? b.code : 'NGHI-' + Utilities.formatDate(now, tz, 'yyMMdd-HHmmss');
+    if (sh.getLastRow() >= 2 && idx['Mã'] && sh.getRange(2, idx['Mã'], sh.getLastRow() - 1, 1).getDisplayValues().some((v) => v[0] === code)) {
+      if (b.code) return { code, dup: true }; // đợt trước đã ghi rồi (mạng rớt lúc nhận kết quả)
+      code = 'NGHI-' + Utilities.formatDate(now, tz, 'yyMMdd-HHmmss');
+    }
     const row = new Array(sh.getLastColumn()).fill('');
     const set = (k, v) => { if (idx[k]) row[idx[k] - 1] = v; };
     const fmt = (d) => "'" + Utilities.formatDate(d, tz, 'dd/MM/yyyy');
     const n = Math.round((to - from) / 864e5) + 1;
     set('Mã', code); set('Người nghỉ', b.by || ''); set('Từ ngày', fmt(from)); set('Đến ngày', fmt(to));
     set('Số ngày', half === 'Cả ngày' ? n : n / 2); set('Buổi', half); set('Lý do', reason.slice(0, 500));
-    set('Trạng thái', 'Chờ duyệt'); set('Gửi lúc', Utilities.formatDate(now, tz, 'dd/MM/yyyy HH:mm'));
+    set('Trạng thái', 'Chờ duyệt'); set('Gửi lúc', stampOf_(b));
     sh.appendRow(row);
     return { code };
   } finally { lock.releaseLock(); }
@@ -367,10 +373,10 @@ function decideLeave_(b) {
   try {
     const sh = leaveSheet_();
     const idx = headerIndex_(sh, 1);
-    const row = Number(b.row);
-    if (!row || row < 2 || row > sh.getLastRow() || sh.getRange(row, idx['Mã']).getDisplayValue() !== b.code) throw new Error('Không tìm thấy đơn nghỉ, tải lại trang');
+    const row = rowByCode_(sh, idx, b.row, b.code);
+    if (!row) throw new Error('Không tìm thấy đơn nghỉ, tải lại trang');
     sh.getRange(row, idx['Trạng thái']).setValue(b.status);
-    sh.getRange(row, idx['Người duyệt']).setValue((b.by || '') + ' · ' + Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm'));
+    sh.getRange(row, idx['Người duyệt']).setValue((b.by || '') + ' · ' + stampOf_(b));
     if (b.note) sh.getRange(row, idx['Ghi chú duyệt']).setValue(String(b.note).slice(0, 300));
     return { code: b.code };
   } finally { lock.releaseLock(); }
@@ -406,13 +412,15 @@ function addTask_(b) {
         const m = String(v[0]).match(/^TASK-(\d+)$/); if (m) n = Math.max(n, Number(m[1]));
       });
     });
-    const code = 'TASK-' + String(n + 1).padStart(4, '0');
+    // Web cấp sẵn mã (lưu trên web trước); mã đó đã có người dùng thì cấp số mới, web tự đổi theo
+    const want = String(b.code || '').match(/^TASK-(\d+)$/);
+    const code = want && Number(want[1]) > n ? b.code : 'TASK-' + String(n + 1).padStart(4, '0');
     const sh = ss.getSheetByName(TASK_TAB);
     const idx = headerIndex_(sh, 1);
     if (!idx['Người giao']) throw new Error('Tab Bảng việc thiếu cột Người giao');
     const row = new Array(sh.getLastColumn()).fill('');
     const set = (k, v) => { if (idx[k]) row[idx[k] - 1] = v; };
-    const stamp = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
+    const stamp = stampOf_(b);
     set('Mã', code); set('Loại', 'Việc giao'); set('Trạng thái', 'Chưa làm');
     Object.keys(f).forEach((k) => set(k, k === 'Hạn' && f[k] ? "'" + f[k] : f[k]));
     set('Người giao', b.by || ''); set('Cập nhật lúc', stamp + ' · ' + (b.by || 'noibo') + ' giao việc');
@@ -430,14 +438,13 @@ function editTask_(b) {
   try {
     const sh = SpreadsheetApp.openById(IDS.TASK).getSheetByName(TASK_TAB);
     const idx = headerIndex_(sh, 1);
-    const row = Number(b.row);
-    if (!row || row < 2 || row > sh.getLastRow() || sh.getRange(row, idx['Mã']).getDisplayValue() !== b.code)
-      throw new Error('Không tìm thấy việc ' + b.code + '. Tải lại trang rồi thử lại.');
+    const row = rowByCode_(sh, idx, b.row, b.code);
+    if (!row) throw new Error('Không tìm thấy việc ' + b.code + '. Tải lại trang rồi thử lại.');
     const owner = idx['Người giao'] ? sh.getRange(row, idx['Người giao']).getDisplayValue() : '';
     if (!b.all && owner !== b.by) throw new Error('Việc này do ' + (owner || 'chị') + ' giao, bạn không sửa được');
     Object.keys(f).forEach((k) => { if (idx[k]) sh.getRange(row, idx[k]).setValue(k === 'Hạn' && f[k] ? "'" + f[k] : f[k]); });
     if (b.cancel) sh.getRange(row, idx['Trạng thái']).setValue('Đã hủy');
-    const stamp = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
+    const stamp = stampOf_(b);
     sh.getRange(row, idx['Cập nhật lúc']).setValue(stamp + ' · ' + (b.by || 'noibo') + (b.cancel ? ' hủy việc' : ' sửa việc'));
     return { code: b.code };
   } finally { lock.releaseLock(); }
@@ -479,6 +486,27 @@ function quick_() {
 
 /* ---------- ghi ---------- */
 
+/**
+ * Hàng chờ của noibo gửi về theo đợt (30 phút), nên số dòng web nhớ có thể đã lệch (việc mới chèn dòng 2, việc cũ chuyển Lưu trữ).
+ * Đúng dòng mà khớp mã thì dùng; lệch thì tìm theo mã trong cột keyCol. Không thấy trả 0.
+ */
+function rowByCode_(sh, idx, row, code, keyCol, firstRow) {
+  const col = idx[keyCol || 'Mã'];
+  const first = firstRow || 2;
+  if (!col || !code) return 0;
+  row = Number(row);
+  if (row >= first && row <= sh.getLastRow() && sh.getRange(row, col).getDisplayValue() === code) return row;
+  if (sh.getLastRow() < first) return 0;
+  const vals = sh.getRange(first, col, sh.getLastRow() - first + 1, 1).getDisplayValues();
+  for (let i = 0; i < vals.length; i++) if (vals[i][0] === code) return first + i;
+  return 0;
+}
+
+/** Giờ ghi vào cột Cập nhật lúc: giờ người bấm lưu trên web (b.at, "dd/MM/yyyy HH:mm") nếu có, không thì giờ hiện tại. */
+function stampOf_(b) {
+  return /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(String(b && b.at || '')) ? b.at : Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
+}
+
 function headerIndex_(sh, headerRow) {
   const head = sh.getRange(headerRow, 1, 1, sh.getLastColumn()).getDisplayValues()[0].map((h) => String(h).trim());
   const idx = {};
@@ -497,14 +525,14 @@ function updateTask_(b) {
   try {
     // Việc giao nằm ở tab Bảng việc, việc hằng ngày/định kỳ ở tab Định kỳ: chọn tab có đúng mã ở dòng đó
     const ss = SpreadsheetApp.openById(IDS.TASK);
-    const row = Number(b.row);
-    let sh = null, idx = null, code = '';
+    let row = 0, sh = null, idx = null, code = '';
     [TASK_TAB, REC_TAB].some((tab) => {
       const s = ss.getSheetByName(tab);
-      if (!s || !row || row < 2 || row > s.getLastRow()) return false;
+      if (!s) return false;
       const ix = headerIndex_(s, 1);
-      if (!ix['Mã'] || s.getRange(row, ix['Mã']).getDisplayValue() !== b.code) return false;
-      sh = s; idx = ix; code = b.code; return true;
+      const r = rowByCode_(s, ix, b.row, b.code);
+      if (!r) return false;
+      sh = s; idx = ix; code = b.code; row = r; return true;
     });
     if (!sh) throw new Error('Không tìm thấy việc ' + b.code + '. Tải lại trang rồi thử lại.');
     const get = (k) => sh.getRange(row, idx[k]).getDisplayValue();
@@ -519,7 +547,7 @@ function updateTask_(b) {
         String(d['Nhân sự']).toLowerCase().indexOf(last) >= 0);
       if (depts.indexOf(dept) < 0 && !(last && who.indexOf(last) >= 0) && !named) throw new Error('Việc này thuộc bộ phận khác');
     }
-    const stamp = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
+    const stamp = stampOf_(b);
     const report = b.report !== undefined && b.report !== null ? String(b.report).trim().slice(0, 1000) : '';
     const repCell = sh.getRange(row, idx['Báo cáo kết quả']);
     if (loai !== 'Việc giao') {
@@ -966,14 +994,13 @@ function decideTask_(b) {
   try {
     const sh = SpreadsheetApp.openById(IDS.TASK).getSheetByName(TASK_TAB);
     const idx = headerIndex_(sh, 1);
-    const row = Number(b.row);
-    if (!row || row < 2 || row > sh.getLastRow() || sh.getRange(row, idx['Mã']).getDisplayValue() !== b.code)
-      throw new Error('Không tìm thấy việc ' + b.code + '. Tải lại trang rồi thử lại.');
+    const row = rowByCode_(sh, idx, b.row, b.code);
+    if (!row) throw new Error('Không tìm thấy việc ' + b.code + '. Tải lại trang rồi thử lại.');
     const cell = (k) => sh.getRange(row, idx[k]);
     if (cell('Loại').getDisplayValue() !== 'Chờ duyệt') throw new Error('Việc này không còn chờ duyệt');
     const due = String(b.due || '').trim();
     if (due && !/^\d{2}\/\d{2}\/\d{4}$/.test(due)) throw new Error('Hạn ghi theo kiểu 25/12/2026');
-    const stamp = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
+    const stamp = stampOf_(b);
     const who = String(b.who || '').trim().slice(0, 120) || cell('Người làm').getDisplayValue();
     const note = String(b.note || '').trim().slice(0, 500);
     let result;

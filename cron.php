@@ -16,6 +16,16 @@ try {
 } catch (Throwable $e) {
     echo date('c'), ' sanpham lỗi: ', $e->getMessage(), PHP_EOL;
 }
+// Hàng chờ chung (Phòng Việc…): mỗi 30 phút gửi về Sheets theo thứ tự, rồi dọn file đã lên Drive
+try {
+    if (cfg('api_url') && ob_due()) {
+        $r = ob_sync('Tự động');
+        echo date('c'), ' hàng chờ gửi ', $r['n'] ?? 0, ', còn chờ ', $r['left'] ?? 0, !empty($r['err']) ? ' lỗi: ' . $r['err'] : '', PHP_EOL;
+    }
+    ob_cleanup();
+} catch (Throwable $e) {
+    echo date('c'), ' hàng chờ lỗi: ', $e->getMessage(), PHP_EOL;
+}
 try {
     $d = sheet_data(true);
     echo date('c'), ' ok ', isset($d['_stale']) ? 'stale: ' . $d['_stale'] : '', PHP_EOL;
