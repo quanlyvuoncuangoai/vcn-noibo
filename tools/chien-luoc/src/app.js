@@ -77,6 +77,14 @@ const isLate = (t) => !isDone(t) && !isWait(t) && t.due && t.due < TODAY;
 const cnt = (a) => ({ n: a.length, x: a.filter(isDone).length, l: a.filter(isLate).length, w: a.filter(isWait).length });
 const nums = (c) => c.n ? `<div class="nums"><span class="num g">${c.x}/${c.n} xong</span>${c.l ? `<span class="num r">${c.l} trễ</span>` : ''}${c.w ? `<span class="num y">${c.w} cần duyệt</span>` : ''}</div>` : '<div class="nums"><span class="num">chưa có việc</span></div>';
 const projsOf = (sid) => PROJS.filter((p) => p.sid === sid);
+const foldv = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+/** Trọng tâm: theo Mã dự án + Lọc "chỉ: a, b" / "trừ: a, b" (bộ phận, tên việc), giống trang Định hướng. */
+function focusTasks(f, ids) {
+  let a = TASKS.filter((t) => ids.includes(t.pj));
+  const m = String(f['Lọc'] || '').match(/^\s*(chỉ|trừ)\s*:\s*(.+)$/i);
+  if (m) { const ws = m[2].split(',').map((w) => foldv(w.trim())).filter(Boolean); const hit = (t) => ws.some((w) => foldv(t.dept + ' ' + t.title).includes(w)); a = a.filter((t) => (/^chỉ/i.test(m[1]) ? hit(t) : !hit(t))); }
+  return a;
+}
 const tasksP = (pid) => TASKS.filter((t) => t.pj === pid);
 const tasksS = (sid) => { const ids = new Set(projsOf(sid).map((p) => p.id).concat(sid)); return TASKS.filter((t) => ids.has(t.pj)); };
 const running = (p) => !/hoàn thành|tạm dừng|hủy/i.test(p.status || '');
@@ -141,7 +149,7 @@ function vHome() {
   return `<div class="box">
     ${dir ? `<div class="dir"><div class="k">Định hướng năm</div><h3>${esc(dir['Tên'])}</h3>${dir['Ghi chú'] ? `<p>${esc(dir['Ghi chú'])}</p>` : ''}</div>` : ''}
     ${kpis.length ? `<div class="sech"><h2>KPI chính</h2></div><div class="g4">${kpis.slice(0, 4).map((k) => `<div class="kc"><div class="n">${esc(k['Tên'])}</div><div class="v">${/^\d{7,}$/.test(String(k['Mục tiêu'] || '')) ? money(num(k['Mục tiêu'])) : esc(k['Mục tiêu'] || '—')}</div><div class="u">${esc(k['Đơn vị'] || '')}${k['Thực tế'] ? ` · <b class="green">đạt ${esc(k['Thực tế'])}</b>` : ' · chưa có thực tế'}</div></div>`).join('')}</div>` : ''}
-    ${focus.length ? `<div class="sech"><h2>Trọng tâm hiện tại</h2></div>${focus.map((f) => { const ids = String(f['Mã dự án'] || '').split(/[,;\s]+/).filter(Boolean); const cc = cnt(TASKS.filter((t) => ids.includes(t.pj)));
+    ${focus.length ? `<div class="sech"><h2>Trọng tâm hiện tại</h2></div>${focus.map((f) => { const ids = String(f['Mã dự án'] || '').split(/[,;\s]+/).filter(Boolean); const cc = cnt(focusTasks(f, ids));
       return `<a class="row" href="#duan/${esc(ids[0] || '')}"><div class="ic">🎯</div><div class="t"><b>${esc(f['Tên'])}</b>${nums(cc)}</div>${f['Mốc'] ? `<span class="tag">${esc(f['Mốc'])}</span>` : ''}</a>`; }).join('')}` : ''}
   </div>
   <div class="box">

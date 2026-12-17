@@ -58,7 +58,7 @@ a.row:hover,.row.click:hover{background:var(--bg);cursor:pointer}
 .row + .row{border-top:1px solid var(--line)}
 .ic{width:44px;height:44px;border-radius:12px;background:var(--gy);display:grid;place-items:center;flex:none;font-size:20px;overflow:hidden}
 .ic img{width:100%;height:100%;object-fit:cover}
-.row .t{flex:1}
+.row .t{flex:1;min-width:0}
 .row .t b{display:block;font-weight:600;font-size:16px;line-height:1.35}
 .row .t small{display:block;color:var(--muted);font-size:14px}
 .tag{border-radius:999px;padding:2px 11px;font-size:13px;font-weight:600;white-space:nowrap;background:var(--brs);color:var(--brand);display:inline-block}
@@ -67,7 +67,7 @@ a.row:hover,.row.click:hover{background:var(--bg);cursor:pointer}
 .num{border-radius:999px;padding:1px 9px;font-size:13px;font-weight:600;background:var(--gy);color:var(--muted);white-space:nowrap}
 .num.g{background:var(--green-2);color:var(--green)}.num.r{background:var(--red-2);color:var(--red)}.num.y{background:var(--amber-2);color:var(--amber)}
 .empty{color:var(--muted);padding:12px 8px}
-.chips .chip{flex:none}
+.chips .chip{flex:none;max-width:100%;overflow-wrap:anywhere}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 12px;font-size:14px;text-decoration:none;color:var(--ink);cursor:pointer}
 .chip:hover{border-color:var(--brand)}
