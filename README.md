@@ -15,6 +15,10 @@ Trang nội bộ Vườn Của Ngoại: Hôm nay, Định hướng (dự án chi
 4. Đổi khoá sau này: chạy lại `taoKhoa`, rồi Quản trị → Kết nối Google.
 5. Advanced → Cron Jobs: mỗi 5 phút chạy `php public_html/cron.php`.
 
+## Phòng Sản phẩm (sanpham.php)
+- Trang đầy đủ trong khung của phòng 'sanpham', cần quyền `sanpham` (mặc định chỉ chị). Mã nguồn ở `tools/san-pham/src`, ghép bằng `python3 tools/san-pham/build.py` ra `app/san-pham.html`.
+- Sửa trên trang lưu vào `data/sanpham.json` qua `sanpham-api.php` (state + hàng chờ). Cron gửi hàng chờ lên Drive lúc 12:00 và 21:00 (Apps Script `spSync`, thư mục "Phòng Sản phẩm · Hàng chờ ghi OS"), gửi xong xoá hàng chờ. Không ghi thẳng vào Product OS; Claude đọc file đợt rồi ghi sau khi chị xác nhận.
+
 ## Không làm
 - Không đưa `config.php`, `data/` lên GitHub.
 - Sự cố: luôn ghi vào file "VCN Nội bộ · Góp ý hệ thống" tab Sổ sự cố. Khách phàn nàn ghi thêm 1 dòng sang Sales OS · Khiếu nại & phản hồi; An toàn, Cơ sở vật chất, Cây / khu vườn ghi thêm sang Operation OS · Hạng mục & sự cố (cột N–R, ISS mới).

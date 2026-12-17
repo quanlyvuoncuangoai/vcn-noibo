@@ -53,13 +53,14 @@ const PERMS = [
     'gopy_all'      => 'Góp ý|Xem góp ý của cả nhà',
     'phongban'      => 'Các phòng|Xem trang riêng từng phòng ban',
     'chienluoc'     => 'Các phòng|Vào Phòng Chiến lược: ý tưởng, emergent, quyết định',
+    'sanpham'       => 'Các phòng|Vào Phòng Sản phẩm: giá vốn, biên, phát triển sản phẩm, bán hàng',
     'quantri'       => 'Quản trị|Thêm, khoá người dùng, đặt PIN và quyền',
 ];
 
 const ROLE_PERMS = [
     'chi'      => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'quet_don', 'vuon', 'vuon_sua', 'viec', 'viec_all',
                    'viec_sua_khac', 'giao_viec', 'dinh_kem', 'thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan', 'suco', 'suco_all', 'suco_xuly',
-                   'gopy', 'gopy_all', 'phongban', 'chienluoc', 'quantri', 'dh_tao'],
+                   'gopy', 'gopy_all', 'phongban', 'chienluoc', 'sanpham', 'quantri', 'dh_tao'],
     'sale'     => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'quet_don', 'vuon', 'viec',
                    'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all', 'suco_xuly', 'gopy'],
     'dieuhanh' => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'quet_don', 'vuon', 'viec', 'giao_viec', 'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all',

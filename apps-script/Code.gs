@@ -92,6 +92,7 @@ function doPost(e) {
     if (body.action === 'fbUpdate') return fbUpdate_(body);
     if (body.action === 'stratAdd') return stratAdd_(body);
     if (body.action === 'projAdd') return projAdd_(body);
+    if (body.action === 'spSync') return spSync_(body);
     throw new Error('Thao tác không hợp lệ');
   });
 }
@@ -1473,4 +1474,21 @@ function marketAssign_(b) {
   try { task = addTask_({ fields: { 'Bộ phận': 'Sale', 'Công việc': ('Gọi ' + made.length + ' trường được giao ' + (b.per || '')).slice(0, 300), 'Người làm': sale, 'Hạn': due,
     'Kết quả cần đạt': 'Gọi làm quen hết danh sách, ghi kết quả từng trường trong Khách & follow-up', 'Ghi chú': items.slice(0, 1000) }, by: b.by || 'Chị Thương' }); } catch (e) { task = { error: e.message }; }
   return { made, task };
+}
+
+/** Phòng Sản phẩm: web gửi một đợt thay đổi, lưu thành 1 file JSON trong Drive. Chỉ tạo file, không ghi vào OS nào. */
+function spSync_(b) {
+  const items = Array.isArray(b.items) ? b.items : [];
+  if (!items.length) return { n: 0 };
+  const props = PropertiesService.getScriptProperties();
+  let folder;
+  try { const id = props.getProperty('SP_SYNC_FOLDER_ID'); folder = id && DriveApp.getFolderById(id); } catch (e) { folder = null; }
+  if (!folder) {
+    folder = DriveApp.createFolder('Phòng Sản phẩm · Hàng chờ ghi OS');
+    props.setProperty('SP_SYNC_FOLDER_ID', folder.getId());
+  }
+  const stamp = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyMMdd-HHmm');
+  const body = JSON.stringify({ by: String(b.by || ''), at: new Date().toISOString(), n: items.length, items: items }, null, 1);
+  const f = folder.createFile(Utilities.newBlob(body, 'application/json', 'SP-' + stamp + ' · ' + items.length + ' thay đổi.json'));
+  return { n: items.length, url: f.getUrl() };
 }

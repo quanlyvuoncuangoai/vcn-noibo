@@ -869,6 +869,10 @@
       return roomHead(r) + body;
     }
     const extra = [];
+    if (r.key === 'sanpham' && can('sanpham')) {
+      // Phòng Sản phẩm: một khung trang đầy đủ, giống Phòng Sale
+      return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><a href="sanpham.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="sanpham.php" title="Phòng Sản phẩm"></iframe>`;
+    }
     if (r.key === 'sale' && can('khach')) {
       // Phòng Sale: chỉ một khung Customer Sale, không thêm tab hay tiêu đề trùng
       return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><a href="customer-sale.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="customer-sale.php" title="Customer Sale" data-hash="${esc(location.hash)}"></iframe>`;
