@@ -39,6 +39,7 @@ function doGet(e) {
     const out = { updated: new Date().toISOString() };
     const want = (k) => what.includes('all') || what.includes(k);
     if (what.includes('market')) out.market = market_();
+    if (what.includes('mkt')) out.mkt = mkt_();
     if (want('pipeline')) { out.pipeline = pipeline_(); try { out.offers = offers_(); } catch (err) { out.offers = []; } }
     if (want('bookings')) out.bookings = bookings_();
     if (want('walkins')) out.walkins = walkins_();
@@ -93,6 +94,9 @@ function doPost(e) {
     if (body.action === 'stratAdd') return stratAdd_(body);
     if (body.action === 'projAdd') return projAdd_(body);
     if (body.action === 'spSync') return spSync_(body);
+    if (body.action === 'mktSave') return mktSave_(body);
+    if (body.action === 'mktFolder') return mktFolder_(body);
+    if (body.action === 'mktAI') return mktAI_(body);
     throw new Error('Thao tác không hợp lệ');
   });
 }
@@ -1491,4 +1495,174 @@ function spSync_(b) {
   const body = JSON.stringify({ by: String(b.by || ''), at: new Date().toISOString(), n: items.length, items: items }, null, 1);
   const f = folder.createFile(Utilities.newBlob(body, 'application/json', 'SP-' + stamp + ' · ' + items.length + ' thay đổi.json'));
   return { n: items.length, url: f.getUrl() };
+}
+
+/* ---------- Phòng Marketing (Marketing OS) ----------
+ * mkt_: đọc các tab Marketing OS + dự án (Strategy OS) + danh mục (Product OS) + việc Marketing (Task OS).
+ * mktSave_: ghi theo tên tiêu đề, tìm dòng theo cột mã; không có thì thêm dòng mới. Không xoá dòng, không ghi đè ô có công thức.
+ *   Tab mới (Yêu cầu các phòng, Bài mẫu, Trend tuần, Báo cáo Marketing, Cài đặt AI, Định hướng dự án, Nhật ký AI) tự tạo khi ghi lần đầu.
+ * mktFolder_: tạo thư mục tư liệu chiến dịch trong 06. MARKETING & THƯƠNG HIỆU › Marketing Media › Kho tư liệu.
+ * mktAI_: gọi Claude API, khoá để ở Script properties → ANTHROPIC_API_KEY (không để trên web).
+ */
+const MKT_TABS = {
+  'Chiến dịch': { h: 4, key: 'Mã chiến dịch' },
+  'Nội dung': { h: 4, key: 'Mã nội dung' },
+  'Dựng video': { h: 4, key: 'Mã bản dựng' },
+  'Cảnh quay & ảnh cần': { h: 1, key: 'Mã' },
+  'Kho tư liệu': { h: 4, key: 'Mã tư liệu' },
+  'Mã ưu đãi': { h: 1, key: 'Mã' },
+  'Quảng cáo': { h: 4, key: 'Mã quảng cáo' },
+  'Kênh và công cụ': { h: 5, key: 'Channel ID', ro: true },
+  'Yêu cầu các phòng': { h: 1, key: 'Mã', make: ['Mã', 'Phòng gửi', 'Người gửi', 'Cần Marketing làm gì', 'Bối cảnh', 'Mã dự án', 'Sản phẩm', 'Cần trước', 'Link báo cáo / tài liệu', 'Tình trạng', 'Chiến dịch', 'Gửi lúc', 'Nguồn', 'Idea ID', 'Strategy ID', 'Ảnh', 'Người đề xuất', 'Ưu tiên', 'Bước tiếp'] },
+  'Bài mẫu': { h: 1, key: 'Mã', make: ['Mã', 'Nhóm', 'Loại', 'Tiêu đề', 'Kênh', 'Chiến dịch', 'Hook', 'CTA', 'Cấu trúc', 'Nội dung', 'Vì sao hiệu quả'] },
+  'Trend tuần': { h: 1, key: 'Mã', make: ['Mã', 'Loại', 'Tuần', 'Link', 'Nền tảng', 'Kênh đăng', 'View', 'Share', 'Mô tả', 'AI đọc', 'Chiến dịch', 'Tình trạng'] },
+  'Báo cáo Marketing': { h: 1, key: 'Ngày', make: ['Ngày', 'Chạy lúc', 'Phân tích'] },
+  'Cài đặt AI': { h: 1, key: 'Việc', make: ['Việc', 'Bật', 'Khu vực / phạm vi', 'Đọc từ', 'Tần suất', 'Ngày', 'Giờ', 'Ghi vào'] },
+  'Định hướng dự án': { h: 1, key: 'Mã dự án', make: ['Mã dự án', 'Khách mục tiêu', 'Insight', 'Thông điệp', 'Từ khoá', 'CTA', 'Sản phẩm'] },
+  'Nhật ký AI': { h: 1, key: 'Mã', make: ['Mã', 'Lúc', 'Việc', 'Gắn với', 'Kết quả', 'Ghi chú'] },
+};
+const MKT_KEEP_LOG = 40;
+
+function mkt_() {
+  const ss = SpreadsheetApp.openById(IDS.MKT);
+  const tabs = {};
+  Object.keys(MKT_TABS).forEach((tab) => {
+    const t = MKT_TABS[tab];
+    if (!ss.getSheetByName(tab)) { tabs[tab] = []; return; }
+    try { tabs[tab] = table_(IDS.MKT, tab, t.h).filter((o) => String(o[t.key] || '').trim()); } catch (err) { tabs[tab] = []; }
+  });
+  if (tabs['Nhật ký AI'].length > MKT_KEEP_LOG) tabs['Nhật ký AI'] = tabs['Nhật ký AI'].slice(-MKT_KEEP_LOG);
+  let products = [];
+  try { products = table_(IDS.PRODUCT, '01_Master', 6).filter((o) => o['Mã chuẩn'] && !/Ngừng bán/.test(o['Tên sản phẩm / dịch vụ'] || '')).map((o) => pick_(o, ['Mã chuẩn', 'Tên sản phẩm / dịch vụ', 'Nhóm', 'Giá bán tham chiếu'])); } catch (err) { products = []; }
+  let tasks = [];
+  try { tasks = tasks_().filter((t) => t['Bộ phận'] === 'Marketing' || /CD-[A-Z0-9]/.test(t['Ghi chú'] || '')); } catch (err) { tasks = []; }
+  return { tabs: tabs, projects: projects_(), products: products, tasks: tasks, ai: !!PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY') };
+}
+
+function mktSheet_(ss, tab) {
+  const t = MKT_TABS[tab];
+  if (!t || t.ro) throw new Error('Không ghi được tab ' + tab);
+  let sh = ss.getSheetByName(tab);
+  if (!sh) {
+    if (!t.make) throw new Error('Marketing OS chưa có tab ' + tab);
+    sh = ss.insertSheet(tab);
+    sh.getRange(1, 1, 1, t.make.length).setValues([t.make]).setFontWeight('bold').setBackground('#f4e9e4');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function mktSave_(b) {
+  const items = (Array.isArray(b.items) ? b.items : []).slice(0, 120);
+  if (!items.length) return { n: 0 };
+  const ss = SpreadsheetApp.openById(IDS.MKT);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  const done = [], warn = [];
+  try {
+    items.forEach((it) => {
+      const tab = String(it.tab || ''); const t = MKT_TABS[tab]; const id = String(it.id || '').trim();
+      if (!t || t.ro || !id) { warn.push('Bỏ qua ' + tab + ' ' + id); return; }
+      const sh = mktSheet_(ss, tab);
+      const head = sh.getRange(t.h, 1, 1, Math.max(sh.getLastColumn(), 1)).getDisplayValues()[0].map((h) => String(h).trim());
+      const cols = it.cols || {};
+      Object.keys(cols).forEach((k) => {
+        if (!k || head.indexOf(k) >= 0) return;
+        head.push(k);
+        if (head.length > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), 1);
+        sh.getRange(t.h, head.length).setValue(k).setFontWeight('bold');
+      });
+      const kc = head.indexOf(t.key) + 1;
+      if (kc < 1) { warn.push(tab + ': không thấy cột ' + t.key); return; }
+      const last = lastFilled_(sh, kc, t.h + 1);
+      let row = 0;
+      if (last > t.h) {
+        const ids = sh.getRange(t.h + 1, kc, last - t.h, 1).getDisplayValues();
+        const norm = (x) => { const m = String(x).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : String(x).trim(); };
+        for (let i = 0; i < ids.length; i++) if (norm(ids[i][0]) === id) { row = t.h + 1 + i; break; }
+      }
+      if (!row) {
+        row = last + 1;
+        if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 20);
+        sh.getRange(row, kc).setNumberFormat('@').setValue(id);
+      }
+      Object.keys(cols).forEach((k) => {
+        const c = head.indexOf(k) + 1;
+        if (c < 1 || c === kc) return;
+        const cell = sh.getRange(row, c);
+        if (cell.getFormula()) return;
+        let v = cols[k];
+        if (v === null || v === undefined) v = '';
+        if (typeof v === 'object') v = JSON.stringify(v);
+        v = String(v).slice(0, 45000);
+        try { cell.setValue(v); } catch (err) { warn.push(tab + ' ' + id + ' · ' + k + ': ' + String(err.message || err)); }
+      });
+      done.push({ tab: tab, id: id, row: row });
+    });
+  } finally { lock.releaseLock(); }
+  return { n: done.length, rows: done, warn: warn };
+}
+
+const MKT_ROOT_FOLDER = '1stB3ykJxLh0A2q1ItuxFRVeLy1RTxx3y'; // 06. MARKETING & THƯƠNG HIỆU
+const MKT_SUBS = ['1. Hình ảnh gốc', '2. Video gốc', '3. Ảnh đã chọn', '4. Hình ảnh AI', '5. Kịch bản và bài viết', '6. Video đang dựng', '7. Thành phẩm đã duyệt', '8. Thiết kế và Canva', '9. Tài liệu tham khảo'];
+function childFolder_(parent, name) {
+  const it = parent.getFoldersByName(name);
+  return it.hasNext() ? it.next() : parent.createFolder(name);
+}
+function mktFolder_(b) {
+  const code = String(b.code || '').trim();
+  if (!/^[A-Z0-9-]{3,40}$/.test(code)) throw new Error('Mã chiến dịch không hợp lệ');
+  const props = PropertiesService.getScriptProperties();
+  let kho = null;
+  try { const id = props.getProperty('MKT_KHO_FOLDER_ID'); kho = id && DriveApp.getFolderById(id); } catch (err) { kho = null; }
+  if (!kho) {
+    kho = childFolder_(childFolder_(DriveApp.getFolderById(MKT_ROOT_FOLDER), 'Marketing Media'), 'Kho tư liệu');
+    props.setProperty('MKT_KHO_FOLDER_ID', kho.getId());
+  }
+  let f = null;
+  const all = kho.getFolders();
+  while (all.hasNext()) { const x = all.next(); if (x.getName().indexOf(code) === 0) { f = x; break; } }
+  if (!f) f = kho.createFolder(code + ' · ' + String(b.name || '').slice(0, 80));
+  MKT_SUBS.forEach((s) => childFolder_(f, s));
+  mktSave_({ items: [{ tab: 'Chiến dịch', id: code, cols: { 'Drive Folder ID': f.getId() } }] });
+  return { id: f.getId(), url: f.getUrl(), name: f.getName() };
+}
+
+function mktAsk_(prompt, json) {
+  const key = PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY');
+  if (!key) throw new Error('Chưa có khoá Claude API (Script properties → ANTHROPIC_API_KEY)');
+  const res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+    payload: JSON.stringify({ model: PropertiesService.getScriptProperties().getProperty('ANTHROPIC_MODEL') || 'claude-sonnet-5-5', max_tokens: 3000,
+      messages: [{ role: 'user', content: String(prompt).slice(0, 60000) + (json ? '\n\nChỉ trả về JSON hợp lệ, không giải thích, không bọc ```.' : '') }] }),
+  });
+  const j = JSON.parse(res.getContentText() || '{}');
+  if (res.getResponseCode() >= 300) throw new Error('Claude API: ' + ((j.error && j.error.message) || res.getResponseCode()));
+  const text = (j.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('').trim();
+  if (!json) return text;
+  const m = text.match(/[\[{][\s\S]*[\]}]/);
+  return JSON.parse(m ? m[0] : text);
+}
+function mktAI_(b) {
+  const r = mktAsk_(b.prompt || '', !!b.json);
+  return { text: typeof r === 'string' ? r : '', json: typeof r === 'string' ? null : r };
+}
+
+/** Phân tích hằng ngày, chạy theo giờ (cài bằng caiLichMarketing). Ghi tab Báo cáo Marketing. */
+function mktDaily() {
+  const d = mkt_(); const t = d.tabs;
+  const today = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd');
+  const camps = t['Chiến dịch'].filter((c) => /Đang chạy|Chuẩn bị|Chờ chị duyệt/.test(c['Trạng thái'] || '')).map((c) => ({ ma: c['Mã chiến dịch'], ten: c['Chương trình'], trang_thai: c['Trạng thái'], ke_hoach: c['Đầu ra tháng'] }));
+  const nd = t['Nội dung'].concat(t['Dựng video']).map((x) => ({ ma: x['Mã nội dung'] || x['Mã bản dựng'], cd: x['Mã chiến dịch'] || '', buoc: x['Bước (web)'] || x['Duyệt nội dung'] || x['Trạng thái'] || '' }));
+  const late = d.tasks.filter((x) => x['Trạng thái'] !== 'Hoàn thành' && x['Hạn']).map((x) => x['Mã'] + ' ' + x['Công việc'] + ' · ' + x['Người làm'] + ' · hạn ' + x['Hạn']);
+  const reqs = t['Yêu cầu các phòng'].filter((r) => /Mới|Đang xem/.test(r['Tình trạng'] || '')).map((r) => r['Phòng gửi'] + ': ' + r['Cần Marketing làm gì']);
+  const text = mktAsk_('Bạn là trợ lý Phòng Marketing của Vườn Của Ngoại (khu vườn trải nghiệm ở Bình Dương). Viết báo cáo hằng ngày cho chị Thương, tiếng Việt, xưng em gọi chị, tối đa 12 dòng, 4 phần: 1) Hôm nay chị cần duyệt gì, 2) Chiến dịch nào thiếu so với kế hoạch, 3) Việc trễ, yêu cầu từ các phòng, 4) Đề xuất ngày mai. Chỉ dùng số liệu dưới đây, không bịa số.\n' + JSON.stringify({ ngay: today, chien_dich: camps, noi_dung: nd, viec: late, yeu_cau: reqs }), false);
+  mktSave_({ items: [{ tab: 'Báo cáo Marketing', id: today, cols: { 'Chạy lúc': Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'HH:mm dd/MM/yyyy') + ' (tự chạy)', 'Phân tích': text } }] });
+  return text;
+}
+/** Chạy tay 1 lần: cài lịch phân tích hằng ngày lúc 7 giờ sáng. */
+function caiLichMarketing() {
+  ScriptApp.getProjectTriggers().filter((x) => x.getHandlerFunction() === 'mktDaily').forEach((x) => ScriptApp.deleteTrigger(x));
+  ScriptApp.newTrigger('mktDaily').timeBased().everyDays(1).atHour(7).inTimezone('Asia/Ho_Chi_Minh').create();
 }
