@@ -2839,19 +2839,6 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-dp
   dpOldGo(); }, true);
 document.addEventListener('change', (e) => { const d = e.target.dataset; if (d.dpold) { S.dpOld = Object.assign(S.dpOld || {}, { [d.dpold]: e.target.value }); render(); } });
 
-// Lịch khách: đơn khách lẻ thật trên web đang trống (4 đơn đều đã huỷ), thêm 3 đơn [Thử] chỉ hiện trên máy để chị xem cách theo dõi món
-const LE_DEMO_UNTIL = '2026-12-31';
-{ const _b = boot; boot = async (x) => { await _b(x);
-  if (typeof LIVE === 'undefined' || !LIVE.csrf || iso(T0) > LE_DEMO_UNTIL) return;
-  if (S.data.bookings.some((b) => b.ws === 'le' && b.st !== 'huy' && !/^THU-/.test(b.id))) return;
-  [[1, 'Sáng', '[Thử] Chị Ngân', '0900 000 101', 2, 1, 'Vé lẻ 2 NL 1 bé', 'Cơm lam × 1, Gà nướng × 1', 'Đã cọc', 'xn'],
-   [2, 'Trưa', '[Thử] Anh Tuấn', '0900 000 102', 4, 2, 'Combo gia đình 4 lớn + 2 bé', 'Combo ẩm thực 4 · Mâm quê sum vầy gà nướng × 1, Rau chay xào × 1 · có người ăn chay', 'Chưa cọc', 'giu'],
-   [3, 'Chiều', '[Thử] Chị My', '0900 000 103', 2, 2, 'Combo gia đình 2 lớn + 2 bé', 'Lẩu cá linh × 1, Cơm lam × 2', 'Đã cọc', 'xn']].forEach(([d, slot, name, phone, ad, kid, prog, food, dep, st], i) => {
-    const id = 'THU-LE-0' + (i + 1), cid = 'KL-' + id;
-    if (!cust(cid)) S.data.customers.push(C(cid, 'le', name, { kind: 'Gia đình', contact: name, phone, owner: AIO, stage: st === 'xn' ? 'Đã đặt, đã cọc' : 'Đã đặt, chờ cọc', kids: kid, back: false, channel: 'Website', last: '', next: '', nextDate: '', demo: true }));
-    S.data.bookings.push({ id, cid, ws: 'le', date: D(d), slot, prog, kids: kid, adults: ad, st, dep, holdTo: '', special: food, src: 'Website · đơn thử, không ghi vào Sheets', demo: true }); });
-  render(); }; }
-
 // Khách & follow-up (18:05): Sale vào xem khách mình chăm. Ô "Sale phụ trách" chọn theo tên; khách chưa giao không hiện;
 // khách cũ gom riêng một khối "Khách cũ cần chăm lại"; nút Thêm việc chỉ chị thấy.
 { const _k = V.khach; V.khach = () => {
