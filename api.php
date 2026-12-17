@@ -102,7 +102,7 @@ try {
             if (!can($u, 'giao_viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền giao việc'], 403);
             $in = is_array($body['fields'] ?? null) ? $body['fields'] : [];
             $fields = [];
-            foreach (['Bộ phận' => 40, 'Công việc' => 300, 'Kết quả cần đạt' => 1000, 'Người làm' => 120, 'Hạn' => 10, 'Ghi chú' => 3000, 'Mã dự án' => 12] as $k => $n)
+            foreach (['Bộ phận' => 40, 'Công việc' => 300, 'Kết quả cần đạt' => 1000, 'Người làm' => 120, 'Hạn' => 10, 'Ghi chú' => 3000, 'Mã dự án' => 12, 'Loại khách' => 20, 'Mã khách' => 40] as $k => $n)
                 if (isset($in[$k])) $fields[$k] = mb_substr(trim((string) $in[$k]), 0, $n);
             $mine = ROLE_DEPTS[$u['role']] ?? [];
             if (isset($fields['Bộ phận']) && $mine && !in_array($fields['Bộ phận'], $mine, true))
@@ -255,6 +255,9 @@ try {
             $dept = in_array($body['dept'] ?? '', ['Sale', 'Điều hành', 'Quản lý'], true) ? (string) $body['dept'] : 'Sale';
             $fields = ['Bộ phận' => $dept, 'Công việc' => $title, 'Người làm' => $who, 'Hạn' => $due, 'Ghi chú' => $note,
                 'Kết quả cần đạt' => mb_substr(trim((string) ($body['result'] ?? '')), 0, 1000)];
+            if (in_array($body['custKind'] ?? '', ['Đoàn trường', 'Đoàn khách', 'Khách lẻ'], true)) $fields['Loại khách'] = (string) $body['custKind'];
+            $cid = mb_substr(trim((string) ($body['custId'] ?? '')), 0, 40);
+            if ($cid !== '') $fields['Mã khách'] = $cid;
             $r = cfg('api_url') ? api_call('POST', [], ['action' => 'addTask', 'fields' => $fields, 'by' => giver_name($u)]) : ['code' => 'TASK-DEMO', 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);

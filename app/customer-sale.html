@@ -2724,7 +2724,7 @@ async function livePush(label, fn) { try { const j = await fn(); toast(label); r
 const PUSH_KEYS = /^(manual|wf|wfm|hhpay|fin|follow|meet):/;
 { const _a = addTask; addTask = function (key, cid, text, dueIn, src, dept, check) { const n = S.data.tasks.length, t = _a(key, cid, text, dueIn, src, dept, check);
   if (LIVE.csrf && S.data.tasks.length > n && PUSH_KEYS.test(key || '')) setTimeout(() => { const c = cust(t.cid);
-    livePush('Đã ghi việc vào Task OS', async () => { const j = await liveApi('saleTask', { title: t.text, items: (t.check || []).map((x) => x.name).concat(t.check ? [] : [t.text]), who: t.who, due: ldmy(t.due), dept: t.dept === 'Tài chính' ? 'Quản lý' : t.dept || 'Sale', cust: c ? c.name + ' · ' + c.id : '', note: t.note || '' });
+    livePush('Đã ghi việc vào Task OS', async () => { const j = await liveApi('saleTask', { title: t.text, items: (t.check || []).map((x) => x.name).concat(t.check ? [] : [t.text]), who: t.who, due: ldmy(t.due), dept: t.dept === 'Tài chính' ? 'Quản lý' : t.dept || 'Sale', cust: c ? c.name + ' · ' + c.id : '', custKind: c ? { truong: 'Đoàn trường', khach: 'Đoàn khách', le: 'Khách lẻ' }[segOf(c)] || '' : '', custId: c ? c.id : '', note: t.note || '' });
       if (j.result && j.result.code) { t.id = j.result.code; t.tos = true; } return j; }); }, 0);
   return t; }; }
 
