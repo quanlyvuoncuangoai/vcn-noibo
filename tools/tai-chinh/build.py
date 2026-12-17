@@ -12,6 +12,7 @@ html = f'''<!DOCTYPE html>
 <div class="wrap" id="app"><div class="box"><div class="skel" style="width:40%"></div><div class="skel"></div><div class="skel" style="width:70%"></div><p class="muted sm">Đang mở Phòng Tài chính…</p></div></div>
 <script>
 {src('app.js')}
+{src('money.js')}
 </script></body></html>'''
 out = os.path.join(here, '..', '..', 'app', 'tai-chinh.html')
 open(out, 'w', encoding='utf-8').write(html)

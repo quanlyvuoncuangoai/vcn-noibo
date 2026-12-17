@@ -1969,6 +1969,11 @@ function fin_() {
   out.ap = debt('AP_PhaiTra'); out.ar = debt('AR_PhaiThu'); out.tu = debt('TamUng');
   out.acc = table_(IDS.FIN, '04_TaiKhoan', 4).filter((o) => o['Mã tài khoản']).map((o) => pick_(o, ['Mã tài khoản', 'Tên sử dụng', 'Ngân hàng', 'Người đứng tên / giữ', 'Trạng thái',
     'Số dư theo sổ', 'Tiền thuộc VCN?', 'Loại tài khoản']));
+  // Giá và vốn từng gói (Product OS · Gói & Combo, tiêu đề hàng 7): để tạm tính lời lỗ từng đoàn
+  try {
+    out.pkg = table_(IDS.PRODUCT, 'Gói & Combo', 7).filter((o) => o['Mã gói'] && o['Gói / combo']).map((o) => pick_(o, ['Mã gói', 'Gói / combo', 'ĐVT bán',
+      'Vốn thấp / ĐVT', 'Vốn cao / ĐVT', 'Giá trường / đề nghị', 'Mốc giá thấp', 'Mốc giá cao']));
+  } catch (err) { out.pkg = []; }
   return out;
 }
 
