@@ -485,7 +485,7 @@ try {
         case 'projEdit':
             if (!can($u, 'chienluoc')) out(['ok' => false, 'error' => 'Chỉ chị sửa được chiến lược và dự án'], 403);
             $args = ['action' => $action, 'by' => giver_name($u), 'row' => (int) ($body['row'] ?? 0), 'code' => (string) ($body['code'] ?? '')];
-            $keys = $action === 'stratEdit' ? ['name', 'goal', 'target', 'actual', 'owner', 'status', 'quarters'] : ['out', 'owner', 'start', 'end', 'budget', 'status', 'approve', 'actual'];
+            $keys = array_merge($action === 'stratEdit' ? ['name', 'goal', 'target', 'actual', 'owner', 'status', 'quarters'] : ['out', 'owner', 'start', 'end', 'budget', 'status', 'approve', 'actual'], ['aud', 'insight', 'msg', 'kw', 'cta']);
             foreach ($keys as $k) if (isset($body[$k])) $args[$k] = mb_substr(trim((string) $body[$k]), 0, 3000);
             $r = cfg('api_url') ? api_call('POST', [], $args) : ['demo' => true];
             cache_stale();
@@ -627,6 +627,8 @@ try {
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị bấm gửi ngay'], 403);
             if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
             $r = ob_sync(giver_name($u), 100);
+            require_once __DIR__ . '/app/chienluoc.php';
+            if (cl_load()['queue']) { try { $c = cl_sync(giver_name($u)); $r['n'] = (int) ($r['n'] ?? 0) + (int) ($c['n'] ?? 0); } catch (Throwable $e) { $r['err'] = ($r['err'] ?? '') ?: $e->getMessage(); } }
             // Gửi ngay cũng gửi luôn hàng chờ Phòng Sản phẩm (một file lên Drive)
             require_once __DIR__ . '/app/sanpham.php';
             try { if (sp_load()['queue']) { $sr = sp_sync(giver_name($u)); $r['n'] = ($r['n'] ?? 0) + ($sr['n'] ?? 0); } }
@@ -642,7 +644,8 @@ try {
 
         case 'obDrop':
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị bỏ được'], 403);
-            ob_drop_failed((string) ($body['id'] ?? ''));
+            $id = (string) ($body['id'] ?? '');
+            if (str_starts_with($id, 'cl:')) { require_once __DIR__ . '/app/chienluoc.php'; cl_drop(substr($id, 3)); } else ob_drop_failed($id);
             out(['ok' => true, 'outbox' => ob_status(true)]);
 
         case 'conn':

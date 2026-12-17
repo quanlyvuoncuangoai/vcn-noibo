@@ -476,9 +476,26 @@ function depts_() {
   } catch (err) { return []; }
 }
 
+/** Định hướng Marketing dùng chung (Phòng Chiến lược và Phòng Marketing cùng đọc, cùng sửa): 5 cột ở cuối tab, tiêu đề hàng 6. */
+const DH_MK = { aud: 'Đối tượng', insight: 'Insight', msg: 'Thông điệp', kw: 'Từ khoá', cta: 'CTA' };
+function dhMkRead_(tab) {
+  const sh = SpreadsheetApp.openById(IDS.STRAT).getSheetByName(tab);
+  const out = {}; if (!sh || sh.getLastRow() <= 6) return out;
+  const idx = headerIndex_(sh, 6); const n = sh.getLastRow() - 6;
+  Object.keys(DH_MK).forEach((k) => {
+    const c = idx[DH_MK[k]]; if (!c) return;
+    sh.getRange(7, c, n, 1).getDisplayValues().forEach((r, i) => { if (r[0] !== '') (out[7 + i] = out[7 + i] || {})[k] = r[0]; });
+  });
+  return out;
+}
+function dhMkEnsure_(sh, idx) {
+  Object.keys(DH_MK).forEach((k) => { const h = DH_MK[k]; if (!idx[h]) { const c = sh.getLastColumn() + 1; sh.getRange(6, c).setValue(h); idx[h] = c; } });
+}
+
 function projects_() {
   // Tên cột mới (12/2026) → tên cũ web đang dùng; đọc được cả hai kiểu
   const v = (o, ...ks) => { for (const k of ks) if (o[k] !== undefined && o[k] !== '') return o[k]; return ''; };
+  let dm = {}; try { dm = dhMkRead_('Dự án chiến lược'); } catch (err) { dm = {}; }
   return table_(IDS.STRAT, 'Dự án chiến lược', 6)
     .filter((o) => v(o, 'Mã dự án', 'Project ID') && v(o, 'Tên dự án', 'Tên dự án chiến lược'))
     .map((o) => ({
@@ -488,6 +505,8 @@ function projects_() {
       'Bắt đầu dự kiến': v(o, 'Bắt đầu dự kiến'), 'Kết thúc dự kiến': v(o, 'Kết thúc dự kiến'), 'Trạng thái kế hoạch': v(o, 'Trạng thái', 'Trạng thái kế hoạch'),
       'Bộ phận đã phân công': v(o, 'Bộ phận đã phân công'), 'Ngân sách': v(o, 'Ngân sách được duyệt (VND)'), 'Duyệt': v(o, 'Duyệt'),
       'Người chủ trì': v(o, 'Người chủ trì'), _row: o._row,
+      'Đối tượng': (dm[o._row] || {}).aud || '', 'Insight': (dm[o._row] || {}).insight || '', 'Thông điệp': (dm[o._row] || {}).msg || '',
+      'Từ khoá': (dm[o._row] || {}).kw || '', 'CTA': (dm[o._row] || {}).cta || '',
     }));
 }
 
@@ -1006,12 +1025,14 @@ function strategy_() {
   });
   let five = [];
   if (ss.getSheetByName('Định hướng 5 năm')) five = table_(IDS.STRAT, 'Định hướng 5 năm', 1).map((o) => { delete o._row; return o; });
+  let dm = {}; try { dm = dhMkRead_('Chiến lược năm'); } catch (err) { dm = {}; }
   const years = table_(IDS.STRAT, 'Chiến lược năm', 6, 1, 26)
     .filter((o) => o['Mã'] && o['Chiến lược'])
     .map((o) => ({
       year: o['Năm'], id: o['Mã'], name: o['Chiến lược'], goal: o['Nội dung và mục tiêu'], kpi: o['KPI · Đo bằng gì?'],
       target: o['KPI • Mức cần đạt'], actual: o['Kết quả thực tế'], owner: o['Người phụ trách'], status: o['Trạng thái'],
       quarters: o['Outcome • mốc quý'], approve: o['Duyệt'], _row: o._row,
+      aud: (dm[o._row] || {}).aud || '', insight: (dm[o._row] || {}).insight || '', msg: (dm[o._row] || {}).msg || '', kw: (dm[o._row] || {}).kw || '', cta: (dm[o._row] || {}).cta || '',
       projects: String(o['Dự án liên quan ↗'] || '').split('\n').map((x) => (x.match(/^\s*(\d{4}-C\d+)/) || [])[1]).filter(Boolean),
     }));
   return { vision, five, years };
@@ -1344,10 +1365,11 @@ function stratEdit_(b) {
     const sh = SpreadsheetApp.openById(IDS.STRAT).getSheetByName('Chiến lược năm');
     const idx = headerIndex_(sh, 6);
     if (!idx['Lịch sử sửa web']) { const c = sh.getLastColumn() + 1; sh.getRange(6, c).setValue('Lịch sử sửa web'); idx['Lịch sử sửa web'] = c; }
-    const changed = editRow_(sh, idx, Number(b.row), 'Mã', b.code, {
+    if (Object.keys(DH_MK).some((k) => b[k] !== undefined)) dhMkEnsure_(sh, idx);
+    const changed = editRow_(sh, idx, Number(b.row), 'Mã', b.code, Object.assign({
       name: 'Chiến lược', goal: 'Nội dung và mục tiêu', kpi: 'KPI · Đo bằng gì?', target: 'KPI • Mức cần đạt', actual: 'Kết quả thực tế',
       owner: 'Người phụ trách', status: 'Trạng thái', quarters: 'Outcome • mốc quý',
-    }, b, 'Lịch sử sửa web');
+    }, DH_MK), b, 'Lịch sử sửa web');
     return { code: b.code, changed };
   } finally { lock.releaseLock(); }
 }
@@ -1359,11 +1381,12 @@ function projEdit_(b) {
     const sh = SpreadsheetApp.openById(IDS.STRAT).getSheetByName('Dự án chiến lược');
     const idx = headerIndex_(sh, 6);
     ['Người chủ trì', 'Lịch sử sửa web'].forEach((h) => { if (!idx[h]) { const c = sh.getLastColumn() + 1; sh.getRange(6, c).setValue(h); idx[h] = c; } });
-    const changed = editRow_(sh, idx, Number(b.row), 'Mã dự án', b.code, {
+    if (Object.keys(DH_MK).some((k) => b[k] !== undefined)) dhMkEnsure_(sh, idx);
+    const changed = editRow_(sh, idx, Number(b.row), 'Mã dự án', b.code, Object.assign({
       out: 'Mục tiêu và đầu ra', owner: 'Người chủ trì', start: 'Bắt đầu dự kiến', end: 'Kết thúc dự kiến',
       budget: 'Ngân sách được duyệt (VND)', status: 'Trạng thái', approve: 'Duyệt', actual: 'Thực tế',
       strategy: 'Mã chiến lược', name: 'Tên dự án', kpi: 'KPI · Đo bằng gì?', target: 'KPI • Mức cần đạt',
-    }, b, 'Lịch sử sửa web');
+    }, DH_MK), b, 'Lịch sử sửa web');
     // Chủ trì: ghi luôn mã nhân sự (Mã chủ trì) nếu khớp tên trong Nguồn và mapping, để Dashboard tự cập nhật
     if (b.owner !== undefined && idx['Mã chủ trì']) {
       const ns = nsOf_(b.owner);
