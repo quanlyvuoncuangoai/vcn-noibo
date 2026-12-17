@@ -57,3 +57,19 @@ const xProdUrl = (name) => PRODUCT_OS_URL + '#gid=923100031' + (X_PROW[name] ? '
 { const _bg = V.banggia; V.banggia = () => { let h = _bg(); if (!isBoss()) return h;
   (S.cfg.catalog || PCAT).forEach((p) => { h = h.replace(`<b class="pn">${esc(p.name)}</b>`, `<a class="pn xpn" href="${xProdUrl(p.name)}" target="_blank" rel="noopener" title="Mở Product OS để sửa giá, cấu phần"><b>${esc(p.name)}</b> ↗</a>`); });
   return h.replace('<div class="pgrid">', '<p class="sm muted" style="margin:0 0 8px">Chị bấm tên món để mở đúng dòng trong Product OS (sửa giá bán, giá vốn, cấu phần). Sale chỉ xem, không bấm được.</p><div class="pgrid">'); }; }
+
+// Lịch sử tư vấn: mỗi lần máy ghi vào hồ sơ khách (liên hệ, báo giá, giữ chỗ, hợp đồng, hẹn, đổi Sale…) thì gửi 1 dòng về Customer & Sales OS · Lịch sử tư vấn
+const xWhat = (t) => /báo giá/i.test(t) ? 'Tạo, gửi báo giá' : /giữ chỗ|booking/i.test(t) ? 'Giữ chỗ' : /hợp đồng/i.test(t) ? 'Hồ sơ hợp đồng' : /cọc/i.test(t) ? 'Cọc'
+  : /hẹn/i.test(t) ? 'Đặt lịch hẹn' : /check-in/i.test(t) ? 'Check-in' : /^\[|liên hệ|gọi|nhắn|zalo/i.test(t) ? 'Ghi nhận liên hệ' : /tình trạng|chốt/i.test(t) ? 'Đổi tình trạng'
+  : /giao|phân bổ|chuyển|sale|AI/i.test(t) ? 'Đổi Sale phụ trách' : /việc|quy trình/i.test(t) ? 'Việc' : /sửa/i.test(t) ? 'Sửa thông tin' : 'Ghi chú';
+{ const _tl = tl; tl = function (cid, t, link) { _tl(cid, t); const c = cust(cid); if (!c) return;
+  const e = c.tl[c.tl.length - 1]; const url = link || (String(t).match(/https?:\/\/\S+/) || [''])[0]; if (url) e.link = url;
+  if (typeof LIVE === 'undefined' || !LIVE.csrf) return;
+  const kind = segName(segOf(c)) || '';
+  liveApi('custLog', { cid: c.custId ? c.id + ' · ' + c.custId : c.id, name: c.name, kind, what: xWhat(String(t)), text: String(t), link: url }).catch((err) => toast('Chưa ghi được lịch sử tư vấn: ' + err.message)); }; }
+// Đọc lại lịch sử đã ghi (tab Lịch sử tư vấn) vào hồ sơ từng khách
+{ const _ld = liveData; liveData = function (d) { const r = _ld(d); const by = {}; r.customers.forEach((c) => (by[c.id] = c));
+  (d.custlog || []).forEach((x) => { const id = String(x['Mã khách'] || '').split(' · ')[0]; const c = by[id]; if (!c) return; c.tl = c.tl || [];
+    c.tl.push({ d: liso(x['Thời gian']), who: x['Người làm'] || '', t: (x['Việc đã làm'] ? x['Việc đã làm'] + ': ' : '') + (x['Nội dung'] || ''), link: x['Link'] || '' }); });
+  r.customers.forEach((c) => { if (c.tl && c.tl.length > 1) c.tl.sort((a, b) => (a.d || '') < (b.d || '') ? -1 : (a.d || '') > (b.d || '') ? 1 : 0); if (c.tl && c.tl.length) c.last = c.last || c.tl[c.tl.length - 1].d; });
+  return r; }; }
