@@ -227,6 +227,14 @@ function ob_status(bool $isChi): array
         $s['failed'] = array_map(fn($f) => ['id' => $f['id'], 'by' => $f['by'], 't' => $f['t'], 'action' => $f['args']['action'] ?? '', 'code' => $f['args']['code'] ?? '', 'err' => $f['err'] ?? ''], $d['failed']);
         $s['stuck'] = $d['queue'] && !empty($d['queue'][0]['err']) ? $d['queue'][0]['err'] : '';
     }
+    // Hàng chờ Phòng Chiến lược (data/chienluoc.json): chị dặn 18/12 trạng thái lưu/gửi chỉ hiện ở Quản trị
+    if (is_file(__DIR__ . '/chienluoc.php')) {
+        require_once __DIR__ . '/chienluoc.php';
+        $cq = cl_load()['queue'];
+        $s['pending'] += count($cq);
+        if ($cq && !$s['oldest']) $s['oldest'] = $cq[0]['t'] ?? null;
+        if ($isChi) foreach ($cq as $q) if (!empty($q['err'])) $s['failed'][] = ['id' => 'cl:' . $q['id'], 'by' => $q['by'] ?? '', 't' => $q['t'] ?? 0, 'action' => 'Phòng Chiến lược · ' . ($q['type'] ?? ''), 'code' => (string) ($q['body']['code'] ?? $q['id']), 'err' => (string) $q['err']];
+    }
     return $s;
 }
 

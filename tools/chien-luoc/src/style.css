@@ -173,3 +173,10 @@ table.kho tr.kr0 td{font-weight:600;background:#faf6ef}table.kho tr.kr1 td{font-
 @media (max-width:640px){.eform input[name=who]{width:120px}}
 .plist{max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px;display:flex;flex-direction:column;gap:4px}
 .plist .pi{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}.plist .pi input{width:auto}
+details.camp{border:1px solid var(--line);border-radius:14px;margin:0 0 8px;background:#fff}
+details.camp>summary{list-style:none;cursor:pointer;border:0;margin:0}
+details.camp>summary::-webkit-details-marker{display:none}
+details.camp[open]>summary{border-bottom:1px solid var(--line)}
+details.camp>.kv,details.camp>table,details.camp>.acts{margin:12px 14px}
+details.camp.foc{border-color:#e0b64a}
+details.camp table.kt td,details.camp table.kt th{padding:4px 18px 4px 0}
