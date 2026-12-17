@@ -213,8 +213,19 @@ try {
             cache_stale();
             out(['ok' => true, 'result' => $r]);
 
+        case 'stratAdd':
+        case 'projAdd':
+            if (!can($u, 'dh_tao') && !can($u, 'chienluoc')) out(['ok' => false, 'error' => 'Bạn chưa có quyền tạo chiến lược, dự án'], 403);
+            $args = ['action' => $action, 'by' => giver_name($u)];
+            foreach (['year' => 4, 'strategy' => 12, 'name' => 300, 'goal' => 3000, 'target' => 3000, 'quarters' => 3000, 'out' => 3000,
+                'start' => 10, 'end' => 10, 'budget' => 20, 'owner' => 120] as $k => $n)
+                if (isset($body[$k])) $args[$k] = mb_substr(trim((string) $body[$k]), 0, $n);
+            $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => ($action === 'stratAdd' ? '2027-S99' : '2027-C99'), 'row' => 99, 'demo' => true];
+            cache_stale();
+            out(['ok' => true, 'result' => $r]);
+
         case 'dhSave':
-            if (!can($u, 'chienluoc')) out(['ok' => false, 'error' => 'Chỉ chị sửa được trang Định hướng'], 403);
+            if (!can($u, 'chienluoc') && !can($u, 'dh_tao')) out(['ok' => false, 'error' => 'Chỉ chị sửa được trang Định hướng'], 403);
             $rows = [];
             foreach (array_slice((array) ($body['rows'] ?? []), 0, 8) as $r)
                 $rows[] = array_map(fn($v) => mb_substr(trim((string) $v), 0, 500), array_intersect_key((array) $r, array_flip(['Tên', 'Mục tiêu', 'Đơn vị', 'Thực tế', 'Mốc', 'Mã dự án', 'Lọc', 'Ghi chú'])));
