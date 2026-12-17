@@ -2938,6 +2938,49 @@ const xWhat = (t) => /báo giá/i.test(t) ? 'Tạo, gửi báo giá' : /giữ ch
     c.tl.push({ d: liso(x['Thời gian']), who: x['Người làm'] || '', t: (x['Việc đã làm'] ? x['Việc đã làm'] + ': ' : '') + (x['Nội dung'] || ''), link: x['Link'] || '' }); });
   r.customers.forEach((c) => { if (c.tl && c.tl.length > 1) c.tl.sort((a, b) => (a.d || '') < (b.d || '') ? -1 : (a.d || '') > (b.d || '') ? 1 : 0); if (c.tl && c.tl.length) c.last = c.last || c.tl[c.tl.length - 1].d; });
   return r; }; }
+
+// Tủ báo giá: báo giá lưu trên web (mọi máy cùng thấy). Ô "Đã gửi báo giá", "Đang thương lượng" hiện luôn bản báo giá mới nhất để bấm mở.
+const xLastQ = (cid) => S.data.quotes.filter((q) => q.cid === cid && !/Đã thay/.test(q.state)).sort((a, b) => b.v - a.v || (a.at < b.at ? 1 : -1))[0];
+{ const _qs = qStore; qStore = function (state) { _qs(state); if (typeof LIVE === 'undefined' || !LIVE.csrf || !S.q) return;
+  const r = S.data.quotes.find((x) => x.id === S.q.id && x.v === S.q.v); if (!r) return; const c = cust(r.cid);
+  liveApi('quoteSave', { row: Object.assign({}, r, { owner: c ? c.owner : '', cname: c ? c.name : '' }) }).catch((err) => toast('Báo giá chưa lưu lên web: ' + err.message)); }; }
+{ const _b = boot; boot = async (x) => { await _b(x); if (typeof LIVE === 'undefined' || !LIVE.csrf) return;
+  try { const j = await liveApi('quotes'); const have = new Set(S.data.quotes.map((q) => q.id + '-v' + q.v));
+    (j.rows || []).forEach((r) => { const k = r.id + '-v' + r.v, i = S.data.quotes.findIndex((q) => q.id + '-v' + q.v === k); if (i >= 0) S.data.quotes[i] = Object.assign(S.data.quotes[i], r); else S.data.quotes.push(r); });
+    // bản chỉ có trên máy này thì đẩy lên tủ chung
+    S.data.quotes.filter((q) => !(j.rows || []).some((r) => r.id === q.id && r.v === q.v)).forEach((r) => { const c = cust(r.cid); liveApi('quoteSave', { row: Object.assign({}, r, { owner: c ? c.owner : '', cname: c ? c.name : '' }) }).catch(() => {}); });
+    render(); } catch (err) { /* tủ báo giá chưa đọc được: giữ bản trên máy */ } }; }
+{ const _li = itemLi; itemLi = (x) => { let h = _li(x); if (x[0] !== 'c' || S.view !== 'homnay') return h; const q = xLastQ(x[1].id); if (!q) return h;
+  return h.replace(/<\/li>$/, `<button type="button" class="btn sm ghost xq" data-q="${esc(q.id)}" data-qv="${q.v}" title="Mở báo giá trong tủ báo giá">📄 ${esc(q.id)} v${q.v} · ${esc(q.state)}</button></li>`); }; }
+// Tủ báo giá trong trang Báo giá & đặt chỗ: mọi báo giá, mới nhất trước
+{ const _bg = V.baogia; V.baogia = () => { let h = _bg(); if (S.q) return h; const qs = S.data.quotes.filter((q) => vis(q) && !/Đã thay/.test(q.state)).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : b.v - a.v));
+  return h + `<details class="card sec" style="margin-top:14px" ${S.xTu ? 'open' : ''}><summary style="cursor:pointer;font-weight:700" data-xtu="1">📁 Tủ báo giá · ${qs.length}</summary><p class="sm muted">Mọi báo giá đã lập, lưu trên web nên máy nào cũng thấy. Bấm để mở, tải ảnh gửi Zalo.</p>
+    ${qs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Báo giá</th><th>Khách</th><th>Tổng</th><th>Tình trạng</th><th>Ngày</th></tr></thead><tbody>${qs.map((q) => { const c = cust(q.cid); return `<tr class="click" data-q="${esc(q.id)}" data-qv="${q.v}" style="cursor:pointer"><td><b>${esc(q.id)} v${q.v}</b></td><td>${c ? segTag(c) + esc(c.name) : esc(q.cname || q.cid)}</td><td>${vnd(q.total)}</td><td>${chip(q.state, /Đã chốt/.test(q.state) ? 'green' : /Đã gửi/.test(q.state) ? 'blue' : 'amber')}</td><td>${dd(q.at)}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted">Chưa có báo giá.</p>'}</details>`; }; }
+document.addEventListener('click', (e) => { if (e.target.closest('[data-xtu]')) S.xTu = !S.xTu; }, true);
+
+// Bảng báo giá dạng hình (PNG) để gửi Zalo: vẽ từ bản xem trước gửi khách
+async function xQuoteImg() {
+  qPreview(); await new Promise((r) => setTimeout(r, 50));
+  const el = document.querySelector('.mbox .preview, .modal .preview'); if (!el) return toast('Chưa mở được bản xem trước');
+  const W = 760, css = `*{box-sizing:border-box}div.p{font:15px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#2b2420;background:#fffdf8;padding:28px 32px;width:${W}px}
+    h4{margin:0 0 6px;font-size:22px;color:#6b3f1d}table{width:100%;border-collapse:collapse;margin:10px 0}td{padding:7px 4px;border-bottom:1px solid #eadfcd}tr:last-child td{border-bottom:0;font-size:17px}
+    .ft{margin-top:14px;padding-top:10px;border-top:2px solid #c99a5b;font-size:13px;color:#7a6b63}`;
+  const body = el.innerHTML.replace(/<p style="font-size:13px;color:#7a6b63">[^]*?Bản xem trước[^<]*<\/p>/, '');
+  const html = `<div xmlns="http://www.w3.org/1999/xhtml" class="p"><style>${css}</style>${body}<div class="ft">🌿 Vườn Của Ngoại · vuoncuangoai.com · Lập ngày ${dd(iso(T0))}/${iso(T0).slice(0, 4)}</div></div>`;
+  const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:-9999px;top:0'; probe.innerHTML = `<div class="p" style="width:${W}px"><style>${css}</style>${body}<div class="ft">x</div></div>`; document.body.appendChild(probe);
+  const H = Math.ceil(probe.firstChild.getBoundingClientRect().height) + 40; probe.remove();
+  const xml = new XMLSerializer().serializeToString(new DOMParser().parseFromString(html, 'text/html').body.firstChild);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="100%" height="100%">${xml}</foreignObject></svg>`;
+  const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  await img.decode().catch(() => {});
+  const cv = document.createElement('canvas'), k = 2; cv.width = W * k; cv.height = H * k; const g = cv.getContext('2d'); g.scale(k, k); g.fillStyle = '#fffdf8'; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0);
+  let url; try { url = cv.toDataURL('image/png'); } catch (err) { return toast('Máy này chưa tạo được ảnh, chị chụp màn hình bản xem trước giúp em'); }
+  const name = `Bao-gia-${S.q.id}-v${S.q.v}.png`;
+  const box = document.querySelector('.mbox .preview, .modal .preview');
+  if (box) box.insertAdjacentHTML('afterend', `<div class="xqimg"><p class="sm"><b>Ảnh báo giá</b> (bấm giữ để lưu, hoặc bấm Tải ảnh)</p><img src="${url}" alt="Ảnh báo giá ${esc(S.q.id)}" style="max-width:100%;border:1px solid #eadfcd;border-radius:8px"><p><a class="btn sun" href="${url}" download="${esc(name)}">⬇ Tải ảnh ${esc(name)}</a></p></div>`);
+  return url;
+}
+{ const _qd = qDo; qDo = function (a) { if (a === 'img') { _qd(a); xQuoteImg(); return; } return _qd(a); }; }
 /* ---------- Báo giá: hành động ---------- */
 function qStore(state) {
   const q = S.q, k = calc(q); q.state = state || q.state;
