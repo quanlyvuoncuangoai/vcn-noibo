@@ -518,3 +518,6 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .csbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .csframe{display:block;width:100%;height:calc(100vh - 120px);min-height:620px;border:1px solid var(--line);border-radius:16px;background:#fff}
 @media (max-width:760px){.csframe{height:calc(100vh - 160px)}}
+
+/* Tổ hợp việc: màu riêng */
+tr.combo td:first-child{border-left:4px solid #2f7d6d}tr.combo{background:#eef7f4}.tchip.combo{background:#e3f2ee;border-color:#2f7d6d}

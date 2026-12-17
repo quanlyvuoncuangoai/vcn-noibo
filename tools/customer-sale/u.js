@@ -56,13 +56,14 @@ const qItems = (q) => (q.items = q.items || []);
   const am = S.cfg.adultMeals.find((m) => m.name === q.adultMeal) || { cost: 0 };
   const svcCost = k.svcLines.reduce((a, s) => a + s.cost, 0), mealCost = (+q.teachers || 0) * (+am.cost || 0);
   k.costLo = (k.lo || 0) * (+q.kids || 0) + mealCost + svcCost; k.costHi = (k.hi || 0) * (+q.kids || 0) + mealCost + svcCost;
+  const flat = q.offers.reduce((a, c) => { const o = S.cfg.offers.find((x) => x.code === c); return a + (o && /cả đoàn/i.test(o.kind) ? +o.val || 0 : 0); }, 0); k.offerOff += flat; k.prog -= flat;
   k.extraVnd = Math.max(0, +q.extraVnd || 0); k.prog -= k.extraVnd;
   k.total = k.prog + k.meals + k.svc; k.pre = Math.round(k.total / (1 + R('vat') / 100)); k.tax = k.total - k.pre;
   k.margin = k.pre ? (k.pre - k.costHi) / k.pre : 0; k.netU = (+q.kids || 0) ? k.prog / +q.kids : 0;
   k.depAuto = Math.round(k.total * R('deposit') / 100 / 1000) * 1000; k.dep = q.depAmt !== '' && q.depAmt !== undefined && q.depAmt !== null ? +q.depAmt : k.depAuto;
   return k; }; }
 // Ưu đãi: chọn được khi đủ điều kiện; thiếu sĩ số thì nói rõ cần nhập số khách trước
-{ const _ok = offerOk; offerOk = (o, q) => { const r = _ok(o, q); if (/^Cần từ/.test(r) && !(+q.kids)) return 'Nhập số khách ở khối A trước'; return r; }; }
+{ const _ok = offerOk; offerOk = (o, q) => { const TR = (q.tpl || 'Trường') === 'Trường'; if (o.who === 'Đoàn trường' && !TR) return 'Chỉ cho đoàn trường'; if (o.who === 'Đoàn khách' && TR) return 'Chỉ cho đoàn khách'; if (o.who === 'Khách lẻ') return 'Chỉ cho khách lẻ'; if (/chỉ chị/i.test(o.need || '') && !isBoss()) return 'Chỉ chị áp mã này'; const r = _ok(o, q); if (/^Cần từ/.test(r) && !(+q.kids)) return 'Nhập số khách ở khối A trước'; return r; }; }
 
 { const _qv = quoteView; quoteView = () => { const q = S.q, TR = (q.tpl || 'Trường') === 'Trường', L = q.locked ? 'disabled' : '';
   let h = _qv(); const k = calc(q), am = S.cfg.adultMeals.find((m) => m.name === q.adultMeal) || { price: 0 };
@@ -119,6 +120,8 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-qi
     const c = cust(S.q.cid);
     addTask('manual:svc:' + S.q.id + ':' + name, S.q.cid, `Duyệt dịch vụ mới "${name}" (${vnd(price)}/${unit}) trong báo giá ${S.q.id}`, 0, 'Báo giá', 'Tài chính',
       [{ name: `Xem giá bán ${vnd(price)}/${unit}${cost ? ', vốn ' + vnd(cost) : ', chưa có giá vốn'}`, done: false }, { name: 'Duyệt thì thêm vào Product OS · 01_Master', done: false }, { name: 'Báo Sale ' + (c?.owner || '') + ' kết quả', done: false }]);
+    const it = its[its.length - 1], qid = S.q.id;
+    if (typeof LIVE !== 'undefined' && LIVE.csrf) livePush('Đã ghi dịch vụ mới vào Product OS (chờ chị duyệt)', async () => { const j = await liveApi('productAdd', { name, unit, price, cost, quote: qid }); if (j.result && j.result.code) { it.code = j.result.code; render(); } return j; });
     S.q.checked = null; render(); toast('Đã thêm và báo chị duyệt dịch vụ mới'); return; } }, true);
 
 /* ===== Bán sản phẩm: bỏ đơn mẫu, sản phẩm lấy từ Product OS, bảng gọn, sửa/xoá đơn ===== */
