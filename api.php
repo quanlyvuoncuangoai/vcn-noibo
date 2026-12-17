@@ -169,6 +169,25 @@ try {
             cache_stale();
             out(['ok' => true, 'result' => $r]);
 
+        case 'stratEdit':
+        case 'projEdit':
+            if (!can($u, 'chienluoc')) out(['ok' => false, 'error' => 'Chỉ chị sửa được chiến lược và dự án'], 403);
+            $args = ['action' => $action, 'by' => giver_name($u), 'row' => (int) ($body['row'] ?? 0), 'code' => (string) ($body['code'] ?? '')];
+            $keys = $action === 'stratEdit' ? ['name', 'goal', 'target', 'actual', 'owner', 'status', 'quarters'] : ['out', 'owner', 'start', 'end', 'budget', 'status', 'approve', 'actual'];
+            foreach ($keys as $k) if (isset($body[$k])) $args[$k] = mb_substr(trim((string) $body[$k]), 0, 3000);
+            $r = cfg('api_url') ? api_call('POST', [], $args) : ['demo' => true];
+            cache_stale();
+            out(['ok' => true, 'result' => $r]);
+
+        case 'dhSave':
+            if (!can($u, 'chienluoc')) out(['ok' => false, 'error' => 'Chỉ chị sửa được trang Định hướng'], 403);
+            $rows = [];
+            foreach (array_slice((array) ($body['rows'] ?? []), 0, 8) as $r)
+                $rows[] = array_map(fn($v) => mb_substr(trim((string) $v), 0, 500), array_intersect_key((array) $r, array_flip(['Tên', 'Mục tiêu', 'Đơn vị', 'Thực tế', 'Mốc', 'Mã dự án', 'Lọc', 'Ghi chú'])));
+            $r = cfg('api_url') ? api_call('POST', [], ['action' => 'dhSave', 'kind' => (string) ($body['kind'] ?? ''), 'rows' => $rows]) : ['demo' => true];
+            cache_stale();
+            out(['ok' => true, 'result' => $r]);
+
         case 'leave':
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => 'leave', 'from' => (string) ($body['from'] ?? ''), 'to' => (string) ($body['to'] ?? ''),

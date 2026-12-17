@@ -48,7 +48,11 @@ function doGet(e) {
     if (want('feedback')) out.feedback = feedback_();
     if (want('requests')) out.requests = requests_();
     if (want('incidents')) out.incidents = incidents_();
-    if (want('strategy')) { out.strategy = strategy_(); try { out.ideas = ideas_(); } catch (err) { out.ideas = []; } }
+    if (want('strategy')) {
+      out.strategy = strategy_(); try { out.ideas = ideas_(); } catch (err) { out.ideas = []; }
+      try { out.dh = dinhHuong_(); } catch (err) { out.dh = null; }
+      try { out.projMoney = projMoney_(); } catch (err) { out.projMoney = []; }
+    }
     return out;
   });
 }
@@ -74,6 +78,9 @@ function doPost(e) {
     if (body.action === 'lead') return addLead_(body);
     if (body.action === 'idea') return addIdea_(body);
     if (body.action === 'ideaUpdate') return updateIdea_(body);
+    if (body.action === 'stratEdit') return stratEdit_(body);
+    if (body.action === 'projEdit') return projEdit_(body);
+    if (body.action === 'dhSave') return dhSave_(body);
     throw new Error('Thao tác không hợp lệ');
   });
 }
@@ -438,7 +445,8 @@ function projects_() {
       'Tên dự án chiến lược': v(o, 'Tên dự án', 'Tên dự án chiến lược'), 'Mục đích và đầu ra': v(o, 'Mục tiêu và đầu ra', 'Mục đích và đầu ra'),
       'KPI': v(o, 'KPI · Đo bằng gì?', 'KPI'), 'Mức mục tiêu': v(o, 'KPI • Mức cần đạt', 'Mức mục tiêu'), 'Kết quả thực tế': v(o, 'Thực tế', 'Kết quả thực tế'),
       'Bắt đầu dự kiến': v(o, 'Bắt đầu dự kiến'), 'Kết thúc dự kiến': v(o, 'Kết thúc dự kiến'), 'Trạng thái kế hoạch': v(o, 'Trạng thái', 'Trạng thái kế hoạch'),
-      'Bộ phận đã phân công': v(o, 'Bộ phận đã phân công'), 'Ngân sách': v(o, 'Ngân sách được duyệt (VND)'), 'Duyệt': v(o, 'Duyệt'), _row: o._row,
+      'Bộ phận đã phân công': v(o, 'Bộ phận đã phân công'), 'Ngân sách': v(o, 'Ngân sách được duyệt (VND)'), 'Duyệt': v(o, 'Duyệt'),
+      'Người chủ trì': v(o, 'Người chủ trì'), _row: o._row,
     }));
 }
 
@@ -873,7 +881,7 @@ function strategy_() {
     .map((o) => ({
       year: o['Năm'], id: o['Mã'], name: o['Chiến lược'], goal: o['Nội dung và mục tiêu'], kpi: o['KPI · Đo bằng gì?'],
       target: o['KPI • Mức cần đạt'], actual: o['Kết quả thực tế'], owner: o['Người phụ trách'], status: o['Trạng thái'],
-      quarters: o['Outcome • mốc quý'], approve: o['Duyệt'],
+      quarters: o['Outcome • mốc quý'], approve: o['Duyệt'], _row: o._row,
       projects: String(o['Dự án liên quan ↗'] || '').split('\n').map((x) => (x.match(/^\s*(\d{4}-C\d+)/) || [])[1]).filter(Boolean),
     }));
   return { vision, five, years };
@@ -1022,4 +1030,110 @@ function updateIdea_(b) {
     sh.getRange(row, idx['Cập nhật lúc']).setValue(Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm') + ' · ' + (b.by || ''));
     return { code: b.code };
   } finally { lock.releaseLock(); }
+}
+
+
+/* ---------- Trang Định hướng (12/2026): KPI chính, trọng tâm, sửa chiến lược và dự án, thu chi theo dự án ---------- */
+
+const DH_TAB = 'Định hướng web';
+const DH_COLS = ['Loại', 'Tên', 'Mục tiêu', 'Đơn vị', 'Thực tế', 'Mốc', 'Mã dự án', 'Lọc', 'Ghi chú'];
+const STRAT_STATUS = ['Dự thảo', 'Chờ chị duyệt', 'Đã duyệt', 'Đang chạy', 'Tạm dừng', 'Hoàn thành'];
+
+/** Tab Định hướng web (Strategy OS, tiêu đề hàng 1): Loại = Định hướng | KPI | Trọng tâm. Chưa có tab thì trả null (web dùng mặc định). */
+function dinhHuong_() {
+  const ss = SpreadsheetApp.openById(IDS.STRAT);
+  if (!ss.getSheetByName(DH_TAB)) return null;
+  return table_(IDS.STRAT, DH_TAB, 1).filter((o) => o['Loại'] && o['Tên']).map((o) => pick_(o, DH_COLS));
+}
+
+/** Chị lưu lại cả nhóm KPI chính hoặc Trọng tâm: ghi đè đúng các dòng cùng Loại trong tab Định hướng web, dòng khác giữ nguyên. */
+function dhSave_(b) {
+  const kind = String(b.kind || '');
+  if (['KPI', 'Trọng tâm', 'Định hướng'].indexOf(kind) < 0) throw new Error('Loại không hợp lệ');
+  const rows = (b.rows || []).slice(0, kind === 'Trọng tâm' ? 5 : 8);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = SpreadsheetApp.openById(IDS.STRAT);
+    let sh = ss.getSheetByName(DH_TAB);
+    if (!sh) { sh = ss.insertSheet(DH_TAB); sh.getRange(1, 1, 1, DH_COLS.length).setValues([DH_COLS]).setFontWeight('bold'); sh.setFrozenRows(1); }
+    const last = sh.getLastRow();
+    const all = last > 1 ? sh.getRange(2, 1, last - 1, DH_COLS.length).getValues() : [];
+    const keep = all.filter((r) => String(r[0]) !== kind && r.some((c) => String(c).trim() !== ''));
+    const fresh = rows.map((r) => DH_COLS.map((k) => k === 'Loại' ? kind : String(r[k] || '').trim().slice(0, 500)));
+    const out = keep.concat(fresh);
+    if (all.length) sh.getRange(2, 1, all.length, DH_COLS.length).clearContent();
+    if (out.length) sh.getRange(2, 1, out.length, DH_COLS.length).setNumberFormat('@').setValues(out);
+    return { kind, n: fresh.length };
+  } finally { lock.releaseLock(); }
+}
+
+/** Ghi lại vài ô của một dòng: kiểm đúng mã ở dòng đó, lưu giá trị cũ vào ô ghi chú lịch sử (nếu có). */
+function editRow_(sh, idx, row, idCol, code, fields, b, logCol) {
+  if (!row || row < 2 || row > sh.getLastRow() || sh.getRange(row, idx[idCol]).getDisplayValue() !== code)
+    throw new Error('Không tìm thấy ' + code + '. Tải lại trang rồi thử lại.');
+  const changed = [];
+  Object.keys(fields).forEach((k) => {
+    if (b[k] === undefined || !idx[fields[k]]) return;
+    const cell = sh.getRange(row, idx[fields[k]]);
+    const v = String(b[k]).trim().slice(0, 3000);
+    if (cell.getDisplayValue() === v) return;
+    cell.setValue(/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(v) ? "'" + v : v);
+    changed.push(fields[k]);
+  });
+  if (changed.length && logCol && idx[logCol]) {
+    const c = sh.getRange(row, idx[logCol]);
+    const stamp = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
+    c.setValue([stamp + ' · ' + (b.by || '') + ' sửa trên web: ' + changed.join(', ')].concat(String(c.getDisplayValue()).split('\n').filter(String)).slice(0, 20).join('\n'));
+  }
+  return changed;
+}
+
+function stratEdit_(b) {
+  if (b.status && STRAT_STATUS.indexOf(b.status) < 0) throw new Error('Trạng thái không hợp lệ');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.STRAT).getSheetByName('Chiến lược năm');
+    const idx = headerIndex_(sh, 6);
+    if (!idx['Lịch sử sửa web']) { const c = sh.getLastColumn() + 1; sh.getRange(6, c).setValue('Lịch sử sửa web'); idx['Lịch sử sửa web'] = c; }
+    const changed = editRow_(sh, idx, Number(b.row), 'Mã', b.code, {
+      name: 'Chiến lược', goal: 'Nội dung và mục tiêu', target: 'KPI • Mức cần đạt', actual: 'Kết quả thực tế',
+      owner: 'Người phụ trách', status: 'Trạng thái', quarters: 'Outcome • mốc quý',
+    }, b, 'Lịch sử sửa web');
+    return { code: b.code, changed };
+  } finally { lock.releaseLock(); }
+}
+
+function projEdit_(b) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.STRAT).getSheetByName('Dự án chiến lược');
+    const idx = headerIndex_(sh, 6);
+    ['Người chủ trì', 'Lịch sử sửa web'].forEach((h) => { if (!idx[h]) { const c = sh.getLastColumn() + 1; sh.getRange(6, c).setValue(h); idx[h] = c; } });
+    const changed = editRow_(sh, idx, Number(b.row), 'Mã dự án', b.code, {
+      out: 'Mục tiêu và đầu ra', owner: 'Người chủ trì', start: 'Bắt đầu dự kiến', end: 'Kết thúc dự kiến',
+      budget: 'Ngân sách được duyệt (VND)', status: 'Trạng thái', approve: 'Duyệt', actual: 'Thực tế',
+    }, b, 'Lịch sử sửa web');
+    return { code: b.code, changed };
+  } finally { lock.releaseLock(); }
+}
+
+/** Thu chi có Mã dự án: sổ 06_DongTien (chính thức) + Nhập nhanh chưa vào sổ. Chỉ đọc, phòng Tài chính tự gắn mã. */
+function projMoney_() {
+  const out = [];
+  table_(IDS.FIN, '06_DongTien', 4).forEach((o) => {
+    const p = String(o['Mã dự án'] || '').trim();
+    if (!p || !o['Số tiền']) return;
+    out.push({ p, d: o['Ngày'], t: o['Nội dung'], k: o['Thu / Chi'], v: o['Số tiền'], s: o['Trạng thái'], who: o['Đối tác / người'], src: 'Sổ dòng tiền' });
+  });
+  try {
+    table_(IDS.FIN, 'Nhập nhanh', 4).forEach((o) => {
+      const p = String(o['Mã dự án'] || '').trim();
+      if (!p || !o['Số tiền'] || /đã (ghi|chuyển|vào|đối soát)/i.test(o['Trạng thái'] || '')) return;
+      out.push({ p, d: o['Ngày giao dịch'] || o['Thời điểm nhập'], t: o['Nội dung'], k: o['Thu / Chi'], v: o['Số tiền'], s: o['Trạng thái'] || 'Chờ vào sổ', who: o['Người nhập'], src: 'Nhập nhanh' });
+    });
+  } catch (err) { /* không có tab thì thôi */ }
+  return out;
 }
