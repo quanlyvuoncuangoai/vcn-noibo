@@ -1,9 +1,10 @@
 # Bản chạy trên noibo: thêm live.js trước h.js, ghi ra vcn-noibo/app/customer-sale.html
-order=['a.js','b.js','c.js','d.js','e.js','f.js','g.js','g2.js','i.js','j.js','k.js','l.js','m.js','n.js','o.js','p.js','q.js','r.js','s.js','t.js','live.js','h.js']
+order=['a.js','b.js','c.js','d.js','e.js','f.js','g.js','g2.js','i.js','j.js','k.js','l.js','m.js','n.js','o.js','p.js','q.js','r.js','s.js','t.js','u.js','live.js','h.js']
 h=open('head.html',encoding='utf-8').read()
 h=h.replace('%%TITLE%%','Customer Sale').replace('%%OTHER%%','#').replace('%%OTHERNAME%%','')
 css='''.livebar{background:#fff7e0;border-bottom:1px solid #f0d58a;color:#5b4200;font-size:13px;padding:8px 16px;position:relative;z-index:50}.livebar.err{background:#fde8e8;border-color:#f3b4b4;color:#8a1c1c}.livebar a{margin-left:8px;font-weight:700;color:inherit}
-.notboss #editbtn,.notboss #viewas,.notboss label[for=viewas],.notboss .viewas{display:none!important}
+.notboss #editbtn,.notboss #viewas,.notboss label[for=viewas],.notboss .qtab{width:100%;border-collapse:collapse}.qtab th,.qtab td{padding:6px 8px;border-bottom:1px solid #eadfce;text-align:left;vertical-align:middle}.qtab th{font-size:12px;color:#7a6a58;font-weight:600}.qtab td:nth-child(3),.qtab td:nth-child(4){white-space:nowrap}.qtab select{width:100%}.qtab .qn{width:70px}.qtab .qp{width:110px}.qadd{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}.qadd select{flex:1 1 260px}.qnew{margin-top:10px;align-items:end}
+.viewas,#editbtn,.editbtn{display:none!important}
 /* noibo: gọn, thẳng hàng. Tiêu đề đã có ở trang ngoài; thanh vàng chỉ hiện khi lỗi */
 .livebar{display:none}.livebar.err{display:block}
 .hrow h1{display:none}.hrow{row-gap:10px;flex-wrap:nowrap}
