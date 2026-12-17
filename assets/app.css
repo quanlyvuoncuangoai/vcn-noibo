@@ -504,3 +504,14 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .donppl{display:flex;gap:10px;flex-wrap:wrap}
 .donppl span{background:var(--bg,#f4f1ea);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px}
 .donppl b{font-size:20px;margin-right:2px}
+
+/* Customer Sale (Phòng Sale) */
+.kbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:12px}
+.kbar label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);min-width:150px}
+.kbar label.grow{flex:1;min-width:180px}
+.kbar select,.kbar input{min-height:42px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:15px;background:#fff}
+.airules{margin-bottom:12px}.airules summary{cursor:pointer;font-weight:700}.airules ul{margin:8px 0 0;padding-left:18px}.airules li{margin:4px 0}
+.ksec{margin-bottom:12px;border-left:5px solid var(--brand)}.ksec.sc-khach{border-left-color:#3b6fb6}.ksec.sc-le{border-left-color:var(--sun)}
+.tscroll{overflow-x:auto}.ktab{width:100%}.ktab td{vertical-align:middle}.ktab select{min-height:38px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:#fff;font-size:14px;max-width:100%}
+.ssel.t-blue{background:#eaf1fb}.ssel.t-amber{background:#fff4dc}.ssel.t-green{background:#e6f5ea}.ssel.t-red{background:#fde8e8}
+.chip.aich{background:#eef2ff;color:#4338ca;border-color:#c7d2fe;font-size:11px}

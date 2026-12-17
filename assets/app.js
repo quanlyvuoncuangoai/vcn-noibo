@@ -866,6 +866,12 @@
       return roomHead(r) + body;
     }
     const extra = [];
+    if (r.key === 'sale' && can('khach')) {
+      const tab = S.saleTab || 'tq';
+      const tabs = `<div class="dtabs">${[['tq', 'Tổng quan'], ['khach', 'Khách & follow-up']].map(([k, l]) => `<button data-stab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+      if (tab === 'khach') return roomHead(r) + tabs + saleCustomers();
+      body = tabs;
+    }
     if (r.key === 'sale') {
       const ps = D.pipeOpen(), st = {}; ps.forEach((p) => { const k = p['Giai đoạn'] || 'Chưa phân loại'; st[k] = (st[k] || 0) + 1; });
       const care = D.careMonth(), bk = D.between(0, 30).filter((e) => e.kind === 'doan');
@@ -879,10 +885,88 @@
         <div class="card"><h2>🌳 Khu cần để ý · ${ar.length}<a class="more" href="#vuon">Mở khu vườn</a></h2>${list(ar, (x) => `<li><div class="body"><div class="t">${esc(x['Tên hạng mục'])}</div><div class="s">${esc(x['Vấn đề hiện tại'] || x['Khu vực'] || '')}</div></div>${chip(x['Tình trạng'])}</li>`, 'Khu nào cũng ổn.')}</div></div>
         ${D.incOpen().length ? `<div class="card" style="margin-top:14px"><h2>⚠️ Sự cố đang mở · ${D.incOpen().length}</h2>${list(D.incOpen().slice(0, 8), incLi)}</div>` : ''}`);
     }
-    body = `${statCards([[open.length, 'việc đang mở'], [late.length, 'việc trễ hạn', late.length ? 'red' : 'green'], [week.length, 'việc tới hạn 7 ngày', 'amber'], [projs.length, 'dự án có phần của phòng']])}
+    body = (body || '') + `${statCards([[open.length, 'việc đang mở'], [late.length, 'việc trễ hạn', late.length ? 'red' : 'green'], [week.length, 'việc tới hạn 7 ngày', 'amber'], [projs.length, 'dự án có phần của phòng']])}
       <div class="grid g2"><div class="card"><h2>✅ Việc của phòng · ${open.length}<a class="more" href="#viec">Mở bảng việc</a></h2>${list(open.slice(0, 12), taskLi, 'Phòng không còn việc mở. 👏')}</div>
       <div class="card"><h2>🎯 Dự án và KPI</h2>${list(projs, projLi, 'Chưa có dự án nào gắn với phòng.')}</div></div>${extra.join('')}`;
     return roomHead(r) + body;
+  }
+
+  /* ---------- Customer Sale (Phòng Sale): khách đoàn từ Sales Pipeline, khách lẻ từ Đặt vé Web ---------- */
+  const AI_OWNER = 'AI chăm sóc';
+  const PIPE_ST = ['Mới', 'Đã liên hệ', 'Đã xác định nhu cầu', 'Đã gửi báo giá', 'Đang thương lượng', 'Đã thắng', 'Đã mất'];
+  const PIPE_TONE = { 'Mới': '', 'Đã liên hệ': 'blue', 'Đã xác định nhu cầu': 'blue', 'Đã gửi báo giá': 'amber', 'Đang thương lượng': 'amber', 'Đã thắng': 'green', 'Đã mất': 'red' };
+  const isAIown = (v) => fold(v).trim() === fold(AI_OWNER);
+  const pipeSeg = (p) => /cong ty|doanh nghiep|agency|lu hanh|du lich|nuoc ngoai|nguoi lon|doi tac|to chuc/.test(fold(p['Phân khúc'])) ? 'khach' : 'truong';
+  const fromAI = (p) => (String(p['Ghi chú'] || '').match(/Nhận từ AI (\d{2}\/\d{2}\/\d{4})/) || [])[1] || '';
+  const salePeople = () => [...new Set(deptPeople(deptInfo('Sale')).split(/\s*,\s*/).concat((S.data.pipeline || []).map((p) => p['Phụ trách'])).map((x) => String(x || '').trim()).filter((x) => x && !isAIown(x)))];
+  const saleBoss = () => S.user.role === 'chi';
+  const pipeMine = (p) => saleBoss() || !p['Phụ trách'] || isAIown(p['Phụ trách']) || isMine(p['Phụ trách']);
+  const CLOSE_ITEMS = ['Gửi hợp đồng và phiếu cọc', 'Khách chuyển cọc, báo Tài chính xác nhận', 'Gửi chính sách, hướng dẫn, welcome pack', 'Báo Điều hành ngày đi, sĩ số, món, dị ứng', 'D-3 gọi chốt sĩ số, gửi lịch hoạt động'];
+
+  function saleCustomers() {
+    const f = S.sf || (S.sf = { seg: '', st: '', who: '', q: '' });
+    const all = (S.data.pipeline || []).filter((p) => p['Khách hàng'] && pipeMine(p));
+    const pass = (p) => (f.st ? p['Giai đoạn'] === f.st : p['Giai đoạn'] !== 'Đã mất')
+      && (!f.who || (f.who === 'ai' ? isAIown(p['Phụ trách']) : !isAIown(p['Phụ trách'])))
+      && (!f.q || has([p['Khách hàng'], p['Opportunity ID'], p['Customer ID'], p['SĐT liên hệ']].join(' '), f.q));
+    const order = (p) => { const i = PIPE_ST.indexOf(p['Giai đoạn']); return i < 0 ? 99 : i; };
+    const owners = salePeople().concat([AI_OWNER]);
+    const row = (p) => { const fa = fromAI(p), ai = isAIown(p['Phụ trách']), late = pdate(p['Ngày hành động']) && days(pdate(p['Ngày hành động'])) < 0 && !/Đã thắng|Đã mất/.test(p['Giai đoạn']);
+      return `<tr><td><a href="#" data-opp="${esc(p['Opportunity ID'])}"><b>${esc(p['Khách hàng'])}</b></a>${fa ? ` <span class="chip aich">nhận từ AI ${esc(fa.slice(0, 5))}</span>` : ''}
+        <div class="small muted">${esc([p['Phân khúc'], p['Hành động tiếp']].filter(Boolean).join(' · ').slice(0, 140))}${late ? ' · <b class="late">trễ hẹn</b>' : ''}</div></td>
+        <td><select data-sst="${esc(p['Opportunity ID'])}" class="ssel t-${PIPE_TONE[p['Giai đoạn']] || 'x'}" aria-label="Tình trạng">${PIPE_ST.concat(PIPE_ST.includes(p['Giai đoạn']) ? [] : [p['Giai đoạn'] || '']).map((x) => `<option ${x === p['Giai đoạn'] ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></td>
+        <td>${saleBoss() ? `<select data-sown="${esc(p['Opportunity ID'])}" aria-label="Người phụ trách">${owners.concat(owners.includes(p['Phụ trách']) || !p['Phụ trách'] ? [] : [p['Phụ trách']]).map((o) => `<option value="${esc(o)}" ${o === p['Phụ trách'] ? 'selected' : ''}>${isAIown(o) ? '🤖 ' : ''}${esc(o)}</option>`).join('')}${p['Phụ trách'] ? '' : '<option selected value="">Chưa giao</option>'}</select>` : `${ai ? '🤖 ' : ''}${esc(p['Phụ trách'] || 'Chưa giao')}`}</td></tr>`; };
+    const sec = (g, ic, name) => { const a = all.filter((p) => pipeSeg(p) === g && pass(p)).sort((x, y) => order(x) - order(y) || (x['Khách hàng'] > y['Khách hàng'] ? 1 : -1));
+      return `<div class="card ksec sc-${g}"><h2>${ic} ${name} · ${a.length}</h2><div class="tscroll"><table class="ttable ktab"><thead><tr><th>Tên khách</th><th>Tình trạng</th><th>Phụ trách</th></tr></thead><tbody>${a.map(row).join('') || '<tr><td colspan="3" class="muted">Không có khách.</td></tr>'}</tbody></table></div></div>`; };
+    const wk = can('lich_le') ? (S.data.walkins || []).filter((w) => (!f.who || f.who === 'ai') && !f.st && (!f.q || has([w['Họ tên'], w['Mã đặt chỗ'], w['SĐT']].join(' '), f.q))).sort((a, b) => String(a['Ngày đến']) < String(b['Ngày đến']) ? -1 : 1) : [];
+    const leSec = can('lich_le') ? `<div class="card ksec sc-le"><h2>🏡 Khách lẻ đặt vé web · ${wk.length}</h2><div class="tscroll"><table class="ttable ktab"><thead><tr><th>Tên khách</th><th>Tình trạng</th><th>Phụ trách</th></tr></thead><tbody>${wk.map((w) => `<tr><td><a href="#" data-open="l:${esc(w['Mã đặt chỗ'])}"><b>${esc(w['Họ tên'])}</b></a><div class="small muted">${esc(w['Mã đặt chỗ'])} · ${esc(fdate(pdate(w['Ngày đến'])))} · ${esc(w['Gói'] || '')}</div></td><td>${chip(w['Thanh toán'] || w['Trạng thái'])}</td><td>🤖 AI · web</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Không có đơn.</td></tr>'}</tbody></table></div><p class="small muted" style="margin:8px 0 0">Khách lẻ đặt qua web do AI lo (gửi QR, nhắc lịch). Khách cần người hỗ trợ thì ghi vào Hỗ trợ.</p></div>` : '';
+    const segs = f.seg ? [f.seg] : ['truong', 'khach', 'le'];
+    const nAI = all.filter((p) => isAIown(p['Phụ trách'])).length;
+    return `<div class="card kbar"><label>Loại khách<select data-sf="seg"><option value="">Tất cả</option>${[['truong', 'Đoàn trường'], ['khach', 'Đoàn khách'], ['le', 'Khách lẻ']].map(([k, l]) => `<option value="${k}" ${f.seg === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label>Tình trạng<select data-sf="st"><option value="">Đang theo (trừ Đã mất)</option>${PIPE_ST.map((x) => `<option ${f.st === x ? 'selected' : ''}>${x} (${all.filter((p) => p['Giai đoạn'] === x).length})</option>`).join('')}</select></label>
+        <label>Ai chăm<select data-sf="who"><option value="">Tất cả</option><option value="ai" ${f.who === 'ai' ? 'selected' : ''}>🤖 AI xử lý</option><option value="sale" ${f.who === 'sale' ? 'selected' : ''}>👤 Sale chăm</option></select></label>
+        <label class="grow">Tìm<input id="sfq" type="search" placeholder="Tên, mã, số điện thoại" value="${esc(f.q)}"></label>
+        ${can('them_khach') ? '<button class="btn ghost" id="slead" type="button">＋ Thêm khách</button>' : ''}</div>
+      <details class="card airules"><summary>🤖 Khách nào AI xử lý, khách nào Sale chăm? (${nAI} khách đoàn đang để AI)</summary><ul class="small">
+        <li><b>AI tự làm:</b> trả lời hỏi giá, giờ mở cửa, đường đi; nhận đặt vé web, gửi QR; nhắc cọc, nhắc lịch; xin góp ý.</li>
+        <li><b>AI chuyển cho người:</b> đoàn từ 15 người, khiếu nại, hoàn tiền, đổi lịch, xin giảm giá, khách hỏi 2 lần chưa xong.</li>
+        <li><b>Khi chuyển:</b> chị đổi ô Phụ trách từ "AI chăm sóc" sang tên Sale. Máy ghi "Nhận từ AI" kèm ngày vào Ghi chú của Sales Pipeline.</li>
+        <li><b>Hoa hồng:</b> khách AI lo trọn không tính cho ai. Khách Sale chăm (kể cả nhận từ AI) tính cho Sale đó.</li></ul></details>
+      ${segs.map((g) => g === 'truong' ? sec('truong', '🏫', 'Đoàn trường') : g === 'khach' ? sec('khach', '👥', 'Đoàn khách') : leSec).join('')}
+      <p class="small muted">Đổi tình trạng sang "Đã thắng" thì máy tự tạo 1 cụm việc "Chốt đoàn" cho người phụ trách (hợp đồng, cọc, chính sách, báo Điều hành). Bấm tên khách để xem và tạo cụm việc khác.</p>`;
+  }
+
+  async function saleSave(id, body) {
+    const p = (S.data.pipeline || []).find((x) => x['Opportunity ID'] === id); if (!p) return;
+    try {
+      const j = await api('saleSet', Object.assign({ id }, body));
+      if (body.stage) p['Giai đoạn'] = body.stage;
+      if (body.owner !== undefined) { if (isAIown(p['Phụ trách']) && !isAIown(body.owner)) p['Ghi chú'] = 'Nhận từ AI ' + toDMY(new Date().toISOString().slice(0, 10)) + ' · ' + body.owner + '\n' + (p['Ghi chú'] || ''); p['Phụ trách'] = body.owner; }
+      S.wroteAt = Date.now(); render();
+      S.toast = j.task && j.task.code ? `Đã lưu. Đã tạo cụm việc Chốt đoàn ${j.task.code}` : 'Đã lưu ' + p['Khách hàng']; toast(); load();
+    } catch (err) { alertMsg(err.message); render(); }
+  }
+
+  function openOpp(id) {
+    const p = (S.data.pipeline || []).find((x) => x['Opportunity ID'] === id); if (!p) return;
+    const fa = fromAI(p);
+    const el = sheet(`<h2>${esc(p['Khách hàng'])}</h2>
+      <div class="row" style="margin:-4px 0 10px">${chip(p['Giai đoạn'] || 'Chưa có tình trạng')}<span class="chip">${isAIown(p['Phụ trách']) ? '🤖 AI chăm sóc' : '👤 ' + esc(p['Phụ trách'] || 'Chưa giao')}</span>${fa ? `<span class="chip aich">nhận từ AI ${esc(fa)}</span>` : ''}</div>
+      ${kv([['Mã', esc([p['Opportunity ID'], p['Customer ID']].filter(Boolean).join(' · '))], ['Loại khách', esc(p['Phân khúc'] || '')], ['Khu vực', esc(p['Tỉnh / thành'] || '')], ['Nhu cầu', esc(p['Nhu cầu / chương trình'] || '')],
+        ['Số khách dự kiến', esc(p['Số khách dự kiến'] || '')], ['Giá trị dự kiến', p['Giá trị dự kiến'] ? money(p['Giá trị dự kiến']) : ''], ['Việc làm tiếp', esc(p['Hành động tiếp'] || '')], ['Ngày hẹn', esc(p['Ngày hành động'] || '')],
+        ['Điện thoại', can('lien_he') ? phoneLinks(p['SĐT liên hệ']) : ''], ['Nguồn', esc(p['Nguồn'] || '')], ['Ghi chú', esc(p['Ghi chú'] || '').replace(/\n/g, '<br>')]])}
+      <h3 style="margin-top:14px">＋ Tạo cụm việc cho khách này</h3>
+      <form class="form" id="stf"><label>Tên cụm việc<input name="title" required maxlength="300" value="${esc(p['Giai đoạn'] === 'Đã thắng' ? 'Chốt đoàn ' + p['Khách hàng'] : 'Chăm khách ' + p['Khách hàng'])}"></label>
+        <label>Danh sách việc (mỗi dòng một việc)<textarea name="items" rows="5">${esc((p['Giai đoạn'] === 'Đã thắng' ? CLOSE_ITEMS : ['Gọi hỏi phản hồi', 'Gửi chương trình hoặc báo giá', 'Hẹn ngày gặp hoặc ngày đi']).join('\n'))}</textarea></label>
+        <label>Người làm<input name="who" maxlength="120" value="${esc(isAIown(p['Phụ trách']) ? S.user.name : p['Phụ trách'] || S.user.name)}"></label>
+        <label>Hạn<input name="due" type="date"></label>
+        <div class="s">Lưu thành 1 việc trong Task OS (Bộ phận Sale), danh sách tick nằm ở cột Ghi chú, có gắn mã khách.</div>
+        <div id="stmsg"></div><button class="btn">Tạo cụm việc</button></form>`);
+    const f = el.querySelector('#stf');
+    f.onsubmit = async (e) => { e.preventDefault(); const btn = f.querySelector('.btn'); btn.disabled = true;
+      try { const j = await api('saleTask', { title: f.title.value, items: f.items.value.split('\n'), who: f.who.value, due: toDMY(f.due.value), cust: p['Khách hàng'] + ' · ' + id });
+        el.remove(); S.toast = 'Đã tạo cụm việc ' + ((j.result || {}).code || ''); toast(); load();
+      } catch (err) { el.querySelector('#stmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; } };
   }
 
   /* ---------- Phòng Chiến lược (chỉ chị) ---------- */
@@ -2101,6 +2185,13 @@
       document.querySelectorAll('[data-fbx]').forEach((b) => (b.onclick = (e) => { if (!e.target.closest('a')) openFbFix(b.dataset.fbx); }));
     },
     phong() {
+      document.querySelectorAll('[data-stab]').forEach((b) => (b.onclick = () => { S.saleTab = b.dataset.stab; render(); }));
+      document.querySelectorAll('[data-sf]').forEach((x) => (x.onchange = () => { S.sf[x.dataset.sf] = x.dataset.sf === 'st' ? x.value.replace(/ \(\d+\)$/, '') : x.value; render(); }));
+      const q = document.getElementById('sfq'); if (q) q.oninput = () => { S.sf.q = q.value; const pos = q.selectionStart; render(); const n = document.getElementById('sfq'); n.focus(); n.setSelectionRange(pos, pos); };
+      document.querySelectorAll('[data-sst]').forEach((x) => (x.onchange = () => saleSave(x.dataset.sst, { stage: x.value })));
+      document.querySelectorAll('[data-sown]').forEach((x) => (x.onchange = () => saleSave(x.dataset.sown, { owner: x.value })));
+      document.querySelectorAll('[data-opp]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); openOpp(a.dataset.opp); }));
+      const sl = document.getElementById('slead'); if (sl) sl.onclick = () => openLeadForm();
       document.querySelectorAll('[data-sl]').forEach((b) => (b.onclick = () => { S.slTab = b.dataset.sl; render(); window.scrollTo(0, 0); }));
       document.querySelectorAll('[data-ik]').forEach((b) => (b.onclick = () => openIdeaForm(b.dataset.ik)));
       document.querySelectorAll('[data-idea]').forEach((li) => (li.onclick = () => openIdea(li.dataset.idea)));

@@ -77,6 +77,7 @@ function doPost(e) {
     if (body.action === 'taskDecide') return decideTask_(body);
     if (body.action === 'care') return updateCare_(body);
     if (body.action === 'lead') return addLead_(body);
+    if (body.action === 'saleSet') return saleSet_(body);
     if (body.action === 'idea') return addIdea_(body);
     if (body.action === 'ideaUpdate') return updateIdea_(body);
     if (body.action === 'stratEdit') return stratEdit_(body);
@@ -1031,6 +1032,41 @@ function addLead_(b) {
     set('Ghi chú', String(b.note || '').slice(0, 500));
     if (b.phone) set('SĐT liên hệ', "'" + String(b.phone).replace(/[^\d |+]/g, '').slice(0, 40));
     return { code, row };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- Customer Sale: đổi tình trạng, người phụ trách của khách đoàn (Sales Pipeline, tiêu đề hàng 5) ---------- */
+
+const PIPE_STAGES = ['Mới', 'Đã liên hệ', 'Đã xác định nhu cầu', 'Đã gửi báo giá', 'Đang thương lượng', 'Đã thắng', 'Đã mất'];
+const AI_OWNER = 'AI chăm sóc';
+function saleSet_(b) {
+  if (b.stage && PIPE_STAGES.indexOf(b.stage) < 0) throw new Error('Tình trạng không hợp lệ');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.SALES).getSheetByName('Sales Pipeline');
+    const idx = headerIndex_(sh, 5);
+    const row = Number(b.row);
+    if (!row || row < 6 || row > sh.getLastRow() || sh.getRange(row, idx['Opportunity ID']).getDisplayValue() !== b.id)
+      throw new Error('Không tìm thấy khách ' + b.id + '. Tải lại trang rồi thử lại.');
+    const today = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy');
+    const out = { id: b.id };
+    if (b.stage) { sh.getRange(row, idx['Giai đoạn']).setValue(b.stage); out.stage = b.stage; }
+    if (b.owner !== undefined && b.owner !== null && b.owner !== '') {
+      const cell = sh.getRange(row, idx['Phụ trách']), old = cell.getDisplayValue();
+      const owner = String(b.owner).trim().slice(0, 60);
+      if (owner !== old) {
+        cell.setValue(owner); out.owner = owner;
+        // Khách AI chuyển cho người: ghi lại ngày nhận để tính khách, hoa hồng cho Sale từ ngày đó
+        if (old === AI_OWNER && owner !== AI_OWNER && idx['Ghi chú']) {
+          const g = sh.getRange(row, idx['Ghi chú']);
+          const line = 'Nhận từ AI ' + today + ' · ' + owner;
+          g.setValue([line].concat(g.getDisplayValue().split('\n').filter(String)).join('\n'));
+          out.fromAI = line;
+        }
+      }
+    }
+    return out;
   } finally { lock.releaseLock(); }
 }
 
