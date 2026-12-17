@@ -302,6 +302,8 @@ function refresh_after_reply(): void
 {
     if (empty($GLOBALS['need_refresh'])) return;
     $GLOBALS['need_refresh'] = false;
+    // Nhả khoá phiên trước, để các yêu cầu khác của cùng người dùng không phải chờ lần lấy ngầm này
+    if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
     if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
     elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
     ignore_user_abort(true);
