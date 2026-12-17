@@ -55,6 +55,7 @@ function doGet(e) {
     if (want('strategy')) {
       out.strategy = strategy_(); try { out.ideas = ideas_(); } catch (err) { out.ideas = []; }
       try { out.dh = dinhHuong_(); } catch (err) { out.dh = null; }
+      try { out.kho = kho_(); } catch (err) { out.kho = []; }
       try { out.projMoney = projMoney_(); } catch (err) { out.projMoney = []; }
       try { const pp = projPerms_(); out.projPerms = pp.rows; out.people = pp.people; } catch (err) { out.projPerms = []; out.people = []; }
     }
@@ -91,8 +92,13 @@ function doPost(e) {
     if (body.action === 'dhSave') return dhSave_(body);
     if (body.action === 'permSave') return permSave_(body);
     if (body.action === 'fbUpdate') return fbUpdate_(body);
-    if (body.action === 'stratAdd') return stratAdd_(body);
-    if (body.action === 'projAdd') return projAdd_(body);
+    // Tạo chiến lược, dự án xong thì tạo luôn thư mục kho tư liệu trên Drive (ghi vào tab Kho tư liệu)
+    if (body.action === 'stratAdd' || body.action === 'projAdd') {
+      const r = body.action === 'stratAdd' ? stratAdd_(body) : projAdd_(body);
+      try { r.kho = khoEnsure_({ code: r.code }); } catch (err) { r.khoErr = String(err.message || err); }
+      return r;
+    }
+    if (body.action === 'khoEnsure') return khoEnsure_(body);
     if (body.action === 'spSync') return spSync_(body);
     if (body.action === 'mktSave') return mktSave_(body);
     if (body.action === 'mktFolder') return mktFolder_(body);
@@ -1655,6 +1661,62 @@ function mktSave_(b) {
     });
   } finally { lock.releaseLock(); }
   return { n: done.length, rows: done, warn: warn };
+}
+
+/* ---------- Kho tư liệu chiến lược, dự án: mỗi mã một thư mục Drive ----------
+ * Thư mục gốc "Kho chiến lược & dự án" nằm cạnh file Strategy OS. Mỗi chiến lược một thư mục "2027-S01 · Tên",
+ * dự án nằm trong thư mục chiến lược của nó. Danh sách ghi ở Strategy OS · tab "Kho tư liệu" (web đọc tab này).
+ * Không xoá, không đổi tên thư mục đã có. Dự án đã có thư mục riêng từ trước thì dùng lại thư mục đó.
+ */
+const KHO_TAB = 'Kho tư liệu';
+const KHO_HEAD = ['Mã', 'Loại', 'Tên', 'Mã chiến lược', 'Thư mục Drive', 'Folder ID', 'Tạo lúc'];
+const KHO_OLD = { '2026-C01': '1ThdfwvLL-6ttGN3pli7VrOVhy0wNts2w', '2026-C02': '1hrKtlb8hCTQe7FUTnOlEmzrSZWztZGDZ' };
+function kho_() {
+  if (!SpreadsheetApp.openById(IDS.STRAT).getSheetByName(KHO_TAB)) return [];
+  return table_(IDS.STRAT, KHO_TAB, 1).filter((o) => o['Mã']).map((o) => pick_(o, KHO_HEAD));
+}
+function khoRoot_() {
+  const props = PropertiesService.getScriptProperties();
+  try { const id = props.getProperty('CL_KHO_ROOT_ID'); if (id) return DriveApp.getFolderById(id); } catch (err) { /* tạo lại bên dưới */ }
+  const ps = DriveApp.getFileById(IDS.STRAT).getParents();
+  const root = childFolder_(ps.hasNext() ? ps.next() : DriveApp.getRootFolder(), 'Kho chiến lược & dự án');
+  props.setProperty('CL_KHO_ROOT_ID', root.getId());
+  return root;
+}
+/** Tạo thư mục còn thiếu. b.code: chỉ mã đó (và chiến lược của nó). Mỗi lần tối đa 15 thư mục mới; còn thiếu thì trả left > 0, gọi lại. */
+function khoEnsure_(b) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = SpreadsheetApp.openById(IDS.STRAT);
+    let sh = ss.getSheetByName(KHO_TAB);
+    if (!sh) { sh = ss.insertSheet(KHO_TAB); sh.getRange(1, 1, 1, KHO_HEAD.length).setValues([KHO_HEAD]).setFontWeight('bold'); sh.setFrozenRows(1); }
+    const have = {};
+    kho_().forEach((o) => { have[o['Mã']] = o['Folder ID']; });
+    const only = String((b && b.code) || '').trim();
+    const strats = strategy_().years.map((s) => ({ id: String(s.id), name: s.name, kind: 'Chiến lược', sid: '' }));
+    const projs = projects_().filter((p) => /^\d{4}-C\d+$/.test(p['Project ID'])).map((p) => ({ id: p['Project ID'], name: p['Tên dự án chiến lược'], kind: 'Dự án', sid: p['Mã chiến lược'] }));
+    let todo = strats.concat(projs).filter((x) => !have[x.id]);
+    if (only) { const p = projs.find((x) => x.id === only); todo = todo.filter((x) => x.id === only || (p && x.id === p.sid)); }
+    const now = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
+    const clean = (t) => String(t || '').replace(/[\\/:*?"<>|\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+    let root = null, n = 0;
+    const folderOf = (id) => { try { return have[id] ? DriveApp.getFolderById(have[id]) : null; } catch (err) { return null; } };
+    for (const x of todo) {
+      if (n >= 15) break;
+      let f = null;
+      if (KHO_OLD[x.id]) { try { f = DriveApp.getFolderById(KHO_OLD[x.id]); } catch (err) { f = null; } }
+      if (!f) {
+        root = root || khoRoot_();
+        const parent = x.kind === 'Dự án' ? (folderOf(x.sid) || childFolder_(root, x.sid ? x.sid : 'Dự án chưa gắn chiến lược')) : root;
+        f = childFolder_(parent, x.id + ' · ' + clean(x.name));
+      }
+      have[x.id] = f.getId();
+      sh.appendRow([x.id, x.kind, x.name, x.sid, f.getUrl(), f.getId(), now]);
+      n++;
+    }
+    return { n: n, left: Math.max(0, todo.length - n) };
+  } finally { lock.releaseLock(); }
 }
 
 const MKT_ROOT_FOLDER = '1stB3ykJxLh0A2q1ItuxFRVeLy1RTxx3y'; // 06. MARKETING & THƯƠNG HIỆU
