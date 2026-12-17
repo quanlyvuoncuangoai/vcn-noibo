@@ -40,6 +40,13 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 - Sửa, tạo dự án, tạo việc, ý tưởng, yêu cầu Marketing lưu trên web trước (`data/chienluoc.json`, hàng chờ). Cron gửi một đợt mỗi 30 phút (hoặc chị bấm Gửi ngay): Strategy OS (stratEdit, projEdit, projAdd, idea), Task OS (addTask), Marketing OS · Yêu cầu các phòng (mktSave). Gửi xong xoá khỏi hàng chờ; dự án mới mang mã tạm NEW-xxx tới khi có mã thật.
 - Ảnh bìa, kho tư liệu (link), sản phẩm chọn cho chiến lược chỉ lưu trên web. Nhờ AI = một việc cho "Trợ lý AI" trong Task OS.
 
+## Phòng Tài chính (taichinh.php)
+- Trang đầy đủ trong khung phòng 'taichinh' (quyền `taichinh`, mặc định chỉ chị). Mã nguồn `tools/tai-chinh/src`, ghép bằng `python3 tools/tai-chinh/build.py` ra `app/tai-chinh.html`. API: `taichinh-api.php`.
+- Đọc Financial OS qua `what=fin` của Apps Script (`fin_`): KeHoach (dự toán), 06_DongTien, Nhập nhanh, AP/AR/TamUng, 04_TaiKhoan (không lấy số tài khoản). `data_for` bỏ `fin` khỏi trang chính.
+- Dự án = Mã dự án. Dự toán: mỗi dòng KeHoach là một cấu phần (Danh mục) thu hoặc chi, cột "Mã booking / dự án". Thực tế: 06_DongTien + Nhập nhanh chưa vào sổ theo cột Mã dự án, Danh mục; phiếu đã trả chưa vào sổ cũng tính. Lời = thu trừ chi.
+- Ghi (hàng chờ chung, phòng `taichinh`): `finPlan` thêm/sửa/bỏ dòng KeHoach (bỏ = Tình trạng web "Đã bỏ", không xoá dòng); `finTag` chỉ ghi 2 ô Mã dự án, Danh mục. Duyệt chi, đã trả, đề nghị chi, duyệt đề xuất ngân sách dùng lại api.php.
+- Apps Script phải có `fin_`, `finPlan_`, `finTag_` trước khi lên web.
+
 ## Không làm
 - Không đưa `config.php`, `data/` lên GitHub.
 - Sự cố: luôn ghi vào file "VCN Nội bộ · Góp ý hệ thống" tab Sổ sự cố. Khách phàn nàn ghi thêm 1 dòng sang Sales OS · Khiếu nại & phản hồi; An toàn, Cơ sở vật chất, Cây / khu vườn ghi thêm sang Operation OS · Hạng mục & sự cố (cột N–R, ISS mới).

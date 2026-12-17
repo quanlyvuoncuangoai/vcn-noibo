@@ -1,0 +1,53 @@
+<?php
+declare(strict_types=1);
+// Phòng Tài chính: đọc Financial OS (qua bộ đệm chung), lưu dự toán và gắn dự án trên web trước, Sheets nhận theo đợt.
+require __DIR__ . '/app/lib.php';
+require __DIR__ . '/app/taichinh.php';
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+
+function tc_out(array $d, int $code = 200): never
+{
+    http_response_code($code);
+    echo json_encode($d, JSON_UNESCAPED_UNICODE);
+    if (function_exists('refresh_after_reply')) refresh_after_reply();
+    exit;
+}
+
+$u = current_user();
+if (!$u) tc_out(['ok' => false, 'error' => 'Cần đăng nhập'], 401);
+if (!can($u, 'taichinh')) tc_out(['ok' => false, 'error' => 'Bạn chưa có quyền vào Phòng Tài chính'], 403);
+$a = $_GET['a'] ?? '';
+$post = $_SERVER['REQUEST_METHOD'] === 'POST';
+if ($post && !csrf_ok()) tc_out(['ok' => false, 'error' => 'Phiên đã cũ, tải lại trang'], 403);
+$b = json_decode((string) file_get_contents('php://input'), true) ?: [];
+$by = giver_name($u);
+
+try {
+    switch ($a) {
+        case 'data':
+            start_session();
+            $sd = sheet_data(!empty($_GET['refresh']));
+            $d = [];
+            foreach (['fin', 'requests', 'projects', 'tasks', 'depts'] as $k) $d[$k] = $sd[$k] ?? null;
+            // Đề nghị chi đầy đủ (không lọc theo người) vì phòng này là của chị và người được giao Tài chính
+            $pend = [];
+            foreach (ob_load()['queue'] as $it) if (in_array($it['room'] ?? '', ['taichinh', 'thuchi'], true)) $pend[] = (string) ($it['args']['code'] ?? '');
+            tc_out(['ok' => true, 'data' => $d, 'at' => (int) ($sd['_at'] ?? 0), 'stale' => $sd['_stale'] ?? '', 'demo' => !empty($sd['_demo']),
+                'pend' => array_values(array_filter(array_unique($pend))), 'outbox' => ob_status(($u['role'] ?? '') === 'chi'),
+                'csrf' => $_SESSION['csrf'] ?? '', 'name' => $u['name'], 'by' => $by, 'perms' => perms_of($u), 'chi' => ($u['role'] ?? '') === 'chi']);
+
+        case 'plan':
+            if (!$post) break;
+            if (!ob_on('taichinh')) tc_out(['ok' => false, 'error' => 'Chưa nối Apps Script'], 400);
+            tc_out(['ok' => true, 'result' => qf_plan($b, $by)]);
+
+        case 'tag':
+            if (!$post) break;
+            if (!ob_on('taichinh')) tc_out(['ok' => false, 'error' => 'Chưa nối Apps Script'], 400);
+            tc_out(['ok' => true, 'result' => qf_tag($b, $by)]);
+    }
+    tc_out(['ok' => false, 'error' => 'Thao tác không hợp lệ'], 400);
+} catch (Throwable $e) {
+    tc_out(['ok' => false, 'error' => $e->getMessage()], 500);
+}
