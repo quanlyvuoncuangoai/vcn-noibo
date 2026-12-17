@@ -133,3 +133,29 @@ function qg_update(array $a, string $by): array
     ob_push('gopy', $a, [['op' => 'set', 'list' => 'feedback', 'key' => 'Mã góp ý', 'id' => $code, 'cols' => $cols]], $by);
     return ['code' => $code, 'queued' => true];
 }
+
+/* ---------- Khu vườn (Operation OS · Hạng mục & sự cố) ---------- */
+
+const QV_AREA_STATUS = ['Ổn định', 'Cần theo dõi', 'Cần xử lý', 'Khẩn cấp', 'Ngừng sử dụng'];
+
+/** Sửa tình trạng khu, ghi vấn đề (giống updateArea_). Mã ISS cho vấn đề mới do Apps Script cấp lúc gửi đợt. */
+function qa_area(array $a, string $by): array
+{
+    if (($a['status'] ?? '') !== '' && !in_array($a['status'], QV_AREA_STATUS, true)) throw new RuntimeException('Tình trạng không đúng');
+    if (($a['pri'] ?? '') !== '' && !in_array($a['pri'], ['Thấp', 'Vừa', 'Cao', 'Khẩn cấp'], true)) throw new RuntimeException('Ưu tiên không đúng');
+    $op = (string) ($a['op'] ?? '');
+    $x = null;
+    foreach ((sheet_data(false)['areas']['items'] ?? []) as $r) if (($r['Operation ID'] ?? '') === $op) { $x = $r; break; }
+    if (!$x) throw new RuntimeException('Không tìm thấy khu ' . $op . ', tải lại trang');
+    $cols = ['Lần kiểm gần nhất' => ob_now()->format('d/m/Y') . ' · ' . $by];
+    if (($a['status'] ?? '') !== '') $cols['Tình trạng'] = $a['status'];
+    if (($a['pri'] ?? '') !== '') $cols['Ưu tiên'] = $a['pri'];
+    if (isset($a['problem'])) $cols['Vấn đề hiện tại'] = $a['problem'];
+    if (isset($a['note'])) $cols['Ghi chú'] = $a['note'];
+    $patch = [['op' => 'set', 'list' => 'areas.items', 'key' => 'Operation ID', 'id' => $op, 'cols' => $cols]];
+    if (!empty($a['issue']) && trim((string) ($a['problem'] ?? '')) !== '')
+        $patch[] = ['op' => 'add', 'list' => 'areas.issues', 'key' => 'id', 'id' => 'ISS-chờ-' . substr(md5($op . microtime()), 0, 6),
+            'row' => ['op' => $op, 'text' => $a['problem'] . ' (' . ob_now()->format('d/m/Y') . ' · ' . $by . ')', 'pri' => $a['pri'] ?? ''], 'end' => 1];
+    ob_push('vuon', $a, $patch, $by);
+    return ['op' => $op, 'issue' => '', 'queued' => true];
+}

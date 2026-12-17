@@ -22,7 +22,7 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 - `cron.php` (mỗi 5 phút) gửi hàng chờ khi đã 30 phút từ đợt trước, theo đúng thứ tự. Chị bấm "Gửi ngay" trên trang.
 - Lỗi mạng: giữ nguyên, đợt sau gửi lại. Lỗi do dữ liệu: thử 3 đợt rồi để ở "chưa gửi được" cho chị xem, chị bấm Bỏ.
 - File đính kèm nằm tạm ở `data/outbox-files/`, lên Drive xong thì xoá. Trần 5 GB: chạm trần thì không nhận file mới, không bao giờ xoá file chưa lên Drive.
-- Phòng nào đã chuyển: `OB_ROOMS` trong `app/outbox.php`: `viec` (giao, sửa, cập nhật, duyệt việc, đơn nghỉ), `sale` (tình trạng, phụ trách, khách mới, khách cần chăm), `thuchi` (nhập nhanh, đề nghị chi, duyệt, đã trả), `suco`, `gopy`. Còn ghi thẳng: giao thị trường, dịch vụ mới, khu vườn, chiến lược và định hướng. Mã việc mới do web cấp; Apps Script trùng mã thì cấp số khác và web đổi theo.
+- Phòng nào đã chuyển: `OB_ROOMS` trong `app/outbox.php`: `viec` (giao, sửa, cập nhật, duyệt việc, đơn nghỉ), `sale` (tình trạng, phụ trách, khách mới, khách cần chăm), `thuchi` (nhập nhanh, đề nghị chi, duyệt, đã trả), `suco`, `gopy`, `vuon` (tình trạng khu, vấn đề). Còn ghi thẳng: giao thị trường, dịch vụ mới, chiến lược và định hướng. Mã việc mới do web cấp; Apps Script trùng mã thì cấp số khác và web đổi theo.
 - Apps Script cần bản có `rowByCode_` và `stampOf_` (tìm dòng theo mã, ghi giờ lúc bấm lưu).
 
 ## Phòng Sản phẩm (sanpham.php)

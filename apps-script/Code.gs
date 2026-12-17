@@ -225,10 +225,9 @@ function updateArea_(b) {
   try {
     const sh = SpreadsheetApp.openById(IDS.OPS).getSheetByName('Hạng mục & sự cố');
     const idx = headerIndex_(sh, 6); // tên trùng (Operation ID, Ưu tiên) lấy cột đầu = phần hạng mục
-    const row = Number(b.row);
-    if (!row || row < 7 || row > sh.getLastRow() || sh.getRange(row, idx['Operation ID']).getDisplayValue() !== b.op)
-      throw new Error('Không tìm thấy khu ' + b.op + ', tải lại trang');
-    const tz = 'Asia/Ho_Chi_Minh', today = Utilities.formatDate(new Date(), tz, 'dd/MM/yyyy');
+    const row = rowByCode_(sh, idx, b.row, b.op, 'Operation ID', 7);
+    if (!row) throw new Error('Không tìm thấy khu ' + b.op + ', tải lại trang');
+    const today = stampOf_(b).slice(0, 10);
     const set = (k, v) => { if (idx[k] && v !== undefined && v !== null) sh.getRange(row, idx[k]).setValue(v); };
     set('Tình trạng', b.status || null);
     set('Ưu tiên', b.pri || null);

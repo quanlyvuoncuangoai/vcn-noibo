@@ -10,7 +10,7 @@ declare(strict_types=1);
  * Bật từng phòng bằng OB_ROOMS (chị dặn chuyển dần, báo trước từng phòng).
  */
 
-const OB_ROOMS = ['viec', 'sale', 'thuchi', 'suco', 'gopy'];
+const OB_ROOMS = ['viec', 'sale', 'thuchi', 'suco', 'gopy', 'vuon'];
 const OB_EVERY = 1800; // 30 phút
 const OB_MAX_TRIES = 3; // lỗi do dữ liệu (không phải mất mạng) thử 3 đợt rồi chuyển sang "Chưa gửi được"
 
@@ -46,7 +46,10 @@ function ob_apply(array &$data, array $p): void
 {
     $list = (string) ($p['list'] ?? '');
     if ($list === '' || str_starts_with($list, '_')) return;
-    $rows = is_array($data[$list] ?? null) ? $data[$list] : [];
+    // Danh sách lồng (vd. areas.items): đi theo dấu chấm
+    $ref = &$data;
+    foreach (explode('.', $list) as $k) { if (!is_array($ref)) return; if (!isset($ref[$k])) $ref[$k] = []; $ref = &$ref[$k]; }
+    $rows = is_array($ref) ? $ref : [];
     $key = (string) $p['key']; $id = (string) $p['id'];
     $at = null;
     foreach ($rows as $i => $r) if ((string) ($r[$key] ?? '') === $id) { $at = $i; break; }
@@ -55,13 +58,13 @@ function ob_apply(array &$data, array $p): void
             if ($at !== null) $rows[$at] = array_merge($rows[$at], $p['cols']);
             break;
         case 'add':
-            if ($at === null) { $r = $p['row'] + ['_row' => 0, '_web' => 1]; if (!empty($p['end'])) $rows[] = $r; else array_unshift($rows, $r); }
+            if ($at === null) { $r = $p['row'] + [$key => $id, '_row' => 0, '_web' => 1]; if (!empty($p['end'])) $rows[] = $r; else array_unshift($rows, $r); }
             break;
         case 'del':
             if ($at !== null) array_splice($rows, $at, 1);
             break;
     }
-    $data[$list] = array_values($rows);
+    $ref = array_values($rows);
 }
 
 /** Ghép mọi thay đổi còn chờ vào dữ liệu vừa lấy từ Sheets. */
