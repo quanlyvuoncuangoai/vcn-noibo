@@ -2265,5 +2265,15 @@
     } catch (e) { if (!S.user) renderLogin(); }
   }
   window.addEventListener('hashchange', () => { S.q = ''; render(); });
+  // Tự làm mới mỗi phút để thấy thay đổi của người khác (chỉ đọc bản lưu trên web, không gọi Google).
+  // Bỏ qua khi trang đang ẩn, đang mở hộp thoại hoặc đang gõ, để không mất chữ đang nhập.
+  setInterval(() => {
+    if (!S.user || S.loading || document.visibilityState !== 'visible' || document.querySelector('.sheet')) return;
+    const a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    if (String(window.getSelection ? window.getSelection() : '').length) return;
+    load(false);
+  }, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.user && !S.loading && !document.querySelector('.sheet')) load(false); });
   boot();
 })();
