@@ -1010,6 +1010,49 @@
       </details></div>`;
   }
 
+  /** Ai làm gì trong dự án: đọc/ghi bảng PHÂN QUYỀN trong Dashboard của Strategy OS (một dòng = một người trong một dự án). */
+  const PERM_ST = ['Đã giao', 'Dự thảo', 'Trình duyệt', 'Tạm dừng', 'Đã đóng'];
+  const nameOfNs = (ns) => ((S.data.people || []).find((p) => p.ns === ns) || {}).name || ns;
+  function dhPerms(p, ts) {
+    if (!Array.isArray(S.data.projPerms)) return '';
+    const id = p['Project ID'], boss = dhBoss();
+    const rows = S.data.projPerms.filter((r) => r.code === id && r.status !== 'Đã đóng');
+    const mineOf = (name) => ts.filter((t) => whoList(t['Người làm']).some((w) => pkey(w) === pkey(name)));
+    const seen = new Set(rows.map((r) => pkey(r.name || nameOfNs(r.ns))));
+    const others = [...new Set(ts.flatMap((t) => whoList(t['Người làm'])))].filter((w) => !/đang chờ|^vườn$/i.test(w) && !seen.has(pkey(w)));
+    const card = (r) => { const nm = r.name || nameOfNs(r.ns), c = cnt(mineOf(nm));
+      return `<div class="dperm"><div class="dph"><b>${esc(nm)}</b>${r.area ? `<span class="dwho">${esc(r.area)}</span>` : ''}<span class="dtag ${/Đang giao/.test(r.state) ? 'g' : /Đến hạn|Chưa đủ/.test(r.state) ? 'y' : 'x'}">${esc(r.state || r.status)}</span>${boss ? `<button class="dedit" data-perm="${r.row}">Sửa</button>` : ''}</div>
+        ${nums(c)}
+        <div class="dpg"><div><div class="dwho">✅ Được tự làm</div><div class="dpre">${esc(r.allow || 'Chưa ghi')}</div></div><div><div class="dwho">✋ Phải hỏi chị khi</div><div class="dpre">${esc(r.ask || 'Chưa ghi')}</div></div></div>
+        ${r.review ? `<div class="dwho">Rà lại quyền: ${esc(r.review)}</div>` : ''}</div>`; };
+    return `<div class="dsec"><h4>Ai làm gì trong dự án${boss ? `<button class="dedit" data-perm="0">+ Thêm người</button>` : ''}</h4>
+      ${rows.length ? rows.map(card).join('') : '<p class="dwho">Chưa phân quyền ai trong dự án này.</p>'}
+      ${others.length ? `<p class="dwho" style="margin-top:10px">Có việc trong dự án nhưng chưa phân quyền: ${others.map((w) => `<b>${esc(w)}</b> (${cnt(mineOf(w)).n} việc)`).join(', ')}</p>` : ''}
+      <p class="dwho">Lưu chung với bảng Phân quyền trong Dashboard của Strategy OS, sửa bên nào cũng cập nhật bên kia.</p></div>`;
+  }
+  function openPerm(id, row) {
+    const r = row ? (S.data.projPerms || []).find((x) => x.row === row) : null;
+    const d = new Date(); d.setDate(d.getDate() + 30);
+    const def = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+    const ppl = S.data.people || [];
+    const el = sheet(`<form class="form" id="pmf"><h2>${r ? 'Sửa quyền' : 'Thêm người vào dự án'}</h2><div class="s">${esc(id)}</div>
+      <label>Người<select name="ns" required>${r ? '' : '<option value="">Chọn người</option>'}${ppl.map((p) => `<option value="${esc(p.ns)}" ${r && r.ns === p.ns ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+      <label>Phụ trách phần nào<input name="area" value="${esc(r ? r.area : '')}" placeholder="Ví dụ: chủ trì, gọi trường, quay clip"></label>
+      <label>Được tự làm (mỗi dòng một ý)<textarea name="allow" placeholder="Giao việc, đổi hạn trong tuần, chi tới 2 triệu">${esc(r ? r.allow : '')}</textarea></label>
+      <label>Phải hỏi chị khi (mỗi dòng một ý)<textarea name="ask" placeholder="Đổi giá, giảm giá, ký đối tác, chi trên 2 triệu">${esc(r ? r.ask : '')}</textarea></label>
+      <label>Ngày rà lại quyền<input name="review" value="${esc(r && r.review ? r.review : def)}" placeholder="31/01/2027"></label>
+      <label>Trạng thái<select name="status">${PERM_ST.map((x) => `<option ${(r ? r.status : 'Đã giao') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <p class="small muted" style="margin:0">Muốn bỏ người này khỏi dự án thì chọn "Đã đóng". Dòng vẫn giữ trong Dashboard để tra lại.</p>
+      <div id="dmsg"></div><button class="btn">Lưu vào Strategy OS</button></form>`);
+    el.querySelector('#pmf').onsubmit = (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const btn = el.querySelector('#pmf .btn');
+      dhSaveBtn(btn, async () => {
+        const res = await api('permSave', { row: r ? r.row : 0, code: id, ...f });
+        const nr = { row: r ? r.row : (res.result && res.result.row) || -Date.now(), code: id, ...f, name: nameOfNs(f.ns), state: f.status === 'Đã giao' ? 'Đang giao' : f.status };
+        S.data.projPerms = (S.data.projPerms || []).filter((x) => x.row !== nr.row).concat([nr]);
+        el.remove(); S.toast = 'Đã lưu vào Strategy OS'; render(); toast(); load();
+      }).catch(() => {}); };
+  }
+
   function dhProjOne(id) {
     const p = dhProjects().find((x) => x['Project ID'] === id);
     if (!p) return dhProjList();
@@ -1039,6 +1082,7 @@
         <div><div class="dbig" style="color:${c.l ? 'var(--red)' : 'inherit'}">${c.l}</div><div class="dwho">việc trễ · <b style="color:${c.w ? 'var(--amber)' : 'inherit'}">${c.w} việc cần duyệt</b></div></div></div></div>
       <div class="dsec"><h4>Kết quả đầu ra cần đạt ${btn('out')}</h4>${out}</div>
       <div class="dsec"><h4>Thông tin ${btn('info')}</h4>${info}</div>
+      ${dhPerms(p, ts)}
       ${dhMoney(p)}
       ${Object.keys(bd).length ? `<div class="dsec"><h4>Phần việc từng phòng</h4><table class="dkt"><thead><tr><th>Phòng</th><th>Xong</th><th>Trễ</th><th>Cần duyệt</th></tr></thead><tbody>${Object.entries(bd).sort((a, b) => b[1].n - a[1].n).map(([d, b]) => `<tr><td>${esc(d)}</td><td>${b.x}/${b.n}</td><td style="color:${b.l ? 'var(--red)' : 'inherit'}">${b.l || '—'}</td><td>${b.w || '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}
       ${ts.length ? `<div class="dsec"><h4>Việc của dự án · đổi tình trạng ngay tại đây</h4>${grp('Cần duyệt', ts.filter(tWait))}${grp('Trễ', ts.filter(tLate))}${grp('Sắp tới', ts.filter((t) => !tDone(t) && !tWait(t) && !tLate(t)))}${grp('Đã xong', ts.filter(tDone))}
@@ -1119,8 +1163,9 @@
   function dhBind() {
     const root = document.querySelector('.dh'); if (!root) return;
     root.onclick = (e) => {
-      const t = e.target.closest('[data-dhedit],[data-pedit],[data-stsave],[data-psave],[data-sub],[data-dp],[data-day],[data-cal],[data-mon],[data-dec2]'); if (!t) return;
+      const t = e.target.closest('[data-dhedit],[data-pedit],[data-stsave],[data-psave],[data-sub],[data-dp],[data-day],[data-cal],[data-mon],[data-dec2],[data-perm]'); if (!t) return;
       const d = t.dataset;
+      if (d.perm !== undefined) return openPerm(location.hash.split(':')[1] || '', +d.perm);
       if (d.dec2) return openDecide(d.dec2);
       if (d.dhedit !== undefined) { if (['kpi', 'focus', 'dir'].includes(d.dhedit)) return openDhCfg({ kpi: 'KPI', focus: 'Trọng tâm', dir: 'Định hướng' }[d.dhedit]); DH.edit = d.dhedit; return render(); }
       if (d.pedit !== undefined) { DH.pedit = d.pedit; return render(); }

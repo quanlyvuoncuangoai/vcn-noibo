@@ -356,7 +356,7 @@ function data_for(array $u, array $d): array
     if (!can($u, 'gopy_all')) $d['feedback'] = can($u, 'gopy') ? array_values(array_filter($d['feedback'] ?? [], $mine('Người gửi'))) : [];
     if (!can($u, 'khach')) unset($d['pipeline']);
     if (!can($u, 'cham_khach')) unset($d['care']);
-    if (!can($u, 'dinhhuong')) { $d['projects'] = []; unset($d['strategy'], $d['dh']); }
+    if (!can($u, 'dinhhuong')) { $d['projects'] = []; unset($d['strategy'], $d['dh'], $d['projPerms'], $d['people']); }
     if (!can($u, 'thuchi_all') && !can($u, 'chienluoc')) unset($d['projMoney']);
     if (!can($u, 'chienluoc')) unset($d['ideas']);
     // Việc chờ chị duyệt: chỉ chị thấy

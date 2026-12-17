@@ -179,6 +179,15 @@ try {
             cache_stale();
             out(['ok' => true, 'result' => $r]);
 
+        case 'permSave':
+            if (!can($u, 'chienluoc')) out(['ok' => false, 'error' => 'Chỉ chị phân quyền dự án'], 403);
+            $args = ['action' => 'permSave', 'row' => (int) ($body['row'] ?? 0), 'by' => giver_name($u)];
+            foreach (['code' => 20, 'ns' => 10, 'area' => 300, 'allow' => 1000, 'ask' => 1000, 'review' => 12, 'status' => 20] as $k => $n)
+                $args[$k] = mb_substr(trim((string) ($body[$k] ?? '')), 0, $n);
+            $r = cfg('api_url') ? api_call('POST', [], $args) : ['demo' => true];
+            cache_stale();
+            out(['ok' => true, 'result' => $r]);
+
         case 'dhSave':
             if (!can($u, 'chienluoc')) out(['ok' => false, 'error' => 'Chỉ chị sửa được trang Định hướng'], 403);
             $rows = [];

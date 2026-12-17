@@ -407,3 +407,10 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .dcal button i{font-size:11px;padding:0 5px;width:fit-content}
 .dcal .e{visibility:hidden}
 @media(max-width:600px){.dh{padding:16px;border-radius:16px}.dg2{grid-template-columns:minmax(0,1fr)}.dg3{grid-template-columns:minmax(0,1fr)}.dkc .v{font-size:32px}.ddir h3{font-size:21px}.dhd h2{font-size:22px}.dkv{grid-template-columns:100px minmax(0,1fr)}.dcal button{min-height:48px}.dcal button i{font-size:10px;padding:0 4px}.dcal .lg{display:none}}
+.dperm{border-top:1px solid var(--line);padding:12px 0}
+.dsec h4 + .dperm{border-top:0;padding-top:4px}
+.dph{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.dph b{font-size:16px}
+.dph .dedit{margin-left:auto}
+.dpg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0 4px;font-size:14px}
+@media(max-width:600px){.dpg{grid-template-columns:minmax(0,1fr)}}

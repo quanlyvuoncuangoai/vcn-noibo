@@ -52,6 +52,7 @@ function doGet(e) {
       out.strategy = strategy_(); try { out.ideas = ideas_(); } catch (err) { out.ideas = []; }
       try { out.dh = dinhHuong_(); } catch (err) { out.dh = null; }
       try { out.projMoney = projMoney_(); } catch (err) { out.projMoney = []; }
+      try { const pp = projPerms_(); out.projPerms = pp.rows; out.people = pp.people; } catch (err) { out.projPerms = []; out.people = []; }
     }
     return out;
   });
@@ -81,6 +82,7 @@ function doPost(e) {
     if (body.action === 'stratEdit') return stratEdit_(body);
     if (body.action === 'projEdit') return projEdit_(body);
     if (body.action === 'dhSave') return dhSave_(body);
+    if (body.action === 'permSave') return permSave_(body);
     throw new Error('Thao tác không hợp lệ');
   });
 }
@@ -1116,6 +1118,12 @@ function projEdit_(b) {
       out: 'Mục tiêu và đầu ra', owner: 'Người chủ trì', start: 'Bắt đầu dự kiến', end: 'Kết thúc dự kiến',
       budget: 'Ngân sách được duyệt (VND)', status: 'Trạng thái', approve: 'Duyệt', actual: 'Thực tế',
     }, b, 'Lịch sử sửa web');
+    // Chủ trì: ghi luôn mã nhân sự (Mã chủ trì) nếu khớp tên trong Nguồn và mapping, để Dashboard tự cập nhật
+    if (b.owner !== undefined && idx['Mã chủ trì']) {
+      const ns = nsOf_(b.owner);
+      const cell = sh.getRange(Number(b.row), idx['Mã chủ trì']);
+      if (ns && cell.getDisplayValue() !== ns) { cell.setValue(ns); changed.push('Mã chủ trì'); }
+    }
     return { code: b.code, changed };
   } finally { lock.releaseLock(); }
 }
@@ -1136,4 +1144,58 @@ function projMoney_() {
     });
   } catch (err) { /* không có tab thì thôi */ }
   return out;
+}
+
+
+/* ---------- Phân quyền theo dự án: dùng chung bảng PHÂN QUYỀN trong Dashboard (Strategy OS, dòng 170–219) ---------- */
+
+const PERM_TOP = 170, PERM_N = 50; // A Mã liên kết · B Việc cần quyết định · C Mã nhân sự · D Được tự quyết · E Phải trình Founder khi · F Ngày rà soát · G Trạng thái · H Nhắc việc (công thức) · I Tên (công thức)
+const PERM_STATUS = ['Dự thảo', 'Đã giao', 'Trình duyệt', 'Tạm dừng', 'Đã đóng'];
+function people_() {
+  const sh = SpreadsheetApp.openById(IDS.STRAT).getSheetByName('Nguồn và mapping');
+  return sh.getRange(6, 1, 40, 2).getDisplayValues().filter((r) => /^NS-\d+/.test(r[0])).map((r) => ({ ns: r[0], name: r[1] }));
+}
+function nsOf_(name) {
+  const key = (x) => nameKey_(String(x || '').trim().split(/\s+/).slice(-1)[0]);
+  const n = String(name || '').trim(); if (!n) return '';
+  const ps = people_();
+  const hit = ps.find((p) => nameKey_(p.name) === nameKey_(n)) || ps.filter((p) => key(p.name) === key(n));
+  return Array.isArray(hit) ? (hit.length === 1 ? hit[0].ns : '') : hit.ns;
+}
+function projPerms_() {
+  const sh = SpreadsheetApp.openById(IDS.STRAT).getSheetByName('Dashboard');
+  const vals = sh.getRange(PERM_TOP, 1, PERM_N, 9).getDisplayValues();
+  const rows = vals.map((r, i) => ({ row: PERM_TOP + i, code: r[0], area: r[1], ns: r[2], allow: r[3], ask: r[4], review: r[5], status: r[6], state: r[7], name: r[8] }))
+    .filter((o) => o.code);
+  return { rows, people: people_() };
+}
+/** Chị thêm/sửa một dòng quyền. b.row = 0 → thêm vào dòng trống đầu tiên. Không xoá dòng: muốn bỏ thì chọn Đã đóng. */
+function permSave_(b) {
+  const code = String(b.code || '').trim();
+  if (!/^\d{4}-[CS]\d+$/.test(code)) throw new Error('Mã dự án không hợp lệ');
+  const ns = String(b.ns || '').trim();
+  if (!people_().some((p) => p.ns === ns)) throw new Error('Chọn người trong danh sách nhân sự');
+  const status = String(b.status || 'Đã giao');
+  if (PERM_STATUS.indexOf(status) < 0) throw new Error('Trạng thái không hợp lệ');
+  const m = String(b.review || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!m) throw new Error('Ngày rà soát ghi kiểu 31/01/2027');
+  const review = new Date(+m[3], +m[2] - 1, +m[1]);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.STRAT).getSheetByName('Dashboard');
+    let row = Number(b.row) || 0;
+    if (row) {
+      if (row < PERM_TOP || row >= PERM_TOP + PERM_N || sh.getRange(row, 1).getDisplayValue() !== code) throw new Error('Không tìm thấy dòng quyền này. Tải lại trang rồi thử lại.');
+    } else {
+      const vals = sh.getRange(PERM_TOP, 1, PERM_N, 7).getDisplayValues();
+      const i = vals.findIndex((r) => r.every((c) => String(c).trim() === ''));
+      if (i < 0) throw new Error('Bảng phân quyền đã đủ 50 dòng. Đóng bớt dòng cũ rồi thêm.');
+      row = PERM_TOP + i;
+    }
+    const t = (x, n) => String(x || '').trim().slice(0, n);
+    sh.getRange(row, 1, 1, 7).setValues([[code, t(b.area, 300), ns, t(b.allow, 1000), t(b.ask, 1000), review, status]]);
+    sh.getRange(row, 6).setNumberFormat('dd/MM/yyyy');
+    return { row, code };
+  } finally { lock.releaseLock(); }
 }
