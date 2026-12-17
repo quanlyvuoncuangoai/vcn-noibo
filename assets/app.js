@@ -881,7 +881,7 @@
   const dhYear = () => { const ys = [...new Set(((S.data.strategy || {}).years || []).map((x) => String(x.year)))].sort(); const n = String(new Date().getFullYear() + (new Date().getMonth() >= 10 ? 1 : 0)); return ys.includes(n) ? n : ys[ys.length - 1] || n; };
   const dhCfg = (kind) => ((S.data.dh || [])).filter((r) => r['Loại'] === kind);
   const shortName = (n) => { const l = String(n || '').split('\n').map((x) => x.trim()).filter(Boolean); let s = l.join(' '); const m = s.match(/\s–\s*(.+)$/) || s.match(/·\s*(.+)$/); if (m && /^SP-\d/.test(s)) s = m[1]; s = s.replace(/^SP-\d+\s*[·–-]?\s*/, '').split(/(?<=\S)\s+Không chỉ/)[0].trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
-  const dLines = (t) => String(t || '').split('\n').map((x) => x.replace(/^[-•\s]+/, '').trim()).filter(Boolean);
+  const dLines = (t) => String(t || '').split(/\n|\s→\s/).map((x) => x.replace(/^[-•\s]+/, '').trim()).filter(Boolean);
   // Việc: chỉ việc giao + việc chờ chị duyệt (không tính việc hằng ngày, định kỳ, đã hủy)
   const dTasks = () => D.tasks().filter((t) => (t['Loại'] === 'Việc giao' || t['Loại'] === 'Chờ duyệt') && !/Đã hủy|Tạm cất/.test(t['Trạng thái']));
   const tDone = (t) => t['Loại'] !== 'Chờ duyệt' && /Hoàn thành/.test(t['Trạng thái']);
