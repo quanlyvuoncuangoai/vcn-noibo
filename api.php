@@ -214,7 +214,7 @@ try {
             cache_stale();
             out(['ok' => true, 'result' => $r, 'task' => $task]);
 
-        // Cụm việc cho một khách (Bộ phận Sale): Sale tự tạo được, không cần quyền giao việc chung.
+        // Cụm việc cho một khách (Bộ phận Sale, hoặc Điều hành / Quản lý khi quy trình bàn giao): Sale tự tạo được, không cần quyền giao việc chung.
         case 'saleTask':
             if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
             $title = mb_substr(trim((string) ($body['title'] ?? '')), 0, 300);
@@ -229,7 +229,8 @@ try {
             if ($cust !== '') $note .= "\nKhách: " . $cust;
             $extra = mb_substr(trim((string) ($body['note'] ?? '')), 0, 1000);
             if ($extra !== '') $note .= "\n" . $extra;
-            $fields = ['Bộ phận' => 'Sale', 'Công việc' => $title, 'Người làm' => $who, 'Hạn' => $due, 'Ghi chú' => $note,
+            $dept = in_array($body['dept'] ?? '', ['Sale', 'Điều hành', 'Quản lý'], true) ? (string) $body['dept'] : 'Sale';
+            $fields = ['Bộ phận' => $dept, 'Công việc' => $title, 'Người làm' => $who, 'Hạn' => $due, 'Ghi chú' => $note,
                 'Kết quả cần đạt' => mb_substr(trim((string) ($body['result'] ?? '')), 0, 1000)];
             $r = cfg('api_url') ? api_call('POST', [], ['action' => 'addTask', 'fields' => $fields, 'by' => giver_name($u)]) : ['code' => 'TASK-DEMO', 'demo' => true];
             cache_stale();

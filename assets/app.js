@@ -867,8 +867,9 @@
     }
     const extra = [];
     if (r.key === 'sale' && can('khach')) {
-      const tab = S.saleTab || 'tq';
-      const tabs = `<div class="dtabs">${[['tq', 'Tổng quan'], ['khach', 'Khách & follow-up']].map(([k, l]) => `<button data-stab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+      const tab = S.saleTab || 'cs';
+      const tabs = `<div class="dtabs">${[['cs', 'Customer Sale'], ['tq', 'Tổng quan'], ['khach', 'Danh sách khách gọn']].map(([k, l]) => `<button data-stab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}<a class="btn ghost" href="customer-sale.php" target="_blank" rel="noopener" style="margin-left:auto;min-height:40px;padding:6px 14px">Mở toàn màn hình ↗</a></div>`;
+      if (tab === 'cs') return `<div class="crumb"><a href="#phong">‹ Các phòng</a></div>` + tabs + '<iframe class="csframe" src="customer-sale.php" title="Customer Sale"></iframe>';
       if (tab === 'khach') return roomHead(r) + tabs + saleCustomers();
       body = tabs;
     }
