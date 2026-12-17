@@ -2450,6 +2450,34 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-qi
     addTask('manual:svc:' + S.q.id + ':' + name, S.q.cid, `Duyệt dịch vụ mới "${name}" (${vnd(price)}/${unit}) trong báo giá ${S.q.id}`, 0, 'Báo giá', 'Tài chính',
       [{ name: `Xem giá bán ${vnd(price)}/${unit}${cost ? ', vốn ' + vnd(cost) : ', chưa có giá vốn'}`, done: false }, { name: 'Duyệt thì thêm vào Product OS · 01_Master', done: false }, { name: 'Báo Sale ' + (c?.owner || '') + ' kết quả', done: false }]);
     S.q.checked = null; render(); toast('Đã thêm và báo chị duyệt dịch vụ mới'); return; } }, true);
+
+/* ===== Bán sản phẩm: bỏ đơn mẫu, sản phẩm lấy từ Product OS, bảng gọn, sửa/xoá đơn ===== */
+const SP_CAT = [
+  ['Nông sản', 'VCN-NS-007', 'Mít tố nữ', 'trái/phần', 40000], ['Nông sản', 'VCN-NS-008', 'Chuối vườn', 'nải', 15000], ['Nông sản', 'VCN-NS-009', 'Đu đủ', 'phần', 20000], ['Nông sản', 'VCN-NS-010', 'Dưa lưới', 'trái', 60000],
+  ['Nông sản', 'VCN-NS-011', 'Trâm bầu', 'kg', 80000], ['Nông sản', 'VCN-NS-012', 'Thơm', 'trái', 25000], ['Nông sản', 'VCN-NS-013', 'Rau sạch', 'phần', 30000],
+  ['Bánh kẹo tuổi thơ', 'VCN-BK-001', 'Kẹo xí muội', 'phần', 5000], ['Bánh kẹo tuổi thơ', 'VCN-BK-008', 'Hộp kẹo C', 'phần', 5000], ['Bánh kẹo tuổi thơ', 'VCN-BK-009', 'Sô cô la màu sắc', 'phần', 5000], ['Bánh kẹo tuổi thơ', 'VCN-DC-001', 'Đồ chơi thổi bong bóng', 'phần', 5000],
+  ['Combo, vé', 'VCN-DV-027', 'Combo gia đình 2+1 · Về thăm Ngoại', 'gói', 219000], ['Combo, vé', 'VCN-DV-032', 'Combo gia đình 2+2 · Về thăm Ngoại', 'gói', 378000], ['Combo, vé', 'VCN-DV-021', 'Về thăm Ngoại · vé bé', 'vé', 189000],
+  ['Combo, vé', 'VCN-CT-CQT-01-GD21', 'Tết Chợ quê · 2 lớn + 1 bé', 'vé', 549000], ['Combo, vé', 'VCN-CT-CQT-01-GD22', 'Tết Chợ quê · 2 lớn + 2 bé', 'vé', 749000],
+].map(([g, code, name, unit, price]) => ({ g, code, name, unit, price }));
+const DEMO_WHO = ['Chị Vy', 'Anh Tài', 'Đoàn MN Ánh Dương', 'Chị Hoa'];
+{ const _b = boot; boot = (saved) => { _b(saved); S.data.orders = (S.data.orders || []).filter((o) => !DEMO_WHO.includes(o.who)); render(); }; }
+V.sanpham = () => {
+  const os = S.data.orders || [], [a, b] = perRange('thang'), mo = os.filter((o) => o.date >= a && o.date <= b), chs = S.cfg.orderChannels.map((c) => c.name);
+  const F = S.ochF || '', list0 = os.filter((o) => !F || o.ch === F).sort((x, y) => x.date < y.date ? 1 : x.date > y.date ? -1 : (x.id < y.id ? 1 : -1));
+  const rows = list0.map((o) => `<tr><td><b>${esc(o.item)}</b><div class="sm muted">${esc(o.id)}${o.ext ? ' · sàn ' + esc(o.ext) : ''}</div></td><td>${dd(o.date)}</td><td>${CH_ICON[o.ch] || ''} ${esc(o.ch)}</td><td>${esc(o.who)}</td><td>${o.qty}</td><td style="white-space:nowrap"><b>${vnd(o.total)}</b></td>
+    <td><select data-ost="${esc(o.id)}" aria-label="Tình trạng đơn" style="min-width:8.5em">${['Chờ giao', 'Đang giao', 'Đã giao', 'Hoàn, huỷ'].map((s) => `<option ${o.st === s ? 'selected' : ''}>${s}</option>`).join('')}</select></td><td><button class="btn sm ghost" data-odel="${esc(o.id)}" aria-label="Xoá đơn">✕</button></td></tr>`).join('');
+  return `<div class="chgrid sec"><button class="chcard ${!F ? 'on' : ''}" data-och=""><span>Tháng này</span><b>${mo.length} đơn</b><em>${vnd(mo.reduce((s, o) => s + o.total, 0))}</em></button>${chs.map((c) => { const m = mo.filter((o) => o.ch === c); return `<button class="chcard ${F === c ? 'on' : ''}" data-och="${esc(c)}"><span>${CH_ICON[c] || '•'} ${esc(c)}</span><b>${m.length} đơn</b><em>${vnd(m.reduce((s, o) => s + o.total, 0))}</em></button>`; }).join('')}</div>
+    <div class="card"><h2>Đơn ${F ? esc(F) : 'tất cả kênh'} · ${list0.length}<span class="r"><button class="btn sm sun" data-neworder="1">＋ Ghi đơn</button></span></h2>
+    <div class="scroll"><table class="stack"><thead><tr><th>Sản phẩm</th><th>Ngày</th><th>Kênh</th><th>Khách</th><th>SL</th><th>Tiền</th><th>Tình trạng</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="8" class="muted">Chưa có đơn nào. Bấm "Ghi đơn" để ghi đơn đầu tiên.</td></tr>'}</tbody></table></div>
+    <p class="sm muted" style="margin:8px 0 0">Sản phẩm và giá lấy từ Product OS. Đơn đang lưu trên máy này, chưa ghi vào Sheets (đợt sau nối TikTok Shop, Shopee).</p></div>`;
+};
+orderModal = () => modal('Ghi đơn sản phẩm', `<div class="fg"><label>Kênh<select id="o-ch">${S.cfg.orderChannels.map((c) => `<option ${S.ochF === c.name ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label><label>Mã đơn trên sàn (nếu có)<input id="o-ext" placeholder="VD: 5789…"></label><label>Ngày<input type="date" id="o-d" value="${iso(T0)}"></label>
+  <label>Sản phẩm<select id="o-i">${[...new Set(SP_CAT.map((p) => p.g))].map((g) => `<optgroup label="${esc(g)}">${SP_CAT.filter((p) => p.g === g).map((p) => `<option value="${esc(p.name)}">${esc(p.name)} · ${vnd(p.price)}/${esc(p.unit)}</option>`).join('')}</optgroup>`).join('')}</select></label><label>Số lượng<input type="number" min="1" id="o-q" value="1"></label><label>Giá bán (để trống: giá Product OS)<input type="number" min="0" id="o-p"></label><label>Khách<input id="o-w" placeholder="Tên, SĐT"></label></div>`, `<button class="btn sun" data-doorder="1">Lưu đơn</button>`);
+doOrder = () => { const p = SP_CAT.find((x) => x.name === $('#o-i').value) || { price: 0, name: $('#o-i').value }, q = +$('#o-q').value || 1, pr = +$('#o-p').value || p.price, d = ymd();
+  const n = Math.max(0, ...(S.data.orders || []).filter((o) => o.id.includes(d)).map((o) => +o.id.split('-').pop() || 0)) + 1, ch = $('#o-ch').value;
+  (S.data.orders = S.data.orders || []).push({ id: `SP-${d}-${String(n).padStart(2, '0')}`, date: $('#o-d').value || iso(T0), ch, ext: $('#o-ext').value.trim(), item: p.name, code: p.code || '', qty: q, total: pr * q, st: 'Chờ giao', who: $('#o-w').value.trim() || 'Khách' });
+  save(); closeLayer(); render(); toast('Đã ghi đơn ' + ch); };
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-odel]'); if (!b) return; e.stopPropagation(); const o = (S.data.orders || []).find((x) => x.id === b.dataset.odel); if (!o || !confirm('Xoá đơn ' + o.item + ' của ' + o.who + '?')) return; S.data.orders = S.data.orders.filter((x) => x !== o); save(); render(); toast('Đã xoá đơn'); }, true);
 /* ===== Bản chạy trên noibo: nạp khách, lịch, việc thật qua api.php (Apps Script → Sheets). Ghi: tình trạng, người phụ trách, cụm việc, tick việc. ===== */
 const LIVE = { user: null, csrf: '' };
 const LS_LIVE = 'vcn-cs-live-1';
