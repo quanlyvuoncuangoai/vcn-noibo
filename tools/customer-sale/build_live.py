@@ -17,6 +17,7 @@ css='''.livebar{background:#fff7e0;border-bottom:1px solid #f0d58a;color:#5b4200
 .qadd{display:grid;grid-template-columns:1fr 90px auto;gap:8px;margin-top:10px}.qadd select{min-width:0}
 .offr{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;cursor:pointer}.offr input{width:auto}.offr em{font-style:normal;font-weight:800;color:var(--brand);white-space:nowrap}.offr.on{border-color:var(--sun);background:var(--sun2)}.offr.no{opacity:.6;cursor:default}
 .qperk{margin:0 0 8px;padding-left:18px;font-size:13px}.qempty{margin:0 0 6px}.qmore summary{cursor:pointer;margin:4px 0 6px;color:var(--muted)}
+.sc-old{border-left-color:#7a6a58!important}
 .qfor{min-height:28px!important;padding:2px 10px!important;margin-left:6px}
 @media (max-width:560px){.qg2,.qcust{grid-template-columns:1fr}.qadd{grid-template-columns:1fr 80px}.qadd .btn{grid-column:1/-1}}
 
