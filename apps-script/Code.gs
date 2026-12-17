@@ -23,6 +23,8 @@ const IDS = {
   OPS: '1RWi0NuqUCgtLEJCVQdOGfjjaRw12zLpXwzfgW5-Erc8',
   FEEDBACK: '1a44HE863B88UlVAGDsHw93N6Iy7YIcSR6nvlJCA_4Vk', // VCN Nội bộ · Góp ý hệ thống
   PEOPLE: '19M3mFaq-9XAl7w0pP-NCs2-8eGt3DwMtXeCrxiyKX5g', // VCN People OS (tab Lịch nghỉ)
+  MKT: '13LpPoNJDCXUig1JhU17ctvfCb4AMD5pr_xYN4IDLU1c', // Marketing OS (tab Mã ưu đãi)
+  PRODUCT: '1Nj2j6bpiSQYIVGTrzz0tK2kfxNaOhk-ZTDDNSU7TXtg', // Product OS (01_Master)
 };
 
 const TASK_STATUS = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành', 'Cần làm lại', 'Đã hủy', 'Tạm cất'];
@@ -36,7 +38,7 @@ function doGet(e) {
     const what = (e.parameter.what || 'all').split(',');
     const out = { updated: new Date().toISOString() };
     const want = (k) => what.includes('all') || what.includes(k);
-    if (want('pipeline')) out.pipeline = pipeline_();
+    if (want('pipeline')) { out.pipeline = pipeline_(); try { out.offers = offers_(); } catch (err) { out.offers = []; } }
     if (want('bookings')) out.bookings = bookings_();
     if (want('walkins')) out.walkins = walkins_();
     if (want('areas')) out.areas = areas_();
@@ -78,6 +80,7 @@ function doPost(e) {
     if (body.action === 'care') return updateCare_(body);
     if (body.action === 'lead') return addLead_(body);
     if (body.action === 'saleSet') return saleSet_(body);
+    if (body.action === 'productAdd') return productAdd_(body);
     if (body.action === 'idea') return addIdea_(body);
     if (body.action === 'ideaUpdate') return updateIdea_(body);
     if (body.action === 'stratEdit') return stratEdit_(body);
@@ -554,13 +557,14 @@ function saveFiles_(files, code, folderName, propKey, sub) {
     folder = DriveApp.createFolder(folderName || 'VCN Nội bộ · Bằng chứng task');
     props.setProperty(propKey, folder.getId());
   }
+  if (propKey === 'PHOTO_FOLDER_ID') { try { photoHome_(folder); } catch (e) { /* không chuyển được thì vẫn lưu ảnh */ } }
   if (sub) {
     const nm = String(sub).trim().slice(0, 60) || 'Khác';
     const it = folder.getFoldersByName(nm);
     folder = it.hasNext() ? it.next() : folder.createFolder(nm);
   }
   const stamp = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyMMdd-HHmm');
-  return files.slice(0, 5).map((f) => {
+  return files.slice(0, 10).map((f) => {
     const bytes = Utilities.base64Decode(String(f.data || ''));
     if (bytes.length > 10 * 1024 * 1024) throw new Error('File quá 10MB: ' + f.name);
     const name = code + ' · ' + stamp + ' · ' + String(f.name || 'file').slice(0, 80);
@@ -1367,4 +1371,58 @@ function permSave_(b) {
     sh.getRange(row, 6).setNumberFormat('dd/MM/yyyy');
     return { row, code };
   } finally { lock.releaseLock(); }
+}
+
+/* ---------- Mã ưu đãi (Marketing OS · tab "Mã ưu đãi", tiêu đề hàng 1) ---------- */
+function offers_() {
+  return table_(IDS.MKT, 'Mã ưu đãi', 1).filter((o) => String(o['Mã'] || '').trim()).map((o) => pick_(o, ['Mã', 'Tên ưu đãi', 'Loại giảm', 'Mức', 'Áp cho ai', 'Từ bao nhiêu khách', 'Gói áp dụng', 'Từ ngày', 'Đến ngày', 'Cộng dồn', 'Quyền áp', 'Tình trạng', 'Ghi chú']));
+}
+
+/* ---------- Dịch vụ mới Sale thêm trong báo giá → Product OS · 01_Master, Tình trạng duyệt giá = Chờ chị duyệt ---------- */
+function productAdd_(b) {
+  const name = String(b.name || '').trim().slice(0, 150), price = Number(b.price) || 0, cost = Number(b.cost) || 0, unit = String(b.unit || 'lần').trim().slice(0, 40);
+  if (name.length < 3 || !price) throw new Error('Thiếu tên hoặc giá dịch vụ');
+  const lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.PRODUCT).getSheetByName('01_Master');
+    const last = sh.getLastRow(), codes = sh.getRange(7, 1, Math.max(1, last - 6), 2).getDisplayValues();
+    const same = codes.find((r) => String(r[1]).trim().toLowerCase() === name.toLowerCase());
+    if (same) return { code: same[0], existed: true };
+    let n = 0; codes.forEach((r) => { const m = String(r[0]).match(/^VCN-MOI-(\d+)$/); if (m) n = Math.max(n, Number(m[1])); });
+    const code = 'VCN-MOI-' + String(n + 1).padStart(3, '0');
+    const row = new Array(37).fill('');
+    const stamp = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy');
+    row[0] = code; row[1] = name; row[2] = 'Dịch vụ'; row[3] = unit; row[4] = price; if (cost) row[6] = cost;
+    row[16] = 'Sale ' + String(b.by || '') + ' thêm trong báo giá ' + String(b.quote || '') + ' ngày ' + stamp + '. Chờ chị duyệt giá.';
+    row[23] = 'Thêm từ báo giá noibo ' + stamp; row[36] = 'Chờ chị duyệt';
+    sh.getRange(last + 1, 1, 1, 37).setValues([row]);
+    return { code, row: last + 1 };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- Ảnh nhân sự: thư mục "Nhân sự · Lưu trữ hình ảnh" nằm cùng chỗ với People OS ---------- */
+function photoHome_(folder) {
+  const parents = DriveApp.getFileById(IDS.PEOPLE).getParents();
+  if (!parents.hasNext()) return;
+  const home = parents.next();
+  const cur = folder.getParents();
+  if (cur.hasNext() && cur.next().getId() === home.getId()) return;
+  folder.moveTo(home);
+}
+
+/** Chạy một lần (chị bấm Chạy): đưa thư mục ảnh về chỗ People OS, gom ảnh báo cáo cũ ("VCN Nội bộ · Bằng chứng task") vào thư mục con "Ảnh báo cáo trước 17-12". */
+function gomAnhVeNhanSu() {
+  const props = PropertiesService.getScriptProperties();
+  let photo; try { photo = DriveApp.getFolderById(props.getProperty('PHOTO_FOLDER_ID')); } catch (e) { photo = null; }
+  if (!photo) { photo = DriveApp.createFolder('Nhân sự · Lưu trữ hình ảnh'); props.setProperty('PHOTO_FOLDER_ID', photo.getId()); }
+  photoHome_(photo);
+  let moved = 0;
+  let old; try { old = props.getProperty('UPLOAD_FOLDER_ID') && DriveApp.getFolderById(props.getProperty('UPLOAD_FOLDER_ID')); } catch (e) { old = null; }
+  if (old) {
+    const it0 = photo.getFoldersByName('Ảnh báo cáo trước 17-12');
+    const dst = it0.hasNext() ? it0.next() : photo.createFolder('Ảnh báo cáo trước 17-12');
+    const fs = old.getFiles(); while (fs.hasNext()) { fs.next().moveTo(dst); moved++; }
+    const ds = old.getFolders(); while (ds.hasNext()) { ds.next().moveTo(dst); moved++; }
+  }
+  Logger.log('Thư mục ảnh: ' + photo.getUrl() + ' · đã chuyển ' + moved + ' mục ảnh cũ');
 }

@@ -15,13 +15,13 @@ function out($data, int $code = 200): never
 
 $action = $_GET['a'] ?? '';
 
-/** Tối đa 5 file, mỗi file 10MB, chỉ ảnh, PDF, Word, Excel. */
+/** Tối đa 10 file, mỗi file 10MB, chỉ ảnh, PDF, Word, Excel. */
 function clean_files($files): array
 {
     if (!is_array($files)) return [];
     $ok = '/^(image\/(jpeg|png|webp|gif|heic)|application\/pdf|application\/vnd\.openxmlformats-officedocument\.[a-z.]+|application\/msword|application\/vnd\.ms-excel)$/';
     $out = [];
-    foreach (array_slice($files, 0, 5) as $f) {
+    foreach (array_slice($files, 0, 10) as $f) {
         $mime = (string) ($f['mime'] ?? '');
         $data = (string) ($f['data'] ?? '');
         if (!preg_match($ok, $mime)) throw new RuntimeException('Loại file chưa hỗ trợ: ' . ($f['name'] ?? ''));
@@ -215,6 +215,15 @@ try {
             out(['ok' => true, 'result' => $r, 'task' => $task]);
 
         // Cụm việc cho một khách (Bộ phận Sale, hoặc Điều hành / Quản lý khi quy trình bàn giao): Sale tự tạo được, không cần quyền giao việc chung.
+        // Dịch vụ mới Sale thêm trong báo giá → Product OS (Chờ chị duyệt)
+        case 'productAdd':
+            if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
+            $pn = mb_substr(trim((string) ($body['name'] ?? '')), 0, 150);
+            if (mb_strlen($pn) < 3 || !(int) ($body['price'] ?? 0)) out(['ok' => false, 'error' => 'Thiếu tên hoặc giá dịch vụ'], 400);
+            $r = cfg('api_url') ? api_call('POST', [], ['action' => 'productAdd', 'name' => $pn, 'unit' => mb_substr((string) ($body['unit'] ?? ''), 0, 40),
+                'price' => (int) $body['price'], 'cost' => (int) ($body['cost'] ?? 0), 'quote' => mb_substr((string) ($body['quote'] ?? ''), 0, 40), 'by' => (string) $u['name']]) : ['code' => 'VCN-MOI-DEMO', 'demo' => true];
+            out(['ok' => true, 'result' => $r]);
+
         case 'saleTask':
             if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
             $title = mb_substr(trim((string) ($body['title'] ?? '')), 0, 300);

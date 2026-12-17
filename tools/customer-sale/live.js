@@ -76,6 +76,8 @@ save = function () {
     const ex = liveExtras();
     if (ex.cfg) { S.cfg = Object.assign(clone(S.cfg), ex.cfg); for (const k in CFG0) if (!S.cfg[k]) S.cfg[k] = clone(CFG0[k]); }
     S.data = Object.assign(liveData(d), { quotes: ex.quotes || [], comm: ex.comm || {}, orders: ex.orders || [] });
+    if (Array.isArray(d.offers) && d.offers.length) S.cfg.offers = d.offers.map((o) => ({ code: o['Mã'], name: o['Tên ưu đãi'] || o['Mã'], kind: String(o['Loại giảm'] || '').replace('mỗi khách', 'mỗi bé'), val: lnum(o['Mức']), who: o['Áp cho ai'] || 'Tất cả',
+      prog: /^tất cả$/i.test(String(o['Gói áp dụng'] || '').trim()) ? '' : String(o['Gói áp dụng'] || '').trim(), from: liso(o['Từ ngày']), to: liso(o['Đến ngày']), minKids: lnum(o['Từ bao nhiêu khách']), stack: o['Cộng dồn'] || 'Không', need: o['Quyền áp'] || '', state: o['Tình trạng'] || '' }));
     S.notes = ex.notes || {}; S.q = ex.q || null; if (ex.seg !== undefined) { S.seg = ex.seg; S.ws = S.seg === 'le' ? 'le' : 'doan'; } if (ex.view && V[ex.view]) S.view = ex.view;
     // đội Sale lấy theo Bộ phận Sale (Task OS) và người đang phụ trách khách
     const dep = (d.depts || []).find((x) => x['Bộ phận'] === 'Sale');

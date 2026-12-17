@@ -298,7 +298,7 @@
   const taskTr = (t) => {
     const late = t['Loại'] === 'Việc giao' && t._d && days(t._d) < 0;
     const ck = checksOf(t['Ghi chú']).items, nd = ck.filter((x) => x.done).length;
-    return `<tr class="click" data-task="${esc(t['Mã'])}"><td><div class="t">${esc(t['Công việc'])}${ck.length ? ` <span class="ckp${nd === ck.length ? ' ok' : ''}">☑ ${nd}/${ck.length}</span>` : ''}</div>${t['Kết quả cần đạt'] ? `<div class="small muted">🎯 ${esc(String(t['Kết quả cần đạt']).slice(0, 90))}</div>` : ''}</td>
+    return `<tr class="click${ck.length ? ' combo' : ''}" data-task="${esc(t['Mã'])}"><td><div class="t">${esc(t['Công việc'])}${ck.length ? ` <span class="ckp${nd === ck.length ? ' ok' : ''}">☑ ${nd}/${ck.length}</span>` : ''}</div>${t['Kết quả cần đạt'] ? `<div class="small muted">🎯 ${esc(String(t['Kết quả cần đạt']).slice(0, 90))}</div>` : ''}</td>
       <td class="who">${esc(t['Người làm'] || '')}</td>${deadlineCell(t)}<td class="st">${t['Loại'] === 'Việc giao' ? chip(late ? 'Trễ hạn' : t['Trạng thái']) : chip(t['Trạng thái'] === 'Chờ duyệt' ? 'Chờ duyệt' : 'Chưa làm')}</td></tr>`;
   };
   /** Bảng theo bộ phận: Công việc · Người làm · Hạn chót · Trạng thái. */
@@ -319,7 +319,7 @@
     const later = ts.filter((t) => t._d && t._d >= end).length, before = !cur ? ts.filter((t) => t._d && t._d < mon).length : 0;
     const noDate = ts.filter((t) => !t._d);
     const same = (a, b) => a && b && a.getTime() === b.getTime();
-    const chipT = (t) => `<div class="tchip click${t._d && t._d < t0 ? ' late' : ''}" data-task="${esc(t['Mã'])}"><b>${esc(t['Công việc'])}${(() => { const c = checksOf(t['Ghi chú']).items; return c.length ? ` · ☑ ${c.filter((x) => x.done).length}/${c.length}` : ''; })()}</b><span>${esc(t['Người làm'] || '')}${t['Trạng thái'] !== 'Chưa làm' ? ' · ' + esc(t['Trạng thái']) : ''}</span></div>`;
+    const chipT = (t) => `<div class="tchip click${t._d && t._d < t0 ? ' late' : ''}${checksOf(t['Ghi chú']).items.length ? ' combo' : ''}" data-task="${esc(t['Mã'])}"><b>${esc(t['Công việc'])}${(() => { const c = checksOf(t['Ghi chú']).items; return c.length ? ` · ☑ ${c.filter((x) => x.done).length}/${c.length}` : ''; })()}</b><span>${esc(t['Người làm'] || '')}${t['Trạng thái'] !== 'Chưa làm' ? ' · ' + esc(t['Trạng thái']) : ''}</span></div>`;
     const depts = byDept(late.concat(inWeek)).map(([d]) => d);
     const label = `${ddmm(ds[0])} – ${ddmm(ds[6])}`;
     const nav = `<div class="calnav"><button class="btn ghost" data-tw="-1">‹</button><b>${cur ? 'Tuần này · ' : ''}${label}</b><button class="btn ghost" data-tw="1">›</button>${cur ? '' : '<button class="btn ghost" data-tw="0">Về tuần này</button>'}
@@ -1575,7 +1575,7 @@
         : `<label>Trạng thái</label><div class="status-pick">${ST.map((s) => `<button type="button" data-s="${s}" class="${s === st ? 'on' : ''}">${s}</button>`).join('')}</div>`}
       <label>${rep ? 'Ghi chú ngắn (không bắt buộc)' : 'Báo cáo kết quả'}<textarea name="report" placeholder="${rep ? 'Ví dụ: đã tưới, thiếu 1 vòi…' : 'Làm được gì, còn vướng gì…'}">${rep ? '' : esc(t['Báo cáo kết quả'])}</textarea></label>
       ${evidence(t['Bằng chứng'])}
-      ${can('dinh_kem') ? '<label class="drop">📎 Đính kèm ảnh hoặc file (tối đa 5)<input type="file" name="files" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx"><span class="s" id="fl">Chụp ảnh, chọn ảnh, PDF, Word, Excel</span></label>' : ''}
+      ${can('dinh_kem') ? '<label class="drop">📎 Đính kèm ảnh hoặc file (chọn nhiều ảnh cùng lúc, tối đa 10)<input type="file" name="files" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx"><span class="s" id="fl">Chụp ảnh, chọn ảnh, PDF, Word, Excel</span></label>' : ''}
       <div id="tmsg"></div>
       ${t._old ? '<div class="banner" style="margin:0">Đang chờ Google cập nhật bảng mới. Tải lại trang sau ít phút.</div>' : editable ? `<button class="btn">${rep ? '✓ Xong lượt này' : 'Lưu vào Task OS'}</button>` : '<div class="banner" style="margin:0">Việc của bộ phận khác: bạn chỉ xem được.</div>'}</form>`);
     const te = el.querySelector('#tedit'); if (te) te.onclick = (e) => { e.preventDefault(); el.remove(); openTaskForm(t); };
@@ -1810,7 +1810,7 @@
     const el = sheet(`<form class="form" id="nf"><h2>${t ? 'Sửa việc ' + esc(t['Mã']) : 'Thêm việc mới'}</h2>
       <div class="status-pick" id="kind"><button type="button" data-k="0" class="${combo ? '' : 'on'}">Việc đơn</button><button type="button" data-k="1" class="${combo ? 'on' : ''}">Tổ hợp việc (có danh sách)</button></div>
       <label>Bộ phận<select name="dept">${mine.map((d) => `<option ${d === dept0 ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
-      <label><span id="tlab">${combo ? 'Tên tổ hợp việc' : 'Công việc'}</span><input name="title" required maxlength="300" value="${v('Công việc')}" placeholder="Ví dụ: Tưới luống rau mới gieo khu B"></label>
+      <label id="tbox" style="${combo ? 'display:none' : ''}">Công việc<input name="title" ${combo ? '' : 'required'} maxlength="300" value="${v('Công việc')}" placeholder="Ví dụ: Tưới luống rau mới gieo khu B"></label>
       <label>Người làm<input name="who" required list="ppl" value="${v('Người làm')}" placeholder="Một người là rõ nhất"><datalist id="ppl">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></label>
       <label id="itemsBox" style="${combo ? '' : 'display:none'}">Danh sách việc (mỗi dòng một việc)<textarea name="items" rows="6" placeholder="Tưới khu A\nNhổ cỏ luống rau B\nCho gà ăn\nChụp ảnh báo cáo">${esc(cl0.items.map((x) => x.t).join('\n'))}</textarea><span class="small muted">Lưu thành một việc trong Task OS, danh sách nằm ở cột Ghi chú. Người làm tick từng dòng, tick đủ thì việc tự hoàn thành.</span></label>
       <label>Kết quả cần đạt<textarea name="result" placeholder="Làm xong thì thấy gì, nộp gì (ảnh, số liệu…)">${v('Kết quả cần đạt')}</textarea></label>
@@ -1825,7 +1825,8 @@
       let note = f.note.value.trim();
       if (combo) { const items = f.items.value.split('\n').map((x) => x.trim()).filter(Boolean);
         if (!items.length) { el.querySelector('#nmsg').innerHTML = '<div class="msg err">Ghi ít nhất một việc trong danh sách</div>'; btn.disabled = false; return; }
-        note = joinChecks(items.map((x) => ({ t: x, done: cl0.items.some((o) => o.t === x && o.done) })), note); }
+        note = joinChecks(items.map((x) => ({ t: x, done: cl0.items.some((o) => o.t === x && o.done) })), note);
+        f.title.value = 'Tổ hợp ' + items.length + ' việc: ' + items.slice(0, 2).join(', ') + (items.length > 2 ? '…' : ''); }
       const fields = { 'Bộ phận': f.dept.value, 'Công việc': f.title.value, 'Kết quả cần đạt': f.result.value, 'Người làm': f.who.value, 'Hạn': toDMY(f.due.value), 'Ghi chú': note };
       if (f.proj) fields['Mã dự án'] = f.proj.value;
       try {
@@ -1836,7 +1837,7 @@
     };
     el.querySelectorAll('#kind [data-k]').forEach((b) => (b.onclick = () => { combo = b.dataset.k === '1';
       el.querySelectorAll('#kind [data-k]').forEach((x) => x.classList.toggle('on', x === b));
-      el.querySelector('#itemsBox').style.display = combo ? '' : 'none'; el.querySelector('#tlab').textContent = combo ? 'Tên tổ hợp việc' : 'Công việc'; }));
+      el.querySelector('#itemsBox').style.display = combo ? '' : 'none'; el.querySelector('#tbox').style.display = combo ? 'none' : ''; el.querySelector('#nf').title.required = !combo; }));
     el.querySelector('#nf').onsubmit = (e) => { e.preventDefault(); send(false); };
     const c = el.querySelector('#ncancel'); if (c) c.onclick = () => { if (c.dataset.sure) send(true); else { c.dataset.sure = 1; c.textContent = 'Bấm lần nữa để hủy việc'; } };
   }
@@ -1868,7 +1869,7 @@
   const fileBox = () => can('dinh_kem') ? '<label class="drop">📷 Ảnh hiện trường (nếu có)<input type="file" name="files" multiple accept="image/*,application/pdf"></label>' : '';
   async function packAll(input, btn) {
     const files = [];
-    for (const f of [...((input && input.files) || [])].slice(0, 5)) { btn.textContent = 'Đang gửi ' + f.name + '…'; files.push(await packFile(f)); }
+    for (const f of [...((input && input.files) || [])].slice(0, 10)) { btn.textContent = 'Đang gửi ' + f.name + '…'; files.push(await packFile(f)); }
     return files;
   }
 
