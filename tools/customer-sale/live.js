@@ -101,7 +101,7 @@ async function livePush(label, fn) { try { const j = await fn(); toast(label); r
   if (!LIVE.csrf || !c || c.stage === before) return;
   if (c.src !== 'pipe') return toast('Khách này chưa nằm trong Sales Pipeline, tình trạng chỉ lưu trên máy');
   const ps = LIVE_ST_BACK[st]; if (!ps) return toast('Tình trạng "' + st + '" chưa có trong Sales Pipeline, chỉ lưu trên máy');
-  livePush('Đã lưu tình trạng vào Sales Pipeline', async () => { const j = await liveApi('saleSet', { id: cid, stage: ps }); if (j.task && j.task.code) setTimeout(() => toast('Đã tạo cụm việc Chốt đoàn ' + j.task.code + ' trong Task OS'), 1800); return j; }); }; }
+  livePush('Đã lưu tình trạng (tự gửi về Sales Pipeline)', async () => { const j = await liveApi('saleSet', { id: cid, stage: ps }); if (j.task && j.task.code) setTimeout(() => toast('Đã tạo cụm việc Chốt đoàn ' + j.task.code), 1800); return j; }); }; }
 
 const PUSH_KEYS = /^(manual|wf|wfm|hhpay|fin|follow|meet):/;
 { const _a = addTask; addTask = function (key, cid, text, dueIn, src, dept, check) { const n = S.data.tasks.length, t = _a(key, cid, text, dueIn, src, dept, check);
@@ -112,7 +112,7 @@ const PUSH_KEYS = /^(manual|wf|wfm|hhpay|fin|follow|meet):/;
 
 document.addEventListener('change', (e) => {
   const t = e.target, d = t.dataset; if (!LIVE.csrf) return;
-  if (d.own) { const c = cust(d.own); if (c && c.src === 'pipe' && t.value !== c.owner) livePush('Đã lưu người phụ trách vào Sales Pipeline', () => liveApi('saleSet', { id: c.id, owner: t.value === AIO ? 'AI chăm sóc' : t.value === 'Chưa giao' ? '' : t.value })); }
+  if (d.own) { const c = cust(d.own); if (c && c.src === 'pipe' && t.value !== c.owner) livePush('Đã lưu người phụ trách (tự gửi về Sales Pipeline)', () => liveApi('saleSet', { id: c.id, owner: t.value === AIO ? 'AI chăm sóc' : t.value === 'Chưa giao' ? '' : t.value })); }
   if (d.ck) { const x = S.data.tasks.find((y) => y.id === d.ck); if (x && x.tos && x.row) setTimeout(() => livePush('Đã tick trong Task OS', () => liveApi('task', { row: x.row, code: x.id, status: x.check.every((z) => z.done) ? 'Hoàn thành' : 'Đang làm', checks: x.check.map((z) => z.done) })), 0); }
 });
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-done]'); if (!b || !LIVE.csrf) return; const x = S.data.tasks.find((y) => y.id === b.dataset.done);
@@ -121,10 +121,10 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-do
 // Khách đoàn mới tạo trên web → Sales Pipeline (Giai đoạn Mới)
 function onNewCust(c, f) { if (!LIVE.csrf) return;
   const t = S.cfg.custTypes.find((x) => x.name === c.kind) || {};
-  livePush('Đã ghi khách mới vào Sales Pipeline', async () => { const j = await liveApi('lead', { name: c.name, phone: c.phone, segment: t.tpl === 'Trường' ? (c.kind === 'Trung tâm, CLB kỹ năng' ? 'Trung tâm' : 'Trường học') : c.kind, need: c.need, owner: c.owner === AIO ? 'AI chăm sóc' : c.owner, source: 'Nhập trên noibo · ' + (f.ch || ''), note: [f.rep && 'Đại diện: ' + f.rep, f.web && 'Website: ' + f.web].filter(Boolean).join(' · ') });
+  livePush('Đã lưu khách mới (tự gửi về Sales Pipeline)', async () => { const j = await liveApi('lead', { name: c.name, phone: c.phone, segment: t.tpl === 'Trường' ? (c.kind === 'Trung tâm, CLB kỹ năng' ? 'Trung tâm' : 'Trường học') : c.kind, need: c.need, owner: c.owner === AIO ? 'AI chăm sóc' : c.owner, source: 'Nhập trên noibo · ' + (f.ch || ''), note: [f.rep && 'Đại diện: ' + f.rep, f.web && 'Website: ' + f.web].filter(Boolean).join(' · ') });
     const r = j.result || {}; if (r.code) { const old = c.id; c.id = r.code; c.src = 'pipe'; c.row = r.row; c.pipeSt = 'Mới'; S.data.tasks.forEach((x) => { if (x.cid === old) x.cid = r.code; }); render(true); } return j; }); }
 function onOwnerChange(c, nv) { if (!LIVE.csrf || c.src !== 'pipe') return;
-  livePush('Đã lưu Sale phụ trách vào Sales Pipeline', () => liveApi('saleSet', { id: c.id, row: c.row, owner: nv === AIO ? 'AI chăm sóc' : nv })); }
+  livePush('Đã lưu Sale phụ trách (tự gửi về Sales Pipeline)', () => liveApi('saleSet', { id: c.id, row: c.row, owner: nv === AIO ? 'AI chăm sóc' : nv })); }
 
 // Giao thị trường: kho trường thật (_CRM_Backend), chỉ chị
 async function loadMarket() { if (S.mkLoading || S.mkDone) return; S.mkLoading = true;

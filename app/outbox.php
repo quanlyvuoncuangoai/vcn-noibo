@@ -10,7 +10,7 @@ declare(strict_types=1);
  * Bật từng phòng bằng OB_ROOMS (chị dặn chuyển dần, báo trước từng phòng).
  */
 
-const OB_ROOMS = ['viec'];
+const OB_ROOMS = ['viec', 'sale'];
 const OB_EVERY = 1800; // 30 phút
 const OB_MAX_TRIES = 3; // lỗi do dữ liệu (không phải mất mạng) thử 3 đợt rồi chuyển sang "Chưa gửi được"
 
@@ -175,7 +175,7 @@ function ob_sync(string $by, int $maxSeconds = 240): array
                 if (($d['queue'][0]['id'] ?? '') === $it['id']) array_shift($d['queue']);
                 // Apps Script cấp mã khác mã web đã cấp (mã trùng): đổi theo ở các dòng còn chờ và trên web
                 $old = (string) ($it['args']['code'] ?? ''); $new = (string) ($r['code'] ?? '');
-                if ($old !== '' && $new !== '' && $old !== $new && in_array($it['args']['action'] ?? '', ['addTask', 'leave'], true)) {
+                if ($old !== '' && $new !== '' && $old !== $new && in_array($it['args']['action'] ?? '', ['addTask', 'leave', 'lead'], true)) {
                     $d['queue'] = ob_rename($d['queue'], $old, $new);
                     $c = jload('cache', null);
                     if (is_array($c)) jsave('cache', ob_rename($c, $old, $new));

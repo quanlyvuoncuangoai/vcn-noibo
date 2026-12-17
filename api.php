@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require __DIR__ . '/app/lib.php';
 require __DIR__ . '/app/viec.php';
+require __DIR__ . '/app/sale.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -164,6 +165,11 @@ try {
             $args = ['action' => 'care', 'row' => (int) ($body['row'] ?? 0), 'id' => (string) ($body['id'] ?? ''), 'by' => $u['name']];
             foreach (['status' => 40, 'next' => 10, 'note' => 500] as $k => $n) if (isset($body[$k])) $args[$k] = mb_substr(trim((string) $body[$k]), 0, $n);
             if (isset($body['phone']) && can($u, 'lien_he')) $args['phone'] = mb_substr(trim((string) $body['phone']), 0, 40);
+            if (ob_on('sale')) {
+                $c = ob_find('care', 'Customer ID', $args['id']);
+                if (!$c) out(['ok' => false, 'error' => 'Không tìm thấy khách, tải lại trang'], 404);
+                out(['ok' => true, 'result' => qs_care($c, $args, (string) $u['name'])]);
+            }
             $r = cfg('api_url') ? api_call('POST', [], $args) : ['demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
@@ -211,7 +217,7 @@ try {
                 if (!$boss) out(['ok' => false, 'error' => 'Chỉ chị đổi người phụ trách'], 403);
                 $args['owner'] = mb_substr(trim((string) $body['owner']), 0, 60);
             }
-            $r = cfg('api_url') ? api_call('POST', [], $args) : ['id' => $id, 'demo' => true];
+            $r = ob_on('sale') ? qs_set($p, $args, giver_name($u)) : (cfg('api_url') ? api_call('POST', [], $args) : ['id' => $id, 'demo' => true]);
             $task = null;
             if (($args['stage'] ?? '') === 'Đã thắng') {
                 $name = (string) ($p['Khách hàng'] ?? '');
@@ -286,6 +292,7 @@ try {
             $args = ['action' => 'lead', 'by' => giver_name($u)];
             foreach (['name' => 150, 'phone' => 40, 'segment' => 60, 'city' => 60, 'need' => 300, 'owner' => 60, 'next' => 300, 'source' => 80, 'note' => 500] as $k => $n)
                 $args[$k] = mb_substr(trim((string) ($body[$k] ?? '')), 0, $n);
+            if (ob_on('sale')) out(['ok' => true, 'result' => qs_lead($args, giver_name($u))]);
             $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => 'OPP-DEMO', 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);

@@ -1027,9 +1027,8 @@ function updateCare_(b) {
   try {
     const sh = SpreadsheetApp.openById(IDS.SALES).getSheetByName('Customer Success');
     const idx = headerIndex_(sh, 5);
-    const row = Number(b.row);
-    if (!row || row < 6 || row > sh.getLastRow() || sh.getRange(row, idx['Customer ID']).getDisplayValue() !== b.id)
-      throw new Error('Không tìm thấy khách ' + b.id + '. Tải lại trang rồi thử lại.');
+    const row = rowByCode_(sh, idx, b.row, b.id, 'Customer ID', 6);
+    if (!row) throw new Error('Không tìm thấy khách ' + b.id + '. Tải lại trang rồi thử lại.');
     if (b.status !== undefined && b.status !== '' && CARE_STATUS.indexOf(b.status) < 0) throw new Error('Tình trạng không hợp lệ');
     const next = String(b.next || '').trim();
     if (next && !/^\d{2}\/\d{2}\/\d{4}$/.test(next)) throw new Error('Ngày gọi lại ghi theo kiểu 25/12/2026');
@@ -1058,7 +1057,9 @@ function addLead_(b) {
     if (sh.getLastRow() > 5) sh.getRange(6, idx['Opportunity ID'], sh.getLastRow() - 5, 1).getDisplayValues().forEach((v) => {
       const m = String(v[0]).match(new RegExp('^OPP-' + today + '-(\\d+)$')); if (m) n = Math.max(n, Number(m[1]));
     });
-    const code = 'OPP-' + today + '-' + String(n + 1).padStart(2, '0');
+    // Web cấp sẵn mã (lưu trên web trước); trùng thì cấp số mới, web đổi theo
+    const ids = sh.getLastRow() > 5 ? sh.getRange(6, idx['Opportunity ID'], sh.getLastRow() - 5, 1).getDisplayValues().map((v) => v[0]) : [];
+    const code = /^OPP-\d{8}-\d+$/.test(String(b.code || '')) && ids.indexOf(b.code) < 0 ? b.code : 'OPP-' + today + '-' + String(n + 1).padStart(2, '0');
     // ghi vào dòng trống đầu tiên sau dữ liệu (theo cột Khách hàng)
     const names = sh.getRange(6, idx['Khách hàng'], Math.max(sh.getLastRow() - 5, 1), 1).getDisplayValues();
     let last = 5; names.forEach((v, i) => { if (String(v[0]).trim()) last = 6 + i; });
@@ -1086,10 +1087,9 @@ function saleSet_(b) {
   try {
     const sh = SpreadsheetApp.openById(IDS.SALES).getSheetByName('Sales Pipeline');
     const idx = headerIndex_(sh, 5);
-    const row = Number(b.row);
-    if (!row || row < 6 || row > sh.getLastRow() || sh.getRange(row, idx['Opportunity ID']).getDisplayValue() !== b.id)
-      throw new Error('Không tìm thấy khách ' + b.id + '. Tải lại trang rồi thử lại.');
-    const today = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy');
+    const row = rowByCode_(sh, idx, b.row, b.id, 'Opportunity ID', 6);
+    if (!row) throw new Error('Không tìm thấy khách ' + b.id + '. Tải lại trang rồi thử lại.');
+    const today = stampOf_(b).slice(0, 10);
     const out = { id: b.id };
     if (b.stage) { sh.getRange(row, idx['Giai đoạn']).setValue(b.stage); out.stage = b.stage; }
     if (b.owner !== undefined && b.owner !== null && b.owner !== '') {
