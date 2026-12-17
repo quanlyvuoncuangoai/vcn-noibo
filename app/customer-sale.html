@@ -263,7 +263,19 @@ body.shallow [data-bked],body.shallow #app a.btn[href="#baogia"]{display:none!im
 .hhai{padding:10px 14px;margin-bottom:12px}.hhai summary{cursor:pointer;font-weight:700}
 .livebar{background:#fff7e0;border-bottom:1px solid #f0d58a;color:#5b4200;font-size:13px;padding:8px 16px;position:relative;z-index:50}.livebar.err{background:#fde8e8;border-color:#f3b4b4;color:#8a1c1c}.livebar a{margin-left:8px;font-weight:700;color:inherit}
 .notboss #editbtn,.notboss #viewas,.notboss label[for=viewas],.notboss .viewas{display:none!important}
-@media (max-width:1100px){header h1,.brand h1{font-size:26px!important}}
+/* noibo: gọn, thẳng hàng. Tiêu đề đã có ở trang ngoài; thanh vàng chỉ hiện khi lỗi */
+.livebar{display:none}.livebar.err{display:block}
+.hrow h1{display:none}.hrow{row-gap:10px;flex-wrap:nowrap}
+.hrow .segs{flex:1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.segs button{white-space:nowrap;padding:7px 14px;min-height:38px;flex:none}
+.viewas>span{display:none}.viewas{margin-right:0}.viewas select{max-width:170px}.editbtn{white-space:nowrap;padding:7px 12px;min-height:38px}
+@media (max-width:600px){.hrow{flex-wrap:wrap}.hrow .segs{flex-basis:100%}}
+main>section,main>.segcards,main>.tiles9{margin-bottom:14px}
+.kpis{grid-template-columns:repeat(6,1fr)}
+.segcards{grid-template-columns:repeat(3,1fr)}
+.tiles9{grid-template-columns:repeat(3,1fr)}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(3,1fr)}.kpis>div:nth-child(3n+1){border-left:0}.kpis>div:nth-child(n+4){border-top:1px solid var(--line)}}
+@media (max-width:700px){.segcards{grid-template-columns:1fr}.tiles9{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:520px){.kpis{grid-template-columns:repeat(2,1fr)}.kpis>div{border-left:1px solid var(--line)!important;border-top:1px solid var(--line)}.kpis>div:nth-child(odd){border-left:0!important}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
 <header class="band"><div class="hrow">

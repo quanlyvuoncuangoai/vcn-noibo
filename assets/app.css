@@ -515,5 +515,6 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .tscroll{overflow-x:auto}.ktab{width:100%}.ktab td{vertical-align:middle}.ktab select{min-height:38px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:#fff;font-size:14px;max-width:100%}
 .ssel.t-blue{background:#eaf1fb}.ssel.t-amber{background:#fff4dc}.ssel.t-green{background:#e6f5ea}.ssel.t-red{background:#fde8e8}
 .chip.aich{background:#eef2ff;color:#4338ca;border-color:#c7d2fe;font-size:11px}
-.csframe{display:block;width:100%;height:calc(100vh - 150px);min-height:620px;border:1px solid var(--line);border-radius:16px;background:#fff}
-@media (max-width:760px){.csframe{height:calc(100vh - 190px)}}
+.csbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.csframe{display:block;width:100%;height:calc(100vh - 120px);min-height:620px;border:1px solid var(--line);border-radius:16px;background:#fff}
+@media (max-width:760px){.csframe{height:calc(100vh - 160px)}}
