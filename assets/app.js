@@ -1096,7 +1096,7 @@
     const extra = [];
     if (r.key === 'marketing' && can('marketing')) {
       // Phòng Marketing: một khung trang đầy đủ, đọc ghi Marketing OS
-      return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><a href="marketing.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="marketing.php${subHash()}" data-hash="${esc(location.hash)}" title="Phòng Marketing"></iframe>`;
+      return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><b class="csname">📣 Phòng Marketing</b><a href="marketing.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="marketing.php${subHash()}" data-hash="${esc(location.hash)}" title="Phòng Marketing"></iframe>`;
     }
     if (r.key === 'taichinh' && can('taichinh')) {
       // Phòng Tài chính: một khung trang đầy đủ (dự toán dự án, thực chi, duyệt chi, sổ thu chi, công nợ)

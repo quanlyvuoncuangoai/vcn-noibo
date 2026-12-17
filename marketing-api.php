@@ -3,6 +3,7 @@ declare(strict_types=1);
 // Phòng Marketing: đọc và ghi Marketing OS qua Apps Script. Phải đăng nhập và có quyền 'marketing'.
 require __DIR__ . '/app/lib.php';
 require __DIR__ . '/app/marketing.php';
+require_once __DIR__ . '/app/chienluoc.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
@@ -11,6 +12,35 @@ function mk_out(array $d, int $code = 200): never
     http_response_code($code);
     echo json_encode($d, JSON_UNESCAPED_UNICODE);
     exit;
+}
+
+/** Ô định hướng dùng chung giữa chiến dịch Marketing và chiến lược/dự án (Strategy OS). */
+const MK_DH = ['out', 'kpi', 'target', 'aud', 'insight', 'msg', 'kw', 'cta'];
+
+/** Chiến lược và dự án (Strategy OS) kèm định hướng; ghép các sửa còn chờ gửi của Phòng Chiến lược để ai cũng thấy ngay. */
+function mk_strat(): array
+{
+    $sd = sheet_data(false); $out = [];
+    $v = function (array $o, string ...$ks): string { foreach ($ks as $k) if (isset($o[$k]) && $o[$k] !== '') return (string) $o[$k]; return ''; };
+    foreach ((($sd['strategy'] ?? [])['years'] ?? []) as $s) {
+        if (empty($s['id'])) continue;
+        $out[(string) $s['id']] = ['id' => (string) $s['id'], 'kind' => 'Chiến lược', 'name' => (string) ($s['name'] ?? ''), 'status' => (string) ($s['status'] ?? ''),
+            'out' => $v($s, 'goal'), 'kpi' => $v($s, 'kpi'), 'target' => $v($s, 'target'), 'aud' => $v($s, 'aud', 'Đối tượng'), 'insight' => $v($s, 'insight', 'Insight'),
+            'msg' => $v($s, 'msg', 'Thông điệp'), 'kw' => $v($s, 'kw', 'Từ khoá'), 'cta' => $v($s, 'cta', 'CTA'), 'strategy' => ''];
+    }
+    foreach (($sd['projects'] ?? []) as $p) {
+        $id = (string) ($p['Project ID'] ?? ''); if ($id === '') continue;
+        $out[$id] = ['id' => $id, 'kind' => 'Dự án', 'name' => (string) ($p['Tên dự án chiến lược'] ?? ''), 'status' => $v($p, 'Trạng thái kế hoạch', 'Duyệt'),
+            'out' => $v($p, 'Mục đích và đầu ra'), 'kpi' => $v($p, 'KPI'), 'target' => $v($p, 'Mức mục tiêu'), 'aud' => $v($p, 'Đối tượng'), 'insight' => $v($p, 'Insight'),
+            'msg' => $v($p, 'Thông điệp'), 'kw' => $v($p, 'Từ khoá'), 'cta' => $v($p, 'CTA'), 'strategy' => $v($p, 'Mã chiến lược')];
+    }
+    foreach (cl_load()['queue'] as $q) {
+        if (!in_array($q['type'], ['projEdit', 'stratEdit'], true)) continue;
+        $id = (string) ($q['body']['code'] ?? ''); if (!isset($out[$id])) continue;
+        foreach (MK_DH as $k) { $src = $q['type'] === 'stratEdit' && $k === 'out' ? 'goal' : $k; if (array_key_exists($src, $q['body'])) $out[$id][$k] = (string) $q['body'][$src]; }
+        $out[$id]['pending'] = true;
+    }
+    return array_values($out);
 }
 
 $u = current_user();
@@ -31,7 +61,7 @@ try {
             // Kho tư liệu chiến lược, dự án (Strategy OS · Kho tư liệu): Marketing mở thư mục Hình ảnh
             $kho = [];
             try { foreach ((sheet_data(false)['kho'] ?? []) as $k) $kho[] = ['Mã' => $k['Mã'] ?? '', 'Tên' => $k['Tên'] ?? '', 'Hình ảnh' => $k['Hình ảnh'] ?? '', 'Thư mục Drive' => $k['Thư mục Drive'] ?? '']; } catch (Throwable $e) { $kho = []; }
-            mk_out(['ok' => true, 'data' => $d['snap'], 'kho' => $kho, 'at' => $d['at'], 'pending' => count($d['queue']), 'last' => $d['last'],
+            mk_out(['ok' => true, 'data' => $d['snap'], 'kho' => $kho, 'strat' => mk_strat(), 'at' => $d['at'], 'pending' => count($d['queue']), 'last' => $d['last'],
                 'csrf' => $_SESSION['csrf'] ?? '', 'name' => $u['name'], 'isChi' => ($u['role'] ?? '') === 'chi']);
 
         case 'save':
@@ -49,6 +79,19 @@ try {
             }
             $n = mk_put($clean);
             mk_out(['ok' => true, 'pending' => $n, 'last' => mk_load()['last']]);
+
+        case 'dh':
+            // Định hướng chung (CTA, từ khoá, insight…) của chiến lược/dự án: ghi vào hàng chờ Phòng Chiến lược → Strategy OS
+            if (!$post) mk_out(['ok' => false, 'error' => 'Sai cách gọi'], 405);
+            $code = (string) ($body['code'] ?? '');
+            $type = preg_match('/^\d{4}-S\d{1,3}$/', $code) ? 'stratEdit' : (preg_match('/^\d{4}-C\d{1,3}$/', $code) ? 'projEdit' : '');
+            if (!$type) mk_out(['ok' => false, 'error' => 'Mã chiến lược/dự án không hợp lệ'], 400);
+            $f = is_array($body['f'] ?? null) ? $body['f'] : [];
+            $b = ['code' => $code];
+            foreach (MK_DH as $k) if (array_key_exists($k, $f)) $b[$type === 'stratEdit' && $k === 'out' ? 'goal' : $k] = mb_substr(trim((string) $f[$k]), 0, 2000);
+            if (count($b) < 2) mk_out(['ok' => false, 'error' => 'Không có gì để lưu'], 400);
+            cl_put($type, $b, giver_name($u));
+            mk_out(['ok' => true, 'strat' => mk_strat()]);
 
         case 'sync':
             if (!$post) mk_out(['ok' => false, 'error' => 'Sai cách gọi'], 405);

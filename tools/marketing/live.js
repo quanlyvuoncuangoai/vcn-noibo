@@ -28,7 +28,7 @@
   };
   const C = (h, t) => [h, t || 's'];
   const MAP = [
-    { n: 'camps', tab: 'Chiến dịch', key: 'Mã chiến dịch', cols: { name: C('Chương trình'), aud: C('Khách hàng'), obj: C('Mục tiêu'), prio: C('Ưu tiên'), status: C('Trạng thái'), doc: C('Nguồn / tài liệu'), owner: C('Phụ trách'), month: C('Tháng trọng tâm'), out: C('Đầu ra tháng'), proj: C('Strategy ID'), prods: C('Product ID', 'a'), start: C('Ngày bắt đầu', 'd'), end: C('Ngày kết thúc', 'd'), kpi: C('KPI dự kiến'), type: C('Loại chiến dịch'), msg: C('Thông điệp'), cta: C('CTA'), kw: C('Từ khoá'), insight: C('Insight'), goal: C('Goal'), drive: C('Drive Folder ID'), apAt: C('Chị duyệt lúc') } },
+    { n: 'camps', tab: 'Chiến dịch', key: 'Mã chiến dịch', cols: { name: C('Chương trình'), aud: C('Khách hàng'), obj: C('Mục tiêu'), prio: C('Ưu tiên'), status: C('Trạng thái'), doc: C('Nguồn / tài liệu'), owner: C('Phụ trách'), month: C('Tháng trọng tâm'), out: C('Đầu ra tháng'), proj: C('Strategy ID'), prods: C('Product ID', 'a'), start: C('Ngày bắt đầu', 'd'), end: C('Ngày kết thúc', 'd'), kpi: C('KPI dự kiến'), type: C('Loại chiến dịch'), msg: C('Thông điệp'), cta: C('CTA'), kw: C('Từ khoá'), insight: C('Insight'), goal: C('Goal'), drive: C('Drive Folder ID'), apAt: C('Chị duyệt lúc'), offers: C('Mã ưu đãi', 'a') } },
     { n: 'nd', tab: 'Nội dung', key: 'Mã nội dung', cols: { cd: C('Mã chiến dịch'), type: C('Định dạng'), title: C('Chủ đề'), body: C('Caption / bài hoàn chỉnh'), hook: C('Hook'), cta: C('CTA nội dung'), owner: C('Phụ trách'), final: C('File đăng cuối'), ch: C('Kênh'), st: C('Bước (web)', 'wf'), date: C('Ngày đăng', 'd'), time: C('Giờ đăng', 't') } },
     { n: 'bd', tab: 'Dựng video', key: 'Mã bản dựng', cols: { hook: C('Hook'), cta: C('CTA'), story: C('Thứ tự cảnh'), dur: C('Thời lượng (giây)'), osd: C('Phụ đề'), music: C('Âm thanh'), ratio: C('Tỷ lệ'), due: C('Hạn dựng', 'd'), fsrc: C('Footage gốc'), fedit: C('Link bản nháp'), final: C('Link final'), st: C('Bước (web)', 'wf') } },
     { n: 'scenes', tab: 'Cảnh quay & ảnh cần', key: 'Mã', cols: { name: C('Cảnh quay / ảnh cần'), kind: C('Loại'), cd: C('Chiến dịch'), use: C('Dùng cho'), who: C('Phụ trách'), due: C('Hạn', 'd'), st: C('Trạng thái') } },
@@ -182,7 +182,7 @@
     async boot() {
       const j = await api('data'); CSRF = j.csrf || ''; INFO = { name: j.name, isChi: j.isChi };
       if (!j.data) throw new Error('Không đọc được Marketing OS');
-      this.data = j.data; this.kho = j.kho || []; this.ai = !!j.data.ai; this.info = INFO; this.pending = j.pending || 0; this.last = j.last || null; setTimeout(() => showSync(), 0);
+      this.data = j.data; this.kho = j.kho || []; this.strat = j.strat || []; this.ai = !!j.data.ai; this.info = INFO; this.pending = j.pending || 0; this.last = j.last || null; setTimeout(() => showSync(), 0);
       if (!INFO.isChi) document.body.classList.add('notchi');
       this.cat = (j.data.products || []).map((p) => ({ id: p['Mã chuẩn'], name: p['Tên sản phẩm / dịch vụ'], grp: p['Nhóm'], price: String(p['Giá bán tham chiếu'] || '').replace(/[^\d]/g, '') }));
       if (!this.cat.length) this.cat = null;
@@ -195,6 +195,8 @@
       try { const j = await api('folder', { code: c.id, name: c.name }); c.drive = j.result.id; SNAP.camps[c.id] = strip(Object.assign({}, c, { _plan: A.DB.plans[c.id] || null })); A.rr(); A.toast('Đã tạo kho tư liệu: ' + j.result.name, 'ok'); }
       catch (e) { A.toast('Chưa tạo được thư mục: ' + e.message, 'err'); }
     },
+    // Định hướng chung của chiến lược/dự án → hàng chờ Phòng Chiến lược → Strategy OS
+    async dh(code, f) { const j = await api('dh', { code, f }); this.strat = j.strat || this.strat; return j; },
     async tasks(cd, rows, proj) { const j = await api('task', { cd, proj: proj || '', rows }); return j.codes || []; },
   };
   window.MKLIVE = MKLIVE;
