@@ -39,7 +39,7 @@ document.addEventListener('change', (e) => { if (e.target.dataset.asst) { S.asSt
     `<button class="btn ghost" data-ncheck="1">Kiểm trùng</button><button class="btn sun" data-nsave2="1">Tạo</button>`); }; }
 // Sau khi tạo: ghi người đại diện, nhu cầu vào hồ sơ (bản noibo ghi thêm vào Sales Pipeline)
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-nsave2]'); if (!b || !$('#n-rep')) return;
-  const f = { name: $('#n-name').value.trim(), rep: $('#n-rep').value.trim(), need: $('#n-need').value.trim(), kind: $('#n-kind').value, phone: $('#n-phone').value.trim(), ch: $('#n-ch').value };
+  const f = { name: $('#n-name').value.trim(), rep: $('#n-rep').value.trim(), need: $('#n-need').value.trim(), kind: $('#n-kind').value, phone: $('#n-phone').value.trim(), ch: $('#n-ch').value, web: ($('#n-web')?.value || '').trim() };
   const n0 = S.data.customers.length;
   setTimeout(() => { if (S.data.customers.length <= n0) return; const c = S.data.customers[S.data.customers.length - 1];
     if (f.rep) c.contact = f.rep; if (f.need) c.need = f.need; save();

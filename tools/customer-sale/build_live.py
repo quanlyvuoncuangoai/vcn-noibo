@@ -1,10 +1,24 @@
 # Bản chạy trên noibo: thêm live.js trước h.js, ghi ra vcn-noibo/app/customer-sale.html
-order=['a.js','b.js','c.js','d.js','e.js','f.js','g.js','g2.js','i.js','j.js','k.js','l.js','m.js','n.js','o.js','p.js','q.js','r.js','s.js','t.js','u.js','live.js','h.js']
+order=['a.js','b.js','c.js','d.js','e.js','f.js','g.js','g2.js','i.js','j.js','k.js','l.js','m.js','n.js','o.js','p.js','q.js','r.js','s.js','t.js','u.js','v.js','live.js','h.js']
 h=open('head.html',encoding='utf-8').read()
 h=h.replace('%%TITLE%%','Customer Sale').replace('%%OTHER%%','#').replace('%%OTHERNAME%%','')
 css='''.livebar{background:#fff7e0;border-bottom:1px solid #f0d58a;color:#5b4200;font-size:13px;padding:8px 16px;position:relative;z-index:50}.livebar.err{background:#fde8e8;border-color:#f3b4b4;color:#8a1c1c}.livebar a{margin-left:8px;font-weight:700;color:inherit}
 .notboss #editbtn,.notboss #viewas,.notboss label[for=viewas],.notboss .qtab{width:100%;border-collapse:collapse}.qtab th,.qtab td{padding:6px 8px;border-bottom:1px solid #eadfce;text-align:left;vertical-align:middle}.qtab th{font-size:12px;color:#7a6a58;font-weight:600}.qtab td:nth-child(3),.qtab td:nth-child(4){white-space:nowrap}.qtab select{width:100%}.qtab .qn{width:70px}.qtab .qp{width:110px}.qadd{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}.qadd select{flex:1 1 260px}.qnew{margin-top:10px;align-items:end}
 .viewas,#editbtn,.editbtn{display:none!important}
+/* báo giá vòng 14: 2 cột thẳng hàng */
+.qg2{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;align-items:start}.qg2 input,.qg2 select,.qcust select{height:44px}.qg2>label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);min-width:0}.qg2>label.full{grid-column:1/-1}.qg2>label>span{font-weight:600}
+.qcust{display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:end}.qcust>label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:600}.qcbtn{display:flex;gap:6px}
+.qcinfo{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 14px;padding:8px 10px;background:var(--sun2);border-radius:10px}
+.qlab{font-size:13px;font-weight:700;color:var(--ink);margin:14px 0 6px}.qlab:first-child{margin-top:0}
+.qseg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:14px}.qseg button{border:0;border-right:1px solid var(--line);background:var(--card);padding:8px 16px;min-height:40px;cursor:pointer;font-weight:600}.qseg button:last-child{border-right:0}.qseg button.on{background:var(--bandbg);color:#fff}
+.ptags{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}.ptag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#eef4fb;color:#2c5b86}.ptag.t{background:#fdf0e1;color:#8a4b12}.ptag.f{background:#eaf6ee;color:#1f6b3a}
+.qtab td.qm,.qtab th.qm{text-align:right}.qtab td:first-child select{display:block;width:100%;max-width:260px}
+.qadd{display:grid;grid-template-columns:1fr 90px auto;gap:8px;margin-top:10px}.qadd select{min-width:0}
+.offr{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;cursor:pointer}.offr input{width:auto}.offr em{font-style:normal;font-weight:800;color:var(--brand);white-space:nowrap}.offr.on{border-color:var(--sun);background:var(--sun2)}.offr.no{opacity:.6;cursor:default}
+.qperk{margin:0 0 8px;padding-left:18px;font-size:13px}.qempty{margin:0 0 6px}.qmore summary{cursor:pointer;margin:4px 0 6px;color:var(--muted)}
+.qfor{min-height:28px!important;padding:2px 10px!important;margin-left:6px}
+@media (max-width:560px){.qg2,.qcust{grid-template-columns:1fr}.qadd{grid-template-columns:1fr 80px}.qadd .btn{grid-column:1/-1}}
+
 /* noibo: gọn, thẳng hàng. Tiêu đề đã có ở trang ngoài; thanh vàng chỉ hiện khi lỗi */
 .livebar{display:none}.livebar.err{display:block}
 .hrow h1{display:none}.hrow{row-gap:10px;flex-wrap:nowrap}
