@@ -1,5 +1,5 @@
 # Bản chạy trên noibo: thêm live.js trước h.js, ghi ra vcn-noibo/app/customer-sale.html
-order=['a.js','b.js','c.js','d.js','e.js','f.js','g.js','g2.js','i.js','j.js','k.js','l.js','m.js','n.js','o.js','p.js','q.js','r.js','s.js','t.js','u.js','v.js','live.js','w.js','x.js','h.js']
+order=['a.js','b.js','c.js','d.js','e.js','f.js','g.js','g2.js','i.js','j.js','k.js','l.js','m.js','n.js','o.js','p.js','q.js','r.js','s.js','t.js','u.js','v.js','live.js','w.js','x.js','y.js','h.js']
 h=open('head.html',encoding='utf-8').read()
 h=h.replace('%%TITLE%%','Customer Sale').replace('%%OTHER%%','#').replace('%%OTHERNAME%%','')
 css='''.livebar{background:#fff7e0;border-bottom:1px solid #f0d58a;color:#5b4200;font-size:13px;padding:8px 16px;position:relative;z-index:50}.livebar.err{background:#fde8e8;border-color:#f3b4b4;color:#8a1c1c}.livebar a{margin-left:8px;font-weight:700;color:inherit}
@@ -20,6 +20,12 @@ css='''.livebar{background:#fff7e0;border-bottom:1px solid #f0d58a;color:#5b4200
 .sc-old{border-left-color:#7a6a58!important}
 .xown{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:6px}.xown select{min-width:8em;padding:4px 6px}.xkit{background:#fff8ec;border:1px solid #f0d9b5;border-radius:12px;padding:10px 12px;margin-bottom:12px}.xkh{font-size:15px}.xkt{margin-top:8px;max-width:420px}.xcol{display:flex;flex-direction:column;gap:6px;align-items:flex-start}.xpn{color:inherit;text-decoration:none;border-bottom:1px dashed #b08a5a}.xpn:hover{color:var(--brand,#7a4b1e)}
 .qfor{min-height:28px!important;padding:2px 10px!important;margin-left:6px}
+/* đợt 17/12 tối: form sửa rộng, hoạt động chương trình, quét đơn, yêu cầu riêng */
+.mbox.ywide{width:min(980px,100%)}.yfg{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;align-items:start}.yfg>label{display:flex;flex-direction:column;gap:4px;min-width:0}.yfg input,.yfg select{height:44px}.yfg textarea{min-height:64px}.yfg .yfull{grid-column:1/-1}
+.yam{max-width:none!important;font-weight:600}.ypa{margin:0 0 8px;padding-left:22px}.ypa li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed var(--line)}.ypab{display:flex;gap:4px;flex:none}.ypab .btn{min-height:30px;padding:2px 8px}
+.yscan{margin-bottom:14px}.yscan input{height:44px}.yscanr{margin-top:10px}.yrq{display:inline-block;background:#fff1d6;border-left:4px solid #e0a43a;color:#5b3a00;font-weight:600;padding:4px 8px;border-radius:6px;margin-top:4px;font-size:13px}
+td .yrq{min-width:150px;display:block}.yreqs{background:#fff8ec;border:1px solid #f0d9b5;border-radius:12px;padding:10px 12px;margin-bottom:12px}.yreqs ul{margin:6px 0 0;padding-left:18px}.yreqs li{margin:3px 0}
+@media (max-width:640px){.yfg{grid-template-columns:1fr}}
 @media (max-width:560px){.qg2,.qcust{grid-template-columns:1fr}.qadd{grid-template-columns:1fr 80px}.qadd .btn{grid-column:1/-1}}
 
 /* noibo: gọn, thẳng hàng. Tiêu đề đã có ở trang ngoài; thanh vàng chỉ hiện khi lỗi */

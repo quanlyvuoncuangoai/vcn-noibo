@@ -85,6 +85,7 @@ function doPost(e) {
     if (body.action === 'care') return updateCare_(body);
     if (body.action === 'lead') return addLead_(body);
     if (body.action === 'saleSet') return saleSet_(body);
+    if (body.action === 'saleEdit') return saleEdit_(body);
     if (body.action === 'checkin') return checkin_(body);
     if (body.action === 'custLog') return custLog_(body);
     if (body.action === 'productAdd') return productAdd_(body);
@@ -161,7 +162,7 @@ function pipeline_() {
   return rows.map((o) => {
     const r = pick_(o, ['Opportunity ID', 'Customer ID', 'Khách hàng', 'Phân khúc', 'Tỉnh / thành', 'Nhu cầu / chương trình',
       'Số khách dự kiến', 'Giá trị dự kiến', 'Giai đoạn', 'Phụ trách', 'Hành động tiếp', 'Ngày hành động',
-      'Ngày dự kiến chốt', 'Nguồn', 'Ghi chú', 'SĐT liên hệ']);
+      'Ngày dự kiến chốt', 'Nguồn', 'Ghi chú', 'SĐT liên hệ', 'Người liên hệ']);
     if (!String(r['SĐT liên hệ']).trim() && book) {
       r['SĐT liên hệ'] = book.id[r['Customer ID']] || book.name[nameKey_(r['Khách hàng'])] || '';
     }
@@ -1142,6 +1143,29 @@ function saleSet_(b) {
         }
       }
     }
+    return out;
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- Sửa thông tin khách đoàn (Sales Pipeline, tiêu đề hàng 5): tên, khu vực, nhu cầu, người liên hệ, SĐT ---------- */
+const SALE_EDIT_COLS = ['Khách hàng', 'Tỉnh / thành', 'Nhu cầu / chương trình', 'Người liên hệ', 'SĐT liên hệ', 'Phân khúc'];
+function saleEdit_(b) {
+  const f = b.fields || {};
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.SALES).getSheetByName('Sales Pipeline');
+    const idx = headerIndex_(sh, 5);
+    const row = rowByCode_(sh, idx, b.row, b.id, 'Opportunity ID', 6);
+    if (!row) throw new Error('Không tìm thấy khách ' + b.id + '. Tải lại trang rồi thử lại.');
+    const out = { id: b.id, set: [] };
+    SALE_EDIT_COLS.forEach((k) => {
+      if (f[k] === undefined || !idx[k]) return;
+      let v = String(f[k]).slice(0, k === 'Nhu cầu / chương trình' ? 500 : 120);
+      if (k === 'SĐT liên hệ') v = "'" + v.replace(/[^\d |+]/g, '').slice(0, 40);
+      if (k === 'Khách hàng' && v.trim().length < 3) return;
+      sh.getRange(row, idx[k]).setValue(v); out.set.push(k);
+    });
     return out;
   } finally { lock.releaseLock(); }
 }
