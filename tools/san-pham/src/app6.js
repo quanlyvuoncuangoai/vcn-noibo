@@ -1,5 +1,6 @@
-/* ===== Bản 7 · Phát triển theo 6 bước ===== */
-const STEPS=[['Ý tưởng','Cho khách nào, vì sao làm, góp ý, chị duyệt'],['Cấu phần','Gồm những gì, định lượng, nhà cung cấp, link'],['Chương trình','Thuộc dự án nào, chương trình ra mắt, Marketing, mã ưu đãi'],['Chi phí và giá','Vốn, hao hụt, chi phí chung, giá cho khách và đối tác, phí sàn'],['Đo lường','Chỉ số đo, cách đo, mục tiêu, kết quả, ảnh thật'],['Duyệt và ra mắt','Checklist mở bán, chị duyệt, giao Marketing']];
+/* ===== Bản 7 · Phát triển theo bước (17/12: còn 4 bước Ý tưởng, Cấu phần, Chi phí và giá, Duyệt và ra mắt; Chương trình thành tab riêng, Đo lường dời sang sau mở bán) ===== */
+const STEPS6=[['Ý tưởng','Cho khách nào, vì sao làm, góp ý, chị duyệt'],['Cấu phần','Gồm những gì, định lượng, nhà cung cấp, link'],['Chương trình','Thuộc dự án nào, chương trình ra mắt, Marketing, mã ưu đãi'],['Chi phí và giá','Vốn, hao hụt, chi phí chung, giá cho khách và đối tác, phí sàn'],['Đo lường','Chỉ số đo, cách đo, mục tiêu, kết quả, ảnh thật'],['Duyệt và ra mắt','Checklist mở bán, chị duyệt, giao Marketing']];
+const BI=[0,1,3,5],STEPS=BI.map(i=>STEPS6[i]);
 const DEVSTAGES=['Ý tưởng','Đánh giá','Thử nghiệm','Chờ duyệt','Sẵn sàng ra mắt'];
 const dv=id=>({idea:{},cost:{},price:{},tries:[],notes:[],prog:{},...(S.dev[id]||{})});
 const isExp=p=>p.sp==='A'||p.isComp||/^VCN-(CT|HD)-/.test(p.id);
@@ -18,7 +19,7 @@ const MDEF={exp:[['Khách chấm hài lòng','Phiếu hoặc QR sau buổi, than
  mon:[['Thời gian ra món','Bấm giờ từ lúc gọi tới lúc ra','dưới 15 phút'],['Định lượng đúng','Cân 5 phần ngẫu nhiên','lệch dưới 5%'],['Khách chấm vị','Hỏi 10 khách, thang 5','từ 4,5'],['Chi phí thực mỗi phần','Cộng nguyên liệu dùng chia số phần','không vượt giá vốn tính'],['Hao hụt','Cân phần bỏ đi','dưới 5%']]};
 const vTags=['KiotViet','Web','Đối tác'];
 const nccMiss=r=>!r.ncc||/Chưa ghi|chưa có NCC|Giả định/i.test(r.ncc)||(!/^Vườn/i.test(r.ncc.trim())&&!/^https?:\/\//.test(r.link||''));
-const stepChk=p=>{const d=dv(p.id),past=DEVSTAGES.indexOf(p.stage)>0||!DEVSTAGES.includes(p.stage),rows=compRows(p),pr=d.prog||{};
+const stepChk6=p=>{const d=dv(p.id),past=DEVSTAGES.indexOf(p.stage)>0||!DEVSTAGES.includes(p.stage),rows=compRows(p),pr=d.prog||{};
  const noNcc=rows.filter(nccMiss).length,k=calc4(p,devOf(p.id));
  const ok4=S.dev[p.id]?.cost&&Object.values(d.cost).some(v=>v)?k.full>0&&k.le.m>=.35:hasOSprice(p);
  const met=d.metrics||[],metOk=met.length>0&&met.every(m=>m.ok==='Đạt')||d.tries.some(t=>t.ok==='Đạt');
@@ -31,16 +32,17 @@ const stepChk=p=>{const d=dv(p.id),past=DEVSTAGES.indexOf(p.stage)>0||!DEVSTAGES
   [!!ok4,ok4===false&&(k.full>0||p.cost!=null)?'Biên khách lẻ dưới 35%':'Chưa tính chi phí, giá'],
   [metOk&&!!(REAL[p.id]||d.idea.photo),!metOk?(met.length?'Còn chỉ số chưa đạt':'Chưa có chỉ số đo'):'Chưa có ảnh thật'],
   [ap?.decision==='Duyệt'||p.stage==='Sẵn sàng ra mắt',ap&&!ap.decision?'Chờ chị duyệt mở bán':'Chưa gửi duyệt mở bán']]};
-const curStep=p=>{const c=stepChk(p);const i=c.findIndex(x=>!x[0]);return i<0?6:i};
+const stepChk=p=>{const c=stepChk6(p);return BI.map(i=>c[i])};
+const curStep=p=>{const c=stepChk(p);const i=c.findIndex(x=>!x[0]);return i<0?4:i};
 const inDev=p=>DEVSTAGES.includes(p.stage)||(S.dev[p.id]&&p.isNew);
 /* trạng thái món tự đi theo bước (chỉ đi tới) */
-const syncStage=async id=>{const p=byAll[id];if(!p)return;const c=stepChk(p);let to='Ý tưởng';
- if(c[0][0])to='Đánh giá';if(c[0][0]&&c[1][0]&&c[2][0]&&c[3][0])to='Thử nghiệm';if(c.slice(0,5).every(x=>x[0])&&S.approve['D'+id])to='Chờ duyệt';if(c[5][0])to='Sẵn sàng ra mắt';
+const syncStage=async id=>{const p=byAll[id];if(!p)return;const c=stepChk6(p);let to='Ý tưởng';
+ if(c[0][0])to='Đánh giá';if(c[0][0]&&c[1][0]&&c[3][0])to='Thử nghiệm';if([0,1,3].every(j=>c[j][0])&&S.approve['D'+id])to='Chờ duyệt';if(c[5][0])to='Sẵn sàng ra mắt';
  if(DEVSTAGES.indexOf(to)>DEVSTAGES.indexOf(p.stage)){await save('edits',id,{...(S.edits[id]||{}),stage:to});applyEdits();toast('Món đã sang bước "'+to+'"')}};
 st.ds={};st.d2=null;st.d4=null;
 
 /* --- từng bước --- */
-const stepBody=(p,i)=>{const id=p.id,d=dv(id),c=stepChk(p),u=esc(p.uom||(isExp(p)?'khách':'phần'));
+const stepBody=(p,i)=>{const id=p.id,d=dv(id),c=stepChk6(p),u=esc(p.uom||(isExp(p)?'khách':'phần'));
  if(i===0){return `<form class="card" id="fst" data-id="${esc(id)}" data-s="0"><div class="fg"><label class="full">Tên món<input value="${esc(p.name)}" disabled></label><label class="full">Cho khách nào<input id="s_who" value="${esc(d.idea.who||'')}" placeholder="Gia đình có bé 3–10 tuổi, trường mầm non…"></label><label class="full">Vì sao nên làm<textarea id="s_why" rows="2">${esc(d.idea.why||'')}</textarea></label><label class="full">Khác gì món đang có, đối thủ<textarea id="s_diff" rows="2">${esc(d.idea.diff||'')}</textarea></label><label>Mùa bán<input id="s_season" value="${esc(d.idea.season||p.season||'')}"></label><label>Người góp<input id="s_by" value="${esc(d.idea.by||'')}"></label></div>
   <h3>Góp ý · ${d.notes.length}</h3>${d.notes.map(n=>`<div class="nt"><b>${esc(n.dept||'')}</b> ${esc(n.txt)}</div>`).join('')||'<p class="small">Chưa có góp ý. Sale, Marketing, Vận hành góp ở đây.</p>'}
   <div class="row"><input aria-label="Góp ý" data-ntxt placeholder="Góp ý thêm"><select aria-label="Bộ phận" data-ndept>${DEPT.map(x=>opt(x,x,'')).join('')}</select><button class="btn ghost sm" type="button" data-note2="${esc(id)}">Gửi góp ý</button></div>
@@ -75,18 +77,18 @@ const stepBody=(p,i)=>{const id=p.id,d=dv(id),c=stepChk(p),u=esc(p.uom||(isExp(p
   <div class="row"><button class="btn ghost sm" type="button" data-tadd2>＋ Thêm lần thử</button></div>
   <div class="fg" style="margin-top:12px"><label class="full">Ảnh thật<span class="small">${REAL[id]?'Đã có: '+esc(REAL[id]):'Chụp xong bỏ vào ngăn 01 Ảnh thật của hồ sơ món rồi đánh dấu ở dưới.'}</span>${REAL[id]?'':`<label class="rad"><input type="checkbox" id="s_photo"${d.idea.photo?' checked':''}> Đã có ảnh thật trong hồ sơ</label>`}</label></div>
   <div class="row" style="margin-top:12px"><button class="btn" type="submit">Lưu đo lường</button>${FOLDER[id]?ext(DRV(FOLDER[id]),'Mở hồ sơ món'):''}</div></form>`}
- const ap=S.approve['D'+id],rd=READY.find(r=>r.id===id),okAll=c.slice(0,5).every(x=>x[0]);
- return `<div class="card"><h3>Đủ 5 bước trước chưa</h3>${c.slice(0,5).map((x,j)=>`<div class="chk"><span class="d ${x[0]?'ok':'miss'}">${x[0]?'✓':'✕'}</span><div>${j+1}. ${STEPS[j][0]}${x[0]?'':' · <span class="miss">'+esc(x[1])+'</span>'}</div></div>`).join('')}
+ const ap=S.approve['D'+id],rd=READY.find(r=>r.id===id),okAll=[0,1,3].every(j=>c[j][0]);
+ return `<div class="card"><h3>Đủ 3 bước trước chưa</h3>${[0,1,3].map(j=>c[j]).map((x,j)=>`<div class="chk"><span class="d ${x[0]?'ok':'miss'}">${x[0]?'✓':'✕'}</span><div>${j+1}. ${STEPS[j][0]}${x[0]?'':' · <span class="miss">'+esc(x[1])+'</span>'}</div></div>`).join('')}
  ${rd?`<h3 style="margin-top:14px">Checklist mở bán</h3>${CKN.map((n,j)=>`<div class="chk"><span class="d ${rd.c[j]}">${D[rd.c[j]]}</span><div>${esc(n)}</div></div>`).join('')}`:''}
  <div class="row" style="margin-top:14px">${c[5][0]?`<span class="tag ok">Chị đã duyệt mở bán</span><button class="btn" data-tomkt="${esc(id)}">Giao Marketing</button>`:ap&&!ap.decision?`<span class="tag amb">Đã gửi, chờ chị duyệt</span><button class="btn ghost" data-okopen="${esc(id)}">Chị duyệt mở bán</button>`:`<button class="btn" data-sendopen="${esc(id)}"${okAll?'':' disabled'}>Gửi chị duyệt mở bán</button>`}</div>
  <p class="small">${okAll?'':'Còn bước chưa xong nên chưa gửi duyệt được. '}Lên KiotViet, web chỉ làm sau khi chị duyệt; em không tự mở bán.</p></div>`};
 
-SPV2.dev=p=>{const id=p.id,c=stepChk(p),cur=curStep(p),i=st.ds[id]??Math.min(cur,5);
+SPV2.dev=p=>{const id=p.id,c=stepChk(p),cur=curStep(p),i=Math.min(st.ds[id]??cur,3);
  return `<div class="wiz">${STEPS.map(([t,s],j)=>`<button class="ws ${c[j][0]?'done':''} ${j===i?'on':''}" data-ds="${j}" data-id="${esc(id)}"><span class="n">${c[j][0]?'✓':j+1}</span><b>${t}</b><small>${c[j][0]?'Xong':j===cur?'Đang làm':esc(c[j][1])}</small></button>`).join('')}</div>
  <div class="sech" style="margin:6px 0 10px"><h2 style="margin:0">${i+1}. ${STEPS[i][0]}</h2><span class="sub">${STEPS[i][1]}</span></div>
  ${i>cur?`<p class="warn">Bước ${cur+1} (${STEPS[cur][0]}) chưa xong: ${esc(c[cur][1])}. Chị xem trước được, nhưng món chỉ qua bước này khi bước ${cur+1} xong.</p>`:''}
- ${stepBody(p,i)}
- <div class="row" style="justify-content:space-between;margin-top:14px">${i>0?`<button class="btn ghost" data-ds="${i-1}" data-id="${esc(id)}">← ${STEPS[i-1][0]}</button>`:'<span></span>'}${i<5?`<button class="btn" data-ds="${i+1}" data-id="${esc(id)}"${c[i][0]?'':' disabled title="'+esc(c[i][1])+'"'}>Xong, sang ${STEPS[i+1][0]} →</button>`:''}</div>`};
+ ${stepBody(p,BI[i])}
+ <div class="row" style="justify-content:space-between;margin-top:14px">${i>0?`<button class="btn ghost" data-ds="${i-1}" data-id="${esc(id)}">← ${STEPS[i-1][0]}</button>`:'<span></span>'}${i<3?`<button class="btn" data-ds="${i+1}" data-id="${esc(id)}"${c[i][0]?'':' disabled title="'+esc(c[i][1])+'"'}>Xong, sang ${STEPS[i+1][0]} →</button>`:''}</div>`};
 
 /* --- trang Phát triển: danh sách món --- */
 const ideaCard7=p=>{const d=dv(p.id),n=d.notes||[];return `<div class="idea7"><div class="sech"><a class="t" href="#sp/${enc(p.id)}/dev"><b>${esc(p.name)}</b></a>${d.ideaOk?'<span class="tag ok">Chị đã duyệt</span>':d.ideaSent?'<span class="tag amb">Chờ chị duyệt</span>':'<span class="tag mute">Đang góp ý</span>'}</div>
@@ -95,11 +97,11 @@ const ideaCard7=p=>{const d=dv(p.id),n=d.notes||[];return `<div class="idea7"><d
  <div class="row"><input aria-label="Góp ý cho ${esc(p.name)}" data-ntxt placeholder="Góp ý thêm"><select aria-label="Bộ phận" data-ndept>${DEPT.map(x=>opt(x,x,'')).join('')}</select><button class="btn ghost sm" type="button" data-note7="${esc(p.id)}">Gửi</button></div></div>`};
 const vPtrien6=f=>{const L=ALL.filter(inDev).map(p=>({p,c:stepChk(p),s:curStep(p)}));f=f!=null&&f!==''&&!isNaN(+f)?+f:null;
  const R=L.filter(x=>f==null||x.s===f).sort((a,b)=>a.s-b.s||a.p.name.localeCompare(b.p.name,'vi')),ideas=L.filter(x=>x.s===0).map(x=>x.p);
- return head('Phát triển sản phẩm','Mỗi món đi qua 6 bước. Bảng dưới cho biết từng món, từng bộ kit đang tới bước nào.',`<a class="btn" href="#ptrien/moi">＋ Nộp ý tưởng</a>`)+
+ return head('Phát triển sản phẩm','Mỗi món đi qua 4 bước: Ý tưởng, Cấu phần, Chi phí và giá, Duyệt và ra mắt. Bảng dưới cho biết từng món, từng bộ kit đang tới bước nào.',`<a class="btn" href="#ptrien/moi">＋ Nộp ý tưởng</a>`)+
  `<div class="kan">${STEPS.map(([t],j)=>{const it=L.filter(x=>x.s===j);return `<div class="kc${f===j?' on':''}"><a class="kh" href="#ptrien/${f===j?'':j}"><b>${it.length}</b> ${j+1}. ${t}</a>${it.slice(0,6).map(x=>`<a class="ki" href="#sp/${enc(x.p.id)}/dev">${esc(x.p.name)}</a>`).join('')}${it.length>6?`<a class="ki more" href="#ptrien/${j}">+${it.length-6} món</a>`:''}</div>`}).join('')}</div>
  ${f==null||f===0?`<section class="sec"><div class="sech"><h2>Hộp ý tưởng · ${ideas.length}</h2><a href="#ptrien/moi">＋ Nộp ý tưởng</a></div><p class="small" style="margin-top:0">Ai cũng nộp được. Sale, Marketing, Vận hành góp ý ngay trên thẻ; đủ khách hàng và lý do thì gửi chị duyệt.</p>${ideas.length?`<div class="ideas7">${ideas.map(ideaCard7).join('')}</div>`:'<div class="empty">Chưa có ý tưởng nào đang chờ.</div>'}</section>`:''}
  <section class="sec"><div class="sech"><h2>${f!=null?`Bước ${f+1}. ${STEPS[f][0]} · ${R.length} món`:`Tất cả ${L.length} món đang phát triển`}</h2>${f!=null?'<a href="#ptrien">Xem tất cả</a>':''}</div>
- <div class="card" style="padding:6px 10px"><div class="scroll"><table class="stack"><thead><tr><th>Món</th><th>6 bước</th><th>Đang ở</th><th>Còn thiếu</th></tr></thead><tbody>${R.map(({p,c,s})=>`<tr><td><a class="t" href="#sp/${enc(p.id)}/dev">${esc(p.name)}</a><div class="sub">${esc(p.id)}</div></td><td><span class="dots">${c.map((x,j)=>`<i class="${x[0]?'ok':j===s?'on':''}" title="${j+1}. ${STEPS[j][0]}"></i>`).join('')}</span></td><td>${s<6?`${s+1}. ${STEPS[s][0]}`:'<span class="tag ok">Xong</span>'}</td><td>${s<6?`<span class="${/chị/.test(c[s][1])?'tag amb':'miss'}">${esc(c[s][1])}</span>`:'—'}</td></tr>`).join('')||'<tr><td colspan="4">Không có món nào ở bước này.</td></tr>'}</tbody></table></div></div></section>
+ <div class="card" style="padding:6px 10px"><div class="scroll"><table class="stack"><thead><tr><th>Món</th><th>4 bước</th><th>Đang ở</th><th>Còn thiếu</th></tr></thead><tbody>${R.map(({p,c,s})=>`<tr><td><a class="t" href="#sp/${enc(p.id)}/dev">${esc(p.name)}</a><div class="sub">${esc(p.id)}</div></td><td><span class="dots">${c.map((x,j)=>`<i class="${x[0]?'ok':j===s?'on':''}" title="${j+1}. ${STEPS[j][0]}"></i>`).join('')}</span></td><td>${s<4?`${s+1}. ${STEPS[s][0]}`:'<span class="tag ok">Xong</span>'}</td><td>${s<4?`<span class="${/chị/.test(c[s][1])?'tag amb':'miss'}">${esc(c[s][1])}</span>`:'—'}</td></tr>`).join('')||'<tr><td colspan="4">Không có món nào ở bước này.</td></tr>'}</tbody></table></div></div></section>
  <p class="small">Trạng thái món (Ý tưởng, Đánh giá, Thử nghiệm, Chờ duyệt, Sẵn sàng) tự đổi theo bước đã xong.</p>`};
 const vIdeaNew=()=>`<a class="back" href="#ptrien">← Phát triển</a>`+head('Ý tưởng mới','Bước 1. Ghi xong, món vào danh sách Phát triển; chị duyệt ý tưởng thì sang bước Cấu phần.')+
  `<form class="card" id="fidea"><div class="fg"><label>Tên tạm<input id="id_n" required></label><label>Người góp<input id="id_by"></label><label>Bộ phận<select id="id_dept">${DEPT.map(x=>opt(x,x,'')).join('')}</select></label><label>Không gian<select id="id_sp">${Object.entries(SPN).map(([k,l])=>opt(k,l,'A')).join('')}</select></label><label class="full">Cho khách nào<input id="id_who"></label><label class="full">Vì sao nên làm<textarea id="id_why" rows="3"></textarea></label></div><button class="btn" type="submit">Thêm ý tưởng</button></form>`;

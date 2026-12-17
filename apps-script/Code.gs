@@ -105,6 +105,7 @@ function doPost(e) {
     }
     if (body.action === 'khoEnsure') return khoEnsure_(body);
     if (body.action === 'spSync') return spSync_(body);
+    if (body.action === 'spFolder') return spFolder_(body);
     if (body.action === 'mktSave') return mktSave_(body);
     if (body.action === 'mktFolder') return mktFolder_(body);
     if (body.action === 'mktAI') return mktAI_(body);
@@ -1664,6 +1665,36 @@ function spSync_(b) {
   const body = JSON.stringify({ by: String(b.by || ''), at: new Date().toISOString(), n: items.length, items: items }, null, 1);
   const f = folder.createFile(Utilities.newBlob(body, 'application/json', 'SP-' + stamp + ' · ' + items.length + ' thay đổi.json'));
   return { n: items.length, url: f.getUrl() };
+}
+
+/* Phòng Sản phẩm · Hồ sơ: mỗi sản phẩm một thư mục trong "05. Hồ sơ từng sản phẩm" (Product OS), có sẵn 6 ngăn.
+ * Đã có thư mục (fid, hoặc tên bắt đầu bằng mã) thì dùng lại, chỉ thêm ngăn còn thiếu. Trả link và số file từng ngăn. */
+const SP_FOLDER_ROOT = '13pppDMB-6vkwnkrQYGfyOBefXlKvk8d6';
+const SP_FOLDER_SUBS = ['01 Ảnh thật', '02 SOP & tiêu chuẩn', '03 Giá & định mức', '04 Marketing', '05 Review & sự cố', '06 Tài liệu & artifact'];
+function spFolder_(b) {
+  const code = String(b.code || '').trim();
+  if (!/^[A-Za-z0-9:_-]{2,40}$/.test(code)) throw new Error('Mã sản phẩm không hợp lệ');
+  const clean = (t) => String(t || '').replace(/[\\/:*?"<>|\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    let f = null;
+    if (b.fid) { try { f = DriveApp.getFolderById(String(b.fid)); if (f.isTrashed()) f = null; } catch (err) { f = null; } }
+    const root = DriveApp.getFolderById(SP_FOLDER_ROOT);
+    if (!f) {
+      const it = root.getFolders();
+      while (it.hasNext()) { const x = it.next(); const n = x.getName(); if (n === code || n.indexOf(code + ' ') === 0) { f = x; break; } }
+    }
+    const made = !f;
+    if (!f) f = root.createFolder(code + ' · ' + (clean(b.name) || code));
+    const subs = SP_FOLDER_SUBS.map((n) => {
+      const s = childFolder_(f, n);
+      let k = 0; const fi = s.getFiles(); while (fi.hasNext() && k < 500) { fi.next(); k++; }
+      return { name: n, id: s.getId(), url: s.getUrl(), n: k };
+    });
+    let top = 0; const fi = f.getFiles(); while (fi.hasNext() && top < 500) { fi.next(); top++; }
+    return { id: f.getId(), url: f.getUrl(), name: f.getName(), made: made, subs: subs, top: top };
+  } finally { lock.releaseLock(); }
 }
 
 /* ---------- Phòng Marketing (Marketing OS) ----------
