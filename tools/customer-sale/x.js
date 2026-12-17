@@ -177,3 +177,25 @@ async function xPermSave() { const perms = {};
   if (typeof LIVE !== 'undefined' && LIVE.csrf) { try { await liveApi('salePerms', { perms }); toast('Đã lưu quyền Sale. Sale tải lại trang là thấy.'); } catch (err) { toast('Chưa lưu được: ' + err.message); } }
   else toast('Đã lưu quyền Sale'); }
 document.addEventListener('click', (e) => { if (!e.target.closest('[data-xpsave]')) return; e.stopPropagation(); xPermSave(); }, true);
+
+// Quy trình: lưu trên web (chị tạo, mọi người cùng thấy), cột "Xong trong", tạo việc theo quy trình ngay ở Thêm việc
+let xWfLoaded = false, xWfLast = '';
+const xWfDays = (w) => Math.max(0, ...(w.steps || []).map((s) => +s.due || 0));
+{ const _b = boot; boot = async (x) => { await _b(x); if (typeof LIVE === 'undefined' || !LIVE.csrf) return;
+  try { const j = await liveApi('workflows'); if (Array.isArray(j.list) && j.list.length) S.cfg.workflows = j.list; xWfLast = JSON.stringify(S.cfg.workflows); xWfLoaded = true;
+    if (!j.list && isBoss()) { liveApi('workflows', { list: S.cfg.workflows }).catch(() => {}); } render(); } catch (err) {} }; }
+{ const _s = save; save = function () { const r = _s(); if (typeof LIVE !== 'undefined' && LIVE.csrf && xWfLoaded && isBoss()) { const j = JSON.stringify(S.cfg.workflows || []);
+  if (j !== xWfLast) { xWfLast = j; liveApi('workflows', { list: S.cfg.workflows }).then(() => toast('Đã lưu quy trình lên web, mọi người cùng thấy')).catch((err) => toast('Quy trình chưa lưu lên web: ' + err.message)); } } return r; }; }
+{ const _q = V.quytrinh; V.quytrinh = () => { let h = _q().replace('<th>Số bước</th>', '<th>Xong trong</th><th>Số bước</th>');
+  (S.cfg.workflows || []).forEach((w) => { h = h.replace(new RegExp(`(data-wfview="${esc(w.id).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^]*?)(<td>${w.steps.length} bước ›<\/td>)`), `$1<td>${xWfDays(w) ? xWfDays(w) + ' ngày' : 'Trong ngày'}</td>$2`); });
+  return h.replace('Bản thật: bảng này lưu một chỗ (tab Quy trình trong Task OS), Phòng Sale và Phòng Vận hành trên noibo cùng đọc.', 'Quy trình lưu trên web: chị tạo, sửa; mọi phòng cùng thấy. Tạo việc từ quy trình thì checklist các bước nằm trong Ghi chú của việc ở Task OS, giao đúng bộ phận và người làm.'); }; }
+{ const _m = addTaskModal; addTaskModal = function (cid) { _m(cid); const box = $('#at-t'); if (!box) return;
+  const ws = S.cfg.workflows || [];
+  box.closest('label').insertAdjacentHTML('beforebegin', `<label class="sm muted" style="display:block;margin-top:8px">Theo quy trình (không bắt buộc)<select id="at-wf"><option value="">Không, việc lẻ</option>${DEPTS.map((d) => { const g = ws.filter((w) => wfDept(w) === d); return g.length ? `<optgroup label="${esc(d)}">${g.map((w) => `<option value="${esc(w.id)}">${esc(w.name)} · ${w.steps.length} bước, ${xWfDays(w) ? xWfDays(w) + ' ngày' : 'trong ngày'}</option>`).join('')}</optgroup>` : ''; }).join('')}</select></label><div id="at-wfs" class="sm muted"></div>`); }; }
+document.addEventListener('change', (e) => { if (e.target.id !== 'at-wf') return; const w = (S.cfg.workflows || []).find((x) => x.id === e.target.value), out = $('#at-wfs'); if (!w) { if (out) out.innerHTML = ''; return; }
+  const c = cust($('#at-c').value); $('#at-t').value = w.name + (c ? ' · ' + c.name : ''); $('#at-d').value = D(xWfDays(w));
+  const dp = wfDept(w) === 'Vận hành' ? 'Điều hành' : wfDept(w) === 'Tài chính' ? 'Tài chính' : 'Sale'; const sd = $('#at-dp'); if (sd && [...sd.options].some((o) => o.value === dp)) sd.value = dp;
+  if (out) out.innerHTML = `Checklist ${w.steps.length} bước sẽ nằm trong Ghi chú của việc: <ol style="margin:4px 0 0 18px;padding:0">${w.steps.map((s) => `<li>${esc(s.t)} <span class="muted">· ${esc(s.who || 'người làm')} · sau ${+s.due || 0} ngày</span></li>`).join('')}</ol>`; }, true);
+{ const _d = doAddTask; doAddTask = function () { const wf = $('#at-wf') && $('#at-wf').value, w = wf && (S.cfg.workflows || []).find((x) => x.id === wf); if (!w) return _d();
+  const cid = $('#at-c').value, txt = $('#at-t').value.trim() || w.name; const t = addTask('wfm:' + w.id + ':' + cid + ':' + Date.now().toString(36), cid, txt, diff($('#at-d').value), 'Quy trình ' + w.name, $('#at-dp').value, w.steps.map((s) => ({ name: s.t, done: false })));
+  t.who = $('#at-w').value; tl(cid, 'Tạo việc theo quy trình "' + w.name + '" giao ' + t.who); save(); closeLayer(); render(true); c360(cid); toast('Đã tạo việc theo quy trình ' + w.name); }; }
