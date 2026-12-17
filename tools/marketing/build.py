@@ -63,7 +63,7 @@ html = f'''<!DOCTYPE html>
 <div class="head"><button class="btn gh" id="allNotes">Góp ý đã ghi</button><button class="btn" id="edBtn">✎</button></div>
 <div class="edbar"></div>
 <div class="stick"><div id="mkSync" class="mksync"></div><nav class="tabs" aria-label="Menu Phòng Marketing">{''.join(f'<a href="#{k}" data-t="{k}">{n}' + ('<span class="n" id="tabWait"></span>' if k == 'baiclip' else '') + '</a>' for k, n in [('tongquan','Tổng quan'),('chiendich','Chiến dịch'),('uudai','Ưu đãi'),('baimau','Bài mẫu'),('baiclip','Bài & Clip'),('kho','Kho tư liệu'),('lich','Kênh & Lịch'),('quangcao','Quảng cáo'),('trend','Trend'),('baocao','Báo cáo'),('caidat','Cài đặt')])}</nav></div>
-<div class="view" id="view"><p class="bootmsg">Đang đọc Marketing OS…</p></div>
+<div class="view" id="view"><p class="bootmsg">Đang đọc Marketing OS, mất khoảng 15 giây…</p></div>
 </main></div>
 <div class="ov" id="ov"></div>
 <aside class="dr" id="dr" aria-label="Chi tiết"><div class="dh"><h2 id="drT"></h2><button class="x" id="drX" aria-label="Đóng">×</button></div><div class="db" id="drB"></div><div class="df" id="drF"></div></aside>
