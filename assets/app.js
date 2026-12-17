@@ -714,31 +714,18 @@
       const doneF = (x) => /nghiệm thu|Không áp dụng/.test(st(x));
       const groups = { all: ['Tất cả', () => true], new: ['Chưa xem', (x) => st(x) === 'Mới'], doing: ['Đang xử lý', (x) => /Đã xem|Đang xử lý/.test(st(x))], done: ['Đã xong', doneF] };
       const f = all.filter(groups[v][1]);
-      const kNow = new Date().toLocaleDateString('vi-VN', { month: '2-digit', year: 'numeric' }).replace(/\D+/g, '/');
-      const won = (x) => st(x) === 'Đã nghiệm thu' ? num(x['Thưởng']) * 1000 : 0;
-      const thisMonth = (x) => String(x['Ngày xử lý'] || '').slice(3, 10) === kNow;
-      const byWho = {}; all.filter(thisMonth).forEach((x) => { const w = won(x); if (w) byWho[x['Người gửi']] = (byWho[x['Người gửi']] || 0) + w; });
-      const myTotal = all.reduce((t, x) => t + won(x), 0);
-      const steps = (x) => { const i = { 'Mới': 0, 'Đã xem': 1, 'Đang xử lý': 2, 'Đã nghiệm thu': 3, 'Không áp dụng': 3 }[st(x)] ?? 0;
-        const names = ['Đã gửi', 'Chị đã xem', 'Đang xử lý', st(x) === 'Không áp dụng' ? 'Không áp dụng' : 'Nghiệm thu'];
-        return `<div class="fbst">${names.map((n, k) => `<span class="${k <= i ? (k === 3 && st(x) === 'Không áp dụng' ? 'no' : 'on') : ''}">${n}</span>`).join('')}</div>`; };
-      const rw = (x) => x['Thưởng'] === '' || x['Thưởng'] === undefined ? (doneF(x) ? '' : '<span class="fbrw x">Chờ chấm thưởng</span>')
-        : num(x['Thưởng']) > 0 ? `<span class="fbrw">🎁 ${money(num(x['Thưởng']) * 1000)}</span>` : '<span class="fbrw x">Không có thưởng</span>';
-      const item = (x) => `<li><div class="av">${esc(initials(x['Người gửi']))}</div><div class="body">
-          <div class="row"><span class="chip sun">${esc(x['Hệ thống'])}</span><span class="chip">${esc(x['Loại'])}</span>${/gấp/i.test(x['Mức độ']) ? '<span class="chip red">Gấp</span>' : ''}<span class="small muted">${esc(x['Người gửi'])} · ${esc(x['Thời điểm'])}</span></div>
+      const tone = { 'Mới': 'amber', 'Đã xem': 'blue', 'Đang xử lý': 'blue', 'Đã nghiệm thu': 'green', 'Không áp dụng': '' };
+      const label = { 'Mới': 'Chưa xem', 'Đã nghiệm thu': 'Đã xong' };
+      const rw = (x) => boss && x['Thưởng'] !== '' && x['Thưởng'] !== undefined && num(x['Thưởng']) > 0 ? `<span class="small muted">· thưởng ${money(num(x['Thưởng']) * 1000)}</span>` : '';
+      const item = (x) => `<li ${boss ? `class="click" data-fbx="${esc(x['Mã góp ý'])}"` : ''}><div class="av">${esc(initials(x['Người gửi']))}</div><div class="body">
+          <div class="row"><span class="chip sun">${esc(x['Hệ thống'])}</span><span class="chip">${esc(x['Loại'])}</span>${/gấp/i.test(x['Mức độ']) ? '<span class="chip red">Gấp</span>' : ''}<span class="small muted">${esc(x['Người gửi'])} · ${esc(x['Thời điểm'])}</span>${rw(x)}</div>
           <div style="margin-top:4px;white-space:pre-line">${esc(x['Nội dung'])}</div>
           ${evidence(x['File đính kèm'])}
-          ${steps(x)}
-          ${x['Phản hồi / cách xử lý'] ? `<div class="fbre"><b>Chị trả lời${x['Ngày xử lý'] ? ' · ' + esc(x['Ngày xử lý']) : ''}:</b> ${esc(x['Phản hồi / cách xử lý'])}</div>` : ''}
-          <div class="row" style="margin-top:8px">${rw(x)}${boss ? `${st(x) === 'Mới' ? `<button class="dedit" data-fbseen="${esc(x['Mã góp ý'])}">Đã xem</button>` : ''}<button class="dedit" data-fbx="${esc(x['Mã góp ý'])}">Xử lý, chấm thưởng</button>` : ''}</div>
-          </div></li>`;
-      return `<div class="filters"><span class="muted" style="flex:1">Thấy chỗ nào khó dùng, sai, thiếu ở noibo, các file OS, thư mục Drive, website… thì ghi lại đây. Chị đọc, trả lời và chấm thưởng cho góp ý có ích.</span>${can('gopy') ? '<button class="btn sun" id="addf">＋ Gửi góp ý</button>' : ''}</div>
-        <div class="card fbrules"><div class="row" style="align-items:baseline"><h2 style="flex:1;margin:0">Bảng thưởng góp ý</h2>${boss ? '' : `<span class="small muted">Thưởng của bạn đã nghiệm thu: <b style="color:var(--green)">${money(myTotal)}</b></span>`}</div>
-          <div class="fbtiers">${FB_TIERS.map(([k, t]) => `<div class="${k ? '' : 'z'}"><b>${k ? k + 'k' : '0đ'}</b><span>${esc(t)}</span></div>`).join('')}</div>
-          <p class="small muted" style="margin:8px 0 0">Thưởng chỉ tính khi góp ý được chị nghiệm thu. Góp ý trùng, chưa rõ hoặc không dùng được thì không có thưởng.</p>
-          ${boss && Object.keys(byWho).length ? `<p class="small" style="margin:8px 0 0"><b>Thưởng tháng này:</b> ${Object.entries(byWho).map(([n, m]) => `${esc(n)} ${money(m)}`).join(' · ')}</p>` : ''}</div>
+          ${x['Phản hồi / cách xử lý'] ? `<div class="fbre">💬 ${esc(x['Phản hồi / cách xử lý'])}</div>` : ''}
+          </div><span class="chip ${tone[st(x)] || ''}">${esc(label[st(x)] || st(x))}</span></li>`;
+      return `<div class="filters"><span class="muted" style="flex:1">Thấy chỗ nào thiếu sót, khó dùng, sai ở noibo, các file OS, Drive, website… thì ghi lại đây. Góp ý có ích sẽ được thưởng.</span>${can('gopy') ? '<button class="btn sun" id="addf">＋ Gửi góp ý</button>' : ''}</div>
         <div class="dtabs">${Object.entries(groups).map(([k, [l, fn]]) => `<button data-fbv="${k}" class="${v === k ? 'on' : ''}">${l} · ${all.filter(fn).length}</button>`).join('')}</div>
-        <div class="card"><h2>${can('gopy_all') ? 'Góp ý của cả nhà' : 'Góp ý của tôi'} · ${f.length}</h2>${list(f, item, 'Chưa có góp ý nào ở mục này.')}</div>`;
+        <div class="card"><h2>${can('gopy_all') ? 'Góp ý của cả nhà' : 'Góp ý của tôi'} · ${f.length}</h2>${boss ? '<p class="small muted" style="margin:-4px 0 8px">Bấm vào một góp ý để đổi tình trạng, trả lời và chấm thưởng.</p>' : ''}${list(f, item, 'Chưa có góp ý nào ở mục này.')}</div>`;
     },
 
     phong() {
@@ -1857,10 +1844,9 @@
     const cur = x['Thưởng'] === '' || x['Thưởng'] === undefined ? '' : String(num(x['Thưởng']));
     const el = sheet(`<form class="form" id="fbf"><h2>Xử lý góp ý</h2><div class="s">${esc(x['Người gửi'])} · ${esc(x['Hệ thống'])}</div>
       <div class="banner" style="margin:0;white-space:pre-line">${esc(x['Nội dung'])}</div>
-      <label>Tình trạng<select name="status">${FB_ST.map((t) => `<option ${t === (x['Trạng thái'] || 'Mới') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      <label>Chị trả lời, cách xử lý<textarea name="reply" placeholder="Ví dụ: đã sửa, từ mai bấm nút Lưu là ghi luôn">${esc(x['Phản hồi / cách xử lý'] || '')}</textarea></label>
-      <label>Thưởng<select name="reward"><option value="" ${cur === '' ? 'selected' : ''}>Chưa chấm</option>${FB_TIERS.map(([k, t]) => `<option value="${k}" ${cur === String(k) ? 'selected' : ''}>${k ? k + '.000 đ' : 'Không thưởng'} · ${esc(t)}</option>`).join('')}</select></label>
-      <p class="small muted" style="margin:0">Thưởng chỉ cộng vào tổng khi tình trạng là "Đã nghiệm thu".</p>
+      <label>Tình trạng<select name="status">${FB_ST.map((t) => `<option value="${t}" ${t === (x['Trạng thái'] || 'Mới') ? 'selected' : ''}>${{ 'Mới': 'Chưa xem', 'Đã nghiệm thu': 'Đã xong (nghiệm thu)' }[t] || t}</option>`).join('')}</select></label>
+      <label>Trả lời, cách xử lý (người gửi đọc được)<textarea name="reply" placeholder="Ví dụ: đã sửa, từ mai bấm nút Lưu là ghi luôn">${esc(x['Phản hồi / cách xử lý'] || '')}</textarea></label>
+      <label>Có thưởng không<select name="reward"><option value="" ${cur === '' ? 'selected' : ''}>Chưa chấm</option>${FB_TIERS.map(([k]) => `<option value="${k}" ${cur === String(k) ? 'selected' : ''}>${k ? k + '.000 đ' : 'Không thưởng'}</option>`).join('')}</select></label>
       <div id="fbm"></div><button class="btn">Lưu</button></form>`);
     const f = el.querySelector('#fbf');
     f.onsubmit = async (e) => {
@@ -2077,13 +2063,7 @@
     gopy() {
       const f = document.getElementById('addf'); if (f) f.onclick = openFeedback;
       document.querySelectorAll('[data-fbv]').forEach((b) => (b.onclick = () => { S.fbView = b.dataset.fbv; render(); }));
-      document.querySelectorAll('[data-fbx]').forEach((b) => (b.onclick = () => openFbFix(b.dataset.fbx)));
-      document.querySelectorAll('[data-fbseen]').forEach((b) => (b.onclick = async () => {
-        const x = (S.data.feedback || []).find((y) => y['Mã góp ý'] === b.dataset.fbseen); if (!x) return;
-        b.disabled = true;
-        try { await api('fbUpdate', { row: x._row, code: x['Mã góp ý'], status: 'Đã xem', reply: x['Phản hồi / cách xử lý'] || '' }); x['Trạng thái'] = 'Đã xem'; render(); load(); }
-        catch (e) { b.disabled = false; alert(e.message); }
-      }));
+      document.querySelectorAll('[data-fbx]').forEach((b) => (b.onclick = (e) => { if (!e.target.closest('a')) openFbFix(b.dataset.fbx); }));
     },
     phong() {
       document.querySelectorAll('[data-sl]').forEach((b) => (b.onclick = () => { S.slTab = b.dataset.sl; render(); window.scrollTo(0, 0); }));
