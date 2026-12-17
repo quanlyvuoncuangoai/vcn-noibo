@@ -202,6 +202,19 @@ try {
 
         // Customer Sale (Phòng Sale): đổi tình trạng, người phụ trách của khách đoàn. Chị đổi được người phụ trách; Sale chỉ đổi tình trạng khách của mình hoặc khách AI.
         // Khi khách sang "Đã thắng": tự tạo 1 cụm việc "Chốt đoàn" cho Sale phụ trách (danh sách tick ở cột Ghi chú Task OS).
+        // Quy trình (Phòng Sale, Vận hành…): chị tạo, mọi người cùng đọc. Lưu trên web.
+        case 'workflows':
+            if (!can($u, 'khach') && !can($u, 'viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
+            if ($body) {
+                if (($u['role'] ?? '') !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị tạo, sửa quy trình'], 403);
+                $list = $body['list'] ?? null;
+                if (!is_array($list) || count($list) > 150 || strlen(json_encode($list)) > 400000) out(['ok' => false, 'error' => 'Danh sách quy trình chưa đúng'], 400);
+                $list = array_values(array_filter($list, fn($w) => is_array($w) && !empty($w['id']) && !empty($w['name']) && is_array($w['steps'] ?? null)));
+                jsave('workflows', ['list' => $list, 'at' => ob_now()->format('Y-m-d H:i'), 'by' => giver_name($u)]);
+                out(['ok' => true, 'n' => count($list)]);
+            }
+            $d = jload('workflows', null);
+            out(['ok' => true, 'list' => $d['list'] ?? null, 'at' => $d['at'] ?? '']);
         // Quyền Sale trong Phòng Sale (Customer Sale): chị tick từng Sale được xem trang nào, thấy SĐT, giá vốn.
         case 'salePerms':
             if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);

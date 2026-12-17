@@ -3,7 +3,7 @@ const WF_DEPT = { 'WF-1': 'Sale', 'WF-2': 'Sale', 'WF-3': 'Sale', 'WF-4': 'Tài 
 const WF_LE = { id: 'WF-6', name: 'Đón khách lẻ tại Vườn', when: '', dept: 'Vận hành', mode: 'checklist', who: 'Quầy', use: 'Khi khách lẻ tới quầy. Quầy hoặc chị bấm tạo việc, giao người trực.', steps: [
   { t: 'Quét QR vé, check-in ở trang Quầy', due: 0, who: 'Quầy' }, { t: 'Báo bếp món khách đặt trước', due: 0, who: 'Quầy' }, { t: 'Dẫn khách vào khu, giới thiệu trạm và giờ hoạt động', due: 0, who: 'Quầy' }, { t: 'Nhắc giờ ăn, giờ workshop', due: 0, who: 'Quầy' }, { t: 'Xin khách đánh giá khi về', due: 0, who: 'Quầy' }] };
 CFG0.workflows.push(WF_LE);
-const DEPTS = ['Sale', 'Vận hành', 'Tài chính', 'Chung'];
+const DEPTS = ['Sale', 'Vận hành', 'Tài chính', 'Marketing', 'Sản phẩm', 'Nhân sự', 'Chung'];
 const wfDept = (w) => w.dept || WF_DEPT[w.id] || 'Sale';
 const wfWhen = (w) => w.when ? (w.when === 'Tài chính xác nhận cọc' ? 'Tài chính xác nhận cọc' : 'Khách đổi sang "' + w.when + '"') : 'Tạo tay khi cần';
 V.quytrinh = () => { const F = S.wfF || '', ws = (S.cfg.workflows || []).filter((w) => !F || wfDept(w) === F);
