@@ -616,14 +616,37 @@
     },
 
     gopy() {
-      const f = (S.data.feedback || []).slice().reverse();
-      return `<div class="filters"><span class="muted" style="flex:1">Thấy chỗ nào khó dùng, sai, thiếu ở noibo, các file OS, thư mục Drive, website… thì ghi lại đây. Chị và Claude đọc mỗi tuần, hỏi lại rồi sửa.</span>${can('gopy') ? '<button class="btn sun" id="addf">＋ Gửi góp ý</button>' : ''}</div>
-        <div class="card"><h2>${can('gopy_all') ? 'Góp ý của cả nhà' : 'Góp ý của tôi'} · ${f.length}</h2>${list(f, (x) => `<li><div class="av">${esc(initials(x['Người gửi']))}</div><div class="body">
+      const all = (S.data.feedback || []).slice().reverse(), boss = can('chienluoc');
+      const v = S.fbView || 'all';
+      const st = (x) => x['Trạng thái'] || 'Mới';
+      const doneF = (x) => /nghiệm thu|Không áp dụng/.test(st(x));
+      const groups = { all: ['Tất cả', () => true], new: ['Chưa xem', (x) => st(x) === 'Mới'], doing: ['Đang xử lý', (x) => /Đã xem|Đang xử lý/.test(st(x))], done: ['Đã xong', doneF] };
+      const f = all.filter(groups[v][1]);
+      const kNow = new Date().toLocaleDateString('vi-VN', { month: '2-digit', year: 'numeric' }).replace(/\D+/g, '/');
+      const won = (x) => st(x) === 'Đã nghiệm thu' ? num(x['Thưởng']) * 1000 : 0;
+      const thisMonth = (x) => String(x['Ngày xử lý'] || '').slice(3, 10) === kNow;
+      const byWho = {}; all.filter(thisMonth).forEach((x) => { const w = won(x); if (w) byWho[x['Người gửi']] = (byWho[x['Người gửi']] || 0) + w; });
+      const myTotal = all.reduce((t, x) => t + won(x), 0);
+      const steps = (x) => { const i = { 'Mới': 0, 'Đã xem': 1, 'Đang xử lý': 2, 'Đã nghiệm thu': 3, 'Không áp dụng': 3 }[st(x)] ?? 0;
+        const names = ['Đã gửi', 'Chị đã xem', 'Đang xử lý', st(x) === 'Không áp dụng' ? 'Không áp dụng' : 'Nghiệm thu'];
+        return `<div class="fbst">${names.map((n, k) => `<span class="${k <= i ? (k === 3 && st(x) === 'Không áp dụng' ? 'no' : 'on') : ''}">${n}</span>`).join('')}</div>`; };
+      const rw = (x) => x['Thưởng'] === '' || x['Thưởng'] === undefined ? (doneF(x) ? '' : '<span class="fbrw x">Chờ chấm thưởng</span>')
+        : num(x['Thưởng']) > 0 ? `<span class="fbrw">🎁 ${money(num(x['Thưởng']) * 1000)}</span>` : '<span class="fbrw x">Không có thưởng</span>';
+      const item = (x) => `<li><div class="av">${esc(initials(x['Người gửi']))}</div><div class="body">
           <div class="row"><span class="chip sun">${esc(x['Hệ thống'])}</span><span class="chip">${esc(x['Loại'])}</span>${/gấp/i.test(x['Mức độ']) ? '<span class="chip red">Gấp</span>' : ''}<span class="small muted">${esc(x['Người gửi'])} · ${esc(x['Thời điểm'])}</span></div>
           <div style="margin-top:4px;white-space:pre-line">${esc(x['Nội dung'])}</div>
           ${evidence(x['File đính kèm'])}
-          ${x['Phản hồi / cách xử lý'] ? `<div class="s" style="margin-top:4px">💬 ${esc(x['Phản hồi / cách xử lý'])}</div>` : ''}
-          </div>${chip(x['Trạng thái'] || 'Mới')}</li>`, 'Chưa có góp ý nào.')}</div>`;
+          ${steps(x)}
+          ${x['Phản hồi / cách xử lý'] ? `<div class="fbre"><b>Chị trả lời${x['Ngày xử lý'] ? ' · ' + esc(x['Ngày xử lý']) : ''}:</b> ${esc(x['Phản hồi / cách xử lý'])}</div>` : ''}
+          <div class="row" style="margin-top:8px">${rw(x)}${boss ? `${st(x) === 'Mới' ? `<button class="dedit" data-fbseen="${esc(x['Mã góp ý'])}">Đã xem</button>` : ''}<button class="dedit" data-fbx="${esc(x['Mã góp ý'])}">Xử lý, chấm thưởng</button>` : ''}</div>
+          </div></li>`;
+      return `<div class="filters"><span class="muted" style="flex:1">Thấy chỗ nào khó dùng, sai, thiếu ở noibo, các file OS, thư mục Drive, website… thì ghi lại đây. Chị đọc, trả lời và chấm thưởng cho góp ý có ích.</span>${can('gopy') ? '<button class="btn sun" id="addf">＋ Gửi góp ý</button>' : ''}</div>
+        <div class="card fbrules"><div class="row" style="align-items:baseline"><h2 style="flex:1;margin:0">Bảng thưởng góp ý</h2>${boss ? '' : `<span class="small muted">Thưởng của bạn đã nghiệm thu: <b style="color:var(--green)">${money(myTotal)}</b></span>`}</div>
+          <div class="fbtiers">${FB_TIERS.map(([k, t]) => `<div class="${k ? '' : 'z'}"><b>${k ? k + 'k' : '0đ'}</b><span>${esc(t)}</span></div>`).join('')}</div>
+          <p class="small muted" style="margin:8px 0 0">Thưởng chỉ tính khi góp ý được chị nghiệm thu. Góp ý trùng, chưa rõ hoặc không dùng được thì không có thưởng.</p>
+          ${boss && Object.keys(byWho).length ? `<p class="small" style="margin:8px 0 0"><b>Thưởng tháng này:</b> ${Object.entries(byWho).map(([n, m]) => `${esc(n)} ${money(m)}`).join(' · ')}</p>` : ''}</div>
+        <div class="dtabs">${Object.entries(groups).map(([k, [l, fn]]) => `<button data-fbv="${k}" class="${v === k ? 'on' : ''}">${l} · ${all.filter(fn).length}</button>`).join('')}</div>
+        <div class="card"><h2>${can('gopy_all') ? 'Góp ý của cả nhà' : 'Góp ý của tôi'} · ${f.length}</h2>${list(f, item, 'Chưa có góp ý nào ở mục này.')}</div>`;
     },
 
     phong() {
@@ -965,11 +988,21 @@
       ${fld('quarters', 'Mốc theo quý (mỗi dòng một mốc)', s.quarters, true)}
       <div class="dbtns"><button class="btn" data-stsave="${esc(id)}">Lưu vào Strategy OS</button><button class="btn ghost" data-dhedit="">Thôi</button></div><div id="dmsg"></div>
       <p class="dwho">Lưu sẽ ghi vào Strategy OS › Chiến lược năm › dòng ${esc(id)}. Sửa trong Sheets thì trang này cũng tự cập nhật.</p></div>`;
-    return dhHead(shortName(s.name), 'Chiến lược năm ' + s.year, 'compass', 'cl') + (e ? form : view) +
-      `<div class="dsec"><h4>KPI của chiến lược${e ? '' : editBtn('st:' + id)}</h4>${kp.length ? `<table class="dkt"><tbody>${kp.map((k) => `<tr><td>${esc(k)}</td></tr>`).join('')}</tbody></table>
-        <p class="dwho" style="margin-top:8px">Thực tế: ${s.actual ? esc(s.actual) : '<span class="dtag x">Chưa cập nhật</span>'}</p>` : '<p class="dwho">Chưa ghi KPI.</p>'}</div>
-      <div class="dsec"><h4>Dự án thuộc chiến lược này</h4>${ps.length ? ps.map((p) => { const [c, l] = pstat(p);
-        return `<a class="drow" href="#dinhhuong-da:${esc(p['Project ID'])}"><div class="t"><b>${esc(p['Tên dự án chiến lược'])}</b>${nums(cnt(tasksOf(p['Project ID'])))}</div><span class="dtag ${c}">${l}</span></a>`; }).join('') : '<p class="dwho">Chưa có dự án nào.</p>'}</div>`;
+    const own = tasksOf(id), allT = ps.flatMap((p) => tasksOf(p['Project ID'])).concat(own), c = cnt(allT);
+    const kpiBox = `<div class="dsec"><h4>KPI của chiến lược${e ? '' : editBtn('st:' + id)}</h4>${kp.length ? `<table class="dkt"><tbody>${kp.map((k) => `<tr><td>${esc(k)}</td></tr>`).join('')}</tbody></table>
+        <p class="dwho" style="margin-top:8px">Thực tế: ${s.actual ? esc(s.actual) : '<span class="dtag x">Chưa cập nhật</span>'}</p>` : '<p class="dwho">Chưa ghi KPI.</p>'}</div>`;
+    const projCards = `<div class="dsec"><h4><span>Dự án đi kèm <span class="dwho">· ${ps.length}</span></span></h4>${ps.length ? `<div class="dpcards">${ps.map((p) => { const [pc, pl] = pstat(p), x = cnt(tasksOf(p['Project ID']));
+        return `<a class="dpc" href="#dinhhuong-da:${esc(p['Project ID'])}"><div class="r"><b>${esc(p['Tên dự án chiến lược'])}</b><span class="dtag ${pc}">${pl}</span></div>
+          <small>${esc(p['Người chủ trì'] || 'Chưa có chủ trì')} · ${p['Kết thúc dự kiến'] ? 'đến ' + esc(p['Kết thúc dự kiến']) : 'chưa có hạn'}</small>
+          <div class="dbar"><i style="width:${x.n ? Math.round(x.x / x.n * 100) : 0}%"></i></div>${nums(x)}</a>`; }).join('')}</div>` : '<p class="dwho">Chưa có dự án nào.</p>'}</div>`;
+    return dhHero({ back: '#dinhhuong-cl', backLabel: 'Chiến lược', title: shortName(s.name),
+        chips: [['sun', 'Chiến lược năm ' + s.year], ['gl', s.id], ['st x', s.status || 'Chưa có trạng thái']],
+        sub: `Phụ trách: <b>${esc(s.owner || 'chưa có')}</b> · ${ps.length} dự án · ${own.length} việc riêng`,
+        tiles: [[ps.length, 'dự án đi kèm'], ...dTile(c).slice(0, 3)], pct: c.n ? Math.round(c.x / c.n * 100) : 0 }) + `
+      <div class="dlay"><div class="dmain">${dWaitBox(allT)}${e ? form : sec('Nội dung chi tiết', ul(s.goal)) + sec('Mốc theo quý', ul(s.quarters))}</div>
+        <div class="dside">${kpiBox}${e ? '' : sec('Người phụ trách & trạng thái', `<div class="dkv"><span>Phụ trách</span><span>${esc(s.owner || 'Chưa có')}</span><span>Trạng thái</span><span>${esc(s.status || '—')}</span><span>Mã</span><span>${esc(s.id)}</span></div>`)}</div></div>
+      ${projCards}
+      ${dBoard(own, id, 'Việc riêng của chiến lược (không thuộc dự án nào)', 'Chưa có việc nào gắn thẳng vào chiến lược này. Bấm "+ Thêm việc" để giao việc không thuộc dự án.')}`;
   }
 
   function dhKpi() {
@@ -1053,6 +1086,42 @@
       }).catch(() => {}); };
   }
 
+  /* Bố cục trang chi tiết (mẫu A, 12/2026): khung đầu màu nâu + 4 ô số, cột chính + cột phụ, bảng việc chia cột. */
+  function dhHero(o) {
+    return `<a class="dback" href="${o.back}">‹ ${esc(o.backLabel)}</a>
+      <div class="dhero"><div class="dhero-l"><div class="dchips">${o.chips.filter(Boolean).map(([c, t]) => `<span class="${c}">${esc(t)}</span>`).join('')}</div>
+        <h2>${esc(o.title)}</h2><div class="dhsub">${o.sub}</div></div>
+        <div class="dtiles">${o.tiles.map(([n, l, c]) => `<div class="dtile ${c || ''}"><b>${n}</b><span>${esc(l)}</span></div>`).join('')}</div>
+        <div class="dhbar"><i style="width:${o.pct || 0}%"></i></div></div>`;
+  }
+  const dTile = (c) => [[`${c.x}/${c.n}`, 'việc đã xong'], [c.l, 'việc trễ', c.l ? 'w' : ''], [c.w, 'cần chị duyệt', c.w ? 's' : ''], [c.n - c.x - c.l - c.w > 0 ? c.n - c.x - c.l - c.w : 0, 'việc sắp tới']];
+  function dWaitBox(ts) {
+    const w = ts.filter(tWait); if (!w.length) return '';
+    return `<div class="dwait"><div class="k">Chờ chị duyệt · ${w.length}</div>${w.map((t) => `<div class="dwr"><div class="t click" data-task="${esc(t['Mã'])}"><b>${esc(t['Công việc'])}</b><small>${esc(t['Người làm'] || 'Chưa có người')} · ${esc(t['Bộ phận'])}${t._d ? ' · hạn ' + dd(t._d) : ''}</small></div>
+      ${dhBoss() ? `<button class="btn" data-dec2="${esc(t['Mã'])}">Duyệt</button>` : '<span class="dtag y">Chờ duyệt</span>'}</div>`).join('')}</div>`;
+  }
+  function dDeptBars(ts) {
+    const bd = {}; ts.forEach((t) => { const b = bd[t['Bộ phận'] || 'Khác'] = bd[t['Bộ phận'] || 'Khác'] || { n: 0, x: 0, l: 0 }; b.n++; if (tDone(t)) b.x++; if (tLate(t)) b.l++; });
+    const e = Object.entries(bd).sort((a, b) => b[1].n - a[1].n); if (!e.length) return '';
+    return `<div class="dsec"><h4>Tiến độ từng phòng</h4><div class="ddept">${e.map(([d, b]) => `<div><div class="r"><b>${esc(d)}</b><span>${b.x}/${b.n}${b.l ? ` · <em>${b.l} trễ</em>` : ''}</span></div><div class="dbar"><i style="width:${Math.round(b.x / b.n * 100)}%"></i></div></div>`).join('')}</div></div>`;
+  }
+  /** Việc chia 4 cột: Cần duyệt, Trễ, Sắp tới, Đã xong. code = mã dự án hoặc mã chiến lược để nút Thêm việc điền sẵn. */
+  function dBoard(ts, code, title, empty) {
+    const canT = (t) => t['Loại'] === 'Việc giao' && !t._old && (can('viec_sua_khac') || inMyDept(t));
+    const order = (a) => a.slice().sort((x, y) => (x._d || 9e15) - (y._d || 9e15));
+    const card = (t) => `<div class="dkc2 ${tDone(t) ? 'done' : ''}"><div class="t click" data-task="${esc(t['Mã'])}"><b>${esc(t['Công việc'])}</b><small class="${tLate(t) ? 'late' : ''}">${t._d ? dd(t._d) + ' · ' : ''}${esc(t['Người làm'] || 'Chưa có người')}</small></div>
+      ${t['Loại'] === 'Chờ duyệt' ? (dhBoss() ? `<button class="btn" data-dec2="${esc(t['Mã'])}">Duyệt</button>` : '')
+        : canT(t) ? `<select class="dss" data-ts="${esc(t['Mã'])}" aria-label="Tình trạng việc">${[...new Set([t['Trạng thái'] || 'Chưa làm', ...TASK_ST])].map((x) => `<option ${x === (t['Trạng thái'] || 'Chưa làm') ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''}</div>`;
+    const cols = [['wait', 'Cần duyệt', ts.filter(tWait)], ['late', 'Trễ', ts.filter(tLate)], ['next', 'Sắp tới', ts.filter((t) => !tDone(t) && !tWait(t) && !tLate(t))], ['done', 'Đã xong', ts.filter(tDone)]];
+    const more = DH.kmore || {};
+    const add = can('giao_viec') ? `<button class="dedit dadd" data-addtask="${esc(code)}">+ Thêm việc</button>` : '';
+    return `<div class="dsec dboard"><h4><span>${esc(title)} <span class="dwho">· ${ts.length} việc</span></span>${add}</h4>
+      ${ts.length ? `<div class="dcols">${cols.map(([k, l, a]) => { const o = k === 'done' ? order(a).reverse() : order(a), lim = more[k] ? 999 : 6;
+        return `<div class="dcol ${k}"><div class="h"><span>${l}</span><b>${a.length}</b></div>${o.slice(0, lim).map(card).join('') || '<p class="dwho" style="margin:4px 2px">Không có.</p>'}
+          ${o.length > lim ? `<button class="dmore" data-kmore="${k}">+ ${o.length - lim} việc nữa</button>` : ''}</div>`; }).join('')}</div>
+        <p class="dwho" style="margin:10px 0 0">Đổi tình trạng ghi thẳng vào Task OS. Bấm tên việc để xem, báo cáo, đính kèm.</p>` : `<p class="dwho" style="margin:0">${esc(empty)}</p>`}</div>`;
+  }
+
   function dhProjOne(id) {
     const p = dhProjects().find((x) => x['Project ID'] === id);
     if (!p) return dhProjList();
@@ -1076,17 +1145,21 @@
         <div class="dbtns"><button class="btn" data-psave="out">Lưu vào Strategy OS</button><button class="btn ghost" data-pedit="">Thôi</button></div><div id="dmsg"></div>`
       : `<div class="dpre" ${boss ? 'data-pedit="out" title="Bấm để sửa" style="cursor:pointer"' : ''}>${esc(p['Mục đích và đầu ra'] || 'Chưa ghi kết quả đầu ra.')}</div>
         <p class="dwho" style="margin:8px 0 0">Thực tế: ${p['Kết quả thực tế'] ? esc(p['Kết quả thực tế']) : '<span class="dtag x">Chưa cập nhật</span>'}</p>`;
-    return dhHead(p['Tên dự án chiến lược'], st ? shortName(st.name) : '', 'folder', 'da') + `
-      <div class="dsec"><h4>Tình trạng <span class="dtag ${sc}">${sl}</span></h4>
-        <div class="dg2" style="margin-top:0"><div><div class="dbig">${c.n ? Math.round(c.x / c.n * 100) + '%' : '—'}</div><div class="dwho">việc đã xong (${c.x}/${c.n})</div>${c.n ? `<div class="dbar"><i style="width:${Math.round(c.x / c.n * 100)}%"></i></div>` : ''}</div>
-        <div><div class="dbig" style="color:${c.l ? 'var(--red)' : 'inherit'}">${c.l}</div><div class="dwho">việc trễ · <b style="color:${c.w ? 'var(--amber)' : 'inherit'}">${c.w} việc cần duyệt</b></div></div></div></div>
-      <div class="dsec"><h4>Kết quả đầu ra cần đạt ${btn('out')}</h4>${out}</div>
-      <div class="dsec"><h4>Thông tin ${btn('info')}</h4>${info}</div>
-      ${dhPerms(p, ts)}
-      ${dhMoney(p)}
-      ${Object.keys(bd).length ? `<div class="dsec"><h4>Phần việc từng phòng</h4><table class="dkt"><thead><tr><th>Phòng</th><th>Xong</th><th>Trễ</th><th>Cần duyệt</th></tr></thead><tbody>${Object.entries(bd).sort((a, b) => b[1].n - a[1].n).map(([d, b]) => `<tr><td>${esc(d)}</td><td>${b.x}/${b.n}</td><td style="color:${b.l ? 'var(--red)' : 'inherit'}">${b.l || '—'}</td><td>${b.w || '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}
-      ${ts.length ? `<div class="dsec"><h4>Việc của dự án · đổi tình trạng ngay tại đây</h4>${grp('Cần duyệt', ts.filter(tWait))}${grp('Trễ', ts.filter(tLate))}${grp('Sắp tới', ts.filter((t) => !tDone(t) && !tWait(t) && !tLate(t)))}${grp('Đã xong', ts.filter(tDone))}
-        <p class="dwho">Đổi tình trạng sẽ ghi thẳng vào Task OS. Bấm tên việc để báo cáo, đính kèm.</p></div>` : '<div class="dsec"><p class="dwho" style="margin:0">Chưa giao việc nào gắn mã dự án này trong Task OS.</p></div>'}`;
+    const left = p['Kết thúc dự kiến'] ? days(pdate(p['Kết thúc dự kiến'])) : null;
+    return dhHero({ back: '#dinhhuong-da', backLabel: 'Dự án', title: p['Tên dự án chiến lược'],
+        chips: [st ? ['sun', shortName(st.name)] : null, ['gl', id + (p['Duyệt'] ? ' · ' + p['Duyệt'] : '')], ['st ' + sc, sl]],
+        sub: `${esc(p['Bắt đầu dự kiến'] || 'chưa có')} → ${esc(p['Kết thúc dự kiến'] || 'chưa có')}${left !== null && left >= 0 ? ` · còn ${left} ngày` : ''} · Chủ trì: <b>${esc(p['Người chủ trì'] || 'chưa chọn')}</b>`,
+        tiles: dTile(c), pct: c.n ? Math.round(c.x / c.n * 100) : 0 }) + `
+      <div class="dlay"><div class="dmain">
+        ${dWaitBox(ts)}
+        <div class="dsec"><h4>Kết quả đầu ra cần đạt ${btn('out')}</h4>${out}</div>
+        ${dDeptBars(ts)}
+        ${dhMoney(p)}
+      </div><div class="dside">
+        <div class="dsec"><h4>Thông tin ${btn('info')}</h4>${info}</div>
+        ${dhPerms(p, ts)}
+      </div></div>
+      ${dBoard(ts, id, 'Việc của dự án', 'Chưa giao việc nào gắn mã dự án này trong Task OS.')}`;
   }
 
   function dhAgenda(a) {
@@ -1130,9 +1203,9 @@
   function dhView() {
     const h = location.hash.slice(1), sub = h.startsWith('dinhhuong-') ? h.slice(10) : '';
     const [a, b] = sub.split(':');
-    if (DH.h !== h) { DH.h = h; DH.edit = ''; DH.pedit = ''; window.scrollTo(0, 0); }
+    if (DH.h !== h) { DH.h = h; DH.edit = ''; DH.pedit = ''; DH.kmore = {}; window.scrollTo(0, 0); }
     const page = a === 'cl' ? (b ? dhStratOne(b) : dhStratList()) : a === 'da' ? (b ? dhProjOne(b) : dhProjList()) : a === 'kpi' ? dhKpi() : a === 'viec' ? dhViec() : dhHome();
-    return `<div class="dh">${page}</div>`;
+    return `<div class="dh${b && (a === 'cl' || a === 'da') ? ' dx' : ''}">${page}</div>`;
   }
 
   function dhMsg(err) { const m = document.getElementById('dmsg'); if (m) m.innerHTML = `<div class="msg err">${esc(err)}</div>`; }
@@ -1163,8 +1236,11 @@
   function dhBind() {
     const root = document.querySelector('.dh'); if (!root) return;
     root.onclick = (e) => {
-      const t = e.target.closest('[data-dhedit],[data-pedit],[data-stsave],[data-psave],[data-sub],[data-dp],[data-day],[data-cal],[data-mon],[data-dec2],[data-perm]'); if (!t) return;
+      const t = e.target.closest('[data-dhedit],[data-pedit],[data-stsave],[data-psave],[data-sub],[data-dp],[data-day],[data-cal],[data-mon],[data-dec2],[data-perm],[data-addtask],[data-kmore]'); if (!t) return;
       const d = t.dataset;
+      if (d.addtask !== undefined) return openTaskForm(null, d.addtask);
+      if (d.kmore) { DH.kmore = { ...(DH.kmore || {}), [d.kmore]: 1 }; return render(); }
+      if ((d.pedit === '' || d.dhedit === '') ) dDraftClear();
       if (d.perm !== undefined) return openPerm(location.hash.split(':')[1] || '', +d.perm);
       if (d.dec2) return openDecide(d.dec2);
       if (d.dhedit !== undefined) { if (['kpi', 'focus', 'dir'].includes(d.dhedit)) return openDhCfg({ kpi: 'KPI', focus: 'Trọng tâm', dir: 'Định hướng' }[d.dhedit]); DH.edit = d.dhedit; return render(); }
@@ -1177,14 +1253,14 @@
       if (d.stsave) {
         const s = ((S.data.strategy || {}).years || []).find((x) => x.id === d.stsave); if (!s) return;
         const b = { row: s._row, code: s.id }; ['name', 'goal', 'target', 'actual', 'owner', 'status', 'quarters'].forEach((k) => (b[k] = val('sf-' + k)));
-        return dhSaveBtn(t, async () => { await api('stratEdit', b); Object.assign(s, b); delete s.row; DH.edit = ''; S.toast = 'Đã lưu vào Strategy OS'; render(); toast(); load(); });
+        return dhSaveBtn(t, async () => { await api('stratEdit', b); dDraftClear(); Object.assign(s, b); delete s.row; DH.edit = ''; S.toast = 'Đã lưu vào Strategy OS'; render(); toast(); load(); });
       }
       if (d.psave) {
         const id = (location.hash.split(':')[1] || ''); const p = (S.data.projects || []).find((x) => x['Project ID'] === id); if (!p) return;
         const keys = d.psave === 'out' ? ['out', 'actual'] : ['owner', 'start', 'end', 'budget', 'approve', 'status'];
         const b = { row: p._row, code: id }; keys.forEach((k) => (b[k] = val('pf-' + k)));
         const MAP = { out: 'Mục đích và đầu ra', actual: 'Kết quả thực tế', owner: 'Người chủ trì', start: 'Bắt đầu dự kiến', end: 'Kết thúc dự kiến', budget: 'Ngân sách', approve: 'Duyệt', status: 'Trạng thái kế hoạch' };
-        return dhSaveBtn(t, async () => { await api('projEdit', b); keys.forEach((k) => (p[MAP[k]] = b[k])); DH.pedit = ''; S.toast = 'Đã lưu vào Strategy OS'; render(); toast(); load(); });
+        return dhSaveBtn(t, async () => { await api('projEdit', b); dDraftClear(); keys.forEach((k) => (p[MAP[k]] = b[k])); DH.pedit = ''; S.toast = 'Đã lưu vào Strategy OS'; render(); toast(); load(); });
       }
     };
     root.querySelectorAll('[data-ts]').forEach((sel) => (sel.onchange = async () => {
@@ -1193,7 +1269,17 @@
       try { await api('task', { row: raw._row, code, status: sel.value, report: null }); raw['Trạng thái'] = sel.value; S.toast = 'Đã lưu vào Task OS: ' + sel.value; render(); toast(); load(); }
       catch (err) { sel.value = old; sel.disabled = false; S.toast = ''; alertMsg(err.message); }
     }));
+    // Nháp tạm: chữ đang sửa lưu trên máy này tới khi bấm Lưu (ghi về Google Sheets) hoặc Thôi
+    const fields = root.querySelectorAll('[id^="pf-"],[id^="sf-"]'); let got = 0;
+    fields.forEach((x) => {
+      const k = dDraftKey(x.id), v = localStorage.getItem(k);
+      if (v !== null && v !== x.value) { x.value = v; got++; }
+      x.addEventListener('input', () => { try { localStorage.setItem(k, x.value); } catch (e) {} });
+    });
+    if (fields.length) { const m = document.getElementById('dmsg'); if (m) m.insertAdjacentHTML('beforebegin', `<p class="dwho dnote">${got ? '📝 Đã lấy lại phần chị sửa dở lần trước (chưa lưu). ' : ''}Đang sửa: chữ được giữ tạm trên máy này, bấm "Lưu vào Strategy OS" mới ghi về Google Sheets.</p>`); }
   }
+  const dDraftKey = (id) => 'dhdraft:' + location.hash + ':' + id;
+  function dDraftClear() { Object.keys(localStorage).filter((k) => k.startsWith('dhdraft:' + location.hash + ':')).forEach((k) => localStorage.removeItem(k)); }
   const alertMsg = (m) => { const t = document.createElement('div'); t.className = 'msg err toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 6000); };
 
 
@@ -1488,20 +1574,21 @@
   const toDMY = (v) => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
   const toISO = (v) => { const m = String(v || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
 
-  function openTaskForm(t) {
+  function openTaskForm(t, preProj) {
     const mine = (S.user.depts || []).length ? S.user.depts : DEPT_LIST();
     const dept0 = t ? t['Bộ phận'] : (mine[0] || '');
     const names = [...new Set(deptTable().flatMap((d) => deptPeople(d).split(/\s*,\s*/)).filter(Boolean))];
     const v = (k) => esc(t ? t[k] || '' : '');
-    const cur = t ? t['Mã dự án'] : '';
-    const projs = (S.data.projects || []).filter((p) => /^\d{4}-C\d+$/.test(p['Project ID'] || '') && (/Đã duyệt|Đang/i.test(p['Trạng thái kế hoạch'] || '') || p['Project ID'] === cur));
+    const cur = t ? t['Mã dự án'] : (preProj || '');
+    const projs = (S.data.projects || []).filter((p) => /^\d{4}-C\d+$/.test(p['Project ID'] || '') && (/Đã duyệt|Đang/i.test(p['Trạng thái kế hoạch'] || '') || p['Project ID'] === cur))
+      .concat((((S.data.strategy || {}).years) || []).filter((x) => String(x.year) === dhYear() || x.id === cur).map((x) => ({ 'Project ID': x.id, 'Tên dự án chiến lược': 'Chiến lược · ' + shortName(x.name) })));
     const el = sheet(`<form class="form" id="nf"><h2>${t ? 'Sửa việc ' + esc(t['Mã']) : 'Thêm việc mới'}</h2>
       <label>Bộ phận<select name="dept">${mine.map((d) => `<option ${d === dept0 ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
       <label>Công việc<input name="title" required maxlength="300" value="${v('Công việc')}" placeholder="Ví dụ: Tưới luống rau mới gieo khu B"></label>
       <label>Kết quả cần đạt<textarea name="result" placeholder="Làm xong thì thấy gì, nộp gì (ảnh, số liệu…)">${v('Kết quả cần đạt')}</textarea></label>
       <label>Người làm<input name="who" required list="ppl" value="${v('Người làm')}" placeholder="Một người là rõ nhất"><datalist id="ppl">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></label>
       <label>Hạn<input name="due" type="date" value="${t ? toISO(t['Hạn']) : ''}"></label>
-      ${projs.length ? `<label>Mã dự án<select name="proj"><option value="">Không thuộc dự án nào</option>${projs.map((p) => `<option value="${esc(p['Project ID'])}" ${p['Project ID'] === (t ? t['Mã dự án'] : '') ? 'selected' : ''}>${esc(p['Project ID'] + ' · ' + p['Tên dự án chiến lược'])}</option>`).join('')}</select></label>` : ''}
+      ${projs.length ? `<label>Thuộc dự án / chiến lược<select name="proj"><option value="">Không thuộc dự án nào</option>${projs.map((p) => `<option value="${esc(p['Project ID'])}" ${p['Project ID'] === cur ? 'selected' : ''}>${esc(p['Project ID'] + ' · ' + p['Tên dự án chiến lược'])}</option>`).join('')}</select></label>` : ''}
       <label>Ghi chú<textarea name="note">${v('Ghi chú')}</textarea></label>
       <div class="s">Người giao: <b>${esc(t ? t['Người giao'] || giverName() : giverName())}</b>. Việc này chỉ người giao${S.user.role === 'chi' ? '' : ' và chị'} mới sửa, hủy được.</div>
       <div id="nmsg"></div><button class="btn">${t ? 'Lưu thay đổi' : 'Giao việc'}</button>
@@ -1623,6 +1710,32 @@
         await api('incidentUpdate', { code, status: st, result: f.result.value, files });
         el.remove(); render(); load();
       } catch (err) { f.querySelector('#xmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = 'Lưu'; }
+    };
+  }
+
+  const FB_TIERS = [[0, 'Không có giá trị: trùng, chưa rõ, không dùng được'], [10, 'Lỗi nhỏ, sai chữ, sai hiển thị'], [20, 'Chỗ khó dùng, có cách sửa rõ'],
+    [50, 'Lỗi làm sai số liệu hoặc sai quy trình'], [100, 'Cải tiến giúp cả nhóm đỡ mất thời gian'], [150, 'Cải tiến lớn áp dụng cho cả Vườn'], [200, 'Giúp tăng doanh thu hoặc tiết kiệm tiền rõ ràng']];
+  const FB_ST = ['Mới', 'Đã xem', 'Đang xử lý', 'Đã nghiệm thu', 'Không áp dụng'];
+
+  function openFbFix(code) {
+    const x = (S.data.feedback || []).find((y) => y['Mã góp ý'] === code); if (!x) return;
+    const cur = x['Thưởng'] === '' || x['Thưởng'] === undefined ? '' : String(num(x['Thưởng']));
+    const el = sheet(`<form class="form" id="fbf"><h2>Xử lý góp ý</h2><div class="s">${esc(x['Người gửi'])} · ${esc(x['Hệ thống'])}</div>
+      <div class="banner" style="margin:0;white-space:pre-line">${esc(x['Nội dung'])}</div>
+      <label>Tình trạng<select name="status">${FB_ST.map((t) => `<option ${t === (x['Trạng thái'] || 'Mới') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Chị trả lời, cách xử lý<textarea name="reply" placeholder="Ví dụ: đã sửa, từ mai bấm nút Lưu là ghi luôn">${esc(x['Phản hồi / cách xử lý'] || '')}</textarea></label>
+      <label>Thưởng<select name="reward"><option value="" ${cur === '' ? 'selected' : ''}>Chưa chấm</option>${FB_TIERS.map(([k, t]) => `<option value="${k}" ${cur === String(k) ? 'selected' : ''}>${k ? k + '.000 đ' : 'Không thưởng'} · ${esc(t)}</option>`).join('')}</select></label>
+      <p class="small muted" style="margin:0">Thưởng chỉ cộng vào tổng khi tình trạng là "Đã nghiệm thu".</p>
+      <div id="fbm"></div><button class="btn">Lưu</button></form>`);
+    const f = el.querySelector('#fbf');
+    f.onsubmit = async (e) => {
+      e.preventDefault(); const btn = f.querySelector('.btn'); btn.disabled = true;
+      try {
+        await api('fbUpdate', { row: x._row, code, status: f.status.value, reply: f.reply.value, reward: f.reward.value });
+        x['Trạng thái'] = f.status.value; x['Phản hồi / cách xử lý'] = f.reply.value; if (f.reward.value !== '') x['Thưởng'] = f.reward.value;
+        x['Ngày xử lý'] = new Date().toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        el.remove(); S.toast = 'Đã lưu góp ý'; render(); toast(); load();
+      } catch (err) { el.querySelector('#fbm').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
     };
   }
 
@@ -1818,6 +1931,14 @@
     },
     gopy() {
       const f = document.getElementById('addf'); if (f) f.onclick = openFeedback;
+      document.querySelectorAll('[data-fbv]').forEach((b) => (b.onclick = () => { S.fbView = b.dataset.fbv; render(); }));
+      document.querySelectorAll('[data-fbx]').forEach((b) => (b.onclick = () => openFbFix(b.dataset.fbx)));
+      document.querySelectorAll('[data-fbseen]').forEach((b) => (b.onclick = async () => {
+        const x = (S.data.feedback || []).find((y) => y['Mã góp ý'] === b.dataset.fbseen); if (!x) return;
+        b.disabled = true;
+        try { await api('fbUpdate', { row: x._row, code: x['Mã góp ý'], status: 'Đã xem', reply: x['Phản hồi / cách xử lý'] || '' }); x['Trạng thái'] = 'Đã xem'; render(); load(); }
+        catch (e) { b.disabled = false; alert(e.message); }
+      }));
     },
     phong() {
       document.querySelectorAll('[data-sl]').forEach((b) => (b.onclick = () => { S.slTab = b.dataset.sl; render(); window.scrollTo(0, 0); }));

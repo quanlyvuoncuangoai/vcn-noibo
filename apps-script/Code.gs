@@ -83,6 +83,7 @@ function doPost(e) {
     if (body.action === 'projEdit') return projEdit_(body);
     if (body.action === 'dhSave') return dhSave_(body);
     if (body.action === 'permSave') return permSave_(body);
+    if (body.action === 'fbUpdate') return fbUpdate_(body);
     throw new Error('Thao tác không hợp lệ');
   });
 }
@@ -369,7 +370,7 @@ function taskFields_(f) {
   const o = {};
   TASK_EDIT_FIELDS.forEach((k) => { if (f && f[k] !== undefined && f[k] !== null) o[k] = String(f[k]).trim().slice(0, k === 'Ghi chú' || k === 'Kết quả cần đạt' ? 1000 : 300); });
   if (o['Hạn'] && !/^\d{2}\/\d{2}\/\d{4}$/.test(o['Hạn'])) throw new Error('Hạn ghi theo kiểu 25/12/2026');
-  if (o['Mã dự án'] && !/^\d{4}-C\d{2,3}$/.test(o['Mã dự án'])) throw new Error('Mã dự án không đúng');
+  if (o['Mã dự án'] && !/^\d{4}-[CS]\d{2,3}$/.test(o['Mã dự án'])) throw new Error('Mã dự án không đúng');
   return o;
 }
 
@@ -588,7 +589,38 @@ function feedback_() {
     .filter((o) => o['Mã góp ý'])
     .slice(-80)
     .map((o) => pick_(o, ['Mã góp ý', 'Thời điểm', 'Người gửi', 'Vai trò', 'Hệ thống', 'Loại', 'Nội dung', 'Mức độ', 'File đính kèm',
-      'Trạng thái', 'Phản hồi / cách xử lý', 'Ngày xử lý']));
+      'Trạng thái', 'Phản hồi / cách xử lý', 'Ngày xử lý', 'Thưởng', 'Người xử lý']));
+}
+
+/* Chị xử lý góp ý: đổi trạng thái, ghi phản hồi, chấm thưởng (nghìn đồng). Chỉ ghi các ô này, không đụng nội dung người gửi. */
+const FB_STATUS = ['Mới', 'Đã xem', 'Đang xử lý', 'Đã nghiệm thu', 'Không áp dụng'];
+const FB_REWARD = [0, 10, 20, 50, 100, 150, 200];
+
+function fbUpdate_(b) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.FEEDBACK).getSheetByName('Góp ý');
+    const idx = headerIndex_(sh, 1);
+    ['Thưởng', 'Người xử lý'].forEach((h) => {
+      if (!idx[h]) { const c = sh.getLastColumn() + 1; sh.getRange(1, c).setValue(h); idx[h] = c; }
+    });
+    const row = Number(b.row);
+    if (!row || row < 2 || row > sh.getLastRow() || sh.getRange(row, idx['Mã góp ý']).getDisplayValue() !== b.code)
+      throw new Error('Không tìm thấy góp ý ' + b.code + '. Tải lại trang rồi thử lại.');
+    if (FB_STATUS.indexOf(b.status) < 0) throw new Error('Trạng thái không hợp lệ');
+    sh.getRange(row, idx['Trạng thái']).setValue(b.status);
+    if (b.reply !== undefined && idx['Phản hồi / cách xử lý']) sh.getRange(row, idx['Phản hồi / cách xử lý']).setValue(String(b.reply).trim().slice(0, 2000));
+    if (b.reward !== undefined && b.reward !== null && b.reward !== '') {
+      const r = Number(b.reward);
+      if (FB_REWARD.indexOf(r) < 0) throw new Error('Mức thưởng không hợp lệ');
+      sh.getRange(row, idx['Thưởng']).setValue(r);
+    }
+    const now = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy');
+    if (idx['Ngày xử lý']) sh.getRange(row, idx['Ngày xử lý']).setValue("'" + now);
+    sh.getRange(row, idx['Người xử lý']).setValue(String(b.by || '').slice(0, 60));
+    return { code: b.code };
+  } finally { lock.releaseLock(); }
 }
 
 function addFeedback_(b) {

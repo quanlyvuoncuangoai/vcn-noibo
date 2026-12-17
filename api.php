@@ -239,6 +239,17 @@ try {
             cache_stale();
             out(['ok' => true, 'result' => $r]);
 
+        case 'fbUpdate':
+            if (!can($u, 'chienluoc')) out(['ok' => false, 'error' => 'Chỉ chị xử lý và chấm thưởng góp ý'], 403);
+            $args = ['action' => 'fbUpdate', 'row' => (int) ($body['row'] ?? 0), 'by' => giver_name($u),
+                'code' => mb_substr(trim((string) ($body['code'] ?? '')), 0, 30),
+                'status' => mb_substr(trim((string) ($body['status'] ?? '')), 0, 20),
+                'reply' => mb_substr(trim((string) ($body['reply'] ?? '')), 0, 2000)];
+            if (isset($body['reward']) && $body['reward'] !== '') $args['reward'] = (int) $body['reward'];
+            $r = cfg('api_url') ? api_call('POST', [], $args) : ['demo' => true];
+            cache_stale();
+            out(['ok' => true, 'result' => $r]);
+
         case 'request':
             if (!can($u, 'denghi')) out(['ok' => false, 'error' => 'Bạn chưa có quyền tạo phiếu'], 403);
             $r = cfg('api_url')
