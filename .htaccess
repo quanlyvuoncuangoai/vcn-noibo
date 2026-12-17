@@ -3,7 +3,7 @@ DirectoryIndex index.php
 <FilesMatch "^(config\.php|config\.sample\.php|cron\.php|README\.md|\.git.*)$">
   Require all denied
 </FilesMatch>
-RedirectMatch 404 ^/(app|data|apps-script|\.git)(/|$)
+RedirectMatch 404 ^/(app|data|apps-script|tools|\.git)(/|$)
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteCond %{HTTPS} off
