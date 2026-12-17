@@ -202,6 +202,29 @@ try {
 
         // Customer Sale (Phòng Sale): đổi tình trạng, người phụ trách của khách đoàn. Chị đổi được người phụ trách; Sale chỉ đổi tình trạng khách của mình hoặc khách AI.
         // Khi khách sang "Đã thắng": tự tạo 1 cụm việc "Chốt đoàn" cho Sale phụ trách (danh sách tick ở cột Ghi chú Task OS).
+        // Tủ báo giá: báo giá lưu trên web (mọi máy cùng thấy), mỗi bản một dòng theo mã + phiên bản.
+        case 'quotes':
+            if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền xem khách'], 403);
+            $rows = array_values(jload('quotes', [])['rows'] ?? []);
+            if (($u['role'] ?? '') !== 'chi') { $k = person_key((string) $u['name']); $rows = array_values(array_filter($rows, fn($r) => person_key((string) ($r['by'] ?? '')) === $k || person_key((string) ($r['owner'] ?? '')) === $k)); }
+            out(['ok' => true, 'rows' => $rows]);
+        case 'quoteSave':
+            if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền sửa khách'], 403);
+            $q = $body['row'] ?? null;
+            if (!is_array($q) || !preg_match('/^[A-Z0-9-]{3,40}$/i', (string) ($q['id'] ?? '')) || (int) ($q['v'] ?? 0) < 1) out(['ok' => false, 'error' => 'Báo giá chưa đúng'], 400);
+            if (strlen(json_encode($q)) > 120000) out(['ok' => false, 'error' => 'Báo giá quá lớn'], 400);
+            $key = $q['id'] . '-v' . (int) $q['v'];
+            $q['by'] = $q['by'] ?? giver_name($u); $q['savedAt'] = ob_now()->format('Y-m-d H:i');
+            ob_locked(function () use ($key, $q, $u) {
+                $d = jload('quotes', []); $d['rows'] = $d['rows'] ?? [];
+                $old = $d['rows'][$key] ?? null;
+                if ($old && ($u['role'] ?? '') !== 'chi' && !empty($old['locked'])) throw new RuntimeException('Báo giá đã khoá, chỉ chị sửa');
+                if ($old && !empty($old['by'])) $q['by'] = $old['by'];
+                $d['rows'][$key] = $q;
+                if (count($d['rows']) > 3000) $d['rows'] = array_slice($d['rows'], -3000, null, true);
+                jsave('quotes', $d);
+            });
+            out(['ok' => true, 'key' => $key]);
         // Lịch sử tư vấn: mỗi thao tác với khách (liên hệ, báo giá, giữ chỗ, hợp đồng, lịch hẹn…) một dòng ở Customer & Sales OS · Lịch sử tư vấn.
         case 'custLog':
             if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền sửa khách'], 403);
