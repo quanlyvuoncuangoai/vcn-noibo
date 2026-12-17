@@ -11,5 +11,5 @@
    set:async v=>{await api('set',{col,id,data:v});(ST[col]=ST[col]||{})[id]=v},
    delete:async()=>{await api('del',{col,id});if(ST[col])delete ST[col][id]}}}};
  window.claude={use:async n=>{if(n!=='db')return null;await ready;return db}};
- window.SPLIVE={queue:()=>api('queue'),sync:async()=>(await api('sync',{})).result,exportUrl:'sanpham-api.php?a=export'};
+ window.SPLIVE={queue:()=>api('queue'),links:()=>api('links'),taskAdd:async f=>(await api('taskAdd',{fields:f})).result,folder:b=>api('folder',b),sync:async()=>(await api('sync',{})).result,exportUrl:'sanpham-api.php?a=export'};
 })();

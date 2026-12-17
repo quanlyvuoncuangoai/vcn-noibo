@@ -2439,13 +2439,13 @@
       const sl = document.getElementById('synclog');
       if (sl) {
         const hm = (t) => t ? new Date(t * 1000).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '';
-        const ROOMN = { viec: 'Việc', sale: 'Sale', thuchi: 'Thu chi', suco: 'Sự cố', gopy: 'Góp ý', vuon: 'Khu vườn' };
+        const ROOMN = { viec: 'Việc', sale: 'Sale', thuchi: 'Thu chi', suco: 'Sự cố', gopy: 'Góp ý', vuon: 'Khu vườn', sanpham: 'Phòng Sản phẩm' };
         const drawLog = (h) => {
           const f = S.logF || 'cho', L = h.log || [];
           const pick = { cho: (x) => x.st === 'Chờ gửi', gui: (x) => x.st === 'Đã gửi', loi: (x) => /Lỗi|Chưa gửi/.test(x.st), all: () => true };
           const n = (k) => L.filter(pick[k]).length, rows = L.filter(pick[f]).slice(0, 300);
           const tone2 = (st) => st === 'Đã gửi' ? 'g' : st === 'Chờ gửi' ? 'y' : st === 'Chị đã bỏ' ? '' : 'r';
-          sl.innerHTML = `<table class="tbl synct"><thead><tr><th>Hàng chờ</th><th>Đang chờ</th><th>Lần gửi gần nhất</th></tr></thead><tbody>${(h.rooms || []).map((r) => `<tr><td>${esc(r.name)}</td><td><b>${r.pending}</b>${r.failed ? ` · <span style="color:var(--red)">${r.failed} chưa gửi được</span>` : ''}</td><td>${r.last ? hm(r.last) : '<span style="color:var(--red)">chưa gửi lần nào</span>'}${r.err ? ' · lỗi: ' + esc(r.err) : ''}</td></tr>`).join('')}</tbody></table>
+          sl.innerHTML = `<table class="tbl synct"><thead><tr><th>Hàng chờ</th><th>Đang chờ</th><th>Lần gửi gần nhất</th></tr></thead><tbody>${(h.rooms || []).map((r) => `<tr><td>${esc(r.name)}</td><td><b>${r.pending}</b>${r.failed ? ` · <span style="color:var(--red)">${r.failed} chưa gửi được</span>` : ''}</td><td>${r.last ? hm(r.last) : '<span style="color:var(--red)">chưa gửi lần nào</span>'}${r.err ? ' · lỗi: ' + esc(r.err) : ''}${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener">file đợt trước</a>` : ''}${r.export && r.pending ? ` · <a href="${esc(r.export)}">tải hàng chờ</a>` : ''}</td></tr>`).join('')}</tbody></table>
             ${h.oldest && Date.now() / 1000 - h.oldest > (h.every || 1800) + 900 ? `<div class="msg err" style="margin:10px 0">Có thay đổi chờ từ ${hm(h.oldest)} mà chưa tự gửi. Lịch tự động (hPanel → Advanced → Cron Jobs, mỗi 5 phút chạy cron.php) có thể chưa bật. Trong lúc chờ, chị bấm Gửi ngay.</div>` : ''}
             <div class="filters" style="margin:12px 0 8px"><div class="seg">${[['cho', 'Chờ gửi'], ['gui', 'Đã gửi'], ['loi', 'Lỗi'], ['all', 'Tất cả']].map(([k, l]) => `<button data-logf="${k}" class="${f === k ? 'on' : ''}">${l} · ${n(k)}</button>`).join('')}</div>${n('cho') ? '<button class="btn sun" id="obNow2">Gửi ngay</button>' : ''}</div>
             ${rows.length ? `<ul class="list">${rows.map((x) => `<li><div class="body"><div class="t">${esc(x.what || x.action)}${x.code ? ` <span class="small muted">${esc(x.code2 && x.code2 !== x.code ? x.code + ' → ' + x.code2 : x.code)}</span>` : ''}</div>

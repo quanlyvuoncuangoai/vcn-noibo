@@ -220,8 +220,8 @@ table.mt tr.tt td,table.mt tr.tt th{font-weight:700;border-top:2px solid var(--l
 .qt{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}.qt input{min-height:40px;flex:1;min-width:120px}
 a.chip{display:inline-block;font-size:13px;padding:3px 10px;border-radius:999px;background:var(--cream2);border:1px solid var(--line);text-decoration:none;color:var(--ink);margin:2px 0}
 
-.wiz{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:16px}
-@media(max-width:860px){.wiz{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.wiz{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:16px}
+@media(max-width:860px){.wiz{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ws{font:inherit;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:2px;color:var(--ink);min-height:44px}
 .ws .n{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--cream2);font-weight:700;font-size:13px;margin-bottom:4px}
 .ws.done .n{background:var(--ok);color:#fff}.ws.on{outline:2px solid var(--moss);background:var(--cream2)}
@@ -238,7 +238,7 @@ button.hr{cursor:pointer}button.hr:hover{background:var(--cream2)}.hr.on{backgro
 .vc{display:flex;gap:4px;align-items:stretch;overflow-x:auto;padding:6px 0 4px}.vb{flex:1 0 38px;display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;font:inherit;color:inherit;cursor:pointer;padding:4px 2px;border-radius:8px}
 .vb:hover{background:var(--cream2)}.vb.on{background:var(--cream);outline:2px solid var(--sun)}.vt{height:140px;width:70%;max-width:34px;display:flex;align-items:flex-end;background:var(--moss2);border-radius:6px 6px 2px 2px;overflow:hidden}.vt i{display:block;width:100%;background:var(--moss)}.vb.on .vt i{background:var(--sun)}
 .vv{font-size:11px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}.vl{font-size:12px;font-weight:600;white-space:nowrap}
-.kan{display:grid;grid-template-columns:repeat(6,minmax(150px,1fr));gap:8px;overflow-x:auto;padding-bottom:6px}.kc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:4px}.kc.on{outline:2px solid var(--sun)}
+.kan{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:8px;overflow-x:auto;padding-bottom:6px}.kc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:4px}.kc.on{outline:2px solid var(--sun)}
 .kh{font-size:13px;font-weight:700;text-decoration:none;padding:4px 4px 6px;border-bottom:1px solid var(--line);margin-bottom:2px}.kh b{display:inline-block;min-width:24px;padding:0 6px;border-radius:8px;background:var(--moss);color:#fff7ef;text-align:center;margin-right:4px}
 .ki{font-size:13px;text-decoration:none;padding:4px 6px;border-radius:8px;background:var(--cream2);line-height:1.3}.ki:hover{background:var(--cream)}.ki.more{background:none;color:var(--mute)}
 .ideas7{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}.idea7{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:var(--sh)}.idea7 .row{margin-top:8px}.idea7 .row input{flex:1 1 140px}
@@ -272,7 +272,7 @@ header.top{display:none}[data-ai],[data-aiprog]{display:none!important}
    set:async v=>{await api('set',{col,id,data:v});(ST[col]=ST[col]||{})[id]=v},
    delete:async()=>{await api('del',{col,id});if(ST[col])delete ST[col][id]}}}};
  window.claude={use:async n=>{if(n!=='db')return null;await ready;return db}};
- window.SPLIVE={queue:()=>api('queue'),sync:async()=>(await api('sync',{})).result,exportUrl:'sanpham-api.php?a=export'};
+ window.SPLIVE={queue:()=>api('queue'),links:()=>api('links'),taskAdd:async f=>(await api('taskAdd',{fields:f})).result,folder:b=>api('folder',b),sync:async()=>(await api('sync',{})).result,exportUrl:'sanpham-api.php?a=export'};
 })();
 
 {const SPACES={A:'Trải nghiệm & dịch vụ',B:'Ẩm thực',C:'Thương mại'};
@@ -642,7 +642,7 @@ const viewAudit=()=>{const gaps=P.filter(p=>p.kind!=='comp'&&p.stage!=='Loại b
  <div class="card"><h2>Việc khác trong Product OS</h2><ul class="l"><li><div class="t">27_DB_Performance trống, chưa có số bán theo sản phẩm</div></li><li><div class="t">Owner_Employee_ID trống, chưa biết ai phụ trách từng món</div></li><li><div class="t">Quyền giá Sales mới có 1 dòng nháp</div></li><li><div class="t">Bánh bim bim báo lỗi #REF! ở nhóm sản phẩm</div></li><li><div class="t">${noId.length} món mới chưa có Product ID: ${noId.map(p=>esc(p.name)).join('; ')}</div></li><li><div class="t">Chưa có cột Không gian trong 20_DB_Products, web đang tự gán</div></li></ul></div></div>`};
 
 /* ===== Lưu trên trang (db) + AI (sample) ===== */
-const S={dev:{},newprod:{},tasks:{},edits:{},prices:{},incidents:{},mkt:{},approve:{},projects:{},sopstate:{},psop:{}};
+const S={dev:{},newprod:{},tasks:{},edits:{},prices:{},incidents:{},mkt:{},approve:{},projects:{},sopstate:{},psop:{},folders:{},plinks:{}};
 let DB=null,AI=null;
 const now=()=>new Date();
 const fmtT=t=>{if(!t)return '';const d=new Date(t);return d.toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})};
@@ -660,7 +660,7 @@ const applyEdits=()=>{if(!ALLX)ALLX=[...ALL];Object.entries(S.newprod).forEach((
 (async()=>{try{const u=window.claude?.use;if(!u)return;
  u('sample').then(s=>{AI=s;if(AI&&!busy())route()}).catch(()=>{});
  const db=await u('db');if(!db)return;DB=db;
- Object.keys(S).forEach(col=>db.collection(col).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=d.data());S[col]=o;applyEdits();if(busy())dirty=true;else route(true)},()=>{}));
+ Object.keys(S).forEach(col=>db.collection(col).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=d.data());S[col]=o;if(col==='folders')Object.entries(o).forEach(([k,v])=>{if(v&&v.id)FOLDER[k]=v.id});applyEdits();if(busy())dirty=true;else route(true)},()=>{}));
 }catch(e){}})();
 document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty&&!busy()){dirty=false;route(true)}},300));
 const aiAsk=async(prompt,btn)=>{if(!AI){toast('AI chỉ chạy khi mở trang trên claude.ai');return null}
@@ -678,12 +678,14 @@ const D0=new Date(2025,0,1);
 const dIdx=s=>{const [y,m,d]=s.split('-').map(Number);return Math.round((new Date(y,m-1,d)-D0)/864e5)};
 const dStr=i=>{const d=new Date(D0.getTime()+i*864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const RMIN='2025-03-21',RMAX='2026-07-12';
-st.rg=st.rg||{mode:'y',y:'2026',from:'2026-01-01',to:RMAX};
+const RQ=[['1','Tháng cuối',1],['3','3 tháng',3],['6','6 tháng',6],['12','12 tháng',12],['all','Cả kỳ',0]];
+const rqFrom=n=>{if(!n)return RMIN;const d=new Date(RMAX+'T00:00:00');d.setMonth(d.getMonth()-n);d.setDate(d.getDate()+1);const s=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return s<RMIN?RMIN:s};
+st.rg=st.rg||{mode:'d',q:'3',from:rqFrom(3),to:RMAX};
 const rng=()=>{const r=st.rg;return r.mode==='y'?[dIdx(r.y+'-01-01'),dIdx(r.y+'-12-31')]:[dIdx(r.from||RMIN),dIdx(r.to||RMAX)]};
 const sumR=(id,[a,b])=>{let q=0,v=0;for(const x of DAILY.r[id]||[])if(x[0]>=a&&x[0]<=b){q+=x[1];v+=x[2]}return {q,v}};
 const monthsR=(ids,[a,b])=>{const m={};for(const id of ids)for(const x of DAILY.r[id]||[])if(x[0]>=a&&x[0]<=b){const k=dStr(x[0]).slice(0,7);m[k]=(m[k]||0)+x[2]}return m};
-const rngLabel=()=>{const r=st.rg;return r.mode==='y'?'Năm '+r.y+(r.y==='2026'?' (tới 12/7)':' (từ 21/3)'):(r.from||RMIN).split('-').reverse().join('/')+' – '+(r.to||RMAX).split('-').reverse().join('/')};
-const rngCtl=()=>`<div class="tools rg"><div class="chips" role="group" aria-label="Chọn năm">${['2025','2026'].map(y=>`<button data-rgy="${y}" aria-pressed="${st.rg.mode==='y'&&st.rg.y===y}">Năm ${y}</button>`).join('')}<button data-rgm="d" aria-pressed="${st.rg.mode==='d'}">Chọn ngày</button></div>${st.rg.mode==='d'?`<label class="fl">Từ <input type="date" id="rgf" min="${RMIN}" max="${RMAX}" value="${st.rg.from}"></label><label class="fl">Đến <input type="date" id="rgt" min="${RMIN}" max="${RMAX}" value="${st.rg.to}"></label>`:''}</div>`;
+const rngLabel=()=>{const r=st.rg;return r.mode==='y'?'Năm '+r.y+(r.y==='2026'?' (tới 12/7)':' (từ 21/3)'):'Từ '+(r.from||RMIN).split('-').reverse().join('/')+' – '+(r.to||RMAX).split('-').reverse().join('/')};
+const rngCtl=()=>`<div class="tools rg"><label class="fl">Từ ngày <input type="date" id="rgf" min="${RMIN}" max="${RMAX}" value="${st.rg.from||RMIN}"></label><label class="fl">Đến ngày <input type="date" id="rgt" min="${RMIN}" max="${RMAX}" value="${st.rg.to||RMAX}"></label><div class="chips" role="group" aria-label="Chọn nhanh">${RQ.map(([k,l])=>`<button data-rgq="${k}" aria-pressed="${st.rg.q===k}">${l}</button>`).join('')}</div><span class="sub">Số KiotViet có tới 12/7/2026</span></div>`;
 const barsM=m=>{const ks=Object.keys(m).sort(),mx=Math.max(1,...Object.values(m));if(!ks.length)return '<div class="empty">Không có số bán trong khoảng này.</div>';
  return `<div class="mc" style="grid-template-columns:repeat(${ks.length},minmax(0,1fr))">${ks.map(k=>`<div class="m" title="${k}: ${tr(m[k])}"><i class="y26" style="height:${m[k]/mx*100}%"></i></div>`).join('')}</div><div class="ml" style="grid-template-columns:repeat(${ks.length},minmax(0,1fr))">${ks.map(k=>`<span>${+k.slice(5)}/${k.slice(2,4)}</span>`).join('')}</div>`};
 
@@ -926,6 +928,7 @@ pg.addEventListener('click',async e=>{const t=e.target,q=s=>t.closest(s);let x;
  else if(x=q('[data-view]')){st.view=x.dataset.view;route(true)}
  else if(x=q('[data-rgy]')){st.rg={...st.rg,mode:'y',y:x.dataset.rgy};route(true)}
  else if(x=q('[data-rgm]')){st.rg={...st.rg,mode:'d'};route(true)}
+ else if(x=q('[data-rgq]')){const r=RQ.find(z=>z[0]===x.dataset.rgq);st.rg={mode:'d',q:r[0],from:rqFrom(r[2]),to:RMAX};route(true)}
  else if(x=q('[data-top]')){st.top=x.dataset.top;route(true)}
  else if(x=q('[data-mknew]')){st.mk={};location.hash==='#mkt'?route(true):location.hash='mkt'}
  else if(x=q('[data-mkcancel]')){st.mk=null;route(true)}
@@ -944,7 +947,7 @@ pg.addEventListener('click',async e=>{const t=e.target,q=s=>t.closest(s);let x;
 });
 pg.addEventListener('change',e=>{const t=e.target;
  if(t.id==='fgrp'){st.grp=t.value;drawGrid2(cur2.b)}if(t.id==='fsp'){st.sp=t.value;drawGrid2(cur2.b)}if(t.id==='fkho'){st.kho=t.value;drawGrid2(cur2.b)}if(t.id==='fsort'){st.sort=t.value;drawGrid2(cur2.b)}
- if(t.id==='rgf'||t.id==='rgt'){st.rg={...st.rg,from:V('rgf')||RMIN,to:V('rgt')||RMAX};route(true)}
+ if(t.id==='rgf'||t.id==='rgt'){let f=V('rgf')||RMIN,to=V('rgt')||RMAX;if(f>to)[f,to]=[to,f];st.rg={mode:'d',q:'',from:f,to};route(true)}
  if(t.id==='pj_sel')$('pj_newwrap').hidden=t.value!=='__new'});
 pg.addEventListener('input',e=>{if(e.target.closest('#fcomp')&&$('cs_out')){const p=byAll[$('fcomp').dataset.id];$('cs_out').innerHTML=costOut(p,readCE(),readCS())}if(e.target.id==='q'){st.q=e.target.value.trim().toLowerCase();drawGrid5(cur2.b)}});
 pg.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,id=f.dataset.id;
@@ -1179,13 +1182,13 @@ SPV2.mkt=p=>{const L=MKOS.filter(m=>m[3].includes(p.id));
  return `<div class="card" style="margin-bottom:16px"><div class="sech"><h3>Bên Marketing OS</h3>${ext(MK_URL,'Mở Marketing OS')}</div>${L.length?`<ul class="l">${L.map(m=>`<li><div><div class="t">${esc(m[1])}</div><div class="sub">${esc(m[0])}</div></div><span class="tag ${m[2]==='Đang chạy'?'ok':'mute'}">${esc(m[2])}</span></li>`).join('')}</ul>`:'<div class="empty">Chưa có chiến dịch nào bên Marketing OS gắn món này.</div>'}</div>`+oldMkt(p)};
 st.tkOpen=null;
 const vSp5=(id,tab)=>{const p=byAll[id];if(!p)return `<a class="back" href="#sanpham">← Sản phẩm</a><h1>Không thấy sản phẩm này</h1>`;
- tab=PT.some(t=>t[0]===tab)?tab:'tong';const k=cls(p),m=mg(p),s=SBY[id],pr=projOf2(id),cf=CONF.filter(c=>c.id===id),ninc=INC.filter(i=>i.sp===id).length,ntk=tasksOf(id).length+pageTasks([id]).length,fd=FOLDER[id],R=k==='improve'?reasons(p):[];
+ tab=PT.some(t=>t[0]===tab)?tab:'tong';const k=cls(p),m=mg(p),s=SBY[id],pr=projOf2(id),cf=CONF.filter(c=>c.id===id),ninc=INC.filter(i=>i.sp===id).length,ntk=LNK?(LNK.tasks||[]).filter(t=>hasSP(t['Ghi chú'],id)).length:tasksOf(id).length+pageTasks([id]).length,fd=FOLDER[id],R=k==='improve'?reasons(p):[];
  return `<a class="back" href="#sanpham/${k}">← ${STC[k][1]}</a>
  <div class="phero">${picOf(p,0)}<div class="info"><h1>${esc(p.name)}</h1><p class="lead">${esc(id)} · ${esc(p.isComp?p.grp:(SPN[p.sp]||''))}${p.isComp?'':' · '+esc(PGRP(p)[1])}${p.uom?' · '+esc(p.uom):''}</p>
  <form id="fstage" data-id="${esc(id)}" class="strow"><span class="lb">Tình trạng</span>${stTag(p)}<select id="sg" aria-label="Bước hiện tại">${STAGES.map(x=>opt(x,x,p.stage)).join('')}</select><input type="hidden" id="sg_note" value="${esc(S.edits[id]?.note||'')}"><button class="btn sm" type="submit">Lưu</button></form>
  ${R.length?`<p class="small" style="margin:6px 0 0">Cần cải tiến vì: ${R.map(esc).join(' · ')}</p>`:''}
  <div class="mini">${p.isComp?`<div><b>${p.cost!=null?tr(p.cost):'—'}</b><span>Giá vốn/bé</span></div><div><b>${usedIn(id).length}</b><span>Gói đang dùng</span></div>`:`<div><b>${p.price?vnd(p.price):'—'}</b><span>Giá bán${cf.length?' · <b style="color:var(--bad)">lệch</b>':''}</span></div><div class="${m!=null&&m<.35?'hot':''}"><b>${pct(m)}</b><span>Biên lời</span></div><div><b>${s&&s.y['2026']?tr(s.y['2026'][1]):'—'}</b><span>Bán 2026</span></div>`}
- <a href="#sp/${enc(id)}/duan" class="mk"><b style="font-size:15px">${pr?esc(pr.t):'—'}</b><span>Dự án${pr?.code?' · '+esc(pr.code):''}</span></a><a href="#sp/${enc(id)}/duan" class="mk"><b>${ntk}</b><span>Task</span></a></div>
+ <a href="#sp/${enc(id)}/duan" class="mk"><b style="font-size:15px">${(()=>{const c=plOf(id);return c.length?esc(c[0])+(c.length>1?' +'+(c.length-1):''):'—'})()}</b><span>Dự án</span></a><a href="#sp/${enc(id)}/duan" class="mk"><b>${ntk}</b><span>Task</span></a></div>
  ${p.deleted?`<p class="warn">Món này đã xoá khỏi danh sách lúc ${fmtT(S.edits[id]?.at)}. <button class="btn sm" data-undel7="${esc(id)}">Khôi phục</button></p>`:''}<div class="row acts"><button class="btn sm" data-tkopen="${esc(id)}">＋ Task</button><a class="btn ghost sm" href="#sp/${enc(id)}/dev">Phát triển</a>${fd?ext(DRV(fd),'Hồ sơ','btn ghost sm'):''}${cf.length?`<a class="btn ghost sm" href="#xuly/G-${enc(id)}">Xử lý giá lệch</a>`:''}${p.deleted?'':`<button class="btn ghost sm del" data-del7="${esc(id)}">${st.delc===id?'Bấm lần nữa để xoá':'Xoá'}</button>`}</div></div></div>
  <nav class="stabs" aria-label="Mục của sản phẩm">${PT.map(([t,l])=>`<a href="#sp/${enc(id)}/${t}"${t===tab?' aria-current="page"':''}>${l}${t==='gia'&&cf.length||t==='review'&&ninc?'<span class="d"></span>':''}</a>`).join('')}</nav><div id="sptab">${SPV2[tab](p)}</div>`};
 
@@ -1269,8 +1272,9 @@ pg.addEventListener('submit',async e=>{const f=e.target;
  if(f.id==='fxtask'){e.stopImmediatePropagation();e.preventDefault();const a=XL().find(z=>z.key===f.dataset.key);if(a&&await save('tasks','X'+uid(),{pid:a.ids?.[0]||'',t:V('xt_t')||a.t,who:V('xt_who'),due:V('xt_due'),kind:'Cần xử lý',note:'',src:a.key}))route(true)}},true);
 
 
-/* ===== Bản 7 · Phát triển theo 6 bước ===== */
-const STEPS=[['Ý tưởng','Cho khách nào, vì sao làm, góp ý, chị duyệt'],['Cấu phần','Gồm những gì, định lượng, nhà cung cấp, link'],['Chương trình','Thuộc dự án nào, chương trình ra mắt, Marketing, mã ưu đãi'],['Chi phí và giá','Vốn, hao hụt, chi phí chung, giá cho khách và đối tác, phí sàn'],['Đo lường','Chỉ số đo, cách đo, mục tiêu, kết quả, ảnh thật'],['Duyệt và ra mắt','Checklist mở bán, chị duyệt, giao Marketing']];
+/* ===== Bản 7 · Phát triển theo bước (17/12: còn 4 bước Ý tưởng, Cấu phần, Chi phí và giá, Duyệt và ra mắt; Chương trình thành tab riêng, Đo lường dời sang sau mở bán) ===== */
+const STEPS6=[['Ý tưởng','Cho khách nào, vì sao làm, góp ý, chị duyệt'],['Cấu phần','Gồm những gì, định lượng, nhà cung cấp, link'],['Chương trình','Thuộc dự án nào, chương trình ra mắt, Marketing, mã ưu đãi'],['Chi phí và giá','Vốn, hao hụt, chi phí chung, giá cho khách và đối tác, phí sàn'],['Đo lường','Chỉ số đo, cách đo, mục tiêu, kết quả, ảnh thật'],['Duyệt và ra mắt','Checklist mở bán, chị duyệt, giao Marketing']];
+const BI=[0,1,3,5],STEPS=BI.map(i=>STEPS6[i]);
 const DEVSTAGES=['Ý tưởng','Đánh giá','Thử nghiệm','Chờ duyệt','Sẵn sàng ra mắt'];
 const dv=id=>({idea:{},cost:{},price:{},tries:[],notes:[],prog:{},...(S.dev[id]||{})});
 const isExp=p=>p.sp==='A'||p.isComp||/^VCN-(CT|HD)-/.test(p.id);
@@ -1289,7 +1293,7 @@ const MDEF={exp:[['Khách chấm hài lòng','Phiếu hoặc QR sau buổi, than
  mon:[['Thời gian ra món','Bấm giờ từ lúc gọi tới lúc ra','dưới 15 phút'],['Định lượng đúng','Cân 5 phần ngẫu nhiên','lệch dưới 5%'],['Khách chấm vị','Hỏi 10 khách, thang 5','từ 4,5'],['Chi phí thực mỗi phần','Cộng nguyên liệu dùng chia số phần','không vượt giá vốn tính'],['Hao hụt','Cân phần bỏ đi','dưới 5%']]};
 const vTags=['KiotViet','Web','Đối tác'];
 const nccMiss=r=>!r.ncc||/Chưa ghi|chưa có NCC|Giả định/i.test(r.ncc)||(!/^Vườn/i.test(r.ncc.trim())&&!/^https?:\/\//.test(r.link||''));
-const stepChk=p=>{const d=dv(p.id),past=DEVSTAGES.indexOf(p.stage)>0||!DEVSTAGES.includes(p.stage),rows=compRows(p),pr=d.prog||{};
+const stepChk6=p=>{const d=dv(p.id),past=DEVSTAGES.indexOf(p.stage)>0||!DEVSTAGES.includes(p.stage),rows=compRows(p),pr=d.prog||{};
  const noNcc=rows.filter(nccMiss).length,k=calc4(p,devOf(p.id));
  const ok4=S.dev[p.id]?.cost&&Object.values(d.cost).some(v=>v)?k.full>0&&k.le.m>=.35:hasOSprice(p);
  const met=d.metrics||[],metOk=met.length>0&&met.every(m=>m.ok==='Đạt')||d.tries.some(t=>t.ok==='Đạt');
@@ -1302,16 +1306,17 @@ const stepChk=p=>{const d=dv(p.id),past=DEVSTAGES.indexOf(p.stage)>0||!DEVSTAGES
   [!!ok4,ok4===false&&(k.full>0||p.cost!=null)?'Biên khách lẻ dưới 35%':'Chưa tính chi phí, giá'],
   [metOk&&!!(REAL[p.id]||d.idea.photo),!metOk?(met.length?'Còn chỉ số chưa đạt':'Chưa có chỉ số đo'):'Chưa có ảnh thật'],
   [ap?.decision==='Duyệt'||p.stage==='Sẵn sàng ra mắt',ap&&!ap.decision?'Chờ chị duyệt mở bán':'Chưa gửi duyệt mở bán']]};
-const curStep=p=>{const c=stepChk(p);const i=c.findIndex(x=>!x[0]);return i<0?6:i};
+const stepChk=p=>{const c=stepChk6(p);return BI.map(i=>c[i])};
+const curStep=p=>{const c=stepChk(p);const i=c.findIndex(x=>!x[0]);return i<0?4:i};
 const inDev=p=>DEVSTAGES.includes(p.stage)||(S.dev[p.id]&&p.isNew);
 /* trạng thái món tự đi theo bước (chỉ đi tới) */
-const syncStage=async id=>{const p=byAll[id];if(!p)return;const c=stepChk(p);let to='Ý tưởng';
- if(c[0][0])to='Đánh giá';if(c[0][0]&&c[1][0]&&c[2][0]&&c[3][0])to='Thử nghiệm';if(c.slice(0,5).every(x=>x[0])&&S.approve['D'+id])to='Chờ duyệt';if(c[5][0])to='Sẵn sàng ra mắt';
+const syncStage=async id=>{const p=byAll[id];if(!p)return;const c=stepChk6(p);let to='Ý tưởng';
+ if(c[0][0])to='Đánh giá';if(c[0][0]&&c[1][0]&&c[3][0])to='Thử nghiệm';if([0,1,3].every(j=>c[j][0])&&S.approve['D'+id])to='Chờ duyệt';if(c[5][0])to='Sẵn sàng ra mắt';
  if(DEVSTAGES.indexOf(to)>DEVSTAGES.indexOf(p.stage)){await save('edits',id,{...(S.edits[id]||{}),stage:to});applyEdits();toast('Món đã sang bước "'+to+'"')}};
 st.ds={};st.d2=null;st.d4=null;
 
 /* --- từng bước --- */
-const stepBody=(p,i)=>{const id=p.id,d=dv(id),c=stepChk(p),u=esc(p.uom||(isExp(p)?'khách':'phần'));
+const stepBody=(p,i)=>{const id=p.id,d=dv(id),c=stepChk6(p),u=esc(p.uom||(isExp(p)?'khách':'phần'));
  if(i===0){return `<form class="card" id="fst" data-id="${esc(id)}" data-s="0"><div class="fg"><label class="full">Tên món<input value="${esc(p.name)}" disabled></label><label class="full">Cho khách nào<input id="s_who" value="${esc(d.idea.who||'')}" placeholder="Gia đình có bé 3–10 tuổi, trường mầm non…"></label><label class="full">Vì sao nên làm<textarea id="s_why" rows="2">${esc(d.idea.why||'')}</textarea></label><label class="full">Khác gì món đang có, đối thủ<textarea id="s_diff" rows="2">${esc(d.idea.diff||'')}</textarea></label><label>Mùa bán<input id="s_season" value="${esc(d.idea.season||p.season||'')}"></label><label>Người góp<input id="s_by" value="${esc(d.idea.by||'')}"></label></div>
   <h3>Góp ý · ${d.notes.length}</h3>${d.notes.map(n=>`<div class="nt"><b>${esc(n.dept||'')}</b> ${esc(n.txt)}</div>`).join('')||'<p class="small">Chưa có góp ý. Sale, Marketing, Vận hành góp ở đây.</p>'}
   <div class="row"><input aria-label="Góp ý" data-ntxt placeholder="Góp ý thêm"><select aria-label="Bộ phận" data-ndept>${DEPT.map(x=>opt(x,x,'')).join('')}</select><button class="btn ghost sm" type="button" data-note2="${esc(id)}">Gửi góp ý</button></div>
@@ -1346,18 +1351,18 @@ const stepBody=(p,i)=>{const id=p.id,d=dv(id),c=stepChk(p),u=esc(p.uom||(isExp(p
   <div class="row"><button class="btn ghost sm" type="button" data-tadd2>＋ Thêm lần thử</button></div>
   <div class="fg" style="margin-top:12px"><label class="full">Ảnh thật<span class="small">${REAL[id]?'Đã có: '+esc(REAL[id]):'Chụp xong bỏ vào ngăn 01 Ảnh thật của hồ sơ món rồi đánh dấu ở dưới.'}</span>${REAL[id]?'':`<label class="rad"><input type="checkbox" id="s_photo"${d.idea.photo?' checked':''}> Đã có ảnh thật trong hồ sơ</label>`}</label></div>
   <div class="row" style="margin-top:12px"><button class="btn" type="submit">Lưu đo lường</button>${FOLDER[id]?ext(DRV(FOLDER[id]),'Mở hồ sơ món'):''}</div></form>`}
- const ap=S.approve['D'+id],rd=READY.find(r=>r.id===id),okAll=c.slice(0,5).every(x=>x[0]);
- return `<div class="card"><h3>Đủ 5 bước trước chưa</h3>${c.slice(0,5).map((x,j)=>`<div class="chk"><span class="d ${x[0]?'ok':'miss'}">${x[0]?'✓':'✕'}</span><div>${j+1}. ${STEPS[j][0]}${x[0]?'':' · <span class="miss">'+esc(x[1])+'</span>'}</div></div>`).join('')}
+ const ap=S.approve['D'+id],rd=READY.find(r=>r.id===id),okAll=[0,1,3].every(j=>c[j][0]);
+ return `<div class="card"><h3>Đủ 3 bước trước chưa</h3>${[0,1,3].map(j=>c[j]).map((x,j)=>`<div class="chk"><span class="d ${x[0]?'ok':'miss'}">${x[0]?'✓':'✕'}</span><div>${j+1}. ${STEPS[j][0]}${x[0]?'':' · <span class="miss">'+esc(x[1])+'</span>'}</div></div>`).join('')}
  ${rd?`<h3 style="margin-top:14px">Checklist mở bán</h3>${CKN.map((n,j)=>`<div class="chk"><span class="d ${rd.c[j]}">${D[rd.c[j]]}</span><div>${esc(n)}</div></div>`).join('')}`:''}
  <div class="row" style="margin-top:14px">${c[5][0]?`<span class="tag ok">Chị đã duyệt mở bán</span><button class="btn" data-tomkt="${esc(id)}">Giao Marketing</button>`:ap&&!ap.decision?`<span class="tag amb">Đã gửi, chờ chị duyệt</span><button class="btn ghost" data-okopen="${esc(id)}">Chị duyệt mở bán</button>`:`<button class="btn" data-sendopen="${esc(id)}"${okAll?'':' disabled'}>Gửi chị duyệt mở bán</button>`}</div>
  <p class="small">${okAll?'':'Còn bước chưa xong nên chưa gửi duyệt được. '}Lên KiotViet, web chỉ làm sau khi chị duyệt; em không tự mở bán.</p></div>`};
 
-SPV2.dev=p=>{const id=p.id,c=stepChk(p),cur=curStep(p),i=st.ds[id]??Math.min(cur,5);
+SPV2.dev=p=>{const id=p.id,c=stepChk(p),cur=curStep(p),i=Math.min(st.ds[id]??cur,3);
  return `<div class="wiz">${STEPS.map(([t,s],j)=>`<button class="ws ${c[j][0]?'done':''} ${j===i?'on':''}" data-ds="${j}" data-id="${esc(id)}"><span class="n">${c[j][0]?'✓':j+1}</span><b>${t}</b><small>${c[j][0]?'Xong':j===cur?'Đang làm':esc(c[j][1])}</small></button>`).join('')}</div>
  <div class="sech" style="margin:6px 0 10px"><h2 style="margin:0">${i+1}. ${STEPS[i][0]}</h2><span class="sub">${STEPS[i][1]}</span></div>
  ${i>cur?`<p class="warn">Bước ${cur+1} (${STEPS[cur][0]}) chưa xong: ${esc(c[cur][1])}. Chị xem trước được, nhưng món chỉ qua bước này khi bước ${cur+1} xong.</p>`:''}
- ${stepBody(p,i)}
- <div class="row" style="justify-content:space-between;margin-top:14px">${i>0?`<button class="btn ghost" data-ds="${i-1}" data-id="${esc(id)}">← ${STEPS[i-1][0]}</button>`:'<span></span>'}${i<5?`<button class="btn" data-ds="${i+1}" data-id="${esc(id)}"${c[i][0]?'':' disabled title="'+esc(c[i][1])+'"'}>Xong, sang ${STEPS[i+1][0]} →</button>`:''}</div>`};
+ ${stepBody(p,BI[i])}
+ <div class="row" style="justify-content:space-between;margin-top:14px">${i>0?`<button class="btn ghost" data-ds="${i-1}" data-id="${esc(id)}">← ${STEPS[i-1][0]}</button>`:'<span></span>'}${i<3?`<button class="btn" data-ds="${i+1}" data-id="${esc(id)}"${c[i][0]?'':' disabled title="'+esc(c[i][1])+'"'}>Xong, sang ${STEPS[i+1][0]} →</button>`:''}</div>`};
 
 /* --- trang Phát triển: danh sách món --- */
 const ideaCard7=p=>{const d=dv(p.id),n=d.notes||[];return `<div class="idea7"><div class="sech"><a class="t" href="#sp/${enc(p.id)}/dev"><b>${esc(p.name)}</b></a>${d.ideaOk?'<span class="tag ok">Chị đã duyệt</span>':d.ideaSent?'<span class="tag amb">Chờ chị duyệt</span>':'<span class="tag mute">Đang góp ý</span>'}</div>
@@ -1366,11 +1371,11 @@ const ideaCard7=p=>{const d=dv(p.id),n=d.notes||[];return `<div class="idea7"><d
  <div class="row"><input aria-label="Góp ý cho ${esc(p.name)}" data-ntxt placeholder="Góp ý thêm"><select aria-label="Bộ phận" data-ndept>${DEPT.map(x=>opt(x,x,'')).join('')}</select><button class="btn ghost sm" type="button" data-note7="${esc(p.id)}">Gửi</button></div></div>`};
 const vPtrien6=f=>{const L=ALL.filter(inDev).map(p=>({p,c:stepChk(p),s:curStep(p)}));f=f!=null&&f!==''&&!isNaN(+f)?+f:null;
  const R=L.filter(x=>f==null||x.s===f).sort((a,b)=>a.s-b.s||a.p.name.localeCompare(b.p.name,'vi')),ideas=L.filter(x=>x.s===0).map(x=>x.p);
- return head('Phát triển sản phẩm','Mỗi món đi qua 6 bước. Bảng dưới cho biết từng món, từng bộ kit đang tới bước nào.',`<a class="btn" href="#ptrien/moi">＋ Nộp ý tưởng</a>`)+
+ return head('Phát triển sản phẩm','Mỗi món đi qua 4 bước: Ý tưởng, Cấu phần, Chi phí và giá, Duyệt và ra mắt. Bảng dưới cho biết từng món, từng bộ kit đang tới bước nào.',`<a class="btn" href="#ptrien/moi">＋ Nộp ý tưởng</a>`)+
  `<div class="kan">${STEPS.map(([t],j)=>{const it=L.filter(x=>x.s===j);return `<div class="kc${f===j?' on':''}"><a class="kh" href="#ptrien/${f===j?'':j}"><b>${it.length}</b> ${j+1}. ${t}</a>${it.slice(0,6).map(x=>`<a class="ki" href="#sp/${enc(x.p.id)}/dev">${esc(x.p.name)}</a>`).join('')}${it.length>6?`<a class="ki more" href="#ptrien/${j}">+${it.length-6} món</a>`:''}</div>`}).join('')}</div>
  ${f==null||f===0?`<section class="sec"><div class="sech"><h2>Hộp ý tưởng · ${ideas.length}</h2><a href="#ptrien/moi">＋ Nộp ý tưởng</a></div><p class="small" style="margin-top:0">Ai cũng nộp được. Sale, Marketing, Vận hành góp ý ngay trên thẻ; đủ khách hàng và lý do thì gửi chị duyệt.</p>${ideas.length?`<div class="ideas7">${ideas.map(ideaCard7).join('')}</div>`:'<div class="empty">Chưa có ý tưởng nào đang chờ.</div>'}</section>`:''}
  <section class="sec"><div class="sech"><h2>${f!=null?`Bước ${f+1}. ${STEPS[f][0]} · ${R.length} món`:`Tất cả ${L.length} món đang phát triển`}</h2>${f!=null?'<a href="#ptrien">Xem tất cả</a>':''}</div>
- <div class="card" style="padding:6px 10px"><div class="scroll"><table class="stack"><thead><tr><th>Món</th><th>6 bước</th><th>Đang ở</th><th>Còn thiếu</th></tr></thead><tbody>${R.map(({p,c,s})=>`<tr><td><a class="t" href="#sp/${enc(p.id)}/dev">${esc(p.name)}</a><div class="sub">${esc(p.id)}</div></td><td><span class="dots">${c.map((x,j)=>`<i class="${x[0]?'ok':j===s?'on':''}" title="${j+1}. ${STEPS[j][0]}"></i>`).join('')}</span></td><td>${s<6?`${s+1}. ${STEPS[s][0]}`:'<span class="tag ok">Xong</span>'}</td><td>${s<6?`<span class="${/chị/.test(c[s][1])?'tag amb':'miss'}">${esc(c[s][1])}</span>`:'—'}</td></tr>`).join('')||'<tr><td colspan="4">Không có món nào ở bước này.</td></tr>'}</tbody></table></div></div></section>
+ <div class="card" style="padding:6px 10px"><div class="scroll"><table class="stack"><thead><tr><th>Món</th><th>4 bước</th><th>Đang ở</th><th>Còn thiếu</th></tr></thead><tbody>${R.map(({p,c,s})=>`<tr><td><a class="t" href="#sp/${enc(p.id)}/dev">${esc(p.name)}</a><div class="sub">${esc(p.id)}</div></td><td><span class="dots">${c.map((x,j)=>`<i class="${x[0]?'ok':j===s?'on':''}" title="${j+1}. ${STEPS[j][0]}"></i>`).join('')}</span></td><td>${s<4?`${s+1}. ${STEPS[s][0]}`:'<span class="tag ok">Xong</span>'}</td><td>${s<4?`<span class="${/chị/.test(c[s][1])?'tag amb':'miss'}">${esc(c[s][1])}</span>`:'—'}</td></tr>`).join('')||'<tr><td colspan="4">Không có món nào ở bước này.</td></tr>'}</tbody></table></div></div></section>
  <p class="small">Trạng thái món (Ý tưởng, Đánh giá, Thử nghiệm, Chờ duyệt, Sẵn sàng) tự đổi theo bước đã xong.</p>`};
 const vIdeaNew=()=>`<a class="back" href="#ptrien">← Phát triển</a>`+head('Ý tưởng mới','Bước 1. Ghi xong, món vào danh sách Phát triển; chị duyệt ý tưởng thì sang bước Cấu phần.')+
  `<form class="card" id="fidea"><div class="fg"><label>Tên tạm<input id="id_n" required></label><label>Người góp<input id="id_by"></label><label>Bộ phận<select id="id_dept">${DEPT.map(x=>opt(x,x,'')).join('')}</select></label><label>Không gian<select id="id_sp">${Object.entries(SPN).map(([k,l])=>opt(k,l,'A')).join('')}</select></label><label class="full">Cho khách nào<input id="id_who"></label><label class="full">Vì sao nên làm<textarea id="id_why" rows="3"></textarea></label></div><button class="btn" type="submit">Thêm ý tưởng</button></form>`;
@@ -1454,7 +1459,7 @@ const vVoucher=()=>{const L=[];Object.entries(S.dev).forEach(([id,d])=>(d.prog?.
 
 /* --- Lưu & gửi Drive (chỉ khi chạy trên web nội bộ) --- */
 const COLN={dev:'Phát triển',edits:'Sửa món',tasks:'Task',newprod:'Món mới',mkt:'Marketing',approve:'Duyệt',prices:'Giá',incidents:'Sự cố',projects:'Dự án',psop:'Tiêu chuẩn món',sopstate:'Quy trình'};
-if(window.SPLIVE)TABS2.push(['luu','Lưu & gửi Drive']);
+/* 17/12 chị dặn: thanh Lưu & gửi Drive chuyển sang trang Quản trị của noibo (Lịch sử gửi), không để trong phòng */
 const vLuu=()=>{if(!window.SPLIVE)return head('Lưu & gửi Drive','Trang này chỉ chạy trên web nội bộ.');setTimeout(loadLuu,0);return head('Lưu & gửi Drive','Mọi thay đổi trên trang được lưu ở web nội bộ. Mỗi ngày 2 đợt (12:00 và 21:00) web tự gửi một file lên Drive rồi xoá hàng chờ. Chị bấm gửi ngay cũng được.')+'<div id="luu"><div class="empty">Đang tải…</div></div>'};
 const loadLuu=async()=>{const el=$('luu');if(!el)return;let j;try{j=await window.SPLIVE.queue()}catch(e){el.innerHTML=`<p class="warn">${esc(e.message||e)}</p>`;return}
  const by={};j.items.forEach(x=>(by[x.col]=by[x.col]||[]).push(x));
@@ -1472,6 +1477,102 @@ pg.addEventListener('click',async e=>{const t=e.target,q=s=>t.closest(s);let x;
  else if(x=q('[data-undel7]')){const id=x.dataset.undel7,e2={...(S.edits[id]||{})};e2.stage=e2.stageBefore||'';delete e2.deleted;delete e2.stageBefore;if(!e2.stage)delete e2.stage;if(await save('edits',id,e2)){applyEdits();route(true)}}
  else if(x=q('[data-sync7]')){x.disabled=true;x.textContent='Đang gửi…';try{const r=await window.SPLIVE.sync();toast('Đã gửi '+r.n+' dòng lên Drive');}catch(e2){toast(e2.message||String(e2))}loadLuu()}
 });
+
+
+/* ===== Bản 9 (17/12) · Dự án & task đọc thật Task OS, Strategy OS; Hồ sơ có nút tạo thư mục sản phẩm; Chương trình ra mắt về tab Marketing; Đo lường về tab Review ===== */
+
+/* --- Chương trình ra mắt (trước là bước 3 của Phát triển) nằm cuối tab Marketing --- */
+const oldMkt8=SPV2.mkt,oldReview8=SPV2.review;
+SPV2.mkt=p=>oldMkt8(p)+`<details class="sec"${st.d2open||st.d2?.id===p.id?' open':''}><summary><b>Ra mắt, mã ưu đãi, lịch chạy</b> <span class="sub">chương trình ra mắt, giao Marketing, mã ưu đãi dùng chung</span></summary>${stepBody(p,2)}</details>`;
+/* --- Đo lường làm sau khi mở bán, nằm trong Review & sự cố --- */
+SPV2.review=p=>oldReview8(p)+`<details class="sec"${st.d4?.id===p.id?' open':''}><summary><b>Đo lường sau mở bán</b> <span class="sub">chỉ số, các lần làm thử, ảnh thật (không bắt buộc khi phát triển)</span></summary>${stepBody(p,4)}</details>`;
+
+/* --- Dự án & task: dự án thật bên Định hướng, việc thật bên Task OS --- */
+const oldDuan8=SPV2.duan;
+let LNK=null,lnkBusy=false;
+const loadLinks=async(force)=>{if(!window.SPLIVE||lnkBusy||(LNK&&!force))return;lnkBusy=true;try{LNK=await window.SPLIVE.links()}catch(e){LNK={err:e.message||String(e),projects:[],tasks:[],depts:[]}}lnkBusy=false;if(!busy())route(true)};
+const plOf=id=>{const v=S.plinks[id];if(v&&Array.isArray(v.codes))return v.codes;const pr=projOf2(id);return pr?.code?[pr.code]:[]};
+const hasSP=(n,id)=>new RegExp('SP: '+id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\w-])').test(n||'');
+const ddmy=v=>v?v.split('-').reverse().join('/'):'';
+const tkTone=s=>s==='Hoàn thành'?'ok':s==='Đang làm'||s==='Chờ kiểm tra'?'amb':s==='Đã hủy'||s==='Tạm cất'?'mute':s==='Cần làm lại'?'bad':'cream';
+const tkRow=t=>`<li><div><div class="t">${esc(t['Công việc'])}</div><div class="sub">${esc(t['Mã'])} · ${esc(t['Bộ phận']||'')} · ${esc(t['Người làm']||'chưa giao')}${t['Hạn']?' · hạn '+esc(t['Hạn']):''}${t['Mã dự án']?' · '+esc(t['Mã dự án']):''}</div></div><span class="tag ${tkTone(t['Trạng thái'])}">${esc(t['Trạng thái']||'Chưa làm')}</span></li>`;
+SPV2.duan=p=>{const id=p.id;
+ if(!window.SPLIVE)return oldDuan8(p);
+ if(!LNK){loadLinks();return '<div class="empty">Đang đọc dự án và việc…</div>'}
+ const codes=plOf(id),PJ=LNK.projects||[],pj=c=>PJ.find(x=>x.code===c),mark='SP: '+id;
+ const own=(LNK.tasks||[]).filter(t=>hasSP(t['Ghi chú'],id)),ownSet=new Set(own.map(t=>t['Mã']));
+ const ofProj=(LNK.tasks||[]).filter(t=>codes.includes(t['Mã dự án'])&&!ownSet.has(t['Mã']));
+ const open=st.tkOpen===id,dp=LNK.depts||[],dsel=st.tkDept||'Sản phẩm',ppl=(dp.find(x=>x.d===dsel)?.ns||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
+ const legacy=pageTasks([id]);
+ return `${LNK.err?`<p class="warn">Chưa đọc được Task OS: ${esc(LNK.err)}</p>`:''}<div class="g2"><div class="card"><div class="sech"><h3>Dự án liên quan · ${codes.length}</h3></div>
+ ${codes.length?`<ul class="l">${codes.map(c=>{const x=pj(c);return `<li><div><div class="t">${esc(c)}${x?' · '+esc(x.name):''}</div><div class="sub">${x?esc(x.st||'')+(x.end?' · tới '+esc(x.end):''):'Không thấy mã này bên Định hướng'}</div></div><button class="lk" data-plrm="${esc(c)}" data-id="${esc(id)}" aria-label="Bỏ gắn ${esc(c)}">Bỏ</button></li>`}).join('')}</ul>`:'<div class="empty">Món chưa gắn dự án nào.</div>'}
+ <div class="row" style="margin-top:10px"><select id="pl_add" aria-label="Gắn thêm dự án">${opt('','＋ Gắn thêm dự án…','')}${PJ.filter(x=>!codes.includes(x.code)).map(x=>opt(x.code,x.code+' · '+x.name+(x.st?' ('+x.st+')':''),'')).join('')}</select><button class="btn sm" data-pladd="${esc(id)}">Gắn</button></div>
+ <p class="small">Dự án lấy từ Định hướng › Dự án chiến lược. Một món gắn được nhiều dự án; việc của dự án hiện ở khung Task.</p></div>
+ <div class="card"><div class="sech"><h3>Task · ${own.length+ofProj.length}</h3>${LNK.canAdd?`<button class="btn sm" data-tkopen="${open?'':esc(id)}">${open?'Đóng':'＋ Thêm task'}</button>`:''}</div>
+ ${open?`<form id="ftask8" data-id="${esc(id)}" class="card" style="margin:0 0 12px;background:var(--bg2,#faf7f0)"><div class="fg">
+  <label class="full">Việc cần làm<input id="t8_t" required minlength="4" placeholder="Ví dụ: Chụp ảnh thật món, cân định lượng 5 phần"></label>
+  <label>Bộ phận<select id="t8_d">${(dp.length?dp.map(x=>x.d):['Sản phẩm']).map(x=>opt(x,x,dsel)).join('')}</select></label>
+  <label>Người làm${ppl.length?`<select id="t8_w">${ppl.map(x=>opt(x,x,'')).join('')}</select>`:'<input id="t8_w" required placeholder="Tên người làm">'}</label>
+  <label>Hạn<input type="date" id="t8_h"></label>
+  <label>Thuộc dự án<select id="t8_p">${opt('','Không thuộc dự án',codes[0]||'')}${codes.map(c=>opt(c,c+(pj(c)?' · '+pj(c).name:''),codes[0]||'')).join('')}</select></label>
+  <label class="full">Kết quả cần đạt<input id="t8_k"></label></div>
+  <p class="small">Task tự ghi <span class="note">${esc(mark)} ${esc(p.name)}</span> và vào Task OS ngay trên web (Google Sheets nhận theo đợt 30 phút).</p>
+  <div class="row"><button class="btn" type="submit">Giao task</button></div></form>`:''}
+ <h3 style="margin-top:4px">Việc của món · ${own.length}</h3>${own.length?`<ul class="l">${own.map(tkRow).join('')}</ul>`:`<div class="empty">Chưa có việc nào ghi <span class="note">${esc(mark)}</span>.</div>`}
+ ${codes.length?`<h3>Việc của dự án · ${ofProj.length}</h3>${ofProj.length?`<ul class="l">${ofProj.slice(0,st.tkAll===id?999:12).map(tkRow).join('')}</ul>${ofProj.length>12&&st.tkAll!==id?`<button class="lk" data-tkall="${esc(id)}">Xem hết ${ofProj.length} việc</button>`:''}`:'<div class="empty">Dự án chưa có việc nào trong Task OS.</div>'}`:''}
+ ${legacy.length?`<details class="sec"><summary>Task ghi trên trang trước đây · ${legacy.length}</summary>${taskList(id,[],[id])}</details>`:''}
+ <p class="small">${ext(TASK_URL,'Mở Task OS','lk')} · <button class="lk" data-lnkre>Đọc lại</button></p></div></div>`};
+
+/* --- Hồ sơ: mỗi sản phẩm một thư mục trong Product OS (Drive › 05. Hồ sơ từng sản phẩm) --- */
+const fdRec=id=>S.folders[id]||(FOLDER[id]?{id:FOLDER[id]}:null);
+SPV2.hoso=p=>{const id=p.id,f=fdRec(id),docs=DOCS[id]||[],subs=f?.subs||[],tot=subs.reduce((a,x)=>a+(+x.n||0),0)+(+f?.top||0);
+ return `<div class="g2"><div class="card"><div class="sech"><h3>Thư mục sản phẩm</h3>${f?ext(f.url||DRV(f.id),'Mở trên Drive','btn sm'):''}</div>
+ <p class="crumb">Drive › 03. SẢN PHẨM & TRẢI NGHIỆM › 05. Hồ sơ từng sản phẩm › <b>${f?esc(f.name||id+' · '+p.name):'(chưa có thư mục)'}</b></p>
+ ${f?(subs.length?`<div class="mini" style="grid-template-columns:repeat(auto-fill,minmax(140px,1fr))">${subs.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener" style="text-decoration:none"><b>${(+x.n||0).toLocaleString('vi-VN')}</b><span>${esc(x.name)}</span></a>`).join('')}</div><p class="small">${tot} file${f.at?' · đếm lúc '+fmtT(f.at):''}. Bấm một ngăn để mở và bỏ file (ảnh, video, tài liệu, báo giá…) vào.</p>`
+   :`<div class="tree"><b>${esc(id)} · ${esc(p.name)}</b>${SUB.map(s=>`<div>${esc(s)}</div>`).join('')}</div>`)
+  :`<div class="empty">Món chưa có thư mục. Bấm nút dưới để tạo thư mục riêng kèm 6 ngăn: ${SUB.map(esc).join(', ')}.</div>`}
+ ${window.SPLIVE?`<div class="row" style="margin-top:12px"><button class="btn${f?' ghost':''}" data-mkfd="${esc(id)}">${f?(subs.length?'Đếm lại file, thêm ngăn còn thiếu':'Xem các ngăn, thêm ngăn còn thiếu'):'＋ Tạo thư mục sản phẩm'}</button></div>`:''}
+ <dl class="kv" style="margin-top:12px"><dt>Ảnh</dt><dd>${REAL[id]?esc(REAL[id]):IMG.has(id)?'Ảnh minh họa AI (thư mục Ảnh sản phẩm VCN 08-12)':'Chưa có ảnh'}</dd><dt>Mã KiotViet</dt><dd>${esc(p.kiot||'—')}</dd></dl></div>
+ <div class="card"><h3>Tài liệu</h3>${docs.length?'<ul class="l">'+docs.map(d=>`<li><a class="t" href="${OPEN(d[0])}" target="_blank" rel="noopener">${esc(d[1])}</a><span class="sub">01. Product Portfolio</span></li>`).join('')+'</ul>':'<div class="empty">Chưa có tài liệu riêng trong 01. Product Portfolio. Bỏ vào ngăn 06 Tài liệu & artifact của thư mục món.</div>'}
+ <h3 style="margin-top:16px">Dùng chung</h3><ul class="l">${COMMON_DOCS.map(d=>`<li><a class="t" href="${OPEN(d[0])}" target="_blank" rel="noopener">${esc(d[1])}</a></li>`).join('')}</ul></div></div>`};
+
+pg.addEventListener('click',async e=>{const t=e.target,q=s=>t.closest(s);let x;
+ if(x=q('[data-pladd]')){const id=x.dataset.pladd,c=V('pl_add');if(!c)return toast('Chọn dự án trước đã chị');if(await save('plinks',id,{codes:[...new Set([...plOf(id),c])]}))route(true)}
+ else if(x=q('[data-plrm]')){const id=x.dataset.id;if(await save('plinks',id,{codes:plOf(id).filter(c=>c!==x.dataset.plrm)}))route(true)}
+ else if(x=q('[data-tkall]')){st.tkAll=x.dataset.tkall;route(true)}
+ else if(x=q('[data-lnkre]')){LNK=null;route(true)}
+ else if(x=q('[data-mkfd]')){const id=x.dataset.mkfd,p=byAll[id],f=fdRec(id);x.disabled=true;x.textContent='Đang làm trên Drive…';
+  try{const r=await window.SPLIVE.folder({id,name:p?.name||'',fid:f?.id||''});S.folders[id]=r.folder;FOLDER[id]=r.folder.id;toast(r.made?'Đã tạo thư mục sản phẩm trên Drive':'Đã cập nhật thư mục sản phẩm')}catch(e2){toast(e2.message||String(e2))}route(true)}
+});
+pg.addEventListener('change',e=>{if(e.target.id==='t8_d'){st.tkDept=e.target.value;const f=$('ftask8');const keep={t:V('t8_t'),h:V('t8_h'),p:V('t8_p'),k:V('t8_k')};route(true);if($('t8_t')){$('t8_t').value=keep.t;$('t8_h').value=keep.h;$('t8_p').value=keep.p;$('t8_k').value=keep.k}}});
+pg.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='ftask8')return;e.preventDefault();e.stopImmediatePropagation();
+ const id=f.dataset.id,p=byAll[id],b=f.querySelector('[type=submit]');b.disabled=true;
+ const fields={'Công việc':V('t8_t'),'Bộ phận':V('t8_d'),'Người làm':V('t8_w'),'Hạn':ddmy(V('t8_h')),'Mã dự án':V('t8_p'),'Kết quả cần đạt':V('t8_k'),'Ghi chú':'SP: '+id+' '+(p?.name||'')};
+ try{const r=await window.SPLIVE.taskAdd(fields);toast('Đã giao '+(r.code||'task')+'. Task OS trên web có ngay.');st.tkOpen=null;await loadLinks(true)}catch(e2){toast(e2.message||String(e2));b.disabled=false}},true);
+
+/* --- Phiên bản giá: ghi nhiều loại giá một lần (niêm yết, đoàn, đối tác, sàn…), lấy được từ bước Chi phí và giá --- */
+const PTYPES=['Giá niêm yết','Giá đoàn','Giá đối tác','Giá sàn TMĐT','Giá khuyến mãi','Giá trong combo','Giá thử nghiệm'];
+const CH2T={le:['Giá niêm yết','Tại Vườn'],doan:['Giá đoàn','Đoàn, trường'],dt:['Giá đối tác','Lữ hành, đại lý'],san:['Giá sàn TMĐT','Shopee, TikTok Shop']};
+st.pr8=null;
+const prRow=(r,j)=>`<tr><td><select data-pr="type" aria-label="Loại giá">${PTYPES.map(x=>opt(x,x,r.type||'Giá niêm yết')).join('')}</select></td><td><input data-pr="ch" value="${esc(r.ch||'')}" placeholder="Tại Vườn" aria-label="Kênh"></td><td><input data-pr="price" inputmode="numeric" value="${esc(r.price||'')}" style="width:8em" aria-label="Giá"></td><td><input type="date" data-pr="from" value="${esc(r.from||'')}" aria-label="Từ ngày"></td><td><input type="date" data-pr="to" value="${esc(r.to||'')}" aria-label="Đến ngày"></td><td><button class="lk" type="button" data-prrm="${j}" aria-label="Bỏ dòng">×</button></td></tr>`;
+const readPr=()=>[...document.querySelectorAll('#pr8_rows tbody tr')].map(tr=>Object.fromEntries([...tr.querySelectorAll('[data-pr]')].map(i=>[i.dataset.pr,i.value.trim()])));
+const oldGia8=SPV2.gia;
+SPV2.gia=p=>{const h=oldGia8(p),a=h.indexOf('<details><summary>＋ Tạo phiên bản giá mới'),b=a<0?-1:h.indexOf('</details>',a);if(a<0||b<0)return h;
+ const rows=st.pr8&&st.pr8.id===p.id?st.pr8.rows:[{type:'Giá niêm yết',ch:'Tại Vườn'}],c4=S.dev[p.id]?.ch4||{},has4=Object.values(c4).some(v=>n0(v.p));
+ const form=`<details class="sec"${st.pr8?.id===p.id?' open':''}><summary>＋ Tạo phiên bản giá mới (ghi nhiều loại giá một lần)</summary><form id="fprice8" data-id="${esc(p.id)}">
+ <div class="scroll"><table class="ce" id="pr8_rows"><thead><tr><th>Loại giá</th><th>Kênh</th><th>Giá (đ)</th><th>Từ ngày</th><th>Đến ngày</th><th></th></tr></thead><tbody>${rows.map(prRow).join('')}</tbody></table></div>
+ <div class="row"><button class="btn ghost sm" type="button" data-pradd>＋ Thêm loại giá</button>${has4?'<button class="btn ghost sm" type="button" data-pr4>Lấy giá 4 kênh từ Chi phí và giá</button>':''}</div>
+ <div class="fg" style="margin-top:10px"><label>Người đề xuất<input id="pr8_by"></label><label class="full">Lý do<textarea id="pr8_reason" rows="2"></textarea></label></div>
+ <button class="btn" type="submit">Ghi nhận giá mới</button><p class="small">Mỗi dòng có giá thành một phiên bản Chờ duyệt. Không đổi giá thật khi chị chưa duyệt.</p></form></details>`;
+ return h.slice(0,a)+form+h.slice(b+10)};
+pg.addEventListener('click',e=>{const t=e.target,q=s=>t.closest(s);let x;const f=$('fprice8');if(!f)return;const id=f.dataset.id;
+ if(x=q('[data-pradd]')){st.pr8={id,rows:[...readPr(),{type:'Giá đoàn',ch:''}]};route(true)}
+ else if(x=q('[data-prrm]')){const r=readPr();r.splice(+x.dataset.prrm,1);st.pr8={id,rows:r.length?r:[{type:'Giá niêm yết',ch:'Tại Vườn'}]};route(true)}
+ else if(x=q('[data-pr4]')){const c4=S.dev[id]?.ch4||{},cur=readPr().filter(r=>r.price);Object.entries(CH2T).forEach(([k,[ty,ch]])=>{const v=n0(c4[k]?.p);if(v&&!cur.some(r=>r.type===ty))cur.push({type:ty,ch,price:String(v)})});st.pr8={id,rows:cur.length?cur:readPr()};route(true)}});
+pg.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='fprice8')return;e.preventDefault();e.stopImmediatePropagation();
+ const id=f.dataset.id,rows=readPr().map(r=>({...r,price:(r.price||'').replace(/\D/g,'')})).filter(r=>+r.price>0);if(!rows.length)return toast('Ghi ít nhất một giá');
+ let n=0;for(const r of rows)if(await save('prices',uid(),{pid:id,type:r.type,ch:r.ch,price:r.price,from:r.from,to:r.to,by:V('pr8_by'),reason:V('pr8_reason')}))n++;
+ st.pr8=null;toast('Đã ghi '+n+' giá mới, chờ chị duyệt');route(true)},true);
 
 applyEdits();route();
 }</script></body></html>

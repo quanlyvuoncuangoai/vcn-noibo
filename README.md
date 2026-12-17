@@ -27,6 +27,10 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 
 ## Phòng Sản phẩm (sanpham.php)
 - Trang đầy đủ trong khung của phòng 'sanpham', cần quyền `sanpham` (mặc định chỉ chị). Mã nguồn ở `tools/san-pham/src`, ghép bằng `python3 tools/san-pham/build.py` ra `app/san-pham.html`.
+- Phát triển 4 bước: Ý tưởng → Cấu phần → Chi phí và giá → Duyệt và ra mắt. Chương trình ra mắt, mã ưu đãi nằm cuối tab Marketing của món; Đo lường làm sau mở bán, nằm cuối tab Review & sự cố.
+- Dự án & task: dự án thật (Định hướng) và việc thật (Task OS, ghi chú "SP: mã") đọc qua `sanpham-api.php?a=links`; gắn nhiều dự án (lưu web, `plinks`); giao task đi qua hàng chờ Phòng Việc (`qv_add`).
+- Hồ sơ: nút "Tạo thư mục sản phẩm" gọi Apps Script `spFolder` (thư mục `MÃ · Tên` trong 05. Hồ sơ từng sản phẩm, 6 ngăn, đếm file), lưu link ở `folders`.
+- Hàng chờ gửi Drive không còn tab trong phòng: xem ở Quản trị › Lịch sử gửi; Gửi ngay gửi luôn hàng chờ này.
 - Sửa trên trang lưu vào `data/sanpham.json` qua `sanpham-api.php` (state + hàng chờ). Cron gửi hàng chờ lên Drive lúc 12:00 và 21:00 (Apps Script `spSync`, thư mục "Phòng Sản phẩm · Hàng chờ ghi OS"), gửi xong xoá hàng chờ. Không ghi thẳng vào Product OS; Claude đọc file đợt rồi ghi sau khi chị xác nhận.
 
 ## Phòng Chiến lược (chienluoc.php)
