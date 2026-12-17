@@ -191,7 +191,7 @@ function cl_mkt_pack(array $r, int $at): array
         $f = mb_strtolower((string) ($n['Định dạng'] ?? ''));
         $k = str_contains($f, 'live') ? 'live' : (preg_match('/clip|short|reel|video/u', $f) ? 'clip' : 'bai');
         $cnt[$id][$k] = ($cnt[$id][$k] ?? 0) + 1;
-        if (preg_match('/duyệt|xong|đã đăng/u', mb_strtolower((string) ($n['Duyệt nội dung'] ?? '')))) $cnt[$id]['ok'] = ($cnt[$id]['ok'] ?? 0) + 1;
+        $dn = mb_strtolower((string) ($n['Duyệt nội dung'] ?? '')); if (!str_contains($dn, 'chưa') && preg_match('/duyệt|xong|đã đăng/u', $dn)) $cnt[$id]['ok'] = ($cnt[$id]['ok'] ?? 0) + 1;
     }
     $offers = [];
     foreach (($tabs['Mã ưu đãi'] ?? []) as $o) {
