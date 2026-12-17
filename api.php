@@ -205,7 +205,8 @@ try {
             if (!can($u, 'gopy')) out(['ok' => false, 'error' => 'Bạn chưa có quyền gửi góp ý'], 403);
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => 'feedback', 'system' => (string) ($body['system'] ?? ''), 'kind' => (string) ($body['kind'] ?? ''),
-                    'level' => (string) ($body['level'] ?? ''), 'content' => (string) ($body['content'] ?? ''), 'by' => $u['name'], 'role' => ROLES[$u['role']]])
+                    'level' => (string) ($body['level'] ?? ''), 'content' => (string) ($body['content'] ?? ''), 'by' => $u['name'], 'role' => ROLES[$u['role']],
+                    'files' => clean_files($body['files'] ?? [])])
                 : ['code' => 'GY-DEMO', 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);

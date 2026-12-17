@@ -668,6 +668,7 @@
         <div class="card"><h2>${can('gopy_all') ? 'Góp ý của cả nhà' : 'Góp ý của tôi'} · ${f.length}</h2>${list(f, (x) => `<li><div class="av">${esc(initials(x['Người gửi']))}</div><div class="body">
           <div class="row"><span class="chip sun">${esc(x['Hệ thống'])}</span><span class="chip">${esc(x['Loại'])}</span>${/gấp/i.test(x['Mức độ']) ? '<span class="chip red">Gấp</span>' : ''}<span class="small muted">${esc(x['Người gửi'])} · ${esc(x['Thời điểm'])}</span></div>
           <div style="margin-top:4px;white-space:pre-line">${esc(x['Nội dung'])}</div>
+          ${evidence(x['File đính kèm'])}
           ${x['Phản hồi / cách xử lý'] ? `<div class="s" style="margin-top:4px">💬 ${esc(x['Phản hồi / cách xử lý'])}</div>` : ''}
           </div>${chip(x['Trạng thái'] || 'Mới')}</li>`, 'Chưa có góp ý nào.')}</div>`;
     },
@@ -1341,6 +1342,7 @@
       <div class="tt" style="grid-template-columns:repeat(4,1fr)">${['Lỗi', 'Khó dùng', 'Đề xuất', 'Khác'].map((k, i) => `<button type="button" data-k="${k}" class="thu ${i === 2 ? 'on' : ''}">${k}</button>`).join('')}</div>
       <label>Nội dung<textarea name="content" placeholder="Chỗ nào, đang thấy gì, muốn sửa thành sao…" required></textarea></label>
       <label class="perm"><input type="checkbox" name="urgent"><span>Gấp, ảnh hưởng việc hằng ngày</span></label>
+      <label class="drop">📎 Ảnh chụp màn hình, file (nếu có)<input type="file" name="files" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx"></label>
       <div id="fmsg"></div><button class="btn">Gửi</button></form>`);
     const f = el.querySelector('#ff');
     let kind = 'Đề xuất';
@@ -1349,7 +1351,8 @@
       e.preventDefault();
       const btn = f.querySelector('.btn'); btn.disabled = true;
       try {
-        await api('feedback', { system: f.system.value, kind, content: f.content.value, level: f.urgent.checked ? 'Gấp' : 'Bình thường' });
+        const files = await packAll(f.files, btn);
+        await api('feedback', { system: f.system.value, kind, content: f.content.value, level: f.urgent.checked ? 'Gấp' : 'Bình thường', files });
         el.remove(); render(); load();
       } catch (err) { el.querySelector('#fmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
     };

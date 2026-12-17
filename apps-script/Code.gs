@@ -577,7 +577,7 @@ function feedback_() {
   return table_(IDS.FEEDBACK, 'Góp ý', 1)
     .filter((o) => o['Mã góp ý'])
     .slice(-80)
-    .map((o) => pick_(o, ['Mã góp ý', 'Thời điểm', 'Người gửi', 'Vai trò', 'Hệ thống', 'Loại', 'Nội dung', 'Mức độ',
+    .map((o) => pick_(o, ['Mã góp ý', 'Thời điểm', 'Người gửi', 'Vai trò', 'Hệ thống', 'Loại', 'Nội dung', 'Mức độ', 'File đính kèm',
       'Trạng thái', 'Phản hồi / cách xử lý', 'Ngày xử lý']));
 }
 
@@ -601,8 +601,13 @@ function addFeedback_(b) {
     set('Nội dung', String(b.content).slice(0, 3000));
     set('Mức độ', String(b.level || 'Bình thường').slice(0, 20));
     set('Trạng thái', 'Mới');
+    const links = saveFiles_(b.files, code, 'VCN Nội bộ · File góp ý', 'FB_FOLDER_ID');
+    if (links.length) {
+      if (!idx['File đính kèm']) { sh.getRange(1, sh.getLastColumn() + 1).setValue('File đính kèm'); idx['File đính kèm'] = sh.getLastColumn(); row.push(''); }
+      set('File đính kèm', links.join('\n'));
+    }
     sh.appendRow(row);
-    return { code };
+    return { code, files: links };
   } finally {
     lock.releaseLock();
   }
