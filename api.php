@@ -299,6 +299,29 @@ try {
                 jsave('doclinks', $d);
             });
             out(['ok' => true, 'row' => $row]);
+        // Checklist chốt đoàn chạy qua các phòng: Sale → Tài chính → Sale → Điều hành. Lưu trên web, mọi người cùng thấy.
+        case 'closeFlow':
+            if (!can($u, 'khach') && !can($u, 'lich_doan')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
+            if ($body) {
+                $cid = mb_substr(trim((string) ($body['cid'] ?? '')), 0, 80); $step = (string) ($body['step'] ?? '');
+                if ($cid === '' || !in_array($step, ['hd', 'coc', 'cs', 'dh', 'dhn'], true)) out(['ok' => false, 'error' => 'Bước chưa đúng'], 400);
+                if ($step === 'coc' && !empty($body['done']) && ($u['role'] ?? '') !== 'chi') out(['ok' => false, 'error' => 'Chỉ Tài chính (chị) xác nhận đã nhận cọc'], 403);
+                $info = is_array($body['info'] ?? null) ? $body['info'] : null;
+                if ($info && strlen(json_encode($info)) > 2000) out(['ok' => false, 'error' => 'Ghi chú quá dài'], 400);
+                $by = giver_name($u); $at = ob_now()->format('Y-m-d H:i');
+                $row = ob_locked(function () use ($cid, $step, $body, $info, $by, $at) {
+                    $d = jload('close_flow', []); $d['rows'] = $d['rows'] ?? [];
+                    $r = $d['rows'][$cid] ?? [];
+                    $s = $r[$step] ?? [];
+                    if (array_key_exists('done', $body)) { $s['done'] = !empty($body['done']); $s['at'] = $at; $s['by'] = $by; }
+                    if ($info) $s['info'] = array_map(fn($v) => is_scalar($v) ? mb_substr((string) $v, 0, 300) : '', $info);
+                    $r[$step] = $s; $d['rows'][$cid] = $r;
+                    jsave('close_flow', $d);
+                    return $r;
+                });
+                out(['ok' => true, 'row' => $row]);
+            }
+            out(['ok' => true, 'rows' => jload('close_flow', [])['rows'] ?? new stdClass()]);
         // Hoạt động của từng chương trình có sẵn (chị sửa, mọi Sale cùng thấy; báo giá in ra danh sách này).
         case 'progActs':
             if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
