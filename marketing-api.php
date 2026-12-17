@@ -28,7 +28,10 @@ try {
             start_session();
             $d = mk_load();
             if (!$d['snap'] || !empty($_GET['fresh'])) $d = mk_refresh();
-            mk_out(['ok' => true, 'data' => $d['snap'], 'at' => $d['at'], 'pending' => count($d['queue']), 'last' => $d['last'],
+            // Kho tư liệu chiến lược, dự án (Strategy OS · Kho tư liệu): Marketing mở thư mục Hình ảnh
+            $kho = [];
+            try { foreach ((sheet_data(false)['kho'] ?? []) as $k) $kho[] = ['Mã' => $k['Mã'] ?? '', 'Tên' => $k['Tên'] ?? '', 'Hình ảnh' => $k['Hình ảnh'] ?? '', 'Thư mục Drive' => $k['Thư mục Drive'] ?? '']; } catch (Throwable $e) { $kho = []; }
+            mk_out(['ok' => true, 'data' => $d['snap'], 'kho' => $kho, 'at' => $d['at'], 'pending' => count($d['queue']), 'last' => $d['last'],
                 'csrf' => $_SESSION['csrf'] ?? '', 'name' => $u['name'], 'isChi' => ($u['role'] ?? '') === 'chi']);
 
         case 'save':

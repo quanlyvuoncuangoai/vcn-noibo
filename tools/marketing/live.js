@@ -182,7 +182,7 @@
     async boot() {
       const j = await api('data'); CSRF = j.csrf || ''; INFO = { name: j.name, isChi: j.isChi };
       if (!j.data) throw new Error('Không đọc được Marketing OS');
-      this.data = j.data; this.ai = !!j.data.ai; this.info = INFO; this.pending = j.pending || 0; this.last = j.last || null; setTimeout(() => showSync(), 0);
+      this.data = j.data; this.kho = j.kho || []; this.ai = !!j.data.ai; this.info = INFO; this.pending = j.pending || 0; this.last = j.last || null; setTimeout(() => showSync(), 0);
       if (!INFO.isChi) document.body.classList.add('notchi');
       this.cat = (j.data.products || []).map((p) => ({ id: p['Mã chuẩn'], name: p['Tên sản phẩm / dịch vụ'], grp: p['Nhóm'], price: String(p['Giá bán tham chiếu'] || '').replace(/[^\d]/g, '') }));
       if (!this.cat.length) this.cat = null;

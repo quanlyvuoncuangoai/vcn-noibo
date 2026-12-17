@@ -1731,11 +1731,13 @@ function mktSave_(b) {
  * Không xoá, không đổi tên thư mục đã có. Dự án đã có thư mục riêng từ trước thì dùng lại thư mục đó.
  */
 const KHO_TAB = 'Kho tư liệu';
-const KHO_HEAD = ['Mã', 'Loại', 'Tên', 'Mã chiến lược', 'Thư mục Drive', 'Folder ID', 'Tạo lúc'];
+const KHO_HEAD = ['Mã', 'Loại', 'Tên', 'Mã chiến lược', 'Thư mục Drive', 'Folder ID', 'Tạo lúc', 'Hình ảnh'];
+// Thư mục con trong mỗi kho. Phòng Marketing mở "1. Hình ảnh" của chiến lược, dự án.
+const KHO_SUBS = ['1. Hình ảnh', '2. Tài liệu chiến lược', '3. Nghiên cứu thị trường', '4. Tài chính', '5. Kế hoạch triển khai', '6. Báo cáo và review'];
 const KHO_OLD = { '2026-C01': '1ThdfwvLL-6ttGN3pli7VrOVhy0wNts2w', '2026-C02': '1hrKtlb8hCTQe7FUTnOlEmzrSZWztZGDZ' };
 function kho_() {
   if (!SpreadsheetApp.openById(IDS.STRAT).getSheetByName(KHO_TAB)) return [];
-  return table_(IDS.STRAT, KHO_TAB, 1).filter((o) => o['Mã']).map((o) => pick_(o, KHO_HEAD));
+  return table_(IDS.STRAT, KHO_TAB, 1).filter((o) => o['Mã']).map((o) => pick_(o, KHO_HEAD.concat('_row')));
 }
 function khoRoot_() {
   const props = PropertiesService.getScriptProperties();
@@ -1745,27 +1747,41 @@ function khoRoot_() {
   props.setProperty('CL_KHO_ROOT_ID', root.getId());
   return root;
 }
-/** Tạo thư mục còn thiếu. b.code: chỉ mã đó (và chiến lược của nó). Mỗi lần tối đa 15 thư mục mới; còn thiếu thì trả left > 0, gọi lại. */
+/** Thư mục con chuẩn; trả link thư mục Hình ảnh. Thư mục cũ có sẵn (KHO_OLD) giữ nguyên, Hình ảnh = chính thư mục đó. */
+function khoSubs_(code, f) {
+  if (KHO_OLD[code]) return f.getUrl();
+  let img = null;
+  KHO_SUBS.forEach((n, i) => { const x = childFolder_(f, n); if (!i) img = x; });
+  return img.getUrl();
+}
+/**
+ * Tạo thư mục còn thiếu cho chiến lược, dự án, và thư mục con chuẩn. b.code: chỉ mã đó (và chiến lược của nó).
+ * Mỗi lần chạy tối đa ~40 giây; còn thiếu thì trả left > 0, gọi lại.
+ */
 function khoEnsure_(b) {
+  const t0 = Date.now();
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     const ss = SpreadsheetApp.openById(IDS.STRAT);
     let sh = ss.getSheetByName(KHO_TAB);
     if (!sh) { sh = ss.insertSheet(KHO_TAB); sh.getRange(1, 1, 1, KHO_HEAD.length).setValues([KHO_HEAD]).setFontWeight('bold'); sh.setFrozenRows(1); }
-    const have = {};
-    kho_().forEach((o) => { have[o['Mã']] = o['Folder ID']; });
+    if (sh.getRange(1, 8).getValue() !== 'Hình ảnh') sh.getRange(1, 8).setValue('Hình ảnh').setFontWeight('bold');
+    const rows = kho_(), have = {};
+    rows.forEach((o) => { have[o['Mã']] = o['Folder ID']; });
     const only = String((b && b.code) || '').trim();
     const strats = strategy_().years.map((s) => ({ id: String(s.id), name: s.name, kind: 'Chiến lược', sid: '' }));
     const projs = projects_().filter((p) => /^\d{4}-C\d+$/.test(p['Project ID'])).map((p) => ({ id: p['Project ID'], name: p['Tên dự án chiến lược'], kind: 'Dự án', sid: p['Mã chiến lược'] }));
     let todo = strats.concat(projs).filter((x) => !have[x.id]);
-    if (only) { const p = projs.find((x) => x.id === only); todo = todo.filter((x) => x.id === only || (p && x.id === p.sid)); }
+    let subs = rows.filter((o) => !o['Hình ảnh'] && o['Folder ID']);
+    if (only) { const p = projs.find((x) => x.id === only); const keep = (id) => id === only || (p && id === p.sid); todo = todo.filter((x) => keep(x.id)); subs = subs.filter((o) => keep(o['Mã'])); }
     const now = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
     const clean = (t) => String(t || '').replace(/[\\/:*?"<>|\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
-    let root = null, n = 0;
+    const late = () => Date.now() - t0 > 40000;
+    let root = null, n = 0, ns = 0;
     const folderOf = (id) => { try { return have[id] ? DriveApp.getFolderById(have[id]) : null; } catch (err) { return null; } };
     for (const x of todo) {
-      if (n >= 15) break;
+      if (late()) break;
       let f = null;
       if (KHO_OLD[x.id]) { try { f = DriveApp.getFolderById(KHO_OLD[x.id]); } catch (err) { f = null; } }
       if (!f) {
@@ -1774,10 +1790,15 @@ function khoEnsure_(b) {
         f = childFolder_(parent, x.id + ' · ' + clean(x.name));
       }
       have[x.id] = f.getId();
-      sh.appendRow([x.id, x.kind, x.name, x.sid, f.getUrl(), f.getId(), now]);
+      sh.appendRow([x.id, x.kind, x.name, x.sid, f.getUrl(), f.getId(), now, khoSubs_(x.id, f)]);
       n++;
     }
-    return { n: n, left: Math.max(0, todo.length - n) };
+    for (const o of subs) {
+      if (late()) break;
+      try { sh.getRange(o._row, 8).setValue(khoSubs_(o['Mã'], DriveApp.getFolderById(o['Folder ID']))); ns++; } catch (err) { /* thư mục bị xoá: bỏ qua */ }
+    }
+    const left = Math.max(0, todo.length - n) + Math.max(0, subs.length - ns);
+    return { n: n, subs: ns, left: left };
   } finally { lock.releaseLock(); }
 }
 
