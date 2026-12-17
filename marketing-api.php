@@ -2,6 +2,7 @@
 declare(strict_types=1);
 // Phòng Marketing: đọc và ghi Marketing OS qua Apps Script. Phải đăng nhập và có quyền 'marketing'.
 require __DIR__ . '/app/lib.php';
+require __DIR__ . '/app/marketing.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
@@ -25,20 +26,36 @@ try {
     switch ($a) {
         case 'data':
             start_session();
-            $r = api_call('GET', ['what' => 'mkt']);
-            mk_out(['ok' => true, 'data' => $r['mkt'] ?? null, 'csrf' => $_SESSION['csrf'] ?? '', 'name' => $u['name'], 'isChi' => ($u['role'] ?? '') === 'chi']);
+            $d = mk_load();
+            if (!$d['snap'] || !empty($_GET['fresh'])) $d = mk_refresh();
+            mk_out(['ok' => true, 'data' => $d['snap'], 'at' => $d['at'], 'pending' => count($d['queue']), 'last' => $d['last'],
+                'csrf' => $_SESSION['csrf'] ?? '', 'name' => $u['name'], 'isChi' => ($u['role'] ?? '') === 'chi']);
 
         case 'save':
+            // Lưu trên web ngay; cron gửi về Marketing OS mỗi 30 phút
             if (!$post) mk_out(['ok' => false, 'error' => 'Sai cách gọi'], 405);
             $items = array_slice(is_array($body['items'] ?? null) ? $body['items'] : [], 0, 120);
             if (strlen((string) json_encode($items, JSON_UNESCAPED_UNICODE)) > 900000) mk_out(['ok' => false, 'error' => 'Nội dung quá lớn'], 400);
-            foreach ($items as &$it) { $it['cols']['Người sửa'] = giver_name($u); $it['cols']['Cập nhật lúc'] = (new DateTime('now', new DateTimeZone('Asia/Ho_Chi_Minh')))->format('H:i d/m/Y'); }
-            unset($it);
-            mk_out(['ok' => true, 'result' => api_call('POST', [], ['action' => 'mktSave', 'items' => $items])]);
+            $stamp = (new DateTime('now', new DateTimeZone('Asia/Ho_Chi_Minh')))->format('H:i d/m/Y');
+            $clean = [];
+            foreach ($items as $it) {
+                $tab = (string) ($it['tab'] ?? ''); $id = trim((string) ($it['id'] ?? ''));
+                if (!isset(MK_KEYS[$tab]) || $id === '' || !is_array($it['cols'] ?? null)) continue;
+                $cols = $it['cols']; $cols['Người sửa'] = giver_name($u); $cols['Cập nhật lúc'] = $stamp;
+                $clean[] = ['tab' => $tab, 'id' => mb_substr($id, 0, 80), 'cols' => $cols];
+            }
+            $n = mk_put($clean);
+            mk_out(['ok' => true, 'pending' => $n, 'last' => mk_load()['last']]);
+
+        case 'sync':
+            if (!$post) mk_out(['ok' => false, 'error' => 'Sai cách gọi'], 405);
+            mk_out(['ok' => true, 'result' => mk_sync(giver_name($u))]);
 
         case 'folder':
             if (!$post) mk_out(['ok' => false, 'error' => 'Sai cách gọi'], 405);
-            mk_out(['ok' => true, 'result' => api_call('POST', [], ['action' => 'mktFolder', 'code' => (string) ($body['code'] ?? ''), 'name' => mb_substr((string) ($body['name'] ?? ''), 0, 80)])]);
+            $r = api_call('POST', [], ['action' => 'mktFolder', 'code' => (string) ($body['code'] ?? ''), 'name' => mb_substr((string) ($body['name'] ?? ''), 0, 80)]);
+            mk_locked(function () use ($body, $r) { $d = mk_load(); if ($d['snap']) { mk_apply($d['snap'], ['tab' => 'Chiến dịch', 'id' => (string) ($body['code'] ?? ''), 'cols' => ['Drive Folder ID' => $r['id'] ?? '']]); jsave('marketing', $d); } });
+            mk_out(['ok' => true, 'result' => $r]);
 
         case 'task':
             if (!$post) mk_out(['ok' => false, 'error' => 'Sai cách gọi'], 405);
