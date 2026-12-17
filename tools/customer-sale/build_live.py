@@ -1,5 +1,5 @@
 # Bản chạy trên noibo: thêm live.js trước h.js, ghi ra vcn-noibo/app/customer-sale.html
-order=['a.js','b.js','c.js','d.js','e.js','f.js','g.js','g2.js','i.js','j.js','k.js','l.js','m.js','n.js','o.js','p.js','q.js','r.js','s.js','live.js','h.js']
+order=['a.js','b.js','c.js','d.js','e.js','f.js','g.js','g2.js','i.js','j.js','k.js','l.js','m.js','n.js','o.js','p.js','q.js','r.js','s.js','t.js','live.js','h.js']
 h=open('head.html',encoding='utf-8').read()
 h=h.replace('%%TITLE%%','Customer Sale').replace('%%OTHER%%','#').replace('%%OTHERNAME%%','')
 css='''.livebar{background:#fff7e0;border-bottom:1px solid #f0d58a;color:#5b4200;font-size:13px;padding:8px 16px;position:relative;z-index:50}.livebar.err{background:#fde8e8;border-color:#f3b4b4;color:#8a1c1c}.livebar a{margin-left:8px;font-weight:700;color:inherit}
@@ -8,7 +8,7 @@ css='''.livebar{background:#fff7e0;border-bottom:1px solid #f0d58a;color:#5b4200
 .livebar{display:none}.livebar.err{display:block}
 .hrow h1{display:none}.hrow{row-gap:10px;flex-wrap:nowrap}
 .hrow .segs{flex:1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.segs button{white-space:nowrap;padding:7px 14px;min-height:38px;flex:none}
-.viewas>span{display:none}.viewas{margin-right:0}.viewas select{max-width:170px}.editbtn{white-space:nowrap;padding:7px 12px;min-height:38px}
+.viewas{display:none!important}.editbtn{white-space:nowrap;padding:7px 12px;min-height:38px}
 @media (max-width:600px){.hrow{flex-wrap:wrap}.hrow .segs{flex-basis:100%}}
 main>section,main>.segcards,main>.tiles9{margin-bottom:14px}
 .kpis{grid-template-columns:repeat(6,1fr)}
