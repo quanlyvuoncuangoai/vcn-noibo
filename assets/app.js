@@ -1990,7 +1990,15 @@
       <label>${isNew ? 'Mã PIN (4–8 số)' : 'Mã PIN mới (để trống nếu không đổi)'}<input name="pin" class="pin" inputmode="numeric" pattern="\\d{4,8}" ${isNew ? 'required' : ''}></label>
       <label class="perm"><input type="checkbox" name="active" ${u.active ? 'checked' : ''}><span>Cho phép đăng nhập</span></label>
       <div id="umsg"></div><button class="btn">Lưu</button>
-      <p class="small muted" style="margin:0">Đổi PIN hoặc khoá thì máy cũ của người đó tự đăng xuất. Quyền mới có hiệu lực khi người đó tải lại trang.</p></form>`);
+      <p class="small muted" style="margin:0">Đổi PIN hoặc khoá thì máy cũ của người đó tự đăng xuất. Quyền mới có hiệu lực khi người đó tải lại trang.</p>
+      ${isNew || u.phone === S.user.phone ? '' : '<button type="button" class="btn ghost" id="udel" style="color:var(--red);border-color:var(--red-2)">Xóa người này</button>'}</form>`);
+    const del = el.querySelector('#udel');
+    if (del) del.onclick = async () => {
+      if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Bấm lần nữa để xóa hẳn ' + (u.name || u.phone); return; }
+      del.disabled = true;
+      try { await api('deleteUser', { phone: u.phone }); el.remove(); onSaved(); }
+      catch (err) { el.querySelector('#umsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; del.disabled = false; }
+    };
     const f = el.querySelector('#uf');
     const reset = () => { el.querySelector('#pb').innerHTML = permBoxes(ADMIN.rolePerms[f.role.value] || [], f.role.value); };
     f.role.onchange = reset;

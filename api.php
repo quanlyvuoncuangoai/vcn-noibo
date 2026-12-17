@@ -357,6 +357,22 @@ try {
             save_user((string) $body['phone'], (string) $body['name'], (string) $body['role'], $body['pin'] ?? null, !empty($body['active']),
                 isset($body['perms']) && is_array($body['perms']) ? array_map('strval', $body['perms']) : null);
             out(['ok' => true]);
+
+        case 'deleteUser':
+            if (!can($u, 'quantri')) out(['ok' => false, 'error' => 'Bạn chưa có quyền quản trị'], 403);
+            $ph = norm_phone((string) ($body['phone'] ?? ''));
+            if ($ph === $u['phone']) out(['ok' => false, 'error' => 'Không tự xóa tài khoản của mình'], 400);
+            $all = users();
+            if (!isset($all[$ph])) out(['ok' => false, 'error' => 'Không tìm thấy người này, tải lại trang'], 404);
+            if (($all[$ph]['role'] ?? '') === 'chi' && $u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị mới xóa được tài khoản quản trị'], 403);
+            // Giữ bản sao người đã xóa để khôi phục khi cần (không lưu mã PIN)
+            $bin = jload('users_deleted', []);
+            $x = $all[$ph]; unset($x['pin']);
+            $bin[] = ['phone' => $ph, 'user' => $x, 'at' => date('c'), 'by' => $u['name']];
+            jsave('users_deleted', array_slice($bin, -200));
+            unset($all[$ph]);
+            jsave('users', $all);
+            out(['ok' => true]);
     }
     out(['ok' => false, 'error' => 'Không rõ yêu cầu'], 404);
 } catch (Throwable $e) {
