@@ -153,31 +153,45 @@
   async function flush() {
     timer = null; if (busy) { timer = setTimeout(flush, 1500); return; }
     const items = Object.values(pending); if (!items.length) return;
-    pending = {}; busy = true; setStatus('Đang lưu vào Marketing OS…');
+    pending = {}; busy = true; setStatus('Đang lưu…');
     try {
       const j = await api('save', { items: items.map(({ tab, id, cols }) => ({ tab, id, cols })) });
       items.forEach((it) => { SNAP[it.n][it.id] = it.s; });
-      const w = (j.result && j.result.warn) || [];
-      lastErr = ''; setStatus(w.length ? 'Đã lưu, có ô chưa ghi được: ' + w.join('; ') : 'Đã lưu vào Marketing OS lúc ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }), w.length ? 'warn' : 'ok');
+      lastErr = ''; MKLIVE.pending = j.pending; MKLIVE.last = j.last; showSync('ok');
     } catch (e) {
       items.forEach((it) => { const k = it.tab + '|' + it.id; if (!pending[k]) pending[k] = it; });
       lastErr = e.message; setStatus('Chưa lưu được: ' + e.message + '. Em thử lại sau 20 giây.', 'err'); timer = setTimeout(flush, 20000);
     } finally { busy = false; }
   }
-  function setStatus(t, k) { const el = document.getElementById('mkSync'); if (el) { el.textContent = t; el.className = 'mksync ' + (k || ''); } }
+  function setStatus(t, k, html) { const el = document.getElementById('mkSync'); if (el) { if (html) el.innerHTML = t; else el.textContent = t; el.className = 'mksync ' + (k || ''); } }
+  const hm = (t) => t ? new Date(t * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
+  function showSync(k) {
+    const L = MKLIVE.last || {}; const n = MKLIVE.pending || 0;
+    let t = n ? `Đã lưu trên web. ${n} thay đổi chờ gửi về Marketing OS (tự gửi mỗi 30 phút).` : 'Đã lưu trên web, Marketing OS đã khớp.';
+    if (L.at) t += ` Lần gửi gần nhất ${hm(L.at)}` + (L.err ? ` bị lỗi: ${L.err}` : '') + '.';
+    if (L.warn && L.warn.length) t += ' Ô chưa ghi được: ' + L.warn.join('; ') + '.';
+    const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    setStatus(esc(t) + (n && INFO.isChi ? ' <a href="#" id="mkSyncNow">Gửi ngay</a>' : ''), L.err ? 'err' : (k || ''), true);
+  }
+  document.addEventListener('click', async (e) => {
+    if (!e.target || e.target.id !== 'mkSyncNow') return; e.preventDefault();
+    setStatus('Đang gửi về Marketing OS, mất khoảng nửa phút…');
+    try { const j = await api('sync', {}); MKLIVE.last = j.result; MKLIVE.pending = j.result.left; showSync('ok'); }
+    catch (err) { setStatus('Chưa gửi được: ' + err.message, 'err'); }
+  });
   addEventListener('beforeunload', (e) => { if (Object.keys(pending).length || busy) { e.preventDefault(); e.returnValue = ''; } });
   const MKLIVE = {
     data: null,
     async boot() {
       const j = await api('data'); CSRF = j.csrf || ''; INFO = { name: j.name, isChi: j.isChi };
       if (!j.data) throw new Error('Không đọc được Marketing OS');
-      this.data = j.data; this.ai = !!j.data.ai; this.info = INFO;
+      this.data = j.data; this.ai = !!j.data.ai; this.info = INFO; this.pending = j.pending || 0; this.last = j.last || null; setTimeout(() => showSync(), 0);
       if (!INFO.isChi) document.body.classList.add('notchi');
       this.cat = (j.data.products || []).map((p) => ({ id: p['Mã chuẩn'], name: p['Tên sản phẩm / dịch vụ'], grp: p['Nhóm'], price: String(p['Giá bán tham chiếu'] || '').replace(/[^\d]/g, '') }));
       if (!this.cat.length) this.cat = null;
     },
     db(SEED, K) { const DB = build(SEED, this.data, K || {}); snapAll(DB); return DB; },
-    push(DB) { try { collect(DB); } catch (e) { console.error(e); } if (Object.keys(pending).length && !timer) timer = setTimeout(flush, 1200); },
+    push(DB) { try { collect(DB); } catch (e) { console.error(e); } if (Object.keys(pending).length && !timer) timer = setTimeout(flush, 600); },
     async folder(id) {
       const A = window.MKAPP; const c = A.camp(id); if (!c) return;
       A.toast('Đang tạo thư mục trên Drive…');

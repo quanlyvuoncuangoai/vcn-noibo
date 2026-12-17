@@ -6,6 +6,7 @@ if (PHP_SAPI !== 'cli') { http_response_code(403); exit; }
 require __DIR__ . '/app/lib.php';
 require __DIR__ . '/app/sanpham.php';
 require __DIR__ . '/app/chienluoc.php';
+require __DIR__ . '/app/marketing.php';
 // Phòng Sản phẩm: mỗi ngày 2 đợt (12:00 và 21:00 giờ VN) gửi hàng chờ lên Drive rồi xoá hàng chờ
 try {
     $vn = new DateTime('now', new DateTimeZone('Asia/Ho_Chi_Minh'));
@@ -25,6 +26,15 @@ try {
     }
 } catch (Throwable $e) {
     echo date('c'), ' chienluoc lỗi: ', $e->getMessage(), PHP_EOL;
+}
+// Phòng Marketing: mỗi 30 phút gửi thay đổi về Marketing OS và lấy dữ liệu mới
+try {
+    if (cfg('api_url') && mk_due()) {
+        $r = mk_sync('Tự động');
+        echo date('c'), ' marketing gửi ', $r['n'], ', còn chờ ', $r['left'], $r['err'] ? ' lỗi: ' . $r['err'] : '', PHP_EOL;
+    }
+} catch (Throwable $e) {
+    echo date('c'), ' marketing lỗi: ', $e->getMessage(), PHP_EOL;
 }
 try {
     $d = sheet_data(true);

@@ -107,6 +107,13 @@ try {
                 default:
                     cl_out(['ok' => false, 'error' => 'Thao tác không hợp lệ'], 400);
             }
+            if ($type === 'mktReq' && is_file(__DIR__ . '/app/marketing.php')) {
+                // Đưa thẳng vào hàng chờ của Phòng Marketing: Phòng Marketing thấy ngay, Marketing OS nhận ở đợt gửi của phòng đó
+                require_once __DIR__ . '/app/marketing.php';
+                mk_put([['tab' => 'Yêu cầu các phòng', 'id' => $body['Mã'], 'cols' => $body]]);
+                cl_set('mkreq', $body['Mã'], $body);
+                cl_out(['ok' => true, 'item' => null, 'mkreq' => $body]);
+            }
             cl_out(['ok' => true, 'item' => cl_put($type, $body, $by)]);
 
         case 'drop':

@@ -247,12 +247,14 @@ function mkBox(sid, ps) {
   const ids = new Set(ps.map((p) => p.id));
   const camps = (MKT.camps || []).filter((c) => c['Strategy ID'] === sid || ids.has(c['Mã dự án']));
   const reqs = (MKT.reqs || []).filter((r) => r['Strategy ID'] === sid || ids.has(r['Mã dự án']));
-  const pend = Q().filter((q) => q.type === 'mktReq' && (q.body['Strategy ID'] === sid || ids.has(q.body['Mã dự án'])));
+  const seen = new Set(reqs.map((r) => r['Mã']));
+  const pend = Q().filter((q) => q.type === 'mktReq' && (q.body['Strategy ID'] === sid || ids.has(q.body['Mã dự án'])))
+    .concat(Object.values(ST().mkreq || {}).filter((b) => !seen.has(b['Mã']) && (b['Strategy ID'] === sid || ids.has(b['Mã dự án']))).map((b) => ({ body: b, at: b['Gửi lúc'], sentMk: true })));
   const mt = TASKS.filter((t) => t.ph === 'Marketing' && (ids.has(t.pj) || t.pj === sid));
   return `<div class="sech"><h2>Chiến dịch <small>${camps.length}</small></h2><button class="btn sm" data-mkreq="${esc(sid)}">+ Gửi yêu cầu Marketing</button></div>
     ${camps.length ? camps.map((c) => `<div class="row"><div class="ic">📣</div><div class="t"><b>${esc(c['Tên chiến dịch'] || c['Mã chiến dịch'])}</b><small>${esc(c['Mã chiến dịch'])}${c['Mã dự án'] ? ' · ' + esc(c['Mã dự án']) : ''}${c['Chị duyệt lúc'] ? ' · chị duyệt ' + esc(c['Chị duyệt lúc']) : ''}</small></div><span class="tag">${esc(c['Trạng thái'] || c['Tình trạng'] || '—')}</span></div>`).join('') : `<div class="empty">${MKT.at ? 'Chưa có chiến dịch nào gắn chiến lược hoặc dự án này.' : 'Đang tải chiến dịch từ Marketing OS…'}</div>`}
     <div class="sech"><h2>Yêu cầu đã gửi Marketing <small>${reqs.length + pend.length}</small></h2></div>
-    ${pend.map((q) => `<div class="row"><div class="ic">✉️</div><div class="t"><b>${esc(q.body['Cần Marketing làm gì'])} ${pendTag(1, q.err)}</b><small>${esc(q.body['Mã dự án'] || sid)} · ${esc(q.at)}</small></div></div>`).join('')}
+    ${pend.map((q) => `<div class="row"><div class="ic">✉️</div><div class="t"><b>${esc(q.body['Cần Marketing làm gì'])} ${q.sentMk ? '<span class="tag b">Đã gửi Phòng Marketing</span>' : pendTag(1, q.err)}</b><small>${esc(q.body['Mã dự án'] || sid)} · ${esc(q.at)}</small></div></div>`).join('')}
     ${reqs.map((r) => `<div class="row"><div class="ic">✉️</div><div class="t"><b>${esc(r['Cần Marketing làm gì'])}</b><small>${esc(r['Mã'])} · ${esc(r['Gửi lúc'] || '')}${r['Chiến dịch'] ? ' · thành ' + esc(r['Chiến dịch']) : ''}</small></div><span class="tag">${esc(r['Tình trạng'] || 'Mới')}</span></div>`).join('')}
     ${!reqs.length && !pend.length ? '<div class="empty">Chưa gửi yêu cầu nào.</div>' : ''}
     ${mt.length ? `<div class="sech"><h2>Việc Marketing <small>${mt.length}</small></h2></div>${taskList(mt, true)}` : ''}`;
@@ -383,7 +385,7 @@ function modal(title, body, onOk, okLabel = 'Lưu') {
   return el;
 }
 const fv = (el, n) => { const x = el.querySelector(`[name="${n}"]`); return x ? x.value.trim() : ''; };
-async function put(type, body, msg) { const j = await api('put', { type, body }); STORE.queue = Q().filter((q) => q.id !== j.item.id).concat(j.item); render(); toast(msg || 'Đã lưu trên web · Sheets nhận ở đợt gửi tới'); return j.item; }
+async function put(type, body, msg) { const j = await api('put', { type, body }); if (j.mkreq) { STORE.state.mkreq = STORE.state.mkreq || {}; STORE.state.mkreq[j.mkreq['Mã']] = j.mkreq; render(); toast('Đã gửi Phòng Marketing'); return null; } STORE.queue = Q().filter((q) => q.id !== j.item.id).concat(j.item); render(); toast(msg || 'Đã lưu trên web · Sheets nhận ở đợt gửi tới'); return j.item; }
 async function setState(col, id, data) { await api('set', { col, id, data }); STORE.state[col] = STORE.state[col] || {}; if (data === null) delete STORE.state[col][id]; else STORE.state[col][id] = data; }
 const pplList = () => `<datalist id="ppl">${peopleOf('').map((n) => `<option value="${esc(n)}">`).join('')}</datalist>`;
 

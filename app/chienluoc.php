@@ -8,7 +8,7 @@ declare(strict_types=1);
 // Gửi xong thì xoá khỏi queue, ghi vào log (giữ 60 dòng gần nhất). Không xoá dòng nào trong Sheets.
 
 const CL_TYPES = ['stratEdit', 'projEdit', 'projAdd', 'addTask', 'idea', 'ideaUpdate', 'mktReq'];
-const CL_COLS = ['covers', 'kho', 'sprods', 'focus'];
+const CL_COLS = ['covers', 'kho', 'sprods', 'focus', 'mkreq'];
 const CL_EVERY = 1800;
 
 function cl_load(): array
