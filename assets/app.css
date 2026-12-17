@@ -488,3 +488,5 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 @media(max-width:600px){.dhero{padding:20px}.dhero h2{font-size:24px}.ddept{grid-template-columns:minmax(0,1fr)}.dh.dx .dsec{padding:16px}}
 .dside .dkv{grid-template-columns:92px minmax(0,1fr)}
 .dedit{white-space:nowrap}
+.dnew{display:flex;justify-content:flex-end;margin:-6px 0 12px}
+.dsec h4 > span{display:inline-flex;gap:6px;align-items:center}

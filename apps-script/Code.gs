@@ -84,6 +84,8 @@ function doPost(e) {
     if (body.action === 'dhSave') return dhSave_(body);
     if (body.action === 'permSave') return permSave_(body);
     if (body.action === 'fbUpdate') return fbUpdate_(body);
+    if (body.action === 'stratAdd') return stratAdd_(body);
+    if (body.action === 'projAdd') return projAdd_(body);
     throw new Error('Thao tác không hợp lệ');
   });
 }
@@ -1157,6 +1159,89 @@ function projEdit_(b) {
       if (ns && cell.getDisplayValue() !== ns) { cell.setValue(ns); changed.push('Mã chủ trì'); }
     }
     return { code: b.code, changed };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- Tạo mới chiến lược, dự án từ web (12/2026) ----------
+ * Chèn một dòng ngay dưới dòng cuối có mã, chép công thức và định dạng của dòng trên, xoá chữ nhập tay, rồi ghi ô mới.
+ * Không ghi đè dòng nào đã có. Mã tự tăng theo năm: 2027-S05, 2027-C17. */
+function appendLike_(sh, idx, codeHead) {
+  const n = Math.max(1, sh.getLastRow() - 6);
+  const codes = sh.getRange(7, idx[codeHead], n, 1).getDisplayValues();
+  let last = 0; codes.forEach((r, i) => { if (String(r[0]).trim()) last = 7 + i; });
+  if (!last) throw new Error('Chưa có dòng mẫu để chép');
+  const width = sh.getLastColumn();
+  sh.insertRowAfter(last);
+  const dst = last + 1, d = sh.getRange(dst, 1, 1, width);
+  sh.getRange(last, 1, 1, width).copyTo(d);
+  const f = d.getFormulas()[0], v = d.getValues()[0];
+  v.forEach((x, i) => { if (!f[i] && x !== '' && x !== null) d.getCell(1, i + 1).setValue(typeof x === 'boolean' ? false : ''); });
+  return dst;
+}
+function nextCode_(sh, idx, codeHead, year, letter) {
+  const re = new RegExp('^' + year + '-' + letter + '(\\d+)$');
+  let max = 0;
+  sh.getRange(7, idx[codeHead], Math.max(1, sh.getLastRow() - 6), 1).getDisplayValues().forEach((r) => { const m = String(r[0]).trim().match(re); if (m) max = Math.max(max, +m[1]); });
+  return year + '-' + letter + String(max + 1).padStart(2, '0');
+}
+function setNew_(sh, idx, row, map, b) {
+  Object.keys(map).forEach((k) => {
+    if (b[k] === undefined || b[k] === null || !idx[map[k]]) return;
+    let v = String(b[k]).trim().slice(0, 3000);
+    if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(v)) v = "'" + v;
+    else if (k === 'budget') v = v ? Number(v.replace(/[^\d]/g, '')) || '' : '';
+    sh.getRange(row, idx[map[k]]).setValue(v);
+  });
+}
+function stratAdd_(b) {
+  const year = String(b.year || '').trim();
+  if (!/^20\d\d$/.test(year)) throw new Error('Năm không hợp lệ');
+  if (!b.name || String(b.name).trim().length < 3) throw new Error('Ghi tên chiến lược giúp nha');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.STRAT).getSheetByName('Chiến lược năm');
+    const idx = headerIndex_(sh, 6);
+    if (!idx['Lịch sử sửa web']) { const c = sh.getLastColumn() + 1; sh.getRange(6, c).setValue('Lịch sử sửa web'); idx['Lịch sử sửa web'] = c; }
+    const code = nextCode_(sh, idx, 'Mã', year, 'S');
+    const row = appendLike_(sh, idx, 'Mã');
+    sh.getRange(row, idx['Năm']).setValue(Number(year));
+    sh.getRange(row, idx['Mã']).setValue(code);
+    setNew_(sh, idx, row, { name: 'Chiến lược', goal: 'Nội dung và mục tiêu', target: 'KPI • Mức cần đạt', owner: 'Người phụ trách', quarters: 'Outcome • mốc quý' }, b);
+    sh.getRange(row, idx['Trạng thái']).setValue('Dự thảo');
+    if (idx['Duyệt']) sh.getRange(row, idx['Duyệt']).setValue('Chờ duyệt');
+    const ns = b.owner ? nsOf_(b.owner) : '';
+    if (ns && idx['Mã chủ trì']) sh.getRange(row, idx['Mã chủ trì']).setValue(ns);
+    sh.getRange(row, idx['Lịch sử sửa web']).setValue(Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm') + ' · ' + (b.by || '') + ' tạo trên web');
+    return { code, row };
+  } finally { lock.releaseLock(); }
+}
+function projAdd_(b) {
+  const year = String(b.year || '').trim();
+  if (!/^20\d\d$/.test(year)) throw new Error('Năm không hợp lệ');
+  if (!b.name || String(b.name).trim().length < 3) throw new Error('Ghi tên dự án giúp nha');
+  const ss = SpreadsheetApp.openById(IDS.STRAT);
+  const st = ss.getSheetByName('Chiến lược năm'), sidx = headerIndex_(st, 6);
+  const sCodes = st.getRange(7, sidx['Mã'], Math.max(1, st.getLastRow() - 6), 1).getDisplayValues().map((r) => String(r[0]).trim());
+  if (b.strategy && sCodes.indexOf(String(b.strategy)) < 0) throw new Error('Không có chiến lược ' + b.strategy);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = ss.getSheetByName('Dự án chiến lược');
+    const idx = headerIndex_(sh, 6);
+    ['Người chủ trì', 'Lịch sử sửa web'].forEach((h) => { if (!idx[h]) { const c = sh.getLastColumn() + 1; sh.getRange(6, c).setValue(h); idx[h] = c; } });
+    const code = nextCode_(sh, idx, 'Mã dự án', year, 'C');
+    const row = appendLike_(sh, idx, 'Mã dự án');
+    sh.getRange(row, idx['Năm']).setValue(Number(year));
+    sh.getRange(row, idx['Mã dự án']).setValue(code);
+    setNew_(sh, idx, row, { strategy: 'Mã chiến lược', name: 'Tên dự án', out: 'Mục tiêu và đầu ra', start: 'Bắt đầu dự kiến', end: 'Kết thúc dự kiến',
+      budget: 'Ngân sách được duyệt (VND)', owner: 'Người chủ trì' }, b);
+    sh.getRange(row, idx['Trạng thái']).setValue('Dự thảo');
+    if (idx['Duyệt']) sh.getRange(row, idx['Duyệt']).setValue('Chờ duyệt');
+    const ns = b.owner ? nsOf_(b.owner) : '';
+    if (ns && idx['Mã chủ trì']) sh.getRange(row, idx['Mã chủ trì']).setValue(ns);
+    sh.getRange(row, idx['Lịch sử sửa web']).setValue(Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm') + ' · ' + (b.by || '') + ' tạo trên web');
+    return { code, row };
   } finally { lock.releaseLock(); }
 }
 

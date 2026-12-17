@@ -901,6 +901,7 @@
   const DH_STATUS = ['Dự thảo', 'Chờ chị duyệt', 'Đã duyệt', 'Đang chạy', 'Tạm dừng', 'Hoàn thành'];
   const TASK_ST = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành', 'Cần làm lại', 'Đã hủy'];
   const dhBoss = () => can('chienluoc');
+  const canNew = () => can('dh_tao') || can('chienluoc');
   const dhYear = () => { const ys = [...new Set(((S.data.strategy || {}).years || []).map((x) => String(x.year)))].sort(); const n = String(new Date().getFullYear() + (new Date().getMonth() >= 10 ? 1 : 0)); return ys.includes(n) ? n : ys[ys.length - 1] || n; };
   const dhCfg = (kind) => ((S.data.dh || [])).filter((r) => r['Loại'] === kind);
   const shortName = (n) => { const l = String(n || '').split('\n').map((x) => x.trim()).filter(Boolean); let s = l.join(' '); const m = s.match(/\s–\s*(.+)$/) || s.match(/·\s*(.+)$/); if (m && /^SP-\d/.test(s)) s = m[1]; s = s.replace(/^SP-\d+\s*[·–-]?\s*/, '').split(/(?<=\S)\s+Không chỉ/)[0].trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
@@ -962,7 +963,7 @@
     const noP = st.filter((s) => !ps.some((p) => p['Mã chiến lược'] === s.id));
     const dec = dhBoss() ? (S.data.tasks || []).filter((t) => t['Loại'] === 'Chờ duyệt' && !/Đã hủy|Hoàn thành/.test(t['Trạng thái'])).length : 0;
     const ideas = (S.data.ideas || []).filter((x) => !/Bỏ|Đã chốt|Đưa vào/.test(x['Trạng thái']));
-    return dhHead('Chiến lược', st.length + ' chiến lược năm ' + dhYear() + ' · bấm để xem và sửa', 'compass', '') +
+    return dhHead('Chiến lược', st.length + ' chiến lược năm ' + dhYear() + ' · bấm để xem và sửa', 'compass', '') + (canNew() ? `<div class="dnew"><button class="btn sun" data-new="st">+ Tạo chiến lược mới</button></div>` : '') +
       (st.length ? st.map((s) => { const n = ps.filter((p) => p['Mã chiến lược'] === s.id).length;
         return `<a class="dfc" href="#dinhhuong-cl:${esc(s.id)}"><div class="dic">${dsvg('compass')}</div><div class="t"><b>${esc(shortName(s.name))}</b><span class="s">${esc(s.owner || 'Chưa có người phụ trách')} · ${n ? n + ' dự án' : 'chưa có dự án'}</span></div>${s.status ? `<span class="dtag ${/duyệt|chạy|hoàn/i.test(s.status) && !/chờ/i.test(s.status) ? 'g' : 'y'}">${esc(s.status)}</span>` : ''}</a>`; }).join('') : '<div class="empty">Strategy OS chưa có chiến lược năm này.</div>') +
       `<div class="dsec"><h4>Chờ chị chốt</h4><ul>${[waitP.length && `${waitP.length} dự án đang chờ duyệt: ${waitP.map((p) => esc(p['Tên dự án chiến lược'])).join(', ')}`,
@@ -989,9 +990,9 @@
       <div class="dbtns"><button class="btn" data-stsave="${esc(id)}">Lưu vào Strategy OS</button><button class="btn ghost" data-dhedit="">Thôi</button></div><div id="dmsg"></div>
       <p class="dwho">Lưu sẽ ghi vào Strategy OS › Chiến lược năm › dòng ${esc(id)}. Sửa trong Sheets thì trang này cũng tự cập nhật.</p></div>`;
     const own = tasksOf(id), allT = ps.flatMap((p) => tasksOf(p['Project ID'])).concat(own), c = cnt(allT);
-    const kpiBox = `<div class="dsec"><h4>KPI của chiến lược${e ? '' : editBtn('st:' + id)}</h4>${kp.length ? `<table class="dkt"><tbody>${kp.map((k) => `<tr><td>${esc(k)}</td></tr>`).join('')}</tbody></table>
+    const kpiBox = `<div class="dsec"><h4>KPI của chiến lược${e || !dhBoss() ? '' : `<button class="dedit dadd" data-dhedit="st:${esc(id)}">+ Thêm KPI</button>`}</h4>${kp.length ? `<table class="dkt"><tbody>${kp.map((k) => `<tr><td>${esc(k)}</td></tr>`).join('')}</tbody></table>
         <p class="dwho" style="margin-top:8px">Thực tế: ${s.actual ? esc(s.actual) : '<span class="dtag x">Chưa cập nhật</span>'}</p>` : '<p class="dwho">Chưa ghi KPI.</p>'}</div>`;
-    const projCards = `<div class="dsec"><h4><span>Dự án đi kèm <span class="dwho">· ${ps.length}</span></span></h4>${ps.length ? `<div class="dpcards">${ps.map((p) => { const [pc, pl] = pstat(p), x = cnt(tasksOf(p['Project ID']));
+    const projCards = `<div class="dsec"><h4><span>Dự án đi kèm <span class="dwho">· ${ps.length}</span></span>${canNew() ? `<button class="dedit dadd" data-new="pj:${esc(id)}">+ Tạo dự án</button>` : ''}</h4>${ps.length ? `<div class="dpcards">${ps.map((p) => { const [pc, pl] = pstat(p), x = cnt(tasksOf(p['Project ID']));
         return `<a class="dpc" href="#dinhhuong-da:${esc(p['Project ID'])}"><div class="r"><b>${esc(p['Tên dự án chiến lược'])}</b><span class="dtag ${pc}">${pl}</span></div>
           <small>${esc(p['Người chủ trì'] || 'Chưa có chủ trì')} · ${p['Kết thúc dự kiến'] ? 'đến ' + esc(p['Kết thúc dự kiến']) : 'chưa có hạn'}</small>
           <div class="dbar"><i style="width:${x.n ? Math.round(x.x / x.n * 100) : 0}%"></i></div>${nums(x)}</a>`; }).join('')}</div>` : '<p class="dwho">Chưa có dự án nào.</p>'}</div>`;
@@ -1009,7 +1010,7 @@
     const kpis = dhCfg('KPI');
     const row = (n, v, a) => `<tr><td>${esc(n)}</td><td><b>${esc(v)}</b></td><td>${a ? `<span class="dtag g">${esc(a)}</span>` : '<span class="dtag x">Chưa cập nhật</span>'}</td></tr>`;
     return dhHead('Mục tiêu & KPI', 'KPI chỉ gắn với chiến lược. Dự án ghi kết quả đầu ra.', 'target', '') +
-      `<div class="dsec"><h4>KPI chính năm ${esc(dhYear())}${editBtn('kpi')}</h4><table class="dkt"><tbody>${kpis.map((k) => row(k['Tên'], k['Mục tiêu'], k['Thực tế'])).join('')}</tbody></table></div>` +
+      `<div class="dsec"><h4>KPI chính năm ${esc(dhYear())}<span>${canNew() ? `<button class="dedit dadd" data-dhedit="kpi">+ Thêm KPI</button> ` : ''}${editBtn('kpi')}</span></h4><table class="dkt"><tbody>${kpis.map((k) => row(k['Tên'], k['Mục tiêu'], k['Thực tế'])).join('')}</tbody></table></div>` +
       dhStrats().map((s) => `<div class="dsec"><h4><a href="#dinhhuong-cl:${esc(s.id)}">${esc(shortName(s.name))}</a>${dhBoss() ? `<a class="dedit" href="#dinhhuong-cl:${esc(s.id)}">Sửa</a>` : ''}</h4>
         ${dLines(s.target).length ? `<table class="dkt"><tbody>${dLines(s.target).map((k) => `<tr><td>${esc(k)}</td></tr>`).join('')}</tbody></table>` : '<p class="dwho">Chưa ghi KPI.</p>'}
         <p class="dwho" style="margin:8px 0 0">Thực tế: ${s.actual ? esc(s.actual) : '<span class="dtag x">Chưa cập nhật</span>'}</p></div>`).join('');
@@ -1019,7 +1020,7 @@
     const g = {}; dhProjects().forEach((p) => (g[p['Mã chiến lược']] = g[p['Mã chiến lược']] || []).push(p));
     const names = Object.fromEntries((((S.data.strategy || {}).years) || []).map((s) => [s.id, shortName(s.name)]));
     const order = [...dhStrats().map((s) => s.id), ...Object.keys(g).filter((k) => !dhStrats().some((s) => s.id === k))].filter((k) => g[k]);
-    return dhHead('Dự án triển khai', 'Bấm một dự án để xem chi tiết', 'folder', '') + order.map((k) => `<p class="dgrp">${esc(names[k] || k || 'Chưa gắn chiến lược')}</p>` +
+    return dhHead('Dự án triển khai', 'Bấm một dự án để xem chi tiết', 'folder', '') + (canNew() ? `<div class="dnew"><button class="btn sun" data-new="pj">+ Tạo dự án mới</button></div>` : '') + order.map((k) => `<p class="dgrp">${esc(names[k] || k || 'Chưa gắn chiến lược')}</p>` +
       g[k].sort((a, b) => (/hoàn thành|tạm dừng/i.test(a['Trạng thái kế hoạch']) - /hoàn thành|tạm dừng/i.test(b['Trạng thái kế hoạch']))).map((p) => { const [c, l] = pstat(p);
         return `<a class="drow" href="#dinhhuong-da:${esc(p['Project ID'])}"><div class="t"><b>${esc(p['Tên dự án chiến lược'])}</b><small>${esc(p['Người chủ trì'] || 'Chưa có chủ trì')} · ${p['Kết thúc dự kiến'] ? 'đến ' + esc(p['Kết thúc dự kiến']) : 'chưa có hạn'}</small>${nums(cnt(tasksOf(p['Project ID'])))}</div><span class="dtag ${c}">${l}</span></a>`; }).join('')).join('');
   }
@@ -1063,6 +1064,47 @@
       ${others.length ? `<p class="dwho" style="margin-top:10px">Có việc trong dự án nhưng chưa phân quyền: ${others.map((w) => `<b>${esc(w)}</b> (${cnt(mineOf(w)).n} việc)`).join(', ')}</p>` : ''}
       <p class="dwho">Lưu chung với bảng Phân quyền trong Dashboard của Strategy OS, sửa bên nào cũng cập nhật bên kia.</p></div>`;
   }
+  /** Tạo chiến lược / dự án mới: chèn dòng mới vào Strategy OS (Dự thảo, chờ chị duyệt). */
+  function openStratNew() {
+    const ppl = (S.data.people || []).map((p) => p.name);
+    const el = sheet(`<form class="form" id="snf"><h2>Tạo chiến lược mới</h2><div class="s">Ghi vào Strategy OS › Chiến lược năm. Mã tự cấp, trạng thái Dự thảo, chờ chị duyệt.</div>
+      <label>Năm<input name="year" value="${esc(dhYear())}" inputmode="numeric" required></label>
+      <label>Tên chiến lược<input name="name" required maxlength="300" placeholder="Ví dụ: Mở rộng khách gia đình cuối tuần"></label>
+      <label>Nội dung và mục tiêu (mỗi dòng một ý)<textarea name="goal"></textarea></label>
+      <label>KPI cần đạt (mỗi dòng một KPI)<textarea name="target" placeholder="Ví dụ: 300 khách gia đình mỗi tháng"></textarea></label>
+      <label>Mốc theo quý (mỗi dòng một mốc)<textarea name="quarters"></textarea></label>
+      <label>Người phụ trách<input name="owner" list="snp"><datalist id="snp">${ppl.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></label>
+      <div id="dmsg2"></div><button class="btn">Tạo chiến lược</button></form>`);
+    dNewSubmit(el, '#snf', 'stratAdd', (f, r) => { ((S.data.strategy = S.data.strategy || {}).years = S.data.strategy.years || []).push({ year: f.year, id: r.code, name: f.name, goal: f.goal, target: f.target, quarters: f.quarters, owner: f.owner, status: 'Dự thảo', _row: r.row }); return '#dinhhuong-cl:' + r.code; });
+  }
+  function openProjNew(sid) {
+    const st = (((S.data.strategy || {}).years) || []).filter((x) => String(x.year) === dhYear() || x.id === sid);
+    const ppl = (S.data.people || []).map((p) => p.name);
+    const el = sheet(`<form class="form" id="pnf"><h2>Tạo dự án mới</h2><div class="s">Ghi vào Strategy OS › Dự án chiến lược. Mã tự cấp, trạng thái Dự thảo, chờ chị duyệt.</div>
+      <label>Thuộc chiến lược<select name="strategy" required>${sid ? '' : '<option value="">Chọn chiến lược</option>'}${st.map((x) => `<option value="${esc(x.id)}" ${x.id === sid ? 'selected' : ''}>${esc(x.id + ' · ' + shortName(x.name))}</option>`).join('')}</select></label>
+      <label>Năm<input name="year" value="${esc(dhYear())}" inputmode="numeric" required></label>
+      <label>Tên dự án<input name="name" required maxlength="300"></label>
+      <label>Kết quả đầu ra cần đạt (mỗi dòng một ý)<textarea name="out"></textarea></label>
+      <div class="tt"><label>Bắt đầu<input name="start" type="date"></label><label>Kết thúc<input name="end" type="date"></label></div>
+      <label>Ngân sách (VND)<input name="budget" inputmode="numeric" placeholder="Để trống nếu chưa có"></label>
+      <label>Người chủ trì<input name="owner" list="pnp"><datalist id="pnp">${ppl.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></label>
+      <div id="dmsg2"></div><button class="btn">Tạo dự án</button></form>`);
+    dNewSubmit(el, '#pnf', 'projAdd', (f, r) => { (S.data.projects = S.data.projects || []).push({ 'Năm kế hoạch': f.year, 'Project ID': r.code, 'Mã chiến lược': f.strategy, 'Tên dự án chiến lược': f.name, 'Mục đích và đầu ra': f.out,
+      'Bắt đầu dự kiến': f.start, 'Kết thúc dự kiến': f.end, 'Ngân sách': f.budget, 'Người chủ trì': f.owner, 'Trạng thái kế hoạch': 'Dự thảo', 'Duyệt': 'Chờ duyệt', _row: r.row }); return '#dinhhuong-da:' + r.code; });
+  }
+  function dNewSubmit(el, sel, action, after) {
+    const form = el.querySelector(sel);
+    form.onsubmit = async (e) => {
+      e.preventDefault(); const btn = form.querySelector('.btn'); btn.disabled = true; btn.textContent = 'Đang tạo…';
+      const f = Object.fromEntries(new FormData(form));
+      ['start', 'end'].forEach((k) => { if (f[k]) f[k] = toDMY(f[k]); });
+      try {
+        const res = await api(action, f); const r = res.result || {};
+        el.remove(); const h = after(f, r); S.toast = 'Đã tạo ' + r.code + ' trong Strategy OS'; location.hash = h; render(); toast(); load();
+      } catch (err) { el.querySelector('#dmsg2').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = 'Thử lại'; }
+    };
+  }
+
   function openPerm(id, row) {
     const r = row ? (S.data.projPerms || []).find((x) => x.row === row) : null;
     const d = new Date(); d.setDate(d.getDate() + 30);
@@ -1197,7 +1239,7 @@
       body = `<div class="dtabs">${depts.map((d) => { const c = cnt(all.filter((t) => t['Bộ phận'] === d)); return `<button class="chipb ${d === dp ? 'on' : ''}" data-dp="${esc(d)}">${esc(d)}${c.l ? ` · ${c.l} trễ` : ''}</button>`; }).join('')}</div>` +
         (a.length ? `<div class="dsec"><h4>Theo người</h4><table class="dkt"><thead><tr><th>Người</th><th>Xong</th><th>Trễ</th><th>Cần duyệt</th><th>Còn lại</th></tr></thead><tbody>${Object.entries(ppl).map(([k, x]) => { const c = cnt(x); return `<tr><td style="${k === 'Chưa có người' ? 'color:var(--red)' : ''}">${esc(k)}</td><td>${c.x}/${c.n}</td><td style="color:${c.l ? 'var(--red)' : 'inherit'}">${c.l || '—'}</td><td>${c.w || '—'}</td><td>${c.n - c.x - c.l - c.w}</td></tr>`; }).join('')}</tbody></table></div>` : '') + dhAgenda(a);
     } else body = dhAgenda(mine);
-    return dhHead('Việc', 'Của tôi và của các phòng · lấy từ Task OS', 'list', '') + tabs + body;
+    return dhHead('Việc', 'Của tôi và của các phòng · lấy từ Task OS', 'list', '') + (can('giao_viec') ? `<div class="dnew"><button class="btn sun" data-addtask="">+ Thêm việc</button></div>` : '') + tabs + body;
   }
 
   function dhView() {
@@ -1236,8 +1278,9 @@
   function dhBind() {
     const root = document.querySelector('.dh'); if (!root) return;
     root.onclick = (e) => {
-      const t = e.target.closest('[data-dhedit],[data-pedit],[data-stsave],[data-psave],[data-sub],[data-dp],[data-day],[data-cal],[data-mon],[data-dec2],[data-perm],[data-addtask],[data-kmore]'); if (!t) return;
+      const t = e.target.closest('[data-dhedit],[data-pedit],[data-stsave],[data-psave],[data-sub],[data-dp],[data-day],[data-cal],[data-mon],[data-dec2],[data-perm],[data-addtask],[data-kmore],[data-new]'); if (!t) return;
       const d = t.dataset;
+      if (d.new) return d.new === 'st' ? openStratNew() : openProjNew(d.new.split(':')[1] || '');
       if (d.addtask !== undefined) return openTaskForm(null, d.addtask);
       if (d.kmore) { DH.kmore = { ...(DH.kmore || {}), [d.kmore]: 1 }; return render(); }
       if ((d.pedit === '' || d.dhedit === '') ) dDraftClear();

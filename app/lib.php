@@ -24,6 +24,7 @@ const ROLE_DEPTS = [
  *  Nhóm (trước dấu |) chỉ để hiển thị trong Quản trị. */
 const PERMS = [
     'dinhhuong'     => 'Định hướng|Xem định hướng, dự án chiến lược',
+    'dh_tao'        => 'Định hướng|Tạo chiến lược, dự án mới và thêm KPI',
     'lich_doan'     => 'Lịch & khách|Xem lịch đoàn trường',
     'lich_le'       => 'Lịch & khách|Xem lịch khách lẻ & gia đình',
     'lien_he'       => 'Lịch & khách|Xem SĐT, Zalo của khách',
@@ -57,7 +58,7 @@ const PERMS = [
 const ROLE_PERMS = [
     'chi'      => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'vuon', 'vuon_sua', 'viec', 'viec_all',
                    'viec_sua_khac', 'giao_viec', 'dinh_kem', 'thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan', 'suco', 'suco_all', 'suco_xuly',
-                   'gopy', 'gopy_all', 'phongban', 'chienluoc', 'quantri'],
+                   'gopy', 'gopy_all', 'phongban', 'chienluoc', 'quantri', 'dh_tao'],
     'sale'     => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'vuon', 'viec',
                    'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all', 'suco_xuly', 'gopy'],
     'dieuhanh' => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'vuon', 'viec', 'giao_viec', 'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all',
