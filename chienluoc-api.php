@@ -27,13 +27,13 @@ $b = json_decode((string) file_get_contents('php://input'), true) ?: [];
 $by = giver_name($u);
 
 try {
-    if ($post && !in_array($a, ['set', 'put', 'drop', 'sync'], true)) cl_out(['ok' => false, 'error' => 'Thao tác không hợp lệ'], 400);
+    if ($post && !in_array($a, ['set', 'put', 'drop', 'sync', 'khoEnsure'], true)) cl_out(['ok' => false, 'error' => 'Thao tác không hợp lệ'], 400);
     switch ($a) {
         case 'data':
             start_session();
             $sd = sheet_data(!empty($_GET['refresh']));
             $d = [];
-            foreach (['strategy', 'projects', 'tasks', 'ideas', 'dh', 'people', 'projMoney', 'depts'] as $k) $d[$k] = $sd[$k] ?? null;
+            foreach (['strategy', 'projects', 'tasks', 'ideas', 'dh', 'people', 'projMoney', 'depts', 'kho'] as $k) $d[$k] = $sd[$k] ?? null;
             $s = cl_load();
             cl_out(['ok' => true, 'data' => $d, 'at' => (int) ($sd['_at'] ?? 0), 'stale' => $sd['_stale'] ?? '', 'demo' => !empty($sd['_demo']),
                 'store' => ['state' => $s['state'], 'queue' => $s['queue'], 'log' => array_slice($s['log'], 0, 20), 'last' => $s['last']],
@@ -68,10 +68,19 @@ try {
                     if (isset($body['strategy']) && !preg_match('/^\d{4}-S\d{2,3}$/', $body['strategy'])) unset($body['strategy']);
                     // Không sửa ngân sách, duyệt ở đây: ngân sách đi qua đề xuất, chị duyệt trong Strategy OS
                     break;
+                case 'stratAdd':
+                    if (!preg_match('/^20\d\d$/', (string) ($in['year'] ?? ''))) cl_out(['ok' => false, 'error' => 'Chọn năm cho chiến lược'], 400);
+                    if (mb_strlen(trim((string) ($in['name'] ?? ''))) < 3) cl_out(['ok' => false, 'error' => 'Ghi tên chiến lược giúp chị'], 400);
+                    $body = ['year' => (string) $in['year'], 'name' => $cut($in['name'], 300), 'goal' => $cut($in['goal'] ?? '', 3000), 'target' => $cut($in['target'] ?? '', 1000),
+                        'owner' => $cut($in['owner'] ?? '', 120), 'quarters' => $cut($in['quarters'] ?? '', 3000)];
+                    break;
                 case 'projAdd':
-                    if (!preg_match('/^\d{4}-S\d{2,3}$/', (string) ($in['strategy'] ?? ''))) cl_out(['ok' => false, 'error' => 'Chọn chiến lược cho dự án'], 400);
+                    $sid = (string) ($in['strategy'] ?? ''); $year = substr($sid, 0, 4);
+                    if (preg_match('/^NEW-\d{3,}$/', $sid)) { foreach (cl_load()['queue'] as $q) if ($q['id'] === $sid && $q['type'] === 'stratAdd') $year = $q['body']['year']; }
+                    elseif (!preg_match('/^\d{4}-S\d{2,3}$/', $sid)) cl_out(['ok' => false, 'error' => 'Chọn chiến lược cho dự án'], 400);
+                    if (!preg_match('/^20\d\d$/', $year)) cl_out(['ok' => false, 'error' => 'Chiến lược mới chưa có năm'], 400);
                     if (mb_strlen(trim((string) ($in['name'] ?? ''))) < 3) cl_out(['ok' => false, 'error' => 'Ghi tên dự án giúp chị'], 400);
-                    $body = ['year' => substr((string) $in['strategy'], 0, 4), 'strategy' => $in['strategy'], 'name' => $cut($in['name'], 300), 'out' => $cut($in['out'] ?? '', 3000),
+                    $body = ['year' => $year, 'strategy' => $in['strategy'], 'name' => $cut($in['name'], 300), 'out' => $cut($in['out'] ?? '', 3000),
                         'kpi' => $cut($in['kpi'] ?? '', 1000), 'target' => $cut($in['target'] ?? '', 1000), 'owner' => $cut($in['owner'] ?? '', 120),
                         'start' => $date($in['start'] ?? ''), 'end' => $date($in['end'] ?? '')];
                     break;
@@ -115,6 +124,15 @@ try {
                 cl_out(['ok' => true, 'item' => null, 'mkreq' => $body]);
             }
             cl_out(['ok' => true, 'item' => cl_put($type, $body, $by)]);
+
+        case 'khoEnsure':
+            // Tạo thư mục Drive còn thiếu cho chiến lược, dự án (Apps Script làm, mỗi lần tối đa 15 thư mục)
+            if (($u['role'] ?? '') !== 'chi') cl_out(['ok' => false, 'error' => 'Chỉ chị bấm tạo thư mục'], 403);
+            if (!cfg('api_url')) cl_out(['ok' => false, 'error' => 'Chưa nối Apps Script'], 400);
+            @set_time_limit(120);
+            $r = api_call('POST', [], ['action' => 'khoEnsure']);
+            cache_stale();
+            cl_out(['ok' => true, 'result' => $r]);
 
         case 'drop':
             cl_drop((string) ($b['id'] ?? ''));

@@ -7,7 +7,7 @@ declare(strict_types=1);
 //   addTask → Task OS · Bảng việc; idea, ideaUpdate → Strategy OS · Ý tưởng & Emergent; mktReq → Marketing OS · Yêu cầu các phòng.
 // Gửi xong thì xoá khỏi queue, ghi vào log (giữ 60 dòng gần nhất). Không xoá dòng nào trong Sheets.
 
-const CL_TYPES = ['stratEdit', 'projEdit', 'projAdd', 'addTask', 'idea', 'ideaUpdate', 'mktReq'];
+const CL_TYPES = ['stratEdit', 'projEdit', 'stratAdd', 'projAdd', 'addTask', 'idea', 'ideaUpdate', 'mktReq'];
 const CL_COLS = ['covers', 'kho', 'sprods', 'focus', 'mkreq'];
 const CL_EVERY = 1800;
 
@@ -58,7 +58,7 @@ function cl_put(string $type, array $body, string $by): array
             unset($q);
         }
         $d['seq']++;
-        $id = ($type === 'projAdd' ? 'NEW-' : 'Q-') . str_pad((string) $d['seq'], 3, '0', STR_PAD_LEFT);
+        $id = ($type === 'projAdd' || $type === 'stratAdd' ? 'NEW-' : 'Q-') . str_pad((string) $d['seq'], 3, '0', STR_PAD_LEFT);
         $item = ['id' => $id, 'type' => $type, 'body' => $body, 'v' => 1, 't' => time(), 'at' => cl_now(), 'by' => $by, 'err' => ''];
         $d['queue'][] = $item;
         jsave('chienluoc', $d);
@@ -107,7 +107,7 @@ function cl_sync(string $by): array
                 $src = $k === 'Mã dự án' ? ($b['fields'][$k] ?? '') : ($b[$k] ?? '');
                 if (isset($map[$src])) { if ($k === 'Mã dự án') $b['fields'][$k] = $map[$src]; else $b[$k] = $map[$src]; }
             }
-            if (str_starts_with((string) ($b['fields']['Mã dự án'] ?? ''), 'NEW-') || str_starts_with((string) ($b['code'] ?? ''), 'NEW-'))
+            if (str_starts_with((string) ($b['fields']['Mã dự án'] ?? ''), 'NEW-') || str_starts_with((string) ($b['code'] ?? ''), 'NEW-') || str_starts_with((string) ($b['strategy'] ?? ''), 'NEW-'))
                 throw new RuntimeException('Chờ dự án mới có mã');
             $args = ['by' => $q['by']];
             switch ($q['type']) {
@@ -116,8 +116,9 @@ function cl_sync(string $by): array
                     if (!$row) throw new RuntimeException('Không tìm thấy ' . $b['code'] . ' trong Sheets');
                     $r = api_call('POST', [], $args + ['action' => $q['type'], 'row' => $row] + $b);
                     break;
+                case 'stratAdd':
                 case 'projAdd':
-                    $r = api_call('POST', [], $args + ['action' => 'projAdd'] + $b);
+                    $r = api_call('POST', [], $args + ['action' => $q['type']] + $b);
                     if (!empty($r['code'])) $map[$q['id']] = $r['code'];
                     break;
                 case 'addTask':
@@ -149,6 +150,7 @@ function cl_sync(string $by): array
                 if (($q['body']['fields']['Mã dự án'] ?? '') === $tmp) $q['body']['fields']['Mã dự án'] = $real;
                 if (($q['body']['code'] ?? '') === $tmp) $q['body']['code'] = $real;
                 if (($q['body']['Mã dự án'] ?? '') === $tmp) $q['body']['Mã dự án'] = $real;
+                if (($q['body']['strategy'] ?? '') === $tmp) $q['body']['strategy'] = $real;
             }
             $keep[] = $q;
         }
@@ -168,6 +170,7 @@ function cl_what(array $q): string
         'stratEdit' => 'Sửa chiến lược ' . ($b['code'] ?? ''),
         'projEdit' => 'Sửa dự án ' . ($b['code'] ?? ''),
         'projAdd' => 'Tạo dự án: ' . ($b['name'] ?? ''),
+        'stratAdd' => 'Tạo chiến lược: ' . ($b['name'] ?? ''),
         'addTask' => 'Việc: ' . ($b['fields']['Công việc'] ?? ''),
         'idea' => 'Ý tưởng: ' . mb_substr((string) ($b['text'] ?? ''), 0, 80),
         'ideaUpdate' => 'Cập nhật ý tưởng ' . ($b['code'] ?? ''),

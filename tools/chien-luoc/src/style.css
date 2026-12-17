@@ -155,3 +155,19 @@ table.mx{width:100%;border-collapse:collapse;font-size:14px}
   .top h1{font-size:21px}
   .mxw{overflow-x:auto}
 }
+.star{border:0;background:none;font-size:22px;line-height:1;color:#c9b9a3;cursor:pointer;padding:2px 4px;flex:none}
+.star.on{color:#e0a100}.star:hover{color:#e0a100}
+.cover h2 .star{font-size:26px;color:#fff8}.cover h2 .star.on{color:#ffd34d}
+.row.foc{background:#fff8e6}
+.tstar{color:#e0a100}
+.tile .big{display:block;font-size:26px;font-weight:800;line-height:1.2;margin:2px 0}
+.erow{align-items:flex-start}.erow.late{background:#fff3f1}
+.eform{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:8px}
+.eform label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:2px}
+.eform input,.eform select{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;min-width:0}
+.eform input[name=who]{width:150px}
+table.kt td,table.kt th{text-align:left;vertical-align:top}
+table.kt tr.click{cursor:pointer}table.kt tr.click:hover td{background:var(--bg)}
+table.kho tr.kr0 td{font-weight:600;background:#faf6ef}table.kho tr.kr1 td{font-weight:400}
+#cedit{scroll-margin-top:80px}
+@media (max-width:640px){.eform input[name=who]{width:120px}}
