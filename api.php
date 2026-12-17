@@ -540,6 +540,8 @@ try {
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị bấm gửi ngay'], 403);
             if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
             $r = ob_sync(giver_name($u), 100);
+            require_once __DIR__ . '/app/chienluoc.php';
+            if (cl_load()['queue']) { try { $c = cl_sync(giver_name($u)); $r['n'] = (int) ($r['n'] ?? 0) + (int) ($c['n'] ?? 0); } catch (Throwable $e) { $r['err'] = ($r['err'] ?? '') ?: $e->getMessage(); } }
             out(['ok' => true, 'result' => $r, 'outbox' => ob_status(true)]);
 
         case 'obLog':
@@ -550,7 +552,8 @@ try {
 
         case 'obDrop':
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị bỏ được'], 403);
-            ob_drop_failed((string) ($body['id'] ?? ''));
+            $id = (string) ($body['id'] ?? '');
+            if (str_starts_with($id, 'cl:')) { require_once __DIR__ . '/app/chienluoc.php'; cl_drop(substr($id, 3)); } else ob_drop_failed($id);
             out(['ok' => true, 'outbox' => ob_status(true)]);
 
         case 'conn':
