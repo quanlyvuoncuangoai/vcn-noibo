@@ -1,0 +1,81 @@
+# Bản chạy trên noibo: ghép mã nguồn Phòng Marketing (thư mục src, chép từ bản thử) với live.js, ghi ra app/marketing.html
+# Cách chạy: python3 tools/marketing/build.py
+import os
+here = os.path.dirname(os.path.abspath(__file__))
+src = lambda f: open(os.path.join(here, 'src', f), encoding='utf-8').read()
+data, app, css = src('data.js'), src('app.js'), src('style.css')
+
+def rep(s, a, b, n=1):
+    assert s.count(a) >= 1, 'Không thấy: ' + a[:80]
+    return s.replace(a, b) if n == 0 else s.replace(a, b, n)
+
+app = rep(app, "const KEY = 'vcn-mkt-thu-v3';", "const KEY = 'vcn-mkt-noibo-v1';")
+app = rep(app, "DB = saved && saved.DB ? saved.DB : clone(SEED);", "DB = MKLIVE.db(SEED, { WF, AWF });")
+app = rep(app, "if (!saved) { try { const o = JSON.parse(localStorage.getItem('vcn-mkt-thu-v2')", "if (false) { try { const o = JSON.parse(localStorage.getItem('vcn-mkt-thu-v2')")
+app = rep(app, "const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ DB, UI })); } catch (e) {} };",
+          "const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ UI })); } catch (e) {} MKLIVE.push(DB); };")
+app = rep(app, "let PRODCAT = PRODCAT0;", "let PRODCAT = MKLIVE.cat || PRODCAT0;")
+app = rep(app, "const PEOPLE = ['', 'Chị Thương', 'Trang', 'Duy', 'Ngọc', 'Trọng', 'Anh An', 'Claude', 'Đang chờ người'];", "const PEOPLE = ['', 'Chị Thương', 'Duy', 'Ngọc', 'Trọng', 'Anh An', 'Đang chờ người'];")
+app = rep(app, "if (d.mkdrive) return driveDraft(d.mkdrive);", "if (d.mkdrive) return MKLIVE.folder(d.mkdrive);")
+# Tạo việc: ghi thẳng Task OS · Bảng việc (Bộ phận Marketing, ghi chú Chiến dịch CD-…)
+app = rep(app, "rows.forEach((x, i) => DB.tasks.unshift({ id: 'MỚI-' + String(Date.now() + i).slice(-4), dept: 'Marketing', work: x.work, who: x.who || 'Chưa giao', st: 'Chờ đẩy Task OS', due: x.due, cd: d.pushtask, src: 'local' })); save(); closeDr(); render(); return toast(`Đã thêm ${rows.length} việc vào danh sách chờ. Chưa ghi Task OS (cần nối Apps Script).`); }",
+          "if (!rows.length) return toast('Chưa có việc nào.', 'err'); t.disabled = true; t.textContent = 'Đang ghi Task OS…'; MKLIVE.tasks(d.pushtask, rows, camp(d.pushtask)?.proj).then((codes) => { rows.forEach((x, i) => DB.tasks.unshift({ id: codes[i] || 'TASK-?', dept: 'Marketing', work: x.work, who: x.who || 'Chị Thương', st: 'Chưa làm', due: x.due, cd: d.pushtask, src: 'that' })); save(); closeDr(); render(); toast(`Đã ghi ${codes.length} việc vào Task OS: ${codes.join(', ')}`, 'ok'); }).catch((e) => { t.disabled = false; t.textContent = 'Thử lại'; toast('Chưa ghi được Task OS: ' + e.message, 'err'); }); return; }")
+app = rep(app, "Việc sẽ vào danh sách “Chờ đẩy Task OS” trong bản thử. Khi nối Apps Script, việc ghi thẳng vào Task OS · Bảng việc", "Bấm thêm là việc ghi thẳng vào Task OS · Bảng việc")
+app = rep(app, "\n  + sec('cfg-reset', 'Bản thử', `<p class=\"sm\" style=\"margin:0 0 10px\">Mọi thay đổi chị làm trên bản thử chỉ lưu trong trình duyệt này, chưa ghi vào Google Sheets.</p><button class=\"btn no\" data-reset>Khôi phục dữ liệu gốc</button>`);", ";")
+for a, b in [
+    ("AI (bản thử: Claude qua tài khoản của chị)", "AI: Claude API qua Apps Script, khoá để ở Script properties"),
+    ("'AI chưa bật ở trang này. Mở bản thử trong Claude để dùng AI.'", "'AI chưa bật: Apps Script chưa có khoá Claude API.'"),
+    ("Bản thử không tạo kết quả giả.", "Em không tạo kết quả giả."),
+    ("Bài mẫu đang là demo vì Marketing OS chưa có tab Bài mẫu ${S('demo')}. Xếp", "Bài mẫu lưu ở Marketing OS tab Bài mẫu. Xếp"),
+    ("AI viết bài mới chạy thật bằng Claude trong bản thử.", "AI viết bài mới chạy bằng Claude."),
+    ("${b.paid ? 'Chạy Ads' : 'Organic'} ${S('demo')}", "${b.paid ? 'Chạy Ads' : 'Organic'}"),
+    ("Bản thử: Claude chưa xem được video, chỉ đọc link, chỉ số và phần mô tả người xem ghi. Bản thật: Phòng Marketing của Claude đọc file clip (skill phân tích clip), chạy theo Lịch AI ở Cài đặt, ghi vào Marketing OS tab Trend tuần.",
+     "Nút AI đọc clip trên web chưa xem được video, chỉ đọc link, chỉ số và mô tả người ghi. Phòng Marketing của Claude đọc file clip theo Lịch AI ở Cài đặt. Kết quả lưu ở Marketing OS tab Trend tuần."),
+    ("Bản thật: bảng này nằm ở Marketing OS tab Cài đặt AI (đề xuất).", "Bảng này lưu ở Marketing OS tab Cài đặt AI."),
+    ("Bản thử chỉ lưu trên máy, chưa tự chạy theo giờ.", "Phân tích hằng ngày tự chạy lúc 7:00 (Apps Script); việc khác Phòng Marketing của Claude chạy theo bảng này."),
+    ("'Đã tạo nội dung mới (lưu trên bản thử).'", "'Đã tạo nội dung mới, lưu vào Marketing OS.'"),
+    ("'Đã lưu kế hoạch (trên bản thử).'", "'Đã lưu kế hoạch vào Marketing OS.'"),
+]:
+    app = rep(app, a, b)
+# Cho live.js gọi lại app
+i = app.rstrip().rfind('render();')
+app = app[:i] + "window.MKAPP = { get DB() { return DB; }, save, rr, toast, camp };\n" + app[i:]
+
+css += '''
+/* noibo: trang ngoài đã có thanh bên và tiêu đề */
+.side,.mtop,.head,.edbar,#fab{display:none!important}
+.shell{display:block}.main{margin:0!important;max-width:none}
+body.notchi [data-apcamp],body.notchi [data-adok]{display:none!important}
+.mksync{font-size:12px;color:#8a6f62;margin:0 0 6px;min-height:16px}.mksync.err{color:#b3261e;font-weight:600}.mksync.warn{color:#9a6700}.mksync.ok{color:#2f6b3a}
+.bootmsg{padding:40px 20px;color:#6b5045}.bootmsg.err{color:#b3261e}
+'''
+logo = src('logo.b64').strip()
+html = f'''<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phòng Marketing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>{css}</style>
+<script>new MutationObserver(()=>{{for(const c of document.querySelectorAll('.stack td:not([data-l])')){{let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const h=c.closest('table').tHead;c.dataset.l=(h&&h.rows[0]&&h.rows[0].cells[i]&&h.rows[0].cells[i].textContent)||''}}}}).observe(document,{{childList:true,subtree:true}})</script>
+</head><body>
+<div class="mtop"></div>
+<div class="shell"><main class="main">
+<div class="head"><button class="btn gh" id="allNotes">Góp ý đã ghi</button><button class="btn" id="edBtn">✎</button></div>
+<div class="edbar"></div>
+<div class="stick"><div id="mkSync" class="mksync"></div><nav class="tabs" aria-label="Menu Phòng Marketing">{''.join(f'<a href="#{k}" data-t="{k}">{n}' + ('<span class="n" id="tabWait"></span>' if k == 'baiclip' else '') + '</a>' for k, n in [('tongquan','Tổng quan'),('chiendich','Chiến dịch'),('uudai','Ưu đãi'),('baimau','Bài mẫu'),('baiclip','Bài & Clip'),('kho','Kho tư liệu'),('lich','Kênh & Lịch'),('quangcao','Quảng cáo'),('trend','Trend'),('baocao','Báo cáo'),('caidat','Cài đặt')])}</nav></div>
+<div class="view" id="view"><p class="bootmsg">Đang đọc Marketing OS…</p></div>
+</main></div>
+<div class="ov" id="ov"></div>
+<aside class="dr" id="dr" aria-label="Chi tiết"><div class="dh"><h2 id="drT"></h2><button class="x" id="drX" aria-label="Đóng">×</button></div><div class="db" id="drB"></div><div class="df" id="drF"></div></aside>
+<button class="btn fab" id="fab">Góp ý · <span id="fabN">0</span></button>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script>
+{src('../live.js') if False else open(os.path.join(here, 'live.js'), encoding='utf-8').read()}
+MKLIVE.boot().then(() => {{
+{data}
+{app}
+}}).catch((e) => {{ document.getElementById('view').innerHTML = '<p class="bootmsg err">Chưa đọc được Marketing OS: ' + String(e && e.message || e).replace(/</g, '&lt;') + '. Chị tải lại trang; nếu vẫn lỗi báo em.</p>'; console.error(e); }});
+</script>
+</body></html>'''
+open(os.path.join(here, '..', '..', 'app', 'marketing.html'), 'w', encoding='utf-8').write(html)
+print(len(html))
