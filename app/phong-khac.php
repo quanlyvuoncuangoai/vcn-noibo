@@ -1,0 +1,161 @@
+<?php
+declare(strict_types=1);
+/**
+ * Thu chi, Sự cố, Góp ý lưu trên web trước (hàng chờ chung app/outbox.php).
+ * Kiểm như Apps Script để báo lỗi ngay; web cấp mã theo giờ giống Apps Script; Apps Script nhận mã đó lúc gửi đợt.
+ */
+
+/* ---------- Thu chi (Financial OS · Nhập nhanh, YeuCauChi) ---------- */
+
+const QT_REQ_TYPES = ['Đề nghị chi' => 'YC', 'Tạm ứng' => 'TU', 'Sửa phiếu' => 'SUA'];
+
+function qt_amount($v): int { return (int) preg_replace('/\D/', '', (string) $v); }
+
+function qt_quick(array $a, string $by): array
+{
+    if (!in_array($a['type'] ?? '', ['Thu', 'Chi'], true)) throw new RuntimeException('Chọn Thu hoặc Chi');
+    $amount = qt_amount($a['amount'] ?? '');
+    if (!$amount) throw new RuntimeException('Thiếu số tiền');
+    if (trim((string) ($a['content'] ?? '')) === '') throw new RuntimeException('Thiếu nội dung');
+    $code = ob_time_code('NN-', 'ymd-His', 'quick', 'Mã nhập');
+    $row = ['Mã nhập' => $code, 'Thời điểm nhập' => ob_stamp(), 'Ngày giao dịch' => ($a['date'] ?? '') ?: ob_now()->format('d/m/Y'),
+        'Thu / Chi' => $a['type'], 'Số tiền' => number_format($amount, 0, ',', '.'), 'Nội dung' => mb_substr((string) $a['content'], 0, 500),
+        'Mã dự án' => $a['project'] ?? '', 'Hình thức / tài khoản' => $a['method'] ?? '', 'Người nhập' => $by, 'Trạng thái' => 'Chờ đối soát'];
+    ob_push('thuchi', $a + ['code' => $code], [['op' => 'add', 'list' => 'quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => $row, 'end' => 1]], $by);
+    return ['code' => $code, 'queued' => true];
+}
+
+function qt_request(array $a, string $by): array
+{
+    $prefix = QT_REQ_TYPES[$a['type'] ?? ''] ?? null;
+    if (!$prefix) throw new RuntimeException('Chọn loại phiếu');
+    $amount = qt_amount($a['amount'] ?? '');
+    if (!$amount) throw new RuntimeException('Thiếu số tiền');
+    if (mb_strlen(trim((string) ($a['content'] ?? ''))) < 3) throw new RuntimeException('Thiếu nội dung');
+    if ($a['type'] === 'Sửa phiếu' && ($a['original'] ?? '') === '') throw new RuntimeException('Thiếu phiếu gốc cần sửa');
+    $code = ob_time_code($prefix . '_', 'Ymd_His', 'requests', 'Mã yêu cầu');
+    $content = mb_substr((string) $a['content'], 0, 1500);
+    if ($a['type'] === 'Sửa phiếu') $content = 'Đề nghị sửa ' . $a['original'] . ': ' . $content;
+    $nf = count($a['files'] ?? []);
+    $row = ['Mã yêu cầu' => $code, 'Ngày yêu cầu' => ob_now()->format('d/m/Y'), 'Người yêu cầu' => $by, 'Nội dung' => $content,
+        'Số tiền đề nghị' => number_format($amount, 0, ',', '.'), 'Hạn chi' => $a['due'] ?? '', 'Mã booking / mua hàng' => $a['ref'] ?? '',
+        'Chứng từ' => $nf ? $nf . ' file chờ gửi lên Drive' : '', 'Quyết định' => 'Chờ duyệt', 'Ngày quyết định' => '', 'Mã dòng tiền đã chi' => '',
+        'Kiểm tra' => '', 'Mã dự án' => $a['project'] ?? '', 'Loại phiếu' => $a['type'], 'Thanh toán' => '', 'Ngày thanh toán' => '', 'Phiếu gốc' => $a['original'] ?? ''];
+    ob_push('thuchi', $a + ['code' => $code], [['op' => 'add', 'list' => 'requests', 'key' => 'Mã yêu cầu', 'id' => $code, 'row' => $row, 'end' => 1]], $by);
+    return ['code' => $code, 'queued' => true];
+}
+
+/** Duyệt / từ chối phiếu, hoặc báo đã thanh toán (giống decideRequest_, markPaid_). */
+function qt_decide(string $action, array $a, string $by): array
+{
+    $code = (string) ($a['code'] ?? '');
+    $q = ob_find('requests', 'Mã yêu cầu', $code);
+    if (!$q) throw new RuntimeException('Không tìm thấy phiếu ' . $code);
+    if ($action === 'decide') {
+        if (!in_array($a['decision'] ?? '', ['Đồng ý', 'Từ chối'], true)) throw new RuntimeException('Quyết định không hợp lệ');
+        $cur = (string) ($q['Quyết định'] ?? '');
+        if (!in_array($cur, ['Chờ duyệt', 'Nháp', ''], true)) throw new RuntimeException('Phiếu đã có quyết định: ' . $cur);
+        $cols = ['Quyết định' => $a['decision'], 'Ngày quyết định' => ob_now()->format('d/m/Y')];
+    } else {
+        if (($q['Quyết định'] ?? '') !== 'Đồng ý') throw new RuntimeException('Phiếu chưa được đồng ý');
+        if (($q['Thanh toán'] ?? '') === 'Đã thanh toán') throw new RuntimeException('Phiếu đã báo thanh toán rồi');
+        $cols = ['Thanh toán' => 'Đã thanh toán', 'Ngày thanh toán' => ob_stamp() . ' · ' . $by . (($a['method'] ?? '') !== '' ? ' · ' . $a['method'] : '')];
+    }
+    ob_push('thuchi', $a, [['op' => 'set', 'list' => 'requests', 'key' => 'Mã yêu cầu', 'id' => $code, 'cols' => $cols]], $by);
+    return ['code' => $code, 'queued' => true] + ($action === 'decide' ? ['decision' => $a['decision']] : ['paid' => true]);
+}
+
+/* ---------- Sự cố (VCN Nội bộ · Sổ sự cố) ---------- */
+
+const QC_KINDS = ['Khách phàn nàn', 'An toàn', 'Cơ sở vật chất', 'Cây / khu vườn', 'Món / bếp', 'Nhân sự / phối hợp', 'Booking / vé', 'Khác'];
+const QC_STATUS = ['Mới', 'Đang xử lý', 'Đã xong', 'Theo dõi thêm'];
+
+function qc_incident(array $a, string $by): array
+{
+    $kind = in_array($a['kind'] ?? '', QC_KINDS, true) ? $a['kind'] : 'Khác';
+    $text = trim((string) ($a['content'] ?? ''));
+    if (mb_strlen($text) < 5) throw new RuntimeException('Ghi rõ chuyện gì xảy ra giúp nha');
+    $level = in_array($a['level'] ?? '', ['Khẩn', 'Cao', 'Thường'], true) ? $a['level'] : 'Thường';
+    $code = ob_time_code('SC-', 'ymd-His', 'incidents', 'Mã sự cố');
+    // Ghi sang Sales OS (khiếu nại) / Operation OS (hạng mục) lúc gửi đợt
+    $sent = [];
+    if ($kind === 'Khách phàn nàn') $sent[] = 'Sales OS · Khiếu nại (lúc gửi đợt)';
+    if (in_array($kind, ['An toàn', 'Cơ sở vật chất', 'Cây / khu vườn'], true)) $sent[] = 'Operation OS (lúc gửi đợt)';
+    $nf = count($a['files'] ?? []);
+    $row = ['Mã sự cố' => $code, 'Thời điểm' => ob_stamp(), 'Người ghi' => $by, 'Vai trò' => $a['role'] ?? '', 'Loại' => $kind,
+        'Khu / hạng mục' => ($a['areaName'] ?? '') ?: ($a['area'] ?? ''), 'Mã booking' => $a['booking'] ?? '', 'Chuyện gì xảy ra' => $text,
+        'Mức độ' => $level, 'Đã xử lý tại chỗ' => $a['done'] ?? '', 'Trạng thái' => 'Mới', 'Người xử lý' => '', 'Cách xử lý / kết quả' => '',
+        'Cập nhật lúc' => ob_stamp() . ' · ' . $by, 'Đã ghi sang' => implode(' · ', $sent), 'Bằng chứng' => $nf ? $nf . ' ảnh chờ gửi lên Drive' : ''];
+    ob_push('suco', $a + ['code' => $code], [['op' => 'add', 'list' => 'incidents', 'key' => 'Mã sự cố', 'id' => $code, 'row' => $row, 'end' => 1]], $by);
+    return ['code' => $code, 'sent' => $sent, 'queued' => true];
+}
+
+function qc_incident_update(array $a, string $by): array
+{
+    if (!in_array($a['status'] ?? '', QC_STATUS, true)) throw new RuntimeException('Trạng thái không hợp lệ');
+    $code = (string) ($a['code'] ?? '');
+    $i = ob_find('incidents', 'Mã sự cố', $code);
+    if (!$i) throw new RuntimeException('Không tìm thấy sự cố ' . $code);
+    $cols = ['Trạng thái' => $a['status'], 'Cập nhật lúc' => ob_stamp() . ' · ' . $by];
+    if (($a['result'] ?? '') !== '') $cols['Cách xử lý / kết quả'] = trim(((string) ($i['Cách xử lý / kết quả'] ?? '')) . "\n" . ob_stamp() . ' ' . $by . ': ' . $a['result']);
+    if (($i['Người xử lý'] ?? '') === '') $cols['Người xử lý'] = $by;
+    if ($a['files'] ?? []) $cols['Bằng chứng'] = trim(((string) ($i['Bằng chứng'] ?? '')) . "\n" . count($a['files']) . ' ảnh chờ gửi lên Drive');
+    ob_push('suco', $a, [['op' => 'set', 'list' => 'incidents', 'key' => 'Mã sự cố', 'id' => $code, 'cols' => $cols]], $by);
+    return ['code' => $code, 'queued' => true];
+}
+
+/* ---------- Góp ý (VCN Nội bộ · Góp ý hệ thống) ---------- */
+
+const QG_STATUS = ['Mới', 'Đã xem', 'Đang xử lý', 'Đã nghiệm thu', 'Không áp dụng'];
+const QG_REWARD = [0, 10, 20, 50, 100, 150, 200];
+
+function qg_feedback(array $a, string $by): array
+{
+    if (mb_strlen(trim((string) ($a['content'] ?? ''))) < 3) throw new RuntimeException('Viết nội dung góp ý giúp nha');
+    $code = ob_time_code('GY-', 'ymd-His', 'feedback', 'Mã góp ý');
+    $nf = count($a['files'] ?? []);
+    $row = ['Mã góp ý' => $code, 'Thời điểm' => ob_stamp(), 'Người gửi' => $by, 'Vai trò' => $a['role'] ?? '',
+        'Hệ thống' => mb_substr(($a['system'] ?? '') ?: 'Khác', 0, 80), 'Loại' => mb_substr(($a['kind'] ?? '') ?: 'Đề xuất', 0, 40),
+        'Nội dung' => mb_substr((string) $a['content'], 0, 3000), 'Mức độ' => mb_substr(($a['level'] ?? '') ?: 'Bình thường', 0, 20),
+        'File đính kèm' => $nf ? $nf . ' file chờ gửi lên Drive' : '', 'Trạng thái' => 'Mới', 'Phản hồi / cách xử lý' => '', 'Ngày xử lý' => '', 'Thưởng' => '', 'Người xử lý' => ''];
+    ob_push('gopy', $a + ['code' => $code], [['op' => 'add', 'list' => 'feedback', 'key' => 'Mã góp ý', 'id' => $code, 'row' => $row, 'end' => 1]], $by);
+    return ['code' => $code, 'queued' => true];
+}
+
+function qg_update(array $a, string $by): array
+{
+    if (!in_array($a['status'] ?? '', QG_STATUS, true)) throw new RuntimeException('Trạng thái không hợp lệ');
+    if (isset($a['reward']) && !in_array((int) $a['reward'], QG_REWARD, true)) throw new RuntimeException('Mức thưởng không hợp lệ');
+    $code = (string) ($a['code'] ?? '');
+    if (!ob_find('feedback', 'Mã góp ý', $code)) throw new RuntimeException('Không tìm thấy góp ý ' . $code);
+    $cols = ['Trạng thái' => $a['status'], 'Phản hồi / cách xử lý' => $a['reply'] ?? '', 'Ngày xử lý' => ob_now()->format('d/m/Y'), 'Người xử lý' => $by];
+    if (isset($a['reward'])) $cols['Thưởng'] = (string) (int) $a['reward'];
+    ob_push('gopy', $a, [['op' => 'set', 'list' => 'feedback', 'key' => 'Mã góp ý', 'id' => $code, 'cols' => $cols]], $by);
+    return ['code' => $code, 'queued' => true];
+}
+
+/* ---------- Khu vườn (Operation OS · Hạng mục & sự cố) ---------- */
+
+const QV_AREA_STATUS = ['Ổn định', 'Cần theo dõi', 'Cần xử lý', 'Khẩn cấp', 'Ngừng sử dụng'];
+
+/** Sửa tình trạng khu, ghi vấn đề (giống updateArea_). Mã ISS cho vấn đề mới do Apps Script cấp lúc gửi đợt. */
+function qa_area(array $a, string $by): array
+{
+    if (($a['status'] ?? '') !== '' && !in_array($a['status'], QV_AREA_STATUS, true)) throw new RuntimeException('Tình trạng không đúng');
+    if (($a['pri'] ?? '') !== '' && !in_array($a['pri'], ['Thấp', 'Vừa', 'Cao', 'Khẩn cấp'], true)) throw new RuntimeException('Ưu tiên không đúng');
+    $op = (string) ($a['op'] ?? '');
+    $x = null;
+    foreach ((sheet_data(false)['areas']['items'] ?? []) as $r) if (($r['Operation ID'] ?? '') === $op) { $x = $r; break; }
+    if (!$x) throw new RuntimeException('Không tìm thấy khu ' . $op . ', tải lại trang');
+    $cols = ['Lần kiểm gần nhất' => ob_now()->format('d/m/Y') . ' · ' . $by];
+    if (($a['status'] ?? '') !== '') $cols['Tình trạng'] = $a['status'];
+    if (($a['pri'] ?? '') !== '') $cols['Ưu tiên'] = $a['pri'];
+    if (isset($a['problem'])) $cols['Vấn đề hiện tại'] = $a['problem'];
+    if (isset($a['note'])) $cols['Ghi chú'] = $a['note'];
+    $patch = [['op' => 'set', 'list' => 'areas.items', 'key' => 'Operation ID', 'id' => $op, 'cols' => $cols]];
+    if (!empty($a['issue']) && trim((string) ($a['problem'] ?? '')) !== '')
+        $patch[] = ['op' => 'add', 'list' => 'areas.issues', 'key' => 'id', 'id' => 'ISS-chờ-' . substr(md5($op . microtime()), 0, 6),
+            'row' => ['op' => $op, 'text' => $a['problem'] . ' (' . ob_now()->format('d/m/Y') . ' · ' . $by . ')', 'pri' => $a['pri'] ?? ''], 'end' => 1];
+    ob_push('vuon', $a, $patch, $by);
+    return ['op' => $op, 'issue' => '', 'queued' => true];
+}

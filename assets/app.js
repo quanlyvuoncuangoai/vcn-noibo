@@ -138,11 +138,35 @@
         ${d && d._demo ? '<div class="banner">Đang xem bằng dữ liệu mẫu. Khi nối Google Sheets, số liệu thật sẽ hiện ở đây.</div>' : ''}
         ${d && d._stale ? `<div class="banner">Chưa lấy được dữ liệu mới (${esc(d._stale)}). Đang hiện bản gần nhất.</div>` : ''}
         ${S.err ? `<div class="msg err">${esc(S.err)}</div>` : ''}
+        ${obLine()}
         ${content}
         <p class="small muted monly" style="margin-top:22px;text-align:center"><button id="out2" class="btn ghost" style="min-height:0;padding:6px 14px;font-weight:500">Đăng xuất</button></p>
       </main>
       <nav class="tabbar">${nav}</nav></div>`;
   }
+
+  /* Hàng chờ chung: lưu trên web trước, tự gửi về Google Sheets mỗi 30 phút. Dòng nhỏ báo còn bao nhiêu thay đổi chờ gửi. */
+  function obLine() {
+    const o = S.outbox; if (!o || !(o.rooms || []).length) return '';
+    const hm = (t) => t ? new Date(t * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
+    const L = o.last || {}, chi = S.user.role === 'chi', failed = o.failed || [];
+    if (!o.pending && !failed.length && !(chi && L.err)) return '';
+    let t = o.pending ? `Đã lưu trên web. ${o.pending} thay đổi chờ gửi về Google Sheets (tự gửi mỗi 30 phút).` : 'Google Sheets đã khớp với web.';
+    if (chi && L.at) t += ` Lần gửi gần nhất ${hm(L.at)}${L.err ? ', bị lỗi: ' + L.err : ''}.`;
+    if (chi && o.stuck) t += ` Đang vướng: ${o.stuck}.`;
+    const fl = chi && failed.length ? `<details style="margin-top:6px"><summary>${failed.length} thay đổi chưa gửi được, chị xem</summary><ul style="margin:6px 0 0;padding-left:18px">${failed.map((f) =>
+      `<li>${esc(f.action)} ${esc(f.code || '')} · ${esc(f.by)} · ${hm(f.t)}: ${esc(f.err)} <a href="#" data-obdrop="${esc(f.id)}">Bỏ</a></li>`).join('')}</ul></details>` : '';
+    return `<div class="small muted" id="obLine" style="margin:0 0 12px">${esc(t)}${chi && o.pending ? ' <a href="#" id="obNow">Gửi ngay</a>' : ''}${fl}</div>`;
+  }
+  document.addEventListener('click', async (e) => {
+    const el = e.target; if (!el || !el.closest) return;
+    if (el.id === 'obNow') { e.preventDefault(); el.textContent = 'Đang gửi về Google Sheets…';
+      try { const j = await api('obSync', {}); S.outbox = j.outbox; S.toast = 'Đã gửi ' + (j.result.n || 0) + ' thay đổi về Google Sheets'; render(); toast(); load(); }
+      catch (err) { alertMsg(err.message); render(); } }
+    const dr = el.closest('[data-obdrop]');
+    if (dr) { e.preventDefault(); if (!dr.dataset.sure) { dr.dataset.sure = 1; dr.textContent = 'Bấm lần nữa để bỏ (không ghi vào Sheets)'; return; }
+      try { const j = await api('obDrop', { id: dr.dataset.obdrop }); S.outbox = j.outbox; render(); } catch (err) { alertMsg(err.message); } }
+  });
 
   function render() {
     if (route() !== 'quet') camStop();
@@ -175,7 +199,7 @@
   async function load(force) {
     S.loading = true; S.err = ''; if (S.data) render();
     let d = null;
-    try { d = (await api('data', null, force ? '&refresh=1' : '')).data; }
+    try { const j = await api('data', null, force ? '&refresh=1' : ''); d = j.data; S.outbox = j.outbox || null; }
     catch (e) { S.err = e.message; if (!S.data) S.data = {}; }
     // Máy chủ trả bản đang có ngay rồi lấy bản mới ngầm. Bản cũ hơn lần mình vừa ghi thì giữ số trên màn hình (đã sửa tại chỗ).
     const older = d && d._refreshing && S.data && S.wroteAt && (d._at || 0) * 1000 < S.wroteAt;
@@ -624,7 +648,7 @@
         <input id="q" placeholder="Tìm việc…" value="${esc(S.q)}">${can('giao_viec') ? '<button class="btn sun" id="addt">＋ Thêm việc</button>' : ''}</div>
         ${boss ? '' : '<p class="small muted" style="margin:-6px 0 10px">Đây là việc của bạn (và việc bạn giao).</p>'}
         ${doneLine}${body}
-        <p class="small muted">${kind === 'giao' ? 'Lịch xếp việc theo hạn chót, mỗi hàng một bộ phận. Bấm một việc để đổi trạng thái và báo cáo.' : 'Hạn chót là cuối kỳ của việc. Bấm một việc rồi bấm “Xong lượt này”; hết kỳ việc tự hiện lại “Chưa làm”.'} Mọi thay đổi ghi thẳng vào Task OS.</p>`;
+        <p class="small muted">${kind === 'giao' ? 'Lịch xếp việc theo hạn chót, mỗi hàng một bộ phận. Bấm một việc để đổi trạng thái và báo cáo.' : 'Hạn chót là cuối kỳ của việc. Bấm một việc rồi bấm “Xong lượt này”; hết kỳ việc tự hiện lại “Chưa làm”.'} Mọi thay đổi lưu trên web ngay, tự gửi về Task OS mỗi 30 phút.</p>`;
     },
 
     nghi() {
@@ -1337,7 +1361,7 @@
       ${ts.length ? `<div class="dcols">${cols.map(([k, l, a]) => { const o = k === 'done' ? order(a).reverse() : order(a), lim = more[k] ? 999 : 6;
         return `<div class="dcol ${k}"><div class="h"><span>${l}</span><b>${a.length}</b></div>${o.slice(0, lim).map(card).join('') || '<p class="dwho" style="margin:4px 2px">Không có.</p>'}
           ${o.length > lim ? `<button class="dmore" data-kmore="${k}">+ ${o.length - lim} việc nữa</button>` : ''}</div>`; }).join('')}</div>
-        <p class="dwho" style="margin:10px 0 0">Đổi tình trạng ghi thẳng vào Task OS. Bấm tên việc để xem, báo cáo, đính kèm.</p>` : `<p class="dwho" style="margin:0">${esc(empty)}</p>`}</div>`;
+        <p class="dwho" style="margin:10px 0 0">Đổi tình trạng lưu ngay trên web, tự gửi về Task OS. Bấm tên việc để xem, báo cáo, đính kèm.</p>` : `<p class="dwho" style="margin:0">${esc(empty)}</p>`}</div>`;
   }
 
   function dhProjOne(id) {
@@ -1485,7 +1509,7 @@
     root.querySelectorAll('[data-ts]').forEach((sel) => (sel.onchange = async () => {
       const code = sel.dataset.ts, raw = (S.data.tasks || []).find((x) => x['Mã'] === code); if (!raw) return;
       const old = raw['Trạng thái']; sel.disabled = true;
-      try { await api('task', { row: raw._row, code, status: sel.value, report: null }); raw['Trạng thái'] = sel.value; S.toast = 'Đã lưu vào Task OS: ' + sel.value; render(); toast(); load(); }
+      try { await api('task', { row: raw._row, code, status: sel.value, report: null }); raw['Trạng thái'] = sel.value; S.toast = 'Đã lưu: ' + sel.value; render(); toast(); load(); }
       catch (err) { sel.value = old; sel.disabled = false; S.toast = ''; alertMsg(err.message); }
     }));
     // Nháp tạm: chữ đang sửa lưu trên máy này tới khi bấm Lưu (ghi về Google Sheets) hoặc Thôi
@@ -1588,7 +1612,7 @@
       ${evidence(t['Bằng chứng'])}
       ${can('dinh_kem') ? '<label class="drop">📎 Đính kèm ảnh hoặc file (chọn nhiều ảnh cùng lúc, tối đa 10)<input type="file" name="files" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx"><span class="s" id="fl">Chụp ảnh, chọn ảnh, PDF, Word, Excel</span></label>' : ''}
       <div id="tmsg"></div>
-      ${t._old ? '<div class="banner" style="margin:0">Đang chờ Google cập nhật bảng mới. Tải lại trang sau ít phút.</div>' : editable ? `<button class="btn">${rep ? '✓ Xong lượt này' : 'Lưu vào Task OS'}</button>` : '<div class="banner" style="margin:0">Việc của bộ phận khác: bạn chỉ xem được.</div>'}</form>`);
+      ${t._old ? '<div class="banner" style="margin:0">Đang chờ Google cập nhật bảng mới. Tải lại trang sau ít phút.</div>' : editable ? `<button class="btn">${rep ? '✓ Xong lượt này' : 'Lưu'}</button>` : '<div class="banner" style="margin:0">Việc của bộ phận khác: bạn chỉ xem được.</div>'}</form>`);
     const te = el.querySelector('#tedit'); if (te) te.onclick = (e) => { e.preventDefault(); el.remove(); openTaskForm(t); };
     const fin = el.querySelector('input[type=file]') || { files: [] };
     if (fin.tagName) fin.onchange = () => { el.querySelector('#fl').textContent = fin.files.length ? [...fin.files].map((f) => f.name).join(', ') : 'Chụp ảnh, chọn ảnh, PDF, Word, Excel'; };
@@ -1618,7 +1642,7 @@
         const raw = (S.data.tasks || []).find((x) => x['Mã'] === code);
         if (raw && body.checks) raw['Ghi chú'] = joinChecks(cl.items.map((x, i) => ({ t: x.t, done: body.checks[i] })), cl.rest);
         if (raw) { if (!rep) raw['Trạng thái'] = st; raw['Cập nhật lúc'] = stamp + ' · ' + S.user.name; if (e.target.report.value.trim()) raw['Báo cáo kết quả'] = e.target.report.value.trim() + (raw['Báo cáo kết quả'] ? '\n' + raw['Báo cáo kết quả'] : ''); }
-        render(); S.toast = rep ? 'Đã ghi xong lượt này' : 'Đã lưu vào Task OS'; toast(); load();
+        render(); S.toast = rep ? 'Đã ghi xong lượt này' : 'Đã lưu'; toast(); load();
       } catch (err) { el.querySelector('#tmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = label; }
     };
   }
@@ -2420,5 +2444,15 @@
     } catch (e) { if (!S.user) renderLogin(); }
   }
   window.addEventListener('hashchange', () => { S.q = ''; render(); });
+  // Tự làm mới mỗi phút để thấy thay đổi của người khác (chỉ đọc bản lưu trên web, không gọi Google).
+  // Bỏ qua khi trang đang ẩn, đang mở hộp thoại hoặc đang gõ, để không mất chữ đang nhập.
+  setInterval(() => {
+    if (!S.user || S.loading || document.visibilityState !== 'visible' || document.querySelector('.sheet')) return;
+    const a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    if (String(window.getSelection ? window.getSelection() : '').length) return;
+    load(false);
+  }, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.user && !S.loading && !document.querySelector('.sheet')) load(false); });
   boot();
 })();

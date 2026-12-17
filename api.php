@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/app/lib.php';
+require __DIR__ . '/app/viec.php';
+require __DIR__ . '/app/sale.php';
+require __DIR__ . '/app/phong-khac.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -77,7 +80,7 @@ try {
 
         case 'data':
             $force = !empty($_GET['refresh']);
-            out(['ok' => true, 'data' => data_for($u, sheet_data($force))]);
+            out(['ok' => true, 'data' => data_for($u, sheet_data($force)), 'outbox' => ob_status($u['role'] === 'chi')]);
 
         case 'task':
             if (!can($u, 'viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền cập nhật việc'], 403);
@@ -86,6 +89,13 @@ try {
                 $t = null;
                 foreach ((sheet_data(false)['tasks'] ?? []) as $x) if (($x['Mã'] ?? '') === ($body['code'] ?? '')) { $t = $x; break; }
                 if (!$t || !can_edit_task($u, $t)) out(['ok' => false, 'error' => 'Chỉ người giao việc mới hủy được việc này'], 403);
+            }
+            // Phòng Việc lưu trên web trước, gửi về Task OS theo đợt 30 phút
+            if (ob_on('viec')) {
+                $t = qv_task((string) ($body['code'] ?? ''));
+                if (!$t) out(['ok' => false, 'error' => 'Không tìm thấy việc, tải lại trang'], 404);
+                $r = qv_update($u, $t, $body, clean_files($body['files'] ?? []), can($u, 'viec_sua_khac') ? [] : (ROLE_DEPTS[$u['role']] ?? ['—']));
+                out(['ok' => true, 'result' => $r]);
             }
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => 'updateTask', 'row' => (int) $body['row'], 'code' => (string) $body['code'],
@@ -113,6 +123,10 @@ try {
                 if (!$t) out(['ok' => false, 'error' => 'Không tìm thấy việc, tải lại trang'], 404);
                 if (!can_edit_task($u, $t)) out(['ok' => false, 'error' => 'Việc này do ' . (($t['Người giao'] ?? '') ?: 'chị') . ' giao, chỉ người giao mới sửa được'], 403);
             }
+            if (ob_on('viec')) {
+                $r = $action === 'taskAdd' ? qv_add($fields, giver_name($u)) : qv_edit($t, $fields, !empty($body['cancel']), giver_name($u), $u['role'] === 'chi');
+                out(['ok' => true, 'result' => $r]);
+            }
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => $action === 'taskAdd' ? 'addTask' : 'editTask', 'row' => (int) ($body['row'] ?? 0),
                     'code' => (string) ($body['code'] ?? ''), 'fields' => $fields, 'cancel' => !empty($body['cancel']),
@@ -123,17 +137,22 @@ try {
 
         case 'area':
             if (!can($u, 'vuon_sua')) out(['ok' => false, 'error' => 'Chỉ chị và người được cấp quyền mới sửa khu vườn'], 403);
-            $r = cfg('api_url')
-                ? api_call('POST', [], ['action' => 'area', 'row' => (int) ($body['row'] ?? 0), 'op' => (string) ($body['op'] ?? ''),
+            $args = ['action' => 'area', 'row' => (int) ($body['row'] ?? 0), 'op' => (string) ($body['op'] ?? ''),
                     'status' => (string) ($body['status'] ?? ''), 'pri' => (string) ($body['pri'] ?? ''),
                     'problem' => mb_substr((string) ($body['problem'] ?? ''), 0, 500), 'note' => mb_substr((string) ($body['note'] ?? ''), 0, 500),
-                    'issue' => !empty($body['issue']), 'by' => giver_name($u)])
-                : ['demo' => true];
+                    'issue' => !empty($body['issue']), 'by' => giver_name($u)];
+            if (ob_on('vuon')) out(['ok' => true, 'result' => qa_area($args, giver_name($u))]);
+            $r = cfg('api_url') ? api_call('POST', [], $args) : ['demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
 
         case 'taskDecide':
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị duyệt việc này'], 403);
+            if (ob_on('viec')) {
+                $t = qv_task((string) ($body['code'] ?? ''));
+                if (!$t) out(['ok' => false, 'error' => 'Không tìm thấy việc, tải lại trang'], 404);
+                out(['ok' => true, 'result' => qv_decide($t, $body, giver_name($u))]);
+            }
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => 'taskDecide', 'row' => (int) ($body['row'] ?? 0), 'code' => (string) ($body['code'] ?? ''),
                     'ok' => !empty($body['ok']), 'who' => mb_substr(trim((string) ($body['who'] ?? '')), 0, 120),
@@ -147,6 +166,11 @@ try {
             $args = ['action' => 'care', 'row' => (int) ($body['row'] ?? 0), 'id' => (string) ($body['id'] ?? ''), 'by' => $u['name']];
             foreach (['status' => 40, 'next' => 10, 'note' => 500] as $k => $n) if (isset($body[$k])) $args[$k] = mb_substr(trim((string) $body[$k]), 0, $n);
             if (isset($body['phone']) && can($u, 'lien_he')) $args['phone'] = mb_substr(trim((string) $body['phone']), 0, 40);
+            if (ob_on('sale')) {
+                $c = ob_find('care', 'Customer ID', $args['id']);
+                if (!$c) out(['ok' => false, 'error' => 'Không tìm thấy khách, tải lại trang'], 404);
+                out(['ok' => true, 'result' => qs_care($c, $args, (string) $u['name'])]);
+            }
             $r = cfg('api_url') ? api_call('POST', [], $args) : ['demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
@@ -194,7 +218,7 @@ try {
                 if (!$boss) out(['ok' => false, 'error' => 'Chỉ chị đổi người phụ trách'], 403);
                 $args['owner'] = mb_substr(trim((string) $body['owner']), 0, 60);
             }
-            $r = cfg('api_url') ? api_call('POST', [], $args) : ['id' => $id, 'demo' => true];
+            $r = ob_on('sale') ? qs_set($p, $args, giver_name($u)) : (cfg('api_url') ? api_call('POST', [], $args) : ['id' => $id, 'demo' => true]);
             $task = null;
             if (($args['stage'] ?? '') === 'Đã thắng') {
                 $name = (string) ($p['Khách hàng'] ?? '');
@@ -208,7 +232,8 @@ try {
                     $note = implode("\n", array_map(fn($x) => '☐ ' . $x, $items)) . "\nKhách: " . $name . ' · ' . $id . ($p['Customer ID'] ?? '' ? ' · ' . $p['Customer ID'] : '');
                     $fields = ['Bộ phận' => 'Sale', 'Công việc' => mb_substr('Chốt đoàn ' . $name, 0, 300), 'Người làm' => $who,
                         'Kết quả cần đạt' => 'Khách đã cọc, Điều hành nắm đủ thông tin đoàn', 'Hạn' => date('d/m/Y', strtotime('+2 days')), 'Ghi chú' => $note];
-                    $task = cfg('api_url') ? api_call('POST', [], ['action' => 'addTask', 'fields' => $fields, 'by' => giver_name($u)]) : ['code' => 'TASK-DEMO', 'demo' => true];
+                    $task = ob_on('viec') ? qv_add($fields, giver_name($u))
+                        : (cfg('api_url') ? api_call('POST', [], ['action' => 'addTask', 'fields' => $fields, 'by' => giver_name($u)]) : ['code' => 'TASK-DEMO', 'demo' => true]);
                 }
             }
             cache_stale();
@@ -258,6 +283,7 @@ try {
             if (in_array($body['custKind'] ?? '', ['Đoàn trường', 'Đoàn khách', 'Khách lẻ'], true)) $fields['Loại khách'] = (string) $body['custKind'];
             $cid = mb_substr(trim((string) ($body['custId'] ?? '')), 0, 40);
             if ($cid !== '') $fields['Mã khách'] = $cid;
+            if (ob_on('viec')) out(['ok' => true, 'result' => qv_add($fields, giver_name($u))]);
             $r = cfg('api_url') ? api_call('POST', [], ['action' => 'addTask', 'fields' => $fields, 'by' => giver_name($u)]) : ['code' => 'TASK-DEMO', 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
@@ -267,6 +293,7 @@ try {
             $args = ['action' => 'lead', 'by' => giver_name($u)];
             foreach (['name' => 150, 'phone' => 40, 'segment' => 60, 'city' => 60, 'need' => 300, 'owner' => 60, 'next' => 300, 'source' => 80, 'note' => 500] as $k => $n)
                 $args[$k] = mb_substr(trim((string) ($body[$k] ?? '')), 0, $n);
+            if (ob_on('sale')) out(['ok' => true, 'result' => qs_lead($args, giver_name($u))]);
             $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => 'OPP-DEMO', 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
@@ -321,6 +348,7 @@ try {
             out(['ok' => true, 'result' => $r]);
 
         case 'leave':
+            if (ob_on('viec')) out(['ok' => true, 'result' => qv_leave($body, (string) $u['name'])]);
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => 'leave', 'from' => (string) ($body['from'] ?? ''), 'to' => (string) ($body['to'] ?? ''),
                     'half' => (string) ($body['half'] ?? ''), 'reason' => mb_substr((string) ($body['reason'] ?? ''), 0, 500), 'by' => $u['name']])
@@ -335,6 +363,7 @@ try {
             if (!$l) out(['ok' => false, 'error' => 'Không tìm thấy đơn nghỉ, tải lại trang'], 404);
             $own = ($l['Người nghỉ'] ?? '') === $u['name'] && ($l['Trạng thái'] ?? '') === 'Chờ duyệt' && $st === 'Đã hủy';
             if ($u['role'] !== 'chi' && !$own) out(['ok' => false, 'error' => 'Chỉ chị duyệt đơn nghỉ'], 403);
+            if (ob_on('viec')) out(['ok' => true, 'result' => qv_leave_decide($l, $st, trim((string) ($body['note'] ?? '')), giver_name($u))]);
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => 'leaveDecide', 'row' => (int) ($l['_row'] ?? 0), 'code' => (string) $l['Mã'], 'status' => $st,
                     'note' => mb_substr((string) ($body['note'] ?? ''), 0, 300), 'by' => giver_name($u)])
@@ -344,21 +373,21 @@ try {
 
         case 'quick':
             if (!can($u, 'thuchi')) out(['ok' => false, 'error' => 'Bạn chưa có quyền nhập thu chi'], 403);
-            $r = cfg('api_url')
-                ? api_call('POST', [], ['action' => 'quickEntry', 'type' => (string) $body['type'], 'amount' => (string) $body['amount'],
+            $args = ['action' => 'quickEntry', 'type' => (string) $body['type'], 'amount' => (string) $body['amount'],
                     'content' => (string) $body['content'], 'project' => (string) ($body['project'] ?? ''),
-                    'method' => (string) ($body['method'] ?? ''), 'date' => (string) ($body['date'] ?? ''), 'by' => $u['name']])
-                : ['code' => 'NN-DEMO', 'demo' => true];
+                    'method' => (string) ($body['method'] ?? ''), 'date' => (string) ($body['date'] ?? ''), 'by' => $u['name']];
+            if (ob_on('thuchi')) out(['ok' => true, 'result' => qt_quick($args, (string) $u['name'])]);
+            $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => 'NN-DEMO', 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
 
         case 'feedback':
             if (!can($u, 'gopy')) out(['ok' => false, 'error' => 'Bạn chưa có quyền gửi góp ý'], 403);
-            $r = cfg('api_url')
-                ? api_call('POST', [], ['action' => 'feedback', 'system' => (string) ($body['system'] ?? ''), 'kind' => (string) ($body['kind'] ?? ''),
+            $args = ['action' => 'feedback', 'system' => (string) ($body['system'] ?? ''), 'kind' => (string) ($body['kind'] ?? ''),
                     'level' => (string) ($body['level'] ?? ''), 'content' => (string) ($body['content'] ?? ''), 'by' => $u['name'], 'role' => ROLES[$u['role']],
-                    'files' => clean_files($body['files'] ?? [])])
-                : ['code' => 'GY-DEMO', 'demo' => true];
+                    'files' => clean_files($body['files'] ?? [])];
+            if (ob_on('gopy')) out(['ok' => true, 'result' => qg_feedback($args, (string) $u['name'])]);
+            $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => 'GY-DEMO', 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
 
@@ -369,52 +398,68 @@ try {
                 'status' => mb_substr(trim((string) ($body['status'] ?? '')), 0, 20),
                 'reply' => mb_substr(trim((string) ($body['reply'] ?? '')), 0, 2000)];
             if (isset($body['reward']) && $body['reward'] !== '') $args['reward'] = (int) $body['reward'];
+            if (ob_on('gopy')) out(['ok' => true, 'result' => qg_update($args, giver_name($u))]);
             $r = cfg('api_url') ? api_call('POST', [], $args) : ['demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
 
         case 'request':
             if (!can($u, 'denghi')) out(['ok' => false, 'error' => 'Bạn chưa có quyền tạo phiếu'], 403);
-            $r = cfg('api_url')
-                ? api_call('POST', [], ['action' => 'request', 'type' => (string) ($body['type'] ?? ''), 'amount' => (string) ($body['amount'] ?? ''),
+            $args = ['action' => 'request', 'type' => (string) ($body['type'] ?? ''), 'amount' => (string) ($body['amount'] ?? ''),
                     'content' => (string) ($body['content'] ?? ''), 'due' => (string) ($body['due'] ?? ''), 'ref' => (string) ($body['ref'] ?? ''),
                     'project' => (string) ($body['project'] ?? ''), 'original' => (string) ($body['original'] ?? ''), 'by' => $u['name'],
-                    'files' => clean_files($body['files'] ?? [])])
-                : ['code' => 'YC-DEMO', 'demo' => true];
+                    'files' => clean_files($body['files'] ?? [])];
+            if (ob_on('thuchi')) out(['ok' => true, 'result' => qt_request($args, (string) $u['name'])]);
+            $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => 'YC-DEMO', 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
 
         case 'decide':
         case 'paid':
             if (!can($u, $action === 'paid' ? 'thanhtoan' : 'duyetchi')) out(['ok' => false, 'error' => 'Bạn chưa có quyền làm việc này'], 403);
-            $r = cfg('api_url')
-                ? api_call('POST', [], ['action' => $action, 'code' => (string) ($body['code'] ?? ''), 'decision' => (string) ($body['decision'] ?? ''),
-                    'method' => (string) ($body['method'] ?? ''), 'by' => $u['name']])
-                : ['code' => $body['code'] ?? '', 'demo' => true];
+            $args = ['action' => $action, 'code' => (string) ($body['code'] ?? ''), 'decision' => (string) ($body['decision'] ?? ''),
+                    'method' => (string) ($body['method'] ?? ''), 'by' => $u['name']];
+            if (ob_on('thuchi')) out(['ok' => true, 'result' => qt_decide($action, $args, (string) $u['name'])]);
+            $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => $body['code'] ?? '', 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
 
         case 'incident':
             if (!can($u, 'suco')) out(['ok' => false, 'error' => 'Bạn chưa có quyền ghi sự cố'], 403);
             $f = fn($k, $n = 300) => mb_substr(trim((string) ($body[$k] ?? '')), 0, $n);
-            $r = cfg('api_url')
-                ? api_call('POST', [], ['action' => 'incident', 'kind' => $f('kind', 40), 'group' => $f('group', 40), 'source' => $f('source', 40),
+            $args = ['action' => 'incident', 'kind' => $f('kind', 40), 'group' => $f('group', 40), 'source' => $f('source', 40),
                     'area' => $f('area', 40), 'areaName' => $f('areaName', 120), 'booking' => $f('booking', 40), 'content' => $f('content', 3000),
                     'level' => $f('level', 10), 'done' => $f('done', 1000), 'by' => $u['name'], 'role' => ROLES[$u['role']],
-                    'files' => can($u, 'dinh_kem') ? clean_files($body['files'] ?? []) : []])
-                : ['code' => 'SC-DEMO', 'sent' => [], 'demo' => true];
+                    'files' => can($u, 'dinh_kem') ? clean_files($body['files'] ?? []) : []];
+            if (ob_on('suco')) out(['ok' => true, 'result' => qc_incident($args, (string) $u['name'])]);
+            $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => 'SC-DEMO', 'sent' => [], 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
 
         case 'incidentUpdate':
             if (!can($u, 'suco_xuly')) out(['ok' => false, 'error' => 'Bạn chưa có quyền cập nhật sự cố'], 403);
-            $r = cfg('api_url')
-                ? api_call('POST', [], ['action' => 'incidentUpdate', 'code' => (string) ($body['code'] ?? ''), 'status' => (string) ($body['status'] ?? ''),
+            $args = ['action' => 'incidentUpdate', 'code' => (string) ($body['code'] ?? ''), 'status' => (string) ($body['status'] ?? ''),
                     'result' => mb_substr((string) ($body['result'] ?? ''), 0, 1000), 'by' => $u['name'],
-                    'files' => can($u, 'dinh_kem') ? clean_files($body['files'] ?? []) : []])
-                : ['code' => $body['code'] ?? '', 'demo' => true];
+                    'files' => can($u, 'dinh_kem') ? clean_files($body['files'] ?? []) : []];
+            if (ob_on('suco')) out(['ok' => true, 'result' => qc_incident_update($args, (string) $u['name'])]);
+            $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => $body['code'] ?? '', 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
+
+        // Hàng chờ chung: tình trạng gửi về Sheets, chị bấm Gửi ngay hoặc bỏ dòng chưa gửi được
+        case 'outbox':
+            out(['ok' => true, 'outbox' => ob_status($u['role'] === 'chi')]);
+
+        case 'obSync':
+            if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị bấm gửi ngay'], 403);
+            if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+            $r = ob_sync(giver_name($u), 100);
+            out(['ok' => true, 'result' => $r, 'outbox' => ob_status(true)]);
+
+        case 'obDrop':
+            if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị bỏ được'], 403);
+            ob_drop_failed((string) ($body['id'] ?? ''));
+            out(['ok' => true, 'outbox' => ob_status(true)]);
 
         case 'conn':
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị mới đổi kết nối Google'], 403);

@@ -7,6 +7,8 @@ declare(strict_types=1);
 const ROOT = __DIR__ . '/..';
 const DATA = ROOT . '/data';
 
+require_once __DIR__ . '/outbox.php';
+
 const ROLES = [
     'chi'      => 'Chị (quản trị)',
     'sale'     => 'Sale · Phát triển SP',
@@ -295,8 +297,8 @@ function sheet_fetch(?array $cache = null): array
     try {
         $res = api_call('GET', ['what' => 'all']);
         $res['_at'] = time();
-        jsave('cache', $res);
-        return $res;
+        // Ghép các thay đổi còn chờ gửi (hàng chờ chung) lên bản vừa lấy, dưới khoá để không lỡ thay đổi vừa lưu
+        return ob_locked(function () use ($res) { ob_overlay($res); jsave('cache', $res); return $res; });
     } catch (Throwable $e) {
         if ($cache) { $cache['_stale'] = $e->getMessage(); return $cache; }
         throw $e;
