@@ -261,12 +261,24 @@ function cache_stale(): void
     if (is_array($c)) { $c['_at'] = 0; jsave('cache', $c); }
 }
 
+/**
+ * Dữ liệu từ Google Sheets, có bộ nhớ đệm.
+ * Không ép lấy mới: có bản cũ là trả liền (không bắt người dùng chờ ~10 giây); nếu bản cũ đã quá hạn
+ * thì đánh dấu để lấy bản mới ngầm sau khi đã trả lời trình duyệt (xem refresh_after_reply).
+ */
 function sheet_data(bool $force = false): array
 {
     $cache = jload('cache', null);
     $ttl = (int) cfg('cache_seconds', 300);
-    if (!$force && $cache && (time() - ($cache['_at'] ?? 0)) < $ttl) return $cache;
+    if (!$force && $cache) {
+        if ((time() - ($cache['_at'] ?? 0)) >= $ttl && cfg('api_url')) { $GLOBALS['need_refresh'] = true; $cache['_refreshing'] = true; }
+        return $cache;
+    }
+    return sheet_fetch($cache);
+}
 
+function sheet_fetch(?array $cache = null): array
+{
     $url = cfg('api_url');
     if (!$url) {
         $demo = jload('demo', []);
@@ -283,6 +295,25 @@ function sheet_data(bool $force = false): array
         if ($cache) { $cache['_stale'] = $e->getMessage(); return $cache; }
         throw $e;
     }
+}
+
+/** Sau khi đã gửi trả lời: lấy bản mới từ Sheets (một lúc chỉ một lần chạy). */
+function refresh_after_reply(): void
+{
+    if (empty($GLOBALS['need_refresh'])) return;
+    $GLOBALS['need_refresh'] = false;
+    if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+    elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
+    ignore_user_abort(true);
+    @set_time_limit(90);
+    if (!is_dir(DATA)) mkdir(DATA, 0750, true);
+    $lk = fopen(DATA . '/refresh.lock', 'c');
+    if (!$lk || !flock($lk, LOCK_EX | LOCK_NB)) return;
+    try {
+        $c = jload('cache', null);
+        if (!$c || (time() - ($c['_at'] ?? 0)) >= (int) cfg('cache_seconds', 300)) sheet_fetch($c);
+    } catch (Throwable $e) { /* lần sau thử lại */ }
+    finally { flock($lk, LOCK_UN); fclose($lk); }
 }
 
 function api_call(string $method, array $params = [], ?array $body = null): array

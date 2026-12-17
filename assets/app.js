@@ -86,6 +86,7 @@
     const j = await r.json().catch(() => ({ ok: false, error: 'Máy chủ trả lỗi' }));
     if (r.status === 401 && a !== 'login' && a !== 'setup') { S.user = null; S.needSetup = j.needSetup; renderLogin(); throw new Error(j.error); }
     if (!j.ok) throw new Error(j.error || 'Lỗi');
+    if (body && !['login', 'setup', 'logout', 'conn', 'saveUser', 'users'].includes(a)) S.wroteAt = Date.now();
     return j;
   }
 
@@ -165,9 +166,16 @@
 
   async function load(force) {
     S.loading = true; S.err = ''; if (S.data) render();
-    try { S.data = (await api('data', null, force ? '&refresh=1' : '')).data; }
+    let d = null;
+    try { d = (await api('data', null, force ? '&refresh=1' : '')).data; }
     catch (e) { S.err = e.message; if (!S.data) S.data = {}; }
+    // Máy chủ trả bản đang có ngay rồi lấy bản mới ngầm. Bản cũ hơn lần mình vừa ghi thì giữ số trên màn hình (đã sửa tại chỗ).
+    const older = d && d._refreshing && S.data && S.wroteAt && (d._at || 0) * 1000 < S.wroteAt;
+    if (d && !older) S.data = d;
     S.loading = false; render();
+    clearTimeout(S.reloadT);
+    if (d && d._refreshing && !force) { S.reloadN = (S.reloadN || 0) + 1; if (S.reloadN <= 6) S.reloadT = setTimeout(() => { if (!S.loading) load(false); }, 12000); }
+    else S.reloadN = 0;
   }
 
   /* ---------- dữ liệu dẫn xuất ---------- */

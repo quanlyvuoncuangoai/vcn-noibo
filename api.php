@@ -9,6 +9,7 @@ function out($data, int $code = 200): never
 {
     http_response_code($code);
     echo json_encode($data, JSON_UNESCAPED_UNICODE);
+    if (function_exists('refresh_after_reply')) refresh_after_reply();
     exit;
 }
 
