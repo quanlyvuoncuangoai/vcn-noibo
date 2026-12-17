@@ -195,7 +195,7 @@ function cl_pending(): int { return count(cl_load()['queue']); }
  */
 const CL_PROJ_COLS = ['name' => 'Tên dự án chiến lược', 'strategy' => 'Mã chiến lược', 'out' => 'Mục đích và đầu ra', 'kpi' => 'KPI', 'target' => 'Mức mục tiêu',
     'actual' => 'Kết quả thực tế', 'owner' => 'Người chủ trì', 'start' => 'Bắt đầu dự kiến', 'end' => 'Kết thúc dự kiến', 'budget' => 'Ngân sách',
-    'approve' => 'Duyệt', 'status' => 'Trạng thái kế hoạch'];
+    'approve' => 'Duyệt', 'status' => 'Trạng thái kế hoạch', 'aud' => 'Đối tượng', 'insight' => 'Insight', 'msg' => 'Thông điệp', 'kw' => 'Từ khoá', 'cta' => 'CTA'];
 function cl_overlay(array $d): array
 {
     foreach (cl_load()['queue'] as $q) {
@@ -230,17 +230,63 @@ function cl_overlay(array $d): array
 }
 
 /** Sản phẩm (Product OS) và chiến dịch (Marketing OS): lấy qua Apps Script, giữ bản đệm 20 phút. */
+/** Chiến dịch Marketing đủ thông tin cho trang chiến lược, dự án: định hướng, sản phẩm, mã ưu đãi, kế hoạch, đếm nội dung. */
+function cl_mkt_pack(array $r, int $at): array
+{
+    $tabs = $r['tabs'] ?? [];
+    $pick = fn($rows, $cols) => array_map(fn($o) => array_intersect_key($o, array_flip($cols)), $rows ?? []);
+    $cnt = [];
+    foreach (($tabs['Nội dung'] ?? []) as $n) {
+        $id = (string) ($n['Mã chiến dịch'] ?? ''); if ($id === '') continue;
+        $f = mb_strtolower((string) ($n['Định dạng'] ?? ''));
+        $k = str_contains($f, 'live') ? 'live' : (preg_match('/clip|short|reel|video/u', $f) ? 'clip' : 'bai');
+        $cnt[$id][$k] = ($cnt[$id][$k] ?? 0) + 1;
+        if (preg_match('/duyệt|xong|đã đăng/u', mb_strtolower((string) ($n['Duyệt nội dung'] ?? '')))) $cnt[$id]['ok'] = ($cnt[$id]['ok'] ?? 0) + 1;
+    }
+    $offers = [];
+    foreach (($tabs['Mã ưu đãi'] ?? []) as $o) {
+        $ow = json_decode((string) ($o['Dữ liệu web'] ?? ''), true) ?: [];
+        foreach (preg_split('/[,;\s]+/', (string) ($ow['cd'] ?? $o['Chiến dịch'] ?? $o['Mã chiến dịch'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) as $cd) $offers[$cd][] = (string) ($o['Mã'] ?? '');
+    }
+    $camps = [];
+    foreach (($tabs['Chiến dịch'] ?? []) as $c) {
+        $id = (string) ($c['Mã chiến dịch'] ?? ''); if ($id === '') continue;
+        $w = json_decode((string) ($c['Dữ liệu web'] ?? ''), true) ?: [];
+        $sid = (string) ($c['Strategy ID'] ?? '');
+        $pj = (string) ($w['proj'] ?? '') ?: (preg_match('/^\d{4}-C\d+$/', $sid) ? $sid : '');
+        $camps[] = [
+            'Mã chiến dịch' => $id, 'Tên chiến dịch' => (string) ($w['name'] ?? '') ?: (string) ($c['Chương trình'] ?? $c['Tên chiến dịch'] ?? $id),
+            'Mã dự án' => $pj, 'Strategy ID' => preg_match('/^\d{4}-S\d+$/', $sid) ? $sid : '',
+            'Loại' => (string) ($w['type'] ?? $c['Loại chiến dịch'] ?? ''), 'Trạng thái' => (string) ($w['status'] ?? '') ?: (string) ($c['Trạng thái'] ?? ''),
+            'Bắt đầu' => (string) ($w['start'] ?? '') ?: (string) ($c['Ngày bắt đầu'] ?? ''), 'Kết thúc' => (string) ($w['end'] ?? '') ?: (string) ($c['Ngày kết thúc'] ?? ''),
+            'Chị duyệt lúc' => (string) ($w['apAt'] ?? $c['Chị duyệt lúc'] ?? ''),
+            'Đối tượng' => (string) ($w['aud'] ?? '') ?: (string) ($c['Khách hàng'] ?? ''), 'Mục tiêu' => (string) ($w['obj'] ?? '') ?: (string) ($c['Mục tiêu'] ?? ''),
+            'Thông điệp' => (string) ($w['msg'] ?? $c['Thông điệp'] ?? ''), 'CTA' => (string) ($w['cta'] ?? $c['CTA'] ?? ''), 'Từ khoá' => (string) ($w['kw'] ?? $c['Từ khoá'] ?? ''),
+            'Insight' => (string) ($w['insight'] ?? $c['Insight'] ?? ''), 'KPI' => (string) ($w['kpi'] ?? '') ?: (string) ($c['KPI dự kiến'] ?? ''), 'Goal' => (string) ($w['goal'] ?? $c['Goal'] ?? ''),
+            'Đầu ra' => (string) ($w['out'] ?? '') ?: (string) ($c['Đầu ra tháng'] ?? ''),
+            'Sản phẩm' => implode(', ', array_map('strval', is_array($w['prods'] ?? null) ? $w['prods'] : array_filter([(string) ($c['Product ID'] ?? '')]))),
+            'Mã ưu đãi' => implode(', ', array_filter($offers[$id] ?? [])),
+            'Nội dung' => $cnt[$id] ?? [],
+            'Kế hoạch' => array_values(array_filter(array_map(fn($x) => is_array($x) && (int) ($x[1] ?? 0) > 0 ? [(string) $x[0], (int) $x[1], (string) ($x[2] ?? '')] : null, $w['_plan']['rows'] ?? []))),
+        ];
+    }
+    return ['at' => $at, 'v2' => 1, 'products' => $r['products'] ?? [], 'camps' => $camps,
+        'reqs' => $pick($tabs['Yêu cầu các phòng'] ?? [], ['Mã', 'Phòng gửi', 'Cần Marketing làm gì', 'Mã dự án', 'Strategy ID', 'Idea ID', 'Tình trạng', 'Chiến dịch', 'Gửi lúc'])];
+}
+
 function cl_mkt(bool $force = false): array
 {
+    // Phòng Marketing lưu trên web trước (data/marketing.json): đọc bản đó để thấy ngay chiến dịch vừa sửa; chưa có thì đọc Sheets
+    if (is_file(__DIR__ . '/marketing.php')) {
+        require_once __DIR__ . '/marketing.php';
+        $m = mk_load();
+        if (!empty($m['snap']['tabs'])) return cl_mkt_pack($m['snap'], (int) $m['at']);
+    }
     $c = jload('chienluoc-mkt', []);
-    if (!$force && $c && time() - (int) ($c['at'] ?? 0) < 1200) return $c;
+    if (!$force && $c && time() - (int) ($c['at'] ?? 0) < 1200 && isset($c['v2'])) return $c;
     try {
         $r = api_call('GET', ['what' => 'mkt'])['mkt'] ?? [];
-        $tabs = $r['tabs'] ?? [];
-        $pick = fn($rows, $cols) => array_map(fn($o) => array_intersect_key($o, array_flip($cols)), $rows ?? []);
-        $c = ['at' => time(), 'products' => $r['products'] ?? [],
-            'camps' => $pick($tabs['Chiến dịch'] ?? [], ['Mã chiến dịch', 'Tên chiến dịch', 'Mã dự án', 'Strategy ID', 'Trạng thái', 'Tình trạng', 'Bắt đầu', 'Kết thúc', 'Chị duyệt lúc', 'Mục tiêu', 'Sản phẩm']),
-            'reqs' => $pick($tabs['Yêu cầu các phòng'] ?? [], ['Mã', 'Phòng gửi', 'Cần Marketing làm gì', 'Mã dự án', 'Strategy ID', 'Idea ID', 'Tình trạng', 'Chiến dịch', 'Gửi lúc'])];
+        $c = cl_mkt_pack($r, time());
         jsave('chienluoc-mkt', $c);
         return $c;
     } catch (Throwable $e) {

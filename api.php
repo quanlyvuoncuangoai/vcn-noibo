@@ -82,9 +82,7 @@ try {
         case 'data':
             $force = !empty($_GET['refresh']);
             // Phòng Chiến lược, Định hướng: phần chờ gửi nằm ở hàng chờ riêng (data/chienluoc.json), ghép vào trước khi trả
-            $ob = ob_status($u['role'] === 'chi');
-            if (can($u, 'chienluoc') || can($u, 'dinhhuong')) $ob['pending'] = (int) ($ob['pending'] ?? 0) + cl_pending();
-            out(['ok' => true, 'data' => data_for($u, cl_overlay(sheet_data($force))), 'outbox' => $ob]);
+            out(['ok' => true, 'data' => data_for($u, cl_overlay(sheet_data($force))), 'outbox' => ob_status($u['role'] === 'chi')]);
 
         case 'task':
             if (!can($u, 'viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền cập nhật việc'], 403);
@@ -206,6 +204,179 @@ try {
 
         // Customer Sale (Phòng Sale): đổi tình trạng, người phụ trách của khách đoàn. Chị đổi được người phụ trách; Sale chỉ đổi tình trạng khách của mình hoặc khách AI.
         // Khi khách sang "Đã thắng": tự tạo 1 cụm việc "Chốt đoàn" cho Sale phụ trách (danh sách tick ở cột Ghi chú Task OS).
+        // Quy trình (Phòng Sale, Vận hành…): chị tạo, mọi người cùng đọc. Lưu trên web.
+        case 'workflows':
+            if (!can($u, 'khach') && !can($u, 'viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
+            if ($body) {
+                if (($u['role'] ?? '') !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị tạo, sửa quy trình'], 403);
+                $list = $body['list'] ?? null;
+                if (!is_array($list) || count($list) > 150 || strlen(json_encode($list)) > 400000) out(['ok' => false, 'error' => 'Danh sách quy trình chưa đúng'], 400);
+                $list = array_values(array_filter($list, fn($w) => is_array($w) && !empty($w['id']) && !empty($w['name']) && is_array($w['steps'] ?? null)));
+                jsave('workflows', ['list' => $list, 'at' => ob_now()->format('Y-m-d H:i'), 'by' => giver_name($u)]);
+                out(['ok' => true, 'n' => count($list)]);
+            }
+            $d = jload('workflows', null);
+            out(['ok' => true, 'list' => $d['list'] ?? null, 'at' => $d['at'] ?? '']);
+        // Quyền Sale trong Phòng Sale (Customer Sale): chị tick từng Sale được xem trang nào, thấy SĐT, giá vốn.
+        case 'salePerms':
+            if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
+            $boss = ($u['role'] ?? '') === 'chi';
+            if ($body) {
+                if (!$boss) out(['ok' => false, 'error' => 'Chỉ chị sửa quyền Sale'], 403);
+                $in = $body['perms'] ?? null; if (!is_array($in)) out(['ok' => false, 'error' => 'Dữ liệu quyền chưa đúng'], 400);
+                $okV = ['homnay', 'lich', 'khach', 'baogia', 'banggia', 'sanpham', 'hotro', 'tailieu', 'quytrinh', 'hoahong'];
+                $clean = [];
+                foreach (array_slice($in, 0, 40, true) as $name => $p) {
+                    $name = mb_substr(trim((string) $name), 0, 60); if ($name === '' || !is_array($p)) continue;
+                    $clean[$name] = ['views' => array_values(array_intersect($okV, (array) ($p['views'] ?? []))), 'phone' => !empty($p['phone']), 'cost' => !empty($p['cost']), 'deep' => !empty($p['deep'])];
+                }
+                jsave('sale_perms', ['perms' => $clean, 'at' => ob_now()->format('Y-m-d H:i'), 'by' => giver_name($u)]);
+                out(['ok' => true, 'perms' => $clean]);
+            }
+            $all = jload('sale_perms', [])['perms'] ?? [];
+            if (!$boss) { $k = person_key((string) $u['name']); $all = array_filter($all, fn($n) => person_key((string) $n) === $k, ARRAY_FILTER_USE_KEY); }
+            out(['ok' => true, 'perms' => (object) $all]);
+        // Tủ báo giá: báo giá lưu trên web (mọi máy cùng thấy), mỗi bản một dòng theo mã + phiên bản.
+        case 'quotes':
+            if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền xem khách'], 403);
+            $rows = array_values(jload('quotes', [])['rows'] ?? []);
+            if (($u['role'] ?? '') !== 'chi') { $k = person_key((string) $u['name']); $rows = array_values(array_filter($rows, fn($r) => person_key((string) ($r['by'] ?? '')) === $k || person_key((string) ($r['owner'] ?? '')) === $k)); }
+            out(['ok' => true, 'rows' => $rows]);
+        case 'quoteSave':
+            if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền sửa khách'], 403);
+            $q = $body['row'] ?? null;
+            if (!is_array($q) || !preg_match('/^[A-Z0-9-]{3,40}$/i', (string) ($q['id'] ?? '')) || (int) ($q['v'] ?? 0) < 1) out(['ok' => false, 'error' => 'Báo giá chưa đúng'], 400);
+            if (strlen(json_encode($q)) > 120000) out(['ok' => false, 'error' => 'Báo giá quá lớn'], 400);
+            $key = $q['id'] . '-v' . (int) $q['v'];
+            $q['by'] = $q['by'] ?? giver_name($u); $q['savedAt'] = ob_now()->format('Y-m-d H:i');
+            ob_locked(function () use ($key, $q, $u) {
+                $d = jload('quotes', []); $d['rows'] = $d['rows'] ?? [];
+                $old = $d['rows'][$key] ?? null;
+                if ($old && ($u['role'] ?? '') !== 'chi' && !empty($old['locked'])) throw new RuntimeException('Báo giá đã khoá, chỉ chị sửa');
+                if ($old && !empty($old['by'])) $q['by'] = $old['by'];
+                $d['rows'][$key] = $q;
+                if (count($d['rows']) > 3000) $d['rows'] = array_slice($d['rows'], -3000, null, true);
+                jsave('quotes', $d);
+            });
+            out(['ok' => true, 'key' => $key]);
+        // Lịch sử tư vấn: mỗi thao tác với khách (liên hệ, báo giá, giữ chỗ, hợp đồng, lịch hẹn…) một dòng ở Customer & Sales OS · Lịch sử tư vấn.
+        case 'custLog':
+            if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền sửa khách'], 403);
+            $cut = fn($k, $n) => mb_substr(trim((string) ($body[$k] ?? '')), 0, $n);
+            $args = ['action' => 'custLog', 'cid' => $cut('cid', 40), 'name' => $cut('name', 120), 'kind' => $cut('kind', 20), 'what' => $cut('what', 60),
+                'text' => $cut('text', 1000), 'link' => $cut('link', 500), 'by' => giver_name($u), 'src' => 'noibo'];
+            if ($args['cid'] === '' || $args['what'] === '') out(['ok' => false, 'error' => 'Thiếu mã khách hoặc việc đã làm'], 400);
+            if ($args['link'] !== '' && !preg_match('#^https?://#i', $args['link'])) $args['link'] = '';
+            $args['code'] = 'LS-' . ob_now()->format('ymdHis') . '-' . substr(bin2hex(random_bytes(2)), 0, 3);
+            $row = ['Mã ghi' => $args['code'], 'Thời gian' => ob_now()->format('d/m/Y H:i'), 'Mã khách' => $args['cid'], 'Tên khách' => $args['name'], 'Loại khách' => $args['kind'],
+                'Việc đã làm' => $args['what'], 'Nội dung' => $args['text'], 'Link' => $args['link'], 'Người làm' => $args['by'], 'Nguồn' => 'noibo'];
+            if (ob_on('sale')) { ob_push('sale', $args, [['op' => 'add', 'list' => 'custlog', 'key' => 'Mã ghi', 'id' => $args['code'], 'row' => $row, 'end' => 1]], $args['by']); $r = ['code' => $args['code'], 'queued' => true]; }
+            else $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => $args['code'], 'demo' => true];
+            out(['ok' => true, 'result' => $r]);
+        // Tủ hồ sơ khách: ảnh, bản in (PDF) báo giá, phiếu cọc lưu trên web; mở bằng hoso.php?k=… (phải đăng nhập).
+        case 'docs':
+            if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền xem khách'], 403);
+            out(['ok' => true, 'rows' => array_values(jload('doclinks', [])['rows'] ?? [])]);
+        case 'docSave':
+            if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền sửa khách'], 403);
+            $cut = fn($k, $n) => mb_substr(trim((string) ($body[$k] ?? '')), 0, $n);
+            $cid = $cut('cid', 80); $type = $cut('type', 40); $name = $cut('name', 200); $code = $cut('code', 60);
+            $html = (string) ($body['html'] ?? ''); $png = (string) ($body['png'] ?? '');
+            if ($cid === '' || $type === '' || ($html === '' && $png === '')) out(['ok' => false, 'error' => 'Thiếu thông tin hồ sơ'], 400);
+            if (strlen($html) > 400000 || strlen($png) > 6000000) out(['ok' => false, 'error' => 'File quá lớn'], 400);
+            $bin = '';
+            if ($png !== '') { if (!preg_match('#^data:image/png;base64,([A-Za-z0-9+/=]+)$#', $png, $m)) out(['ok' => false, 'error' => 'Ảnh chưa đúng'], 400); $bin = base64_decode($m[1], true); if ($bin === false || substr($bin, 0, 8) !== "\x89PNG\r\n\x1a\n") out(['ok' => false, 'error' => 'Ảnh chưa đúng'], 400); }
+            $ext = $png !== '' ? 'png' : 'html';
+            $k = date('Ymd') . '-' . bin2hex(random_bytes(8));
+            $dir = DATA . '/docs'; if (!is_dir($dir)) mkdir($dir, 0750, true);
+            file_put_contents("$dir/$k.$ext", $png !== '' ? $bin : $html);
+            $row = ['k' => $k, 'ext' => $ext, 'cid' => $cid, 'type' => $type, 'name' => $name, 'code' => $code, 'url' => 'hoso.php?k=' . $k, 'at' => ob_now()->format('Y-m-d H:i'), 'by' => giver_name($u), 'st' => 'Đang dùng'];
+            ob_locked(function () use ($row) {
+                $d = jload('doclinks', []); $d['rows'] = $d['rows'] ?? [];
+                // Bản cũ cùng mã, cùng loại file: ghi "Đã thay" (không xoá)
+                foreach ($d['rows'] as &$r) if ($row['code'] !== '' && ($r['code'] ?? '') === $row['code'] && ($r['name'] ?? '') === $row['name'] && ($r['cid'] ?? '') === $row['cid']) $r['st'] = 'Đã thay';
+                unset($r);
+                $d['rows'][] = $row;
+                if (count($d['rows']) > 5000) $d['rows'] = array_slice($d['rows'], -5000);
+                jsave('doclinks', $d);
+            });
+            out(['ok' => true, 'row' => $row]);
+        // Checklist chốt đoàn chạy qua các phòng: Sale → Tài chính → Sale → Điều hành. Lưu trên web, mọi người cùng thấy.
+        case 'closeFlow':
+            if (!can($u, 'khach') && !can($u, 'lich_doan')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
+            if ($body) {
+                $cid = mb_substr(trim((string) ($body['cid'] ?? '')), 0, 80); $step = (string) ($body['step'] ?? '');
+                if ($cid === '' || !in_array($step, ['hd', 'coc', 'cs', 'dh', 'dhn'], true)) out(['ok' => false, 'error' => 'Bước chưa đúng'], 400);
+                if ($step === 'coc' && !empty($body['done']) && ($u['role'] ?? '') !== 'chi') out(['ok' => false, 'error' => 'Chỉ Tài chính (chị) xác nhận đã nhận cọc'], 403);
+                $info = is_array($body['info'] ?? null) ? $body['info'] : null;
+                if ($info && strlen(json_encode($info)) > 2000) out(['ok' => false, 'error' => 'Ghi chú quá dài'], 400);
+                $by = giver_name($u); $at = ob_now()->format('Y-m-d H:i');
+                $row = ob_locked(function () use ($cid, $step, $body, $info, $by, $at) {
+                    $d = jload('close_flow', []); $d['rows'] = $d['rows'] ?? [];
+                    $r = $d['rows'][$cid] ?? [];
+                    $s = $r[$step] ?? [];
+                    if (array_key_exists('done', $body)) { $s['done'] = !empty($body['done']); $s['at'] = $at; $s['by'] = $by; }
+                    if ($info) $s['info'] = array_map(fn($v) => is_scalar($v) ? mb_substr((string) $v, 0, 300) : '', $info);
+                    $r[$step] = $s; $d['rows'][$cid] = $r;
+                    jsave('close_flow', $d);
+                    return $r;
+                });
+                out(['ok' => true, 'row' => $row]);
+            }
+            out(['ok' => true, 'rows' => jload('close_flow', [])['rows'] ?? new stdClass()]);
+        // Hoạt động của từng chương trình có sẵn (chị sửa, mọi Sale cùng thấy; báo giá in ra danh sách này).
+        case 'progActs':
+            if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
+            if ($body) {
+                if (($u['role'] ?? '') !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị sửa hoạt động mặc định của chương trình'], 403);
+                $in = $body['map'] ?? null; if (!is_array($in) || strlen(json_encode($in)) > 100000) out(['ok' => false, 'error' => 'Dữ liệu chưa đúng'], 400);
+                $clean = [];
+                foreach (array_slice($in, 0, 60, true) as $code => $list) {
+                    $code = mb_substr(trim((string) $code), 0, 40); if ($code === '' || !is_array($list)) continue;
+                    $clean[$code] = array_values(array_filter(array_map(fn($x) => mb_substr(trim((string) $x), 0, 150), array_slice($list, 0, 40)), fn($x) => $x !== ''));
+                }
+                jsave('prog_acts', ['map' => $clean, 'at' => ob_now()->format('Y-m-d H:i'), 'by' => giver_name($u)]);
+                out(['ok' => true]);
+            }
+            $d = jload('prog_acts', null);
+            out(['ok' => true, 'map' => $d['map'] ?? null]);
+        // Sửa thông tin khách đoàn: ghi Sales Pipeline (tên, khu vực, nhu cầu, người liên hệ, SĐT).
+        case 'saleEdit':
+            if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền sửa khách'], 403);
+            $id = (string) ($body['id'] ?? '');
+            $p = null;
+            foreach ((sheet_data(false)['pipeline'] ?? []) as $x) if (($x['Opportunity ID'] ?? '') === $id) { $p = $x; break; }
+            if (!$p) out(['ok' => false, 'error' => 'Không tìm thấy khách, tải lại trang'], 404);
+            $boss = $u['role'] === 'chi'; $own = (string) ($p['Phụ trách'] ?? '');
+            if (!$boss && $own !== '' && $own !== 'AI chăm sóc' && person_key($own) !== person_key((string) $u['name'])) out(['ok' => false, 'error' => 'Khách này do ' . $own . ' phụ trách'], 403);
+            $allow = ['Khách hàng' => 120, 'Tỉnh / thành' => 120, 'Nhu cầu / chương trình' => 500, 'Người liên hệ' => 120, 'SĐT liên hệ' => 40, 'Phân khúc' => 60];
+            $fields = [];
+            foreach ($allow as $k => $n) if (isset($body['fields'][$k])) $fields[$k] = mb_substr(trim((string) $body['fields'][$k]), 0, $n);
+            if (isset($fields['SĐT liên hệ'])) $fields['SĐT liên hệ'] = preg_replace('/[^\d |+]/', '', $fields['SĐT liên hệ']);
+            if (isset($fields['Khách hàng']) && mb_strlen($fields['Khách hàng']) < 3) unset($fields['Khách hàng']);
+            if (!$fields) out(['ok' => true, 'result' => ['id' => $id, 'set' => []]]);
+            $args = ['action' => 'saleEdit', 'row' => (int) ($p['_row'] ?? 0), 'id' => $id, 'fields' => $fields, 'by' => giver_name($u), 'name' => (string) ($p['Khách hàng'] ?? '')];
+            if (ob_on('sale')) { ob_push('sale', $args, [['op' => 'set', 'list' => 'pipeline', 'key' => 'Opportunity ID', 'id' => $id, 'cols' => $fields]], giver_name($u)); $r = ['id' => $id, 'queued' => true]; }
+            else $r = cfg('api_url') ? api_call('POST', [], $args) : ['id' => $id, 'demo' => true];
+            cache_stale();
+            out(['ok' => true, 'result' => $r]);
+        // Lịch khách: check-in khách lẻ tại Vườn. Lưu web trước, đợt gửi kế ghi Sales OS · Đặt vé Web (Check-in lúc, Nhân viên check-in).
+        case 'checkin':
+            if (!can($u, 'quet_don') && !can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền check-in'], 403);
+            $code = strtoupper(trim((string) ($body['code'] ?? '')));
+            if (!preg_match('/^VCN-[A-Z0-9]{2,8}-[A-Z0-9]{2,8}$/', $code)) out(['ok' => false, 'error' => 'Mã đặt chỗ không đúng'], 400);
+            $w = null;
+            foreach ((sheet_data(false)['walkins'] ?? []) as $x) if (strtoupper((string) ($x['Mã đặt chỗ'] ?? '')) === $code) { $w = $x; break; }
+            if (!$w) out(['ok' => false, 'error' => 'Không tìm thấy đơn ' . $code . ', tải lại trang'], 404);
+            if (($w['Check-in lúc'] ?? '') !== '') out(['ok' => true, 'result' => ['code' => $code, 'at' => $w['Check-in lúc'], 'already' => true]]);
+            $by = giver_name($u);
+            $args = ['action' => 'checkin', 'code' => $code, 'row' => (int) ($w['_row'] ?? 0), 'by' => $by];
+            if (ob_on('sale')) {
+                ob_push('sale', $args, [['op' => 'set', 'list' => 'walkins', 'key' => 'Mã đặt chỗ', 'id' => $code, 'cols' => ['Check-in lúc' => ob_now()->format('d/m/Y H:i'), 'Nhân viên check-in' => $by]]], $by);
+                $r = ['code' => $code, 'queued' => true];
+            } else $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => $code, 'demo' => true];
+            cache_stale();
+            out(['ok' => true, 'result' => $r]);
         case 'saleSet':
             if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền sửa khách'], 403);
             $id = (string) ($body['id'] ?? '');
@@ -329,7 +500,7 @@ try {
         case 'projEdit':
             if (!can($u, 'chienluoc')) out(['ok' => false, 'error' => 'Chỉ chị sửa được chiến lược và dự án'], 403);
             $args = ['action' => $action, 'by' => giver_name($u), 'row' => (int) ($body['row'] ?? 0), 'code' => (string) ($body['code'] ?? '')];
-            $keys = $action === 'stratEdit' ? ['name', 'goal', 'target', 'actual', 'owner', 'status', 'quarters'] : ['out', 'owner', 'start', 'end', 'budget', 'status', 'approve', 'actual'];
+            $keys = array_merge($action === 'stratEdit' ? ['name', 'goal', 'target', 'actual', 'owner', 'status', 'quarters'] : ['out', 'owner', 'start', 'end', 'budget', 'status', 'approve', 'actual'], ['aud', 'insight', 'msg', 'kw', 'cta']);
             foreach ($keys as $k) if (isset($body[$k])) $args[$k] = mb_substr(trim((string) $body[$k]), 0, 3000);
             if (cfg('api_url')) {
                 $re = $action === 'stratEdit' ? '/^\d{4}-S\d{2,3}$/' : '/^\d{4}-C\d{2,3}$/';
@@ -485,10 +656,9 @@ try {
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị bấm gửi ngay'], 403);
             if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
             $r = ob_sync(giver_name($u), 100);
-            // Gửi luôn hàng chờ Phòng Chiến lược, Định hướng
-            if (cfg('api_url') && cl_pending()) { try { cl_sync(giver_name($u)); } catch (Throwable $e) { $r['clErr'] = $e->getMessage(); } }
-            $ob = ob_status(true); $ob['pending'] = (int) ($ob['pending'] ?? 0) + cl_pending();
-            out(['ok' => true, 'result' => $r, 'outbox' => $ob]);
+            require_once __DIR__ . '/app/chienluoc.php';
+            if (cl_load()['queue']) { try { $c = cl_sync(giver_name($u)); $r['n'] = (int) ($r['n'] ?? 0) + (int) ($c['n'] ?? 0); } catch (Throwable $e) { $r['err'] = ($r['err'] ?? '') ?: $e->getMessage(); } }
+            out(['ok' => true, 'result' => $r, 'outbox' => ob_status(true)]);
 
         case 'obLog':
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị xem được'], 403);
@@ -498,7 +668,8 @@ try {
 
         case 'obDrop':
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị bỏ được'], 403);
-            ob_drop_failed((string) ($body['id'] ?? ''));
+            $id = (string) ($body['id'] ?? '');
+            if (str_starts_with($id, 'cl:')) { require_once __DIR__ . '/app/chienluoc.php'; cl_drop(substr($id, 3)); } else ob_drop_failed($id);
             out(['ok' => true, 'outbox' => ob_status(true)]);
 
         case 'conn':

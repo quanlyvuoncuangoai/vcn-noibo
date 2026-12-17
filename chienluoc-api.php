@@ -58,12 +58,12 @@ try {
                 case 'stratEdit':
                     if (!preg_match('/^\d{4}-S\d{2,3}$/', (string) ($in['code'] ?? ''))) cl_out(['ok' => false, 'error' => 'Mã chiến lược không đúng'], 400);
                     $body['code'] = $in['code'];
-                    foreach (['name', 'goal', 'kpi', 'target', 'actual', 'owner', 'status', 'quarters'] as $k) if (isset($in[$k])) $body[$k] = $cut($in[$k], 3000);
+                    foreach (['name', 'goal', 'kpi', 'target', 'actual', 'owner', 'status', 'quarters', 'aud', 'insight', 'msg', 'kw', 'cta'] as $k) if (isset($in[$k])) $body[$k] = $cut($in[$k], 3000);
                     break;
                 case 'projEdit':
                     if (!$okCode($in['code'] ?? '') || str_contains((string) $in['code'], '-S')) cl_out(['ok' => false, 'error' => 'Mã dự án không đúng'], 400);
                     $body['code'] = $in['code'];
-                    foreach (['name', 'out', 'kpi', 'target', 'actual', 'owner', 'status', 'strategy'] as $k) if (isset($in[$k])) $body[$k] = $cut($in[$k], 3000);
+                    foreach (['name', 'out', 'kpi', 'target', 'actual', 'owner', 'status', 'strategy', 'aud', 'insight', 'msg', 'kw', 'cta'] as $k) if (isset($in[$k])) $body[$k] = $cut($in[$k], 3000);
                     foreach (['start', 'end'] as $k) if (isset($in[$k])) $body[$k] = $date($in[$k]);
                     if (isset($body['strategy']) && !preg_match('/^\d{4}-S\d{2,3}$/', $body['strategy'])) unset($body['strategy']);
                     // Không sửa ngân sách, duyệt ở đây: ngân sách đi qua đề xuất, chị duyệt trong Strategy OS

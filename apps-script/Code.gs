@@ -43,6 +43,8 @@ function doGet(e) {
     if (want('pipeline')) { out.pipeline = pipeline_(); try { out.offers = offers_(); } catch (err) { out.offers = []; } }
     if (want('bookings')) out.bookings = bookings_();
     if (want('walkins')) out.walkins = walkins_();
+    if (want('custlog')) { try { out.custlog = custlog_(); } catch (err) { out.custlog = []; } }
+    if (want('support')) { try { out.support = support_(); } catch (err) { out.support = {}; } }
     if (want('areas')) out.areas = areas_();
     if (want('care')) out.care = care_();
     if (want('garden')) out.garden = garden_();
@@ -83,6 +85,9 @@ function doPost(e) {
     if (body.action === 'care') return updateCare_(body);
     if (body.action === 'lead') return addLead_(body);
     if (body.action === 'saleSet') return saleSet_(body);
+    if (body.action === 'saleEdit') return saleEdit_(body);
+    if (body.action === 'checkin') return checkin_(body);
+    if (body.action === 'custLog') return custLog_(body);
     if (body.action === 'productAdd') return productAdd_(body);
     if (body.action === 'marketAssign') return marketAssign_(body);
     if (body.action === 'idea') return addIdea_(body);
@@ -157,7 +162,7 @@ function pipeline_() {
   return rows.map((o) => {
     const r = pick_(o, ['Opportunity ID', 'Customer ID', 'Khách hàng', 'Phân khúc', 'Tỉnh / thành', 'Nhu cầu / chương trình',
       'Số khách dự kiến', 'Giá trị dự kiến', 'Giai đoạn', 'Phụ trách', 'Hành động tiếp', 'Ngày hành động',
-      'Ngày dự kiến chốt', 'Nguồn', 'Ghi chú', 'SĐT liên hệ']);
+      'Ngày dự kiến chốt', 'Nguồn', 'Ghi chú', 'SĐT liên hệ', 'Người liên hệ']);
     if (!String(r['SĐT liên hệ']).trim() && book) {
       r['SĐT liên hệ'] = book.id[r['Customer ID']] || book.name[nameKey_(r['Khách hàng'])] || '';
     }
@@ -202,7 +207,7 @@ function walkins_() {
     .filter((o) => o['Mã đặt chỗ'] && !/huỷ|hủy/i.test(o['Trạng thái'] || ''))
     .filter((o) => { const d = new Date(String(o['Ngày đến']).slice(0, 10)); return isNaN(d) || d >= from; })
     .map((o) => pick_(o, ['Mã đặt chỗ', 'Ngày đến', 'Thứ', 'Họ tên', 'SĐT', 'Người lớn', 'Bé 3-12', 'Bé dưới 3', 'Gói',
-      'Món đặt trước', 'Tổng', 'Cọc', 'Đã trả', 'Còn lại', 'Thanh toán', 'Trạng thái', 'Check-in lúc', 'Ghi chú khách', 'Nguồn']));
+      'Món đặt trước', 'Tổng', 'Cọc', 'Đã trả', 'Còn lại', 'Thanh toán', 'Trạng thái', 'Check-in lúc', 'Nhân viên check-in', 'Ghi chú khách', 'Nguồn']));
 }
 
 /** Khu vực và sự cố từ Operation OS · Hạng mục & sự cố. */
@@ -470,9 +475,26 @@ function depts_() {
   } catch (err) { return []; }
 }
 
+/** Định hướng Marketing dùng chung (Phòng Chiến lược và Phòng Marketing cùng đọc, cùng sửa): 5 cột ở cuối tab, tiêu đề hàng 6. */
+const DH_MK = { aud: 'Đối tượng', insight: 'Insight', msg: 'Thông điệp', kw: 'Từ khoá', cta: 'CTA' };
+function dhMkRead_(tab) {
+  const sh = SpreadsheetApp.openById(IDS.STRAT).getSheetByName(tab);
+  const out = {}; if (!sh || sh.getLastRow() <= 6) return out;
+  const idx = headerIndex_(sh, 6); const n = sh.getLastRow() - 6;
+  Object.keys(DH_MK).forEach((k) => {
+    const c = idx[DH_MK[k]]; if (!c) return;
+    sh.getRange(7, c, n, 1).getDisplayValues().forEach((r, i) => { if (r[0] !== '') (out[7 + i] = out[7 + i] || {})[k] = r[0]; });
+  });
+  return out;
+}
+function dhMkEnsure_(sh, idx) {
+  Object.keys(DH_MK).forEach((k) => { const h = DH_MK[k]; if (!idx[h]) { const c = sh.getLastColumn() + 1; sh.getRange(6, c).setValue(h); idx[h] = c; } });
+}
+
 function projects_() {
   // Tên cột mới (12/2026) → tên cũ web đang dùng; đọc được cả hai kiểu
   const v = (o, ...ks) => { for (const k of ks) if (o[k] !== undefined && o[k] !== '') return o[k]; return ''; };
+  let dm = {}; try { dm = dhMkRead_('Dự án chiến lược'); } catch (err) { dm = {}; }
   return table_(IDS.STRAT, 'Dự án chiến lược', 6)
     .filter((o) => v(o, 'Mã dự án', 'Project ID') && v(o, 'Tên dự án', 'Tên dự án chiến lược'))
     .map((o) => ({
@@ -482,6 +504,8 @@ function projects_() {
       'Bắt đầu dự kiến': v(o, 'Bắt đầu dự kiến'), 'Kết thúc dự kiến': v(o, 'Kết thúc dự kiến'), 'Trạng thái kế hoạch': v(o, 'Trạng thái', 'Trạng thái kế hoạch'),
       'Bộ phận đã phân công': v(o, 'Bộ phận đã phân công'), 'Ngân sách': v(o, 'Ngân sách được duyệt (VND)'), 'Duyệt': v(o, 'Duyệt'),
       'Người chủ trì': v(o, 'Người chủ trì'), _row: o._row,
+      'Đối tượng': (dm[o._row] || {}).aud || '', 'Insight': (dm[o._row] || {}).insight || '', 'Thông điệp': (dm[o._row] || {}).msg || '',
+      'Từ khoá': (dm[o._row] || {}).kw || '', 'CTA': (dm[o._row] || {}).cta || '',
     }));
 }
 
@@ -1000,12 +1024,14 @@ function strategy_() {
   });
   let five = [];
   if (ss.getSheetByName('Định hướng 5 năm')) five = table_(IDS.STRAT, 'Định hướng 5 năm', 1).map((o) => { delete o._row; return o; });
+  let dm = {}; try { dm = dhMkRead_('Chiến lược năm'); } catch (err) { dm = {}; }
   const years = table_(IDS.STRAT, 'Chiến lược năm', 6, 1, 26)
     .filter((o) => o['Mã'] && o['Chiến lược'])
     .map((o) => ({
       year: o['Năm'], id: o['Mã'], name: o['Chiến lược'], goal: o['Nội dung và mục tiêu'], kpi: o['KPI · Đo bằng gì?'],
       target: o['KPI • Mức cần đạt'], actual: o['Kết quả thực tế'], owner: o['Người phụ trách'], status: o['Trạng thái'],
       quarters: o['Outcome • mốc quý'], approve: o['Duyệt'], _row: o._row,
+      aud: (dm[o._row] || {}).aud || '', insight: (dm[o._row] || {}).insight || '', msg: (dm[o._row] || {}).msg || '', kw: (dm[o._row] || {}).kw || '', cta: (dm[o._row] || {}).cta || '',
       projects: String(o['Dự án liên quan ↗'] || '').split('\n').map((x) => (x.match(/^\s*(\d{4}-C\d+)/) || [])[1]).filter(Boolean),
     }));
   return { vision, five, years };
@@ -1142,6 +1168,87 @@ function saleSet_(b) {
   } finally { lock.releaseLock(); }
 }
 
+/* ---------- Sửa thông tin khách đoàn (Sales Pipeline, tiêu đề hàng 5): tên, khu vực, nhu cầu, người liên hệ, SĐT ---------- */
+const SALE_EDIT_COLS = ['Khách hàng', 'Tỉnh / thành', 'Nhu cầu / chương trình', 'Người liên hệ', 'SĐT liên hệ', 'Phân khúc'];
+function saleEdit_(b) {
+  const f = b.fields || {};
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.SALES).getSheetByName('Sales Pipeline');
+    const idx = headerIndex_(sh, 5);
+    const row = rowByCode_(sh, idx, b.row, b.id, 'Opportunity ID', 6);
+    if (!row) throw new Error('Không tìm thấy khách ' + b.id + '. Tải lại trang rồi thử lại.');
+    const out = { id: b.id, set: [] };
+    SALE_EDIT_COLS.forEach((k) => {
+      if (f[k] === undefined || !idx[k]) return;
+      let v = String(f[k]).slice(0, k === 'Nhu cầu / chương trình' ? 500 : 120);
+      if (k === 'SĐT liên hệ') v = "'" + v.replace(/[^\d |+]/g, '').slice(0, 40);
+      if (k === 'Khách hàng' && v.trim().length < 3) return;
+      sh.getRange(row, idx[k]).setValue(v); out.set.push(k);
+    });
+    return out;
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- Lịch khách: check-in khách lẻ tại Vườn (Sales OS · Đặt vé Web, tiêu đề hàng 1) ---------- */
+function checkin_(b) {
+  const code = String(b.code || '').trim();
+  if (!/^VCN-[A-Z0-9]{2,8}-[A-Z0-9]{2,8}$/i.test(code)) throw new Error('Mã đặt chỗ không đúng');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.SALES).getSheetByName('Đặt vé Web');
+    const idx = headerIndex_(sh, 1);
+    const row = rowByCode_(sh, idx, b.row, code, 'Mã đặt chỗ', 2);
+    if (!row) throw new Error('Không tìm thấy đơn ' + code);
+    const cell = sh.getRange(row, idx['Check-in lúc']);
+    if (cell.getDisplayValue()) return { code, at: cell.getDisplayValue(), already: true };
+    const at = stampOf_(b);
+    cell.setValue(at);
+    if (idx['Nhân viên check-in']) sh.getRange(row, idx['Nhân viên check-in']).setValue(String(b.by || '').slice(0, 60));
+    if (idx['Cập nhật lúc']) sh.getRange(row, idx['Cập nhật lúc']).setValue(at);
+    return { code, at };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- Hỗ trợ & khiếu nại (Customer & Sales OS): khiếu nại, form góp ý khách lẻ, rút kinh nghiệm sau đoàn, báo cáo AI. Chỉ đọc, 300 dòng mới nhất mỗi tab. ---------- */
+function support_() {
+  const last = (rows) => rows.slice(-300);
+  const safe = (fn) => { try { return fn(); } catch (err) { return []; } };
+  return {
+    complaints: safe(() => last(table_(IDS.SALES, 'Khiếu nại & phản hồi', 7).filter((o) => o['Mã vụ']))),
+    formLe: safe(() => last(table_(IDS.SALES, 'Góp ý khách lẻ (form)', 1).filter((o) => o['Dấu thời gian']))),
+    doan: safe(() => last(table_(IDS.SALES, 'Rút kinh nghiệm sau đoàn', 3).filter((o) => o['Booking ID'] || o['Trường']))),
+    ai: safe(() => last(table_(IDS.SALES, 'Báo cáo AI', 1).filter((o) => o['Nội dung AI báo']))),
+  };
+}
+
+/* ---------- Lịch sử tư vấn (Customer & Sales OS · Lịch sử tư vấn, tab ẩn, tiêu đề hàng 1): mỗi thao tác với khách một dòng ---------- */
+const CUSTLOG_TAB = 'Lịch sử tư vấn';
+function custlog_() {
+  const sh = SpreadsheetApp.openById(IDS.SALES).getSheetByName(CUSTLOG_TAB);
+  if (!sh || sh.getLastRow() < 2) return [];
+  const from = Math.max(2, sh.getLastRow() - 1499);
+  return table_(IDS.SALES, CUSTLOG_TAB, 1).filter((o) => o._row >= from && o['Mã khách']);
+}
+function custLog_(b) {
+  const cut = (v, n) => String(v == null ? '' : v).slice(0, n);
+  if (!b.cid || !b.what) throw new Error('Thiếu mã khách hoặc việc đã làm');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.SALES).getSheetByName(CUSTLOG_TAB);
+    if (!sh) throw new Error('Chưa có tab ' + CUSTLOG_TAB);
+    const idx = headerIndex_(sh, 1), row = [];
+    const val = { 'Mã ghi': cut(b.code, 30), 'Thời gian': stampOf_(b), 'Mã khách': cut(b.cid, 40), 'Tên khách': cut(b.name, 120), 'Loại khách': cut(b.kind, 20),
+      'Việc đã làm': cut(b.what, 60), 'Nội dung': cut(b.text, 1000), 'Link': cut(b.link, 500), 'Người làm': cut(b.by, 60), 'Nguồn': cut(b.src || 'noibo', 40) };
+    Object.keys(idx).forEach((h) => { row[idx[h] - 1] = val[h] !== undefined ? val[h] : ''; });
+    sh.appendRow(row);
+    return { code: val['Mã ghi'], row: sh.getLastRow() };
+  } finally { lock.releaseLock(); }
+}
+
 /* ---------- Phòng Chiến lược: ý tưởng, emergent, quyết định (Strategy OS · Ý tưởng & Emergent, tiêu đề hàng 1) ---------- */
 
 const IDEA_TAB = 'Ý tưởng & Emergent';
@@ -1257,10 +1364,11 @@ function stratEdit_(b) {
     const sh = SpreadsheetApp.openById(IDS.STRAT).getSheetByName('Chiến lược năm');
     const idx = headerIndex_(sh, 6);
     if (!idx['Lịch sử sửa web']) { const c = sh.getLastColumn() + 1; sh.getRange(6, c).setValue('Lịch sử sửa web'); idx['Lịch sử sửa web'] = c; }
-    const changed = editRow_(sh, idx, Number(b.row), 'Mã', b.code, {
+    if (Object.keys(DH_MK).some((k) => b[k] !== undefined)) dhMkEnsure_(sh, idx);
+    const changed = editRow_(sh, idx, Number(b.row), 'Mã', b.code, Object.assign({
       name: 'Chiến lược', goal: 'Nội dung và mục tiêu', kpi: 'KPI · Đo bằng gì?', target: 'KPI • Mức cần đạt', actual: 'Kết quả thực tế',
       owner: 'Người phụ trách', status: 'Trạng thái', quarters: 'Outcome • mốc quý',
-    }, b, 'Lịch sử sửa web');
+    }, DH_MK), b, 'Lịch sử sửa web');
     return { code: b.code, changed };
   } finally { lock.releaseLock(); }
 }
@@ -1272,11 +1380,12 @@ function projEdit_(b) {
     const sh = SpreadsheetApp.openById(IDS.STRAT).getSheetByName('Dự án chiến lược');
     const idx = headerIndex_(sh, 6);
     ['Người chủ trì', 'Lịch sử sửa web'].forEach((h) => { if (!idx[h]) { const c = sh.getLastColumn() + 1; sh.getRange(6, c).setValue(h); idx[h] = c; } });
-    const changed = editRow_(sh, idx, Number(b.row), 'Mã dự án', b.code, {
+    if (Object.keys(DH_MK).some((k) => b[k] !== undefined)) dhMkEnsure_(sh, idx);
+    const changed = editRow_(sh, idx, Number(b.row), 'Mã dự án', b.code, Object.assign({
       out: 'Mục tiêu và đầu ra', owner: 'Người chủ trì', start: 'Bắt đầu dự kiến', end: 'Kết thúc dự kiến',
       budget: 'Ngân sách được duyệt (VND)', status: 'Trạng thái', approve: 'Duyệt', actual: 'Thực tế',
       strategy: 'Mã chiến lược', name: 'Tên dự án', kpi: 'KPI · Đo bằng gì?', target: 'KPI • Mức cần đạt',
-    }, b, 'Lịch sử sửa web');
+    }, DH_MK), b, 'Lịch sử sửa web');
     // Chủ trì: ghi luôn mã nhân sự (Mã chủ trì) nếu khớp tên trong Nguồn và mapping, để Dashboard tự cập nhật
     if (b.owner !== undefined && idx['Mã chủ trì']) {
       const ns = nsOf_(b.owner);
@@ -1669,11 +1778,13 @@ function mktSave_(b) {
  * Không xoá, không đổi tên thư mục đã có. Dự án đã có thư mục riêng từ trước thì dùng lại thư mục đó.
  */
 const KHO_TAB = 'Kho tư liệu';
-const KHO_HEAD = ['Mã', 'Loại', 'Tên', 'Mã chiến lược', 'Thư mục Drive', 'Folder ID', 'Tạo lúc'];
+const KHO_HEAD = ['Mã', 'Loại', 'Tên', 'Mã chiến lược', 'Thư mục Drive', 'Folder ID', 'Tạo lúc', 'Hình ảnh'];
+// Thư mục con trong mỗi kho. Phòng Marketing mở "1. Hình ảnh" của chiến lược, dự án.
+const KHO_SUBS = ['1. Hình ảnh', '2. Tài liệu chiến lược', '3. Nghiên cứu thị trường', '4. Tài chính', '5. Kế hoạch triển khai', '6. Báo cáo và review'];
 const KHO_OLD = { '2026-C01': '1ThdfwvLL-6ttGN3pli7VrOVhy0wNts2w', '2026-C02': '1hrKtlb8hCTQe7FUTnOlEmzrSZWztZGDZ' };
 function kho_() {
   if (!SpreadsheetApp.openById(IDS.STRAT).getSheetByName(KHO_TAB)) return [];
-  return table_(IDS.STRAT, KHO_TAB, 1).filter((o) => o['Mã']).map((o) => pick_(o, KHO_HEAD));
+  return table_(IDS.STRAT, KHO_TAB, 1).filter((o) => o['Mã']).map((o) => pick_(o, KHO_HEAD.concat('_row')));
 }
 function khoRoot_() {
   const props = PropertiesService.getScriptProperties();
@@ -1683,27 +1794,41 @@ function khoRoot_() {
   props.setProperty('CL_KHO_ROOT_ID', root.getId());
   return root;
 }
-/** Tạo thư mục còn thiếu. b.code: chỉ mã đó (và chiến lược của nó). Mỗi lần tối đa 15 thư mục mới; còn thiếu thì trả left > 0, gọi lại. */
+/** Thư mục con chuẩn; trả link thư mục Hình ảnh. Thư mục cũ có sẵn (KHO_OLD) giữ nguyên, Hình ảnh = chính thư mục đó. */
+function khoSubs_(code, f) {
+  if (KHO_OLD[code]) return f.getUrl();
+  let img = null;
+  KHO_SUBS.forEach((n, i) => { const x = childFolder_(f, n); if (!i) img = x; });
+  return img.getUrl();
+}
+/**
+ * Tạo thư mục còn thiếu cho chiến lược, dự án, và thư mục con chuẩn. b.code: chỉ mã đó (và chiến lược của nó).
+ * Mỗi lần chạy tối đa ~40 giây; còn thiếu thì trả left > 0, gọi lại.
+ */
 function khoEnsure_(b) {
+  const t0 = Date.now();
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     const ss = SpreadsheetApp.openById(IDS.STRAT);
     let sh = ss.getSheetByName(KHO_TAB);
     if (!sh) { sh = ss.insertSheet(KHO_TAB); sh.getRange(1, 1, 1, KHO_HEAD.length).setValues([KHO_HEAD]).setFontWeight('bold'); sh.setFrozenRows(1); }
-    const have = {};
-    kho_().forEach((o) => { have[o['Mã']] = o['Folder ID']; });
+    if (sh.getRange(1, 8).getValue() !== 'Hình ảnh') sh.getRange(1, 8).setValue('Hình ảnh').setFontWeight('bold');
+    const rows = kho_(), have = {};
+    rows.forEach((o) => { have[o['Mã']] = o['Folder ID']; });
     const only = String((b && b.code) || '').trim();
     const strats = strategy_().years.map((s) => ({ id: String(s.id), name: s.name, kind: 'Chiến lược', sid: '' }));
     const projs = projects_().filter((p) => /^\d{4}-C\d+$/.test(p['Project ID'])).map((p) => ({ id: p['Project ID'], name: p['Tên dự án chiến lược'], kind: 'Dự án', sid: p['Mã chiến lược'] }));
     let todo = strats.concat(projs).filter((x) => !have[x.id]);
-    if (only) { const p = projs.find((x) => x.id === only); todo = todo.filter((x) => x.id === only || (p && x.id === p.sid)); }
+    let subs = rows.filter((o) => !o['Hình ảnh'] && o['Folder ID']);
+    if (only) { const p = projs.find((x) => x.id === only); const keep = (id) => id === only || (p && id === p.sid); todo = todo.filter((x) => keep(x.id)); subs = subs.filter((o) => keep(o['Mã'])); }
     const now = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
     const clean = (t) => String(t || '').replace(/[\\/:*?"<>|\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
-    let root = null, n = 0;
+    const late = () => Date.now() - t0 > 40000;
+    let root = null, n = 0, ns = 0;
     const folderOf = (id) => { try { return have[id] ? DriveApp.getFolderById(have[id]) : null; } catch (err) { return null; } };
     for (const x of todo) {
-      if (n >= 15) break;
+      if (late()) break;
       let f = null;
       if (KHO_OLD[x.id]) { try { f = DriveApp.getFolderById(KHO_OLD[x.id]); } catch (err) { f = null; } }
       if (!f) {
@@ -1712,10 +1837,15 @@ function khoEnsure_(b) {
         f = childFolder_(parent, x.id + ' · ' + clean(x.name));
       }
       have[x.id] = f.getId();
-      sh.appendRow([x.id, x.kind, x.name, x.sid, f.getUrl(), f.getId(), now]);
+      sh.appendRow([x.id, x.kind, x.name, x.sid, f.getUrl(), f.getId(), now, khoSubs_(x.id, f)]);
       n++;
     }
-    return { n: n, left: Math.max(0, todo.length - n) };
+    for (const o of subs) {
+      if (late()) break;
+      try { sh.getRange(o._row, 8).setValue(khoSubs_(o['Mã'], DriveApp.getFolderById(o['Folder ID']))); ns++; } catch (err) { /* thư mục bị xoá: bỏ qua */ }
+    }
+    const left = Math.max(0, todo.length - n) + Math.max(0, subs.length - ns);
+    return { n: n, subs: ns, left: left };
   } finally { lock.releaseLock(); }
 }
 

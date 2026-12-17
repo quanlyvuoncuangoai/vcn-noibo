@@ -371,6 +371,7 @@ function data_for(array $u, array $d): array
     if (($u['role'] ?? '') !== 'chi') $d['tasks'] = array_values(array_filter($d['tasks'] ?? [], fn($t) => ($t['Loại'] ?? '') !== 'Chờ duyệt'));
     if (!can($u, 'lich_doan')) unset($d['bookings']);
     if (!can($u, 'lich_le')) unset($d['walkins']);
+    if (!can($u, 'khach')) unset($d['custlog'], $d['support']);
     if (!can($u, 'vuon')) unset($d['areas'], $d['garden']);
     if (($u['role'] ?? '') !== 'chi') $d['leaves'] = array_values(array_filter($d['leaves'] ?? [], $mine('Người nghỉ')));
     if (!can($u, 'viec')) unset($d['tasks'], $d['depts']);

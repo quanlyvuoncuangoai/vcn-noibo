@@ -24,7 +24,7 @@
   const PAGES = [
     { id: 'homnay', name: 'Hôm nay' },
     { id: 'dinhhuong', name: 'Định hướng', perm: 'dinhhuong' },
-    { id: 'quet', name: 'Quét đơn', perm: 'quet_don' },
+    { id: 'quet', name: 'Quầy · Quét đơn, lịch khách', perm: 'quet_don' },
     { id: 'lich', name: 'Lịch & khách', perm: ['lich_doan', 'lich_le', 'khach', 'cham_khach'] },
     { id: 'vuon', name: 'Khu vườn', perm: 'vuon' },
     { id: 'viec', name: 'Việc', perm: 'viec' },
@@ -567,7 +567,39 @@
       ${w['Ghi chú khách'] ? `<div class="banner" style="margin:10px 0 0">📝 ${esc(w['Ghi chú khách'])}</div>` : ''}
       ${kv([['Tổng', w['Tổng'] ? money(w['Tổng']) : ''], ['Đã trả', w['Đã trả'] ? money(w['Đã trả']) : ''], ['Còn lại', w['Còn lại'] ? `<b>${money(w['Còn lại'])}</b>` : ''],
         ['Điện thoại', phoneLinks(w['SĐT'])], ['Check-in', esc([w['Check-in lúc'], w['Nhân viên check-in']].filter(Boolean).join(' · '))], ['Nguồn', esc(w['Nguồn'])]])}
-      <p class="small muted" style="margin:12px 0 0">Lấy từ Sales OS · Đặt vé Web. Check-in vẫn làm ở trang Quầy trên website như cũ.</p></div>`;
+      ${!huy && n === 0 && !w['Check-in lúc'] && can('quet_don') ? `<button class="btn sun" style="margin-top:12px;width:100%" data-qci="${esc(w['Mã đặt chỗ'])}">✓ Check-in khách đã đến</button>` : ''}
+      <p class="small muted" style="margin:12px 0 0">Lấy từ Sales OS · Đặt vé Web. Check-in ở đây ghi về Sales OS (trang Quầy trên website chưa thấy lượt này).</p></div>`;
+  }
+  /* ---------- Quầy: lịch khách trong ngày (người, món cho bếp, check-in) ---------- */
+  const foodOf = (s) => String(s || '').split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean).map((x) => { const m = x.match(/^(.*?)\s*[×x]\s*(\d+)\s*$/); return m ? [m[1].trim(), +m[2]] : [x, 1]; });
+  function quayDay() {
+    if (!can('lich_le') && !can('lich_doan')) return '';
+    const off = S.qOff || 0, day = new Date(today()); day.setDate(day.getDate() + off);
+    const same = (d) => d && d.getFullYear() === day.getFullYear() && d.getMonth() === day.getMonth() && d.getDate() === day.getDate();
+    const le = (S.data.walkins || []).filter((w) => !/huỷ|hủy/i.test(w['Trạng thái'] || '') && same(pdate(w['Ngày đến'])));
+    const doan = (S.data.bookings || []).filter((b) => same(pdate(b['Ngày trải nghiệm'])) && !/huỷ|hủy|mất/i.test((b['Giai đoạn'] || '') + (b['Tình trạng cọc'] || '')));
+    const ad = le.reduce((a, w) => a + num(w['Người lớn']), 0), kd = le.reduce((a, w) => a + num(w['Bé 3-12']) + num(w['Bé dưới 3']), 0);
+    const food = {}; le.forEach((w) => foodOf(w['Món đặt trước']).forEach(([n, q]) => (food[n] = (food[n] || 0) + q)));
+    const fl = Object.entries(food).sort((a, b) => b[1] - a[1]), done = le.filter((w) => w['Check-in lúc']).length;
+    const ciCell = (w) => w['Check-in lúc'] ? `<span class="chip green">✓ Đã đến ${esc(String(w['Check-in lúc']).slice(-5))}</span>${w['Nhân viên check-in'] ? `<div class="small muted">${esc(w['Nhân viên check-in'])}</div>` : ''}`
+      : can('quet_don') && off === 0 ? `<button class="btn sm sun" data-qci="${esc(w['Mã đặt chỗ'])}">✓ Check-in</button>` : '<span class="small muted">Chưa đến</span>';
+    return `<div class="card qday"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h2 style="margin:0">📅 Khách ${off === 0 ? 'hôm nay' : off === 1 ? 'ngày mai' : off === -1 ? 'hôm qua' : ''} · ${day.getDate()}/${day.getMonth() + 1}</h2>
+        <span class="row" style="gap:6px"><button class="btn sm ghost" data-qday="-1" aria-label="Ngày trước">‹</button>${off ? '<button class="btn sm ghost" data-qday="0">Hôm nay</button>' : ''}<button class="btn sm ghost" data-qday="1" aria-label="Ngày sau">›</button></span></div>
+      ${doan.length ? `<div class="sec">Đoàn · ${doan.length}</div><ul class="list">${doan.map((b) => `<li><div class="body"><b>${esc(b['Khách / đoàn'])}</b><div class="s">${num(b['Trẻ em'])} bé · ${num(b['Người lớn'])} người lớn · ${esc([b['Giờ đến'], b['Giờ rời']].filter(Boolean).join('–') || b['Ca'] || '')}${b['Phần ăn'] ? ' · ' + esc(b['Phần ăn']) : ''}</div></div>${chip(b['Tình trạng cọc'] || b['Giai đoạn'])}</li>`).join('')}</ul>` : ''}
+      <div class="sec">Khách lẻ · ${le.length} đơn · đã check-in ${done}/${le.length}</div>
+      ${le.length ? `<div class="qkit">🍲 Bếp cần chuẩn bị cho <b>${ad} người lớn</b> và <b>${kd} bé</b>${fl.length ? `<table class="qkt"><thead><tr><th>Món đặt trước</th><th>Số phần</th></tr></thead><tbody>${fl.map(([n, q]) => `<tr><td>${esc(n)}</td><td><b>${q}</b></td></tr>`).join('')}</tbody></table>` : '<div class="small muted">Chưa có món đặt trước.</div>'}</div>
+      <div class="scroll"><table class="qlt"><thead><tr><th>Khách</th><th>Người lớn</th><th>Bé</th><th>Gói, món</th><th>Check-in</th></tr></thead><tbody>${le.map((w) => `<tr><td><a href="#" data-don="${esc(w['Mã đặt chỗ'])}"><b>${esc(w['Họ tên'])}</b></a><div class="small muted">${esc(w['Mã đặt chỗ'])}${w['Thanh toán'] ? ' · ' + esc(w['Thanh toán']) : ''}</div></td><td>${num(w['Người lớn'])}</td><td>${num(w['Bé 3-12']) + num(w['Bé dưới 3'])}</td><td>${esc(w['Gói'] || '')}${w['Món đặt trước'] ? `<div class="small">🍲 ${esc(w['Món đặt trước'])}</div>` : ''}${w['Ghi chú khách'] ? `<div class="small muted">📝 ${esc(w['Ghi chú khách'])}</div>` : ''}</td><td>${ciCell(w)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Ngày này chưa có đơn khách lẻ.</div>'}</div>`;
+  }
+  async function quayCheckin(code, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = 'Đang lưu…'; }
+    try {
+      const j = await api('checkin', { code });
+      const w = (S.data.walkins || []).find((x) => x['Mã đặt chỗ'] === code);
+      const now = new Date(), hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      if (w) { w['Check-in lúc'] = (j.result && j.result.at) || (now.getDate() + '/' + (now.getMonth() + 1) + '/' + now.getFullYear() + ' ' + hm); w['Nhân viên check-in'] = w['Nhân viên check-in'] || (S.user && S.user.name) || ''; }
+      if (S.don && S.don.rows) S.don.rows.forEach((r) => { if (r['Mã đặt chỗ'] === code && w) { r['Check-in lúc'] = w['Check-in lúc']; r['Nhân viên check-in'] = w['Nhân viên check-in']; } });
+      S.toast = 'Đã check-in ' + ((w && w['Họ tên']) || code); render(); toast();
+    } catch (e) { if (btn) { btn.disabled = false; btn.textContent = '✓ Check-in'; } alertMsg('Chưa check-in được: ' + e.message); }
   }
   function camStop() {
     clearTimeout(S.camT);
@@ -688,7 +720,7 @@
           <button type="button" class="btn sun" id="qcam">${S.cam ? '■ Tắt camera' : '📷 Quét QR'}</button></form>
         <div id="qvid" class="qvid"${S.cam ? '' : ' hidden'}><video playsinline muted></video><i></i></div>
         <p class="small muted" style="margin:8px 0 0">Đưa mã QR trong vé của khách vào khung, hoặc gõ mã vé / số điện thoại. Máy quét cầm tay cắm vào máy tính cũng dùng được: bấm vào ô rồi quét.</p></div>
-        <div id="qres">${donResult()}</div>`;
+        <div id="qres">${donResult()}</div>${quayDay()}`;
     },
     vuon() {
       const a = S.data.areas || { items: [], issues: [] };
@@ -2335,7 +2367,9 @@
       else if (!S.don || !S.don.q) inp.focus();
       const h = decodeURIComponent(location.hash.slice(1)).replace(/^quet-?/, '');
       if (h) { history.replaceState(null, '', '#quet'); donLookup(h); }
-      document.querySelectorAll('[data-don]').forEach((b) => (b.onclick = () => donLookup(b.dataset.don)));
+      document.querySelectorAll('[data-don]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); donLookup(b.dataset.don); window.scrollTo(0, 0); }));
+      document.querySelectorAll('[data-qday]').forEach((b) => (b.onclick = () => { S.qOff = b.dataset.qday === '0' ? 0 : (S.qOff || 0) + +b.dataset.qday; render(); }));
+      document.querySelectorAll('[data-qci]').forEach((b) => (b.onclick = () => quayCheckin(b.dataset.qci, b)));
     },
     vuon() {
       document.querySelectorAll('[data-area]').forEach((r) => (r.onclick = () => openArea(r.dataset.area)));
