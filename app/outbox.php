@@ -10,7 +10,7 @@ declare(strict_types=1);
  * Bật từng phòng bằng OB_ROOMS (chị dặn chuyển dần, báo trước từng phòng).
  */
 
-const OB_ROOMS = ['viec', 'sale'];
+const OB_ROOMS = ['viec', 'sale', 'thuchi', 'suco', 'gopy'];
 const OB_EVERY = 1800; // 30 phút
 const OB_MAX_TRIES = 3; // lỗi do dữ liệu (không phải mất mạng) thử 3 đợt rồi chuyển sang "Chưa gửi được"
 
@@ -55,7 +55,7 @@ function ob_apply(array &$data, array $p): void
             if ($at !== null) $rows[$at] = array_merge($rows[$at], $p['cols']);
             break;
         case 'add':
-            if ($at === null) array_unshift($rows, $p['row'] + ['_row' => 0, '_web' => 1]);
+            if ($at === null) { $r = $p['row'] + ['_row' => 0, '_web' => 1]; if (!empty($p['end'])) $rows[] = $r; else array_unshift($rows, $r); }
             break;
         case 'del':
             if ($at !== null) array_splice($rows, $at, 1);
@@ -118,6 +118,20 @@ function ob_next_task_code(): string
     return 'TASK-' . str_pad((string) ($n + 1), 4, '0', STR_PAD_LEFT);
 }
 
+/**
+ * Mã theo giờ (NN-yyMMdd-HHmmss, SC-…, GY-…, YC_yyyyMMdd_HHmmss…) do web cấp, giống Apps Script.
+ * Trùng mã đang thấy hoặc đang chờ (2 người bấm cùng giây) thì lùi thêm 1 giây.
+ */
+function ob_time_code(string $prefix, string $fmt, string $list, string $key): string
+{
+    $seen = [];
+    foreach ((sheet_data(false)[$list] ?? []) as $r) $seen[(string) ($r[$key] ?? '')] = 1;
+    foreach (ob_load()['queue'] as $it) $seen[(string) ($it['args']['code'] ?? '')] = 1;
+    $t = ob_now();
+    for ($i = 0; $i < 60; $i++) { $c = $prefix . $t->format($fmt); if (!isset($seen[$c])) return $c; $t->modify('+1 second'); }
+    return $prefix . $t->format($fmt);
+}
+
 /* ---------- gửi đợt ---------- */
 
 /** Đổi mã (Apps Script cấp mã khác) trong mọi chỗ còn chờ và trong dữ liệu web. */
@@ -175,7 +189,7 @@ function ob_sync(string $by, int $maxSeconds = 240): array
                 if (($d['queue'][0]['id'] ?? '') === $it['id']) array_shift($d['queue']);
                 // Apps Script cấp mã khác mã web đã cấp (mã trùng): đổi theo ở các dòng còn chờ và trên web
                 $old = (string) ($it['args']['code'] ?? ''); $new = (string) ($r['code'] ?? '');
-                if ($old !== '' && $new !== '' && $old !== $new && in_array($it['args']['action'] ?? '', ['addTask', 'leave', 'lead'], true)) {
+                if ($old !== '' && $new !== '' && $old !== $new && in_array($it['args']['action'] ?? '', ['addTask', 'leave', 'lead', 'quickEntry', 'request', 'incident', 'feedback'], true)) {
                     $d['queue'] = ob_rename($d['queue'], $old, $new);
                     $c = jload('cache', null);
                     if (is_array($c)) jsave('cache', ob_rename($c, $old, $new));

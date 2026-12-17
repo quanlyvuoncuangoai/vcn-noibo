@@ -414,6 +414,11 @@ function addTask_(b) {
     });
     // Web cấp sẵn mã (lưu trên web trước); mã đó đã có người dùng thì cấp số mới, web tự đổi theo
     const want = String(b.code || '').match(/^TASK-(\d+)$/);
+    // Đợt trước đã ghi rồi (mạng rớt lúc nhận kết quả): cùng mã, cùng tên việc thì không ghi lần nữa
+    if (want) {
+      const tsh = ss.getSheetByName(TASK_TAB), ti = headerIndex_(tsh, 1), tr = rowByCode_(tsh, ti, 0, b.code);
+      if (tr && ti['Công việc'] && tsh.getRange(tr, ti['Công việc']).getDisplayValue() === f['Công việc']) return { code: b.code, dup: true };
+    }
     const code = want && Number(want[1]) > n ? b.code : 'TASK-' + String(n + 1).padStart(4, '0');
     const sh = ss.getSheetByName(TASK_TAB);
     const idx = headerIndex_(sh, 1);
@@ -500,6 +505,18 @@ function rowByCode_(sh, idx, row, code, keyCol, firstRow) {
   const vals = sh.getRange(first, col, sh.getLastRow() - first + 1, 1).getDisplayValues();
   for (let i = 0; i < vals.length; i++) if (vals[i][0] === code) return first + i;
   return 0;
+}
+
+/**
+ * Mã do web cấp sẵn (lưu trên web trước). Đúng dạng re và chưa có trong cột thì dùng; đã có thì là đợt trước đã ghi rồi
+ * (mạng rớt lúc nhận kết quả), trả dup để không ghi 2 lần. Không có mã web thì dùng mã Apps Script tự cấp (fallback).
+ */
+function webCode_(sh, col, firstRow, b, re, fallback) {
+  const want = String(b.code || '');
+  if (!re.test(want)) return { code: fallback };
+  const last = sh.getLastRow();
+  const dup = last >= firstRow && col && sh.getRange(firstRow, col, last - firstRow + 1, 1).getDisplayValues().some((v) => v[0] === want);
+  return { code: want, dup };
 }
 
 /** Giờ ghi vào cột Cập nhật lúc: giờ người bấm lưu trên web (b.at, "dd/MM/yyyy HH:mm") nếu có, không thì giờ hiện tại. */
@@ -621,12 +638,14 @@ function quickEntry_(b) {
     const sh = SpreadsheetApp.openById(IDS.FIN).getSheetByName('Nhập nhanh');
     const idx = headerIndex_(sh, 4);
     const now = new Date();
-    const code = 'NN-' + Utilities.formatDate(now, 'Asia/Ho_Chi_Minh', 'yyMMdd-HHmmss');
+    const w = webCode_(sh, idx['Mã nhập'], 5, b, /^NN-\d{6}-\d{6}$/, 'NN-' + Utilities.formatDate(now, 'Asia/Ho_Chi_Minh', 'yyMMdd-HHmmss'));
+    if (w.dup) return { code: w.code, dup: true };
+    const code = w.code;
     const row = new Array(sh.getLastColumn()).fill('');
     const set = (k, v) => { if (idx[k]) row[idx[k] - 1] = v; };
     set('Mã nhập', code);
-    set('Thời điểm nhập', Utilities.formatDate(now, 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm'));
-    set('Ngày giao dịch', b.date || Utilities.formatDate(now, 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy'));
+    set('Thời điểm nhập', stampOf_(b));
+    set('Ngày giao dịch', b.date || stampOf_(b).slice(0, 10));
     set('Thu / Chi', b.type);
     set('Số tiền', amount);
     set('Nội dung', String(b.content).slice(0, 500));
@@ -665,9 +684,8 @@ function fbUpdate_(b) {
     ['Thưởng', 'Người xử lý'].forEach((h) => {
       if (!idx[h]) { const c = sh.getLastColumn() + 1; sh.getRange(1, c).setValue(h); idx[h] = c; }
     });
-    const row = Number(b.row);
-    if (!row || row < 2 || row > sh.getLastRow() || sh.getRange(row, idx['Mã góp ý']).getDisplayValue() !== b.code)
-      throw new Error('Không tìm thấy góp ý ' + b.code + '. Tải lại trang rồi thử lại.');
+    const row = rowByCode_(sh, idx, b.row, b.code, 'Mã góp ý', 2);
+    if (!row) throw new Error('Không tìm thấy góp ý ' + b.code + '. Tải lại trang rồi thử lại.');
     if (FB_STATUS.indexOf(b.status) < 0) throw new Error('Trạng thái không hợp lệ');
     sh.getRange(row, idx['Trạng thái']).setValue(b.status);
     if (b.reply !== undefined && idx['Phản hồi / cách xử lý']) sh.getRange(row, idx['Phản hồi / cách xử lý']).setValue(String(b.reply).trim().slice(0, 2000));
@@ -676,7 +694,7 @@ function fbUpdate_(b) {
       if (FB_REWARD.indexOf(r) < 0) throw new Error('Mức thưởng không hợp lệ');
       sh.getRange(row, idx['Thưởng']).setValue(r);
     }
-    const now = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy');
+    const now = stampOf_(b).slice(0, 10);
     if (idx['Ngày xử lý']) sh.getRange(row, idx['Ngày xử lý']).setValue("'" + now);
     sh.getRange(row, idx['Người xử lý']).setValue(String(b.by || '').slice(0, 60));
     return { code: b.code };
@@ -691,11 +709,13 @@ function addFeedback_(b) {
     const sh = SpreadsheetApp.openById(IDS.FEEDBACK).getSheetByName('Góp ý');
     const idx = headerIndex_(sh, 1);
     const now = new Date();
-    const code = 'GY-' + Utilities.formatDate(now, 'Asia/Ho_Chi_Minh', 'yyMMdd-HHmmss');
+    const w = webCode_(sh, idx['Mã góp ý'], 2, b, /^GY-\d{6}-\d{6}$/, 'GY-' + Utilities.formatDate(now, 'Asia/Ho_Chi_Minh', 'yyMMdd-HHmmss'));
+    if (w.dup) return { code: w.code, dup: true };
+    const code = w.code;
     const row = new Array(sh.getLastColumn()).fill('');
     const set = (k, v) => { if (idx[k]) row[idx[k] - 1] = v; };
     set('Mã góp ý', code);
-    set('Thời điểm', Utilities.formatDate(now, 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm'));
+    set('Thời điểm', stampOf_(b));
     set('Người gửi', b.by || '');
     set('Vai trò', b.role || '');
     set('Hệ thống', String(b.system || 'Khác').slice(0, 80));
@@ -744,7 +764,9 @@ function addRequest_(b) {
     const idx = headerIndex_(sh, 4);
     const now = new Date();
     const tz = 'Asia/Ho_Chi_Minh';
-    const code = prefix + '_' + Utilities.formatDate(now, tz, 'yyyyMMdd_HHmmss');
+    const w = webCode_(sh, idx['Mã yêu cầu'], 5, b, new RegExp('^' + prefix + '_\\d{8}_\\d{6}$'), prefix + '_' + Utilities.formatDate(now, tz, 'yyyyMMdd_HHmmss'));
+    if (w.dup) return { code: w.code, dup: true };
+    const code = w.code;
     const links = saveFiles_(b.files, code, 'VCN Nội bộ · Chứng từ đề nghị chi', 'REQ_FOLDER_ID');
     let content = String(b.content).slice(0, 1500);
     if (b.type === 'Sửa phiếu') content = 'Đề nghị sửa ' + b.original + ': ' + content;
@@ -752,7 +774,7 @@ function addRequest_(b) {
     const row = new Array(sh.getLastColumn()).fill('');
     const set = (k, v) => { if (idx[k]) row[idx[k] - 1] = v; };
     set('Mã yêu cầu', code);
-    set('Ngày yêu cầu', Utilities.formatDate(now, tz, 'dd/MM/yyyy'));
+    set('Ngày yêu cầu', stampOf_(b).slice(0, 10));
     set('Người yêu cầu', b.by || '');
     set('Nội dung', content);
     set('Số tiền đề nghị', amount);
@@ -793,7 +815,7 @@ function decideRequest_(b) {
     const cur = sh.getRange(r, idx['Quyết định']).getDisplayValue();
     if (cur !== 'Chờ duyệt' && cur !== 'Nháp' && cur !== '') throw new Error('Phiếu đã có quyết định: ' + cur);
     sh.getRange(r, idx['Quyết định']).setValue(b.decision);
-    sh.getRange(r, idx['Ngày quyết định']).setValue(Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy'));
+    sh.getRange(r, idx['Ngày quyết định']).setValue(stampOf_(b).slice(0, 10));
     return { code: b.code, decision: b.decision };
   } finally {
     lock.releaseLock();
@@ -812,7 +834,7 @@ function markPaid_(b) {
     if (sh.getRange(r, idx['Thanh toán']).getDisplayValue() === 'Đã thanh toán') throw new Error('Phiếu đã báo thanh toán rồi');
     const tz = 'Asia/Ho_Chi_Minh';
     sh.getRange(r, idx['Thanh toán']).setValue('Đã thanh toán');
-    if (idx['Ngày thanh toán']) sh.getRange(r, idx['Ngày thanh toán']).setValue(Utilities.formatDate(new Date(), tz, 'dd/MM/yyyy HH:mm') + ' · ' + (b.by || '') + (b.method ? ' · ' + b.method : ''));
+    if (idx['Ngày thanh toán']) sh.getRange(r, idx['Ngày thanh toán']).setValue(stampOf_(b) + ' · ' + (b.by || '') + (b.method ? ' · ' + b.method : ''));
     return { code: b.code, paid: true };
   } finally {
     lock.releaseLock();
@@ -861,8 +883,11 @@ function addIncident_(b) {
   try {
     const now = new Date();
     const tz = 'Asia/Ho_Chi_Minh';
-    const code = 'SC-' + Utilities.formatDate(now, tz, 'yyMMdd-HHmmss');
-    const when = Utilities.formatDate(now, tz, 'dd/MM/yyyy HH:mm');
+    const incSh = incidentSheet_();
+    const w = webCode_(incSh, headerIndex_(incSh, 1)['Mã sự cố'], 2, b, /^SC-\d{6}-\d{6}$/, 'SC-' + Utilities.formatDate(now, tz, 'yyMMdd-HHmmss'));
+    if (w.dup) return { code: w.code, sent: [], dup: true };
+    const code = w.code;
+    const when = stampOf_(b);
     const links = saveFiles_(b.files, code, 'VCN Nội bộ · Ảnh sự cố', 'INC_FOLDER_ID');
     const sent = [];
     const short = text.length > 300 ? text.slice(0, 297) + '…' : text;
@@ -925,7 +950,7 @@ function updateIncident_(b) {
     const i = codes.findIndex((v) => v[0] === b.code);
     if (i < 0) throw new Error('Không tìm thấy sự cố ' + b.code);
     const r = i + 2;
-    const when = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
+    const when = stampOf_(b);
     sh.getRange(r, idx['Trạng thái']).setValue(b.status);
     if (b.result) {
       const cell = sh.getRange(r, idx['Cách xử lý / kết quả']);
@@ -1059,7 +1084,9 @@ function addLead_(b) {
     });
     // Web cấp sẵn mã (lưu trên web trước); trùng thì cấp số mới, web đổi theo
     const ids = sh.getLastRow() > 5 ? sh.getRange(6, idx['Opportunity ID'], sh.getLastRow() - 5, 1).getDisplayValues().map((v) => v[0]) : [];
-    const code = /^OPP-\d{8}-\d+$/.test(String(b.code || '')) && ids.indexOf(b.code) < 0 ? b.code : 'OPP-' + today + '-' + String(n + 1).padStart(2, '0');
+    const at = ids.indexOf(String(b.code || ''));
+    if (b.code && at >= 0 && sh.getRange(6 + at, idx['Khách hàng']).getDisplayValue() === name) return { code: b.code, row: 6 + at, dup: true };
+    const code = /^OPP-\d{8}-\d+$/.test(String(b.code || '')) && at < 0 ? b.code : 'OPP-' + today + '-' + String(n + 1).padStart(2, '0');
     // ghi vào dòng trống đầu tiên sau dữ liệu (theo cột Khách hàng)
     const names = sh.getRange(6, idx['Khách hàng'], Math.max(sh.getLastRow() - 5, 1), 1).getDisplayValues();
     let last = 5; names.forEach((v, i) => { if (String(v[0]).trim()) last = 6 + i; });
