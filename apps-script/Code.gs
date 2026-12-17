@@ -517,8 +517,19 @@ function updateTask_(b) {
       if (!TASK_STATUS.includes(b.status)) throw new Error('Trạng thái không hợp lệ');
       sh.getRange(row, idx['Trạng thái']).setValue(b.status);
       if (b.report !== undefined && b.report !== null) repCell.setValue(report);
+      // Tổ hợp việc: tick danh sách ở cột Ghi chú (dòng "☐ việc" / "☑ việc"), giữ nguyên chữ, chỉ đổi dấu tick
+      if (Array.isArray(b.checks) && idx['Ghi chú']) {
+        const nc = sh.getRange(row, idx['Ghi chú']);
+        let i = 0;
+        nc.setValue(nc.getDisplayValue().split('\n').map((l) => {
+          const m = l.match(/^\s*([☐☑])\s*(.*)$/); if (!m) return l;
+          const done = i < b.checks.length ? !!b.checks[i] : m[1] === '☑'; i++;
+          return (done ? '☑ ' : '☐ ') + m[2];
+        }).join('\n'));
+      }
     }
-    const links = saveFiles_(b.files, code);
+    // Ảnh, file báo cáo việc: Drive "Nhân sự · Lưu trữ hình ảnh", mỗi người một thư mục con
+    const links = saveFiles_(b.files, code, 'Nhân sự · Lưu trữ hình ảnh', 'PHOTO_FOLDER_ID', b.by);
     if (links.length) {
       const cell = sh.getRange(row, idx['Bằng chứng']);
       cell.setValue([cell.getDisplayValue()].concat(links).filter(String).join('\n'));
@@ -530,8 +541,8 @@ function updateTask_(b) {
   }
 }
 
-/** Lưu file đính kèm báo cáo task vào thư mục Drive "VCN Nội bộ · Bằng chứng task". Trả danh sách link. */
-function saveFiles_(files, code, folderName, propKey) {
+/** Lưu file đính kèm vào thư mục Drive (mặc định "VCN Nội bộ · Bằng chứng task"). sub: tên thư mục con (ví dụ tên nhân sự). Trả danh sách link. */
+function saveFiles_(files, code, folderName, propKey, sub) {
   if (!Array.isArray(files) || !files.length) return [];
   const props = PropertiesService.getScriptProperties();
   propKey = propKey || 'UPLOAD_FOLDER_ID';
@@ -541,6 +552,11 @@ function saveFiles_(files, code, folderName, propKey) {
   if (!folder) {
     folder = DriveApp.createFolder(folderName || 'VCN Nội bộ · Bằng chứng task');
     props.setProperty(propKey, folder.getId());
+  }
+  if (sub) {
+    const nm = String(sub).trim().slice(0, 60) || 'Khác';
+    const it = folder.getFoldersByName(nm);
+    folder = it.hasNext() ? it.next() : folder.createFolder(nm);
   }
   const stamp = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyMMdd-HHmm');
   return files.slice(0, 5).map((f) => {

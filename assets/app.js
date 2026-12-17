@@ -294,7 +294,8 @@
   }
   const taskTr = (t) => {
     const late = t['Loại'] === 'Việc giao' && t._d && days(t._d) < 0;
-    return `<tr class="click" data-task="${esc(t['Mã'])}"><td><div class="t">${esc(t['Công việc'])}</div>${t['Kết quả cần đạt'] ? `<div class="small muted">🎯 ${esc(String(t['Kết quả cần đạt']).slice(0, 90))}</div>` : ''}</td>
+    const ck = checksOf(t['Ghi chú']).items, nd = ck.filter((x) => x.done).length;
+    return `<tr class="click" data-task="${esc(t['Mã'])}"><td><div class="t">${esc(t['Công việc'])}${ck.length ? ` <span class="ckp${nd === ck.length ? ' ok' : ''}">☑ ${nd}/${ck.length}</span>` : ''}</div>${t['Kết quả cần đạt'] ? `<div class="small muted">🎯 ${esc(String(t['Kết quả cần đạt']).slice(0, 90))}</div>` : ''}</td>
       <td class="who">${esc(t['Người làm'] || '')}</td>${deadlineCell(t)}<td class="st">${t['Loại'] === 'Việc giao' ? chip(late ? 'Trễ hạn' : t['Trạng thái']) : chip(t['Trạng thái'] === 'Chờ duyệt' ? 'Chờ duyệt' : 'Chưa làm')}</td></tr>`;
   };
   /** Bảng theo bộ phận: Công việc · Người làm · Hạn chót · Trạng thái. */
@@ -315,7 +316,7 @@
     const later = ts.filter((t) => t._d && t._d >= end).length, before = !cur ? ts.filter((t) => t._d && t._d < mon).length : 0;
     const noDate = ts.filter((t) => !t._d);
     const same = (a, b) => a && b && a.getTime() === b.getTime();
-    const chipT = (t) => `<div class="tchip click${t._d && t._d < t0 ? ' late' : ''}" data-task="${esc(t['Mã'])}"><b>${esc(t['Công việc'])}</b><span>${esc(t['Người làm'] || '')}${t['Trạng thái'] !== 'Chưa làm' ? ' · ' + esc(t['Trạng thái']) : ''}</span></div>`;
+    const chipT = (t) => `<div class="tchip click${t._d && t._d < t0 ? ' late' : ''}" data-task="${esc(t['Mã'])}"><b>${esc(t['Công việc'])}${(() => { const c = checksOf(t['Ghi chú']).items; return c.length ? ` · ☑ ${c.filter((x) => x.done).length}/${c.length}` : ''; })()}</b><span>${esc(t['Người làm'] || '')}${t['Trạng thái'] !== 'Chưa làm' ? ' · ' + esc(t['Trạng thái']) : ''}</span></div>`;
     const depts = byDept(late.concat(inWeek)).map(([d]) => d);
     const label = `${ddmm(ds[0])} – ${ddmm(ds[6])}`;
     const nav = `<div class="calnav"><button class="btn ghost" data-tw="-1">‹</button><b>${cur ? 'Tuần này · ' : ''}${label}</b><button class="btn ghost" data-tw="1">›</button>${cur ? '' : '<button class="btn ghost" data-tw="0">Về tuần này</button>'}
@@ -1477,9 +1478,12 @@
     let st = t['Trạng thái'] || 'Chưa làm';
     const editable = !t._old && (can('viec_sua_khac') || inMyDept(t));
     const hist = rep ? String(t['Báo cáo kết quả'] || '').split('\n').filter(String).slice(0, 5) : [];
+    const cl = rep ? { items: [], rest: '' } : checksOf(t['Ghi chú']);
     const el = sheet(`<form class="form" id="tf"><h2>${esc(t['Công việc'])}</h2>
       <div class="s">${esc([t['Mã'], t['Bộ phận'], t['Người làm']].filter(Boolean).join(' · '))}${rep ? ' · ' + esc(t['Chu kỳ']) : t['Hạn'] ? ' · <b>hạn ' + esc(t['Hạn']) + '</b>' : ''}</div>
       ${t['Kết quả cần đạt'] ? `<div>🎯 ${esc(t['Kết quả cần đạt'])}</div>` : ''}
+      ${cl.items.length ? `<div class="cklist"><div class="sec" style="margin:0 0 4px">Danh sách việc · <span id="ckn">${cl.items.filter((x) => x.done).length}/${cl.items.length}</span></div>${cl.items.map((x, i) => `<label class="ckrow"><input type="checkbox" data-ck="${i}" ${x.done ? 'checked' : ''}><span>${esc(x.t)}</span></label>`).join('')}<div class="small muted">Tick đủ hết thì việc tự chuyển Hoàn thành.</div></div>` : ''}
+      ${cl.rest ? `<div class="small" style="white-space:pre-line">📝 ${esc(cl.rest)}</div>` : ''}
       ${!rep && t['Người giao'] ? `<div class="s">Người giao: <b>${esc(t['Người giao'])}</b>${own ? ' · <a href="#" id="tedit">✏️ Sửa việc</a>' : ''}</div>` : own ? '<div class="s"><a href="#" id="tedit">✏️ Sửa việc</a></div>' : ''}
       ${rep ? `<div class="banner" style="margin:0">${t._done ? '✓ Lượt này đã xong' : 'Lượt này chưa xong'}${t._last ? ' · lần cuối ' + esc(t['Cập nhật lúc']) : ''}</div>
         ${hist.length ? `<div class="s" style="white-space:pre-line">${esc(hist.join('\n'))}</div>` : ''}`
@@ -1492,7 +1496,11 @@
     const te = el.querySelector('#tedit'); if (te) te.onclick = (e) => { e.preventDefault(); el.remove(); openTaskForm(t); };
     const fin = el.querySelector('input[type=file]') || { files: [] };
     if (fin.tagName) fin.onchange = () => { el.querySelector('#fl').textContent = fin.files.length ? [...fin.files].map((f) => f.name).join(', ') : 'Chụp ảnh, chọn ảnh, PDF, Word, Excel'; };
-    if (!editable) el.querySelectorAll('[data-s], textarea').forEach((x) => (x.disabled = true));
+    if (!editable) el.querySelectorAll('[data-s], textarea, [data-ck]').forEach((x) => (x.disabled = true));
+    const cks = () => [...el.querySelectorAll('[data-ck]')].map((x) => x.checked);
+    el.querySelectorAll('[data-ck]').forEach((x) => (x.onchange = () => { const c = cks(); el.querySelector('#ckn').textContent = c.filter(Boolean).length + '/' + c.length;
+      if (c.every(Boolean) && /Chưa làm|Đang làm|Cần làm lại/.test(st)) { st = 'Hoàn thành'; el.querySelectorAll('[data-s]').forEach((b) => b.classList.toggle('on', b.dataset.s === st)); }
+      else if (!c.every(Boolean) && st === 'Hoàn thành') { st = 'Đang làm'; el.querySelectorAll('[data-s]').forEach((b) => b.classList.toggle('on', b.dataset.s === st)); } }));
     el.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { st = b.dataset.s; el.querySelectorAll('[data-s]').forEach((x) => x.classList.toggle('on', x === b)); }));
     el.querySelector('#tf').onsubmit = async (e) => {
       e.preventDefault();
@@ -1505,11 +1513,14 @@
           files.push(await packFile(f));
         }
         btn.textContent = 'Đang lưu…';
-        await api('task', { row: t._row, code, status: rep ? 'Xong lượt này' : st, report: e.target.report.value, files });
+        const body = { row: t._row, code, status: rep ? 'Xong lượt này' : st, report: e.target.report.value, files };
+        if (cl.items.length) body.checks = cks();
+        await api('task', body);
         el.remove();
         // Hiện ngay trên máy, rồi lấy bản mới từ Task OS ở nền
         const now = new Date(), stamp = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         const raw = (S.data.tasks || []).find((x) => x['Mã'] === code);
+        if (raw && body.checks) raw['Ghi chú'] = joinChecks(cl.items.map((x, i) => ({ t: x.t, done: body.checks[i] })), cl.rest);
         if (raw) { if (!rep) raw['Trạng thái'] = st; raw['Cập nhật lúc'] = stamp + ' · ' + S.user.name; if (e.target.report.value.trim()) raw['Báo cáo kết quả'] = e.target.report.value.trim() + (raw['Báo cáo kết quả'] ? '\n' + raw['Báo cáo kết quả'] : ''); }
         render(); S.toast = rep ? 'Đã ghi xong lượt này' : 'Đã lưu vào Task OS'; toast(); load();
       } catch (err) { el.querySelector('#tmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = label; }
@@ -1693,6 +1704,11 @@
   /** Chị sửa được mọi việc giao; người có quyền giao việc chỉ sửa việc do chính mình giao. */
   const giverName = () => (S.user && S.user.role === 'chi' ? 'Chị Thương' : (S.user || {}).name);
   const canEditTask = (t) => t['Loại'] === 'Việc giao' && !t._old && (S.user.role === 'chi' || (can('giao_viec') && !!t['Người giao'] && t['Người giao'] === giverName()));
+  /** Tổ hợp việc: danh sách nằm ở cột Ghi chú, mỗi dòng "☐ việc" hoặc "☑ việc". Phần còn lại là ghi chú thường. */
+  const checksOf = (v) => { const items = [], rest = [];
+    String(v || '').split('\n').forEach((l) => { const m = l.match(/^\s*([☐☑])\s*(.+)$/); if (m) items.push({ t: m[2].trim(), done: m[1] === '☑' }); else if (l.trim()) rest.push(l); });
+    return { items, rest: rest.join('\n') }; };
+  const joinChecks = (items, rest) => items.map((x) => (x.done ? '☑ ' : '☐ ') + x.t).join('\n') + (rest ? '\n' + rest : '');
   const toDMY = (v) => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
   const toISO = (v) => { const m = String(v || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
 
@@ -1704,20 +1720,28 @@
     const cur = t ? t['Mã dự án'] : (preProj || '');
     const projs = (S.data.projects || []).filter((p) => /^\d{4}-C\d+$/.test(p['Project ID'] || '') && (/Đã duyệt|Đang/i.test(p['Trạng thái kế hoạch'] || '') || p['Project ID'] === cur))
       .concat((((S.data.strategy || {}).years) || []).filter((x) => String(x.year) === dhYear() || x.id === cur).map((x) => ({ 'Project ID': x.id, 'Tên dự án chiến lược': 'Chiến lược · ' + shortName(x.name) })));
+    const cl0 = checksOf(t ? t['Ghi chú'] : '');
+    let combo = cl0.items.length > 0;
     const el = sheet(`<form class="form" id="nf"><h2>${t ? 'Sửa việc ' + esc(t['Mã']) : 'Thêm việc mới'}</h2>
+      <div class="status-pick" id="kind"><button type="button" data-k="0" class="${combo ? '' : 'on'}">Việc đơn</button><button type="button" data-k="1" class="${combo ? 'on' : ''}">Tổ hợp việc (có danh sách)</button></div>
       <label>Bộ phận<select name="dept">${mine.map((d) => `<option ${d === dept0 ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
-      <label>Công việc<input name="title" required maxlength="300" value="${v('Công việc')}" placeholder="Ví dụ: Tưới luống rau mới gieo khu B"></label>
-      <label>Kết quả cần đạt<textarea name="result" placeholder="Làm xong thì thấy gì, nộp gì (ảnh, số liệu…)">${v('Kết quả cần đạt')}</textarea></label>
+      <label><span id="tlab">${combo ? 'Tên tổ hợp việc' : 'Công việc'}</span><input name="title" required maxlength="300" value="${v('Công việc')}" placeholder="Ví dụ: Tưới luống rau mới gieo khu B"></label>
       <label>Người làm<input name="who" required list="ppl" value="${v('Người làm')}" placeholder="Một người là rõ nhất"><datalist id="ppl">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></label>
+      <label id="itemsBox" style="${combo ? '' : 'display:none'}">Danh sách việc (mỗi dòng một việc)<textarea name="items" rows="6" placeholder="Tưới khu A\nNhổ cỏ luống rau B\nCho gà ăn\nChụp ảnh báo cáo">${esc(cl0.items.map((x) => x.t).join('\n'))}</textarea><span class="small muted">Lưu thành một việc trong Task OS, danh sách nằm ở cột Ghi chú. Người làm tick từng dòng, tick đủ thì việc tự hoàn thành.</span></label>
+      <label>Kết quả cần đạt<textarea name="result" placeholder="Làm xong thì thấy gì, nộp gì (ảnh, số liệu…)">${v('Kết quả cần đạt')}</textarea></label>
       <label>Hạn<input name="due" type="date" value="${t ? toISO(t['Hạn']) : ''}"></label>
       ${projs.length ? `<label>Thuộc dự án / chiến lược<select name="proj"><option value="">Không thuộc dự án nào</option>${projs.map((p) => `<option value="${esc(p['Project ID'])}" ${p['Project ID'] === cur ? 'selected' : ''}>${esc(p['Project ID'] + ' · ' + p['Tên dự án chiến lược'])}</option>`).join('')}</select></label>` : ''}
-      <label>Ghi chú<textarea name="note">${v('Ghi chú')}</textarea></label>
+      <label>Ghi chú<textarea name="note">${esc(cl0.rest)}</textarea></label>
       <div class="s">Người giao: <b>${esc(t ? t['Người giao'] || giverName() : giverName())}</b>. Việc này chỉ người giao${S.user.role === 'chi' ? '' : ' và chị'} mới sửa, hủy được.</div>
       <div id="nmsg"></div><button class="btn">${t ? 'Lưu thay đổi' : 'Giao việc'}</button>
       ${t ? '<button type="button" class="btn ghost" id="ncancel" style="margin-top:8px">Hủy việc này</button>' : ''}</form>`);
     const send = async (cancel) => {
       const f = el.querySelector('#nf'), btn = f.querySelector('.btn'); btn.disabled = true;
-      const fields = { 'Bộ phận': f.dept.value, 'Công việc': f.title.value, 'Kết quả cần đạt': f.result.value, 'Người làm': f.who.value, 'Hạn': toDMY(f.due.value), 'Ghi chú': f.note.value };
+      let note = f.note.value.trim();
+      if (combo) { const items = f.items.value.split('\n').map((x) => x.trim()).filter(Boolean);
+        if (!items.length) { el.querySelector('#nmsg').innerHTML = '<div class="msg err">Ghi ít nhất một việc trong danh sách</div>'; btn.disabled = false; return; }
+        note = joinChecks(items.map((x) => ({ t: x, done: cl0.items.some((o) => o.t === x && o.done) })), note); }
+      const fields = { 'Bộ phận': f.dept.value, 'Công việc': f.title.value, 'Kết quả cần đạt': f.result.value, 'Người làm': f.who.value, 'Hạn': toDMY(f.due.value), 'Ghi chú': note };
       if (f.proj) fields['Mã dự án'] = f.proj.value;
       try {
         await api(t ? 'taskEdit' : 'taskAdd', t ? { row: t._row, code: t['Mã'], fields, cancel } : { fields });
@@ -1725,6 +1749,9 @@
         S.toast = cancel ? 'Đã hủy việc' : t ? 'Đã lưu việc' : 'Đã giao việc'; toast();
       } catch (err) { el.querySelector('#nmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
     };
+    el.querySelectorAll('#kind [data-k]').forEach((b) => (b.onclick = () => { combo = b.dataset.k === '1';
+      el.querySelectorAll('#kind [data-k]').forEach((x) => x.classList.toggle('on', x === b));
+      el.querySelector('#itemsBox').style.display = combo ? '' : 'none'; el.querySelector('#tlab').textContent = combo ? 'Tên tổ hợp việc' : 'Công việc'; }));
     el.querySelector('#nf').onsubmit = (e) => { e.preventDefault(); send(false); };
     const c = el.querySelector('#ncancel'); if (c) c.onclick = () => { if (c.dataset.sure) send(true); else { c.dataset.sure = 1; c.textContent = 'Bấm lần nữa để hủy việc'; } };
   }

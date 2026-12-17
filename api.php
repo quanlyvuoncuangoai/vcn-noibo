@@ -91,6 +91,7 @@ try {
                 ? api_call('POST', [], ['action' => 'updateTask', 'row' => (int) $body['row'], 'code' => (string) $body['code'],
                     'status' => (string) $body['status'], 'report' => $body['report'] ?? null, 'by' => $u['name'],
                     'files' => clean_files($body['files'] ?? []),
+                    'checks' => is_array($body['checks'] ?? null) ? array_map(fn($x) => !empty($x), array_slice($body['checks'], 0, 40)) : null,
                     'depts' => can($u, 'viec_sua_khac') ? [] : (ROLE_DEPTS[$u['role']] ?? ['—'])])
                 : ['code' => $body['code'], 'status' => $body['status'], 'demo' => true];
             cache_stale();
@@ -101,7 +102,7 @@ try {
             if (!can($u, 'giao_viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền giao việc'], 403);
             $in = is_array($body['fields'] ?? null) ? $body['fields'] : [];
             $fields = [];
-            foreach (['Bộ phận' => 40, 'Công việc' => 300, 'Kết quả cần đạt' => 1000, 'Người làm' => 120, 'Hạn' => 10, 'Ghi chú' => 1000, 'Mã dự án' => 12] as $k => $n)
+            foreach (['Bộ phận' => 40, 'Công việc' => 300, 'Kết quả cần đạt' => 1000, 'Người làm' => 120, 'Hạn' => 10, 'Ghi chú' => 3000, 'Mã dự án' => 12] as $k => $n)
                 if (isset($in[$k])) $fields[$k] = mb_substr(trim((string) $in[$k]), 0, $n);
             $mine = ROLE_DEPTS[$u['role']] ?? [];
             if (isset($fields['Bộ phận']) && $mine && !in_array($fields['Bộ phận'], $mine, true))

@@ -201,6 +201,9 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .acts{list-style:none;padding:0;margin:4px 0 0;display:flex;flex-wrap:wrap;gap:6px}
 .acts li{background:var(--sun-2);border-radius:8px;padding:3px 9px;font-size:13px}
 .status-pick{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#kind.status-pick{grid-template-columns:1fr 1fr}
+.ckp{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:var(--sun-2);color:var(--brand);vertical-align:1px}.ckp.ok{background:#e6f2e7;color:#3d7a4a}
+.cklist{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}.ckrow{display:flex!important;gap:10px;align-items:center;font-weight:500;min-height:36px}.ckrow input{width:22px;height:22px;flex:none}
 .status-pick button{padding:10px 6px;border-radius:12px;border:2px solid var(--line);background:#fff;cursor:pointer;font-size:13px;font-weight:600}
 .status-pick button.on{border-color:var(--brand);background:var(--sun-2);color:var(--brand)}
 
