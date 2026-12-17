@@ -1,0 +1,197 @@
+<?php
+declare(strict_types=1);
+// Phòng Chiến lược: lưu trên web trước (data/chienluoc.json), Google Sheets nhận theo đợt (cron 30 phút hoặc nút "Gửi ngay").
+// state: phần chỉ sống trên web (ảnh bìa nhỏ, kho tư liệu, sản phẩm chọn cho chiến lược, trọng tâm theo kỳ).
+// queue: thay đổi chờ ghi vào Sheets. Mỗi dòng: id, type, body, v (số lần sửa), t, by, err.
+//   stratEdit, projEdit → Strategy OS (sửa theo mã); projAdd → Strategy OS · Dự án chiến lược (mã thật có khi gửi);
+//   addTask → Task OS · Bảng việc; idea, ideaUpdate → Strategy OS · Ý tưởng & Emergent; mktReq → Marketing OS · Yêu cầu các phòng.
+// Gửi xong thì xoá khỏi queue, ghi vào log (giữ 60 dòng gần nhất). Không xoá dòng nào trong Sheets.
+
+const CL_TYPES = ['stratEdit', 'projEdit', 'projAdd', 'addTask', 'idea', 'ideaUpdate', 'mktReq'];
+const CL_COLS = ['covers', 'kho', 'sprods', 'focus'];
+const CL_EVERY = 1800;
+
+function cl_load(): array
+{
+    $d = jload('chienluoc', []);
+    return ['state' => $d['state'] ?? [], 'queue' => $d['queue'] ?? [], 'log' => $d['log'] ?? [], 'last' => $d['last'] ?? null, 'seq' => (int) ($d['seq'] ?? 0)];
+}
+
+function cl_locked(callable $fn)
+{
+    if (!is_dir(DATA)) mkdir(DATA, 0750, true);
+    $fp = fopen(DATA . '/chienluoc.lock', 'c');
+    flock($fp, LOCK_EX);
+    try { return $fn(); } finally { flock($fp, LOCK_UN); fclose($fp); }
+}
+
+function cl_now(): string { return (new DateTime('now', new DateTimeZone('Asia/Ho_Chi_Minh')))->format('H:i d/m/Y'); }
+
+/** Lưu phần chỉ sống trên web. */
+function cl_set(string $col, string $id, $data): void
+{
+    cl_locked(function () use ($col, $id, $data) {
+        $d = cl_load();
+        if ($data === null) unset($d['state'][$col][$id]); else $d['state'][$col][$id] = $data;
+        jsave('chienluoc', $d);
+    });
+}
+
+/**
+ * Thêm một thay đổi chờ gửi Sheets. Sửa cùng một chiến lược/dự án/ý tưởng thì gộp vào dòng cũ (bản mới đè bản cũ).
+ * Trả về id dòng hàng chờ (dự án mới có mã tạm NEW-xxx, thay bằng mã thật khi gửi).
+ */
+function cl_put(string $type, array $body, string $by): array
+{
+    if (!in_array($type, CL_TYPES, true)) throw new RuntimeException('Thao tác không hợp lệ');
+    return cl_locked(function () use ($type, $body, $by) {
+        $d = cl_load();
+        if (count($d['queue']) >= 1500) throw new RuntimeException('Hàng chờ đầy, chị bấm Gửi ngay trước');
+        $merge = in_array($type, ['stratEdit', 'projEdit', 'ideaUpdate'], true) ? (string) ($body['code'] ?? '') : '';
+        if ($merge !== '') {
+            foreach ($d['queue'] as &$q) {
+                if ($q['type'] === $type && ($q['body']['code'] ?? '') === $merge) {
+                    $q['body'] = array_merge($q['body'], $body); $q['v']++; $q['t'] = time(); $q['by'] = $by; $q['err'] = '';
+                    $out = $q; unset($q); jsave('chienluoc', $d); return $out;
+                }
+            }
+            unset($q);
+        }
+        $d['seq']++;
+        $id = ($type === 'projAdd' ? 'NEW-' : 'Q-') . str_pad((string) $d['seq'], 3, '0', STR_PAD_LEFT);
+        $item = ['id' => $id, 'type' => $type, 'body' => $body, 'v' => 1, 't' => time(), 'at' => cl_now(), 'by' => $by, 'err' => ''];
+        $d['queue'][] = $item;
+        jsave('chienluoc', $d);
+        return $item;
+    });
+}
+
+/** Bỏ một dòng còn chờ (chưa gửi). */
+function cl_drop(string $id): void
+{
+    cl_locked(function () use ($id) {
+        $d = cl_load();
+        $d['queue'] = array_values(array_filter($d['queue'], fn($q) => $q['id'] !== $id));
+        jsave('chienluoc', $d);
+    });
+}
+
+function cl_due(): bool
+{
+    $s = cl_load();
+    return $s['queue'] && time() - (int) ($s['last']['at'] ?? 0) >= CL_EVERY;
+}
+
+/** Tìm dòng hiện tại trong Sheets (theo mã) để Apps Script kiểm đúng dòng trước khi ghi. */
+function cl_row(array $sd, string $type, string $code): int
+{
+    if ($type === 'stratEdit') { foreach ((($sd['strategy'] ?? [])['years'] ?? []) as $s) if (($s['id'] ?? '') === $code) return (int) $s['_row']; }
+    if ($type === 'projEdit') { foreach (($sd['projects'] ?? []) as $p) if (($p['Project ID'] ?? '') === $code) return (int) $p['_row']; }
+    if ($type === 'ideaUpdate') { foreach (($sd['ideas'] ?? []) as $i) if (($i['Mã'] ?? '') === $code) return (int) ($i['_row'] ?? 0); }
+    return 0;
+}
+
+/** Gửi hàng chờ lên Sheets. Mỗi lần tối đa 40 dòng; dòng lỗi giữ lại, ghi lỗi để chị thấy. */
+function cl_sync(string $by): array
+{
+    if (!cfg('api_url')) throw new RuntimeException('Chưa nối Apps Script');
+    @set_time_limit(280);
+    $items = array_slice(cl_load()['queue'], 0, 40);
+    if (!$items) return ['n' => 0, 'err' => 0];
+    $sd = sheet_data(true);
+    $sent = []; $errs = []; $map = []; $log = [];
+    foreach ($items as $q) {
+        $b = $q['body'];
+        try {
+            foreach (['Mã dự án', 'strategy'] as $k) {
+                $src = $k === 'Mã dự án' ? ($b['fields'][$k] ?? '') : ($b[$k] ?? '');
+                if (isset($map[$src])) { if ($k === 'Mã dự án') $b['fields'][$k] = $map[$src]; else $b[$k] = $map[$src]; }
+            }
+            if (str_starts_with((string) ($b['fields']['Mã dự án'] ?? ''), 'NEW-') || str_starts_with((string) ($b['code'] ?? ''), 'NEW-'))
+                throw new RuntimeException('Chờ dự án mới có mã');
+            $args = ['by' => $q['by']];
+            switch ($q['type']) {
+                case 'stratEdit': case 'projEdit': case 'ideaUpdate':
+                    $row = cl_row($sd, $q['type'], (string) $b['code']);
+                    if (!$row) throw new RuntimeException('Không tìm thấy ' . $b['code'] . ' trong Sheets');
+                    $r = api_call('POST', [], $args + ['action' => $q['type'], 'row' => $row] + $b);
+                    break;
+                case 'projAdd':
+                    $r = api_call('POST', [], $args + ['action' => 'projAdd'] + $b);
+                    if (!empty($r['code'])) $map[$q['id']] = $r['code'];
+                    break;
+                case 'addTask':
+                    $r = api_call('POST', [], $args + ['action' => 'addTask', 'fields' => $b['fields']]);
+                    break;
+                case 'idea':
+                    $r = api_call('POST', [], $args + ['action' => 'idea'] + $b);
+                    break;
+                case 'mktReq':
+                    $r = api_call('POST', [], ['action' => 'mktSave', 'items' => [['tab' => 'Yêu cầu các phòng', 'id' => $b['Mã'], 'cols' => $b]]]);
+                    break;
+                default: throw new RuntimeException('Thao tác không hợp lệ');
+            }
+            $sent[$q['id']] = $q['v'];
+            $log[] = ['id' => $q['id'], 'type' => $q['type'], 'code' => (string) ($r['code'] ?? ($b['code'] ?? ($b['Mã'] ?? ''))), 'what' => cl_what($q), 'at' => cl_now()];
+        } catch (Throwable $e) {
+            $errs[$q['id']] = mb_substr($e->getMessage(), 0, 200);
+        }
+    }
+    cache_stale();
+    return cl_locked(function () use ($sent, $errs, $map, $log, $by) {
+        $d = cl_load();
+        $keep = [];
+        foreach ($d['queue'] as $q) {
+            if (isset($sent[$q['id']]) && $sent[$q['id']] === $q['v']) continue;
+            if (isset($errs[$q['id']])) $q['err'] = $errs[$q['id']];
+            // Mã tạm NEW-xxx → mã thật trong các dòng còn chờ và phần lưu trên web
+            foreach ($map as $tmp => $real) {
+                if (($q['body']['fields']['Mã dự án'] ?? '') === $tmp) $q['body']['fields']['Mã dự án'] = $real;
+                if (($q['body']['code'] ?? '') === $tmp) $q['body']['code'] = $real;
+                if (($q['body']['Mã dự án'] ?? '') === $tmp) $q['body']['Mã dự án'] = $real;
+            }
+            $keep[] = $q;
+        }
+        foreach ($map as $tmp => $real) foreach (CL_COLS as $c) if (isset($d['state'][$c][$tmp])) { $d['state'][$c][$real] = $d['state'][$c][$tmp]; unset($d['state'][$c][$tmp]); }
+        $d['queue'] = $keep;
+        $d['log'] = array_slice(array_merge($log, $d['log']), 0, 60);
+        $d['last'] = ['at' => time(), 'when' => cl_now(), 'n' => count($sent), 'err' => count($errs), 'by' => $by];
+        jsave('chienluoc', $d);
+        return $d['last'];
+    });
+}
+
+function cl_what(array $q): string
+{
+    $b = $q['body'];
+    return match ($q['type']) {
+        'stratEdit' => 'Sửa chiến lược ' . ($b['code'] ?? ''),
+        'projEdit' => 'Sửa dự án ' . ($b['code'] ?? ''),
+        'projAdd' => 'Tạo dự án: ' . ($b['name'] ?? ''),
+        'addTask' => 'Việc: ' . ($b['fields']['Công việc'] ?? ''),
+        'idea' => 'Ý tưởng: ' . mb_substr((string) ($b['text'] ?? ''), 0, 80),
+        'ideaUpdate' => 'Cập nhật ý tưởng ' . ($b['code'] ?? ''),
+        'mktReq' => 'Yêu cầu Marketing: ' . mb_substr((string) ($b['Cần Marketing làm gì'] ?? ''), 0, 80),
+        default => $q['type'],
+    };
+}
+
+/** Sản phẩm (Product OS) và chiến dịch (Marketing OS): lấy qua Apps Script, giữ bản đệm 20 phút. */
+function cl_mkt(bool $force = false): array
+{
+    $c = jload('chienluoc-mkt', []);
+    if (!$force && $c && time() - (int) ($c['at'] ?? 0) < 1200) return $c;
+    try {
+        $r = api_call('GET', ['what' => 'mkt'])['mkt'] ?? [];
+        $tabs = $r['tabs'] ?? [];
+        $pick = fn($rows, $cols) => array_map(fn($o) => array_intersect_key($o, array_flip($cols)), $rows ?? []);
+        $c = ['at' => time(), 'products' => $r['products'] ?? [],
+            'camps' => $pick($tabs['Chiến dịch'] ?? [], ['Mã chiến dịch', 'Tên chiến dịch', 'Mã dự án', 'Strategy ID', 'Trạng thái', 'Tình trạng', 'Bắt đầu', 'Kết thúc', 'Chị duyệt lúc', 'Mục tiêu', 'Sản phẩm']),
+            'reqs' => $pick($tabs['Yêu cầu các phòng'] ?? [], ['Mã', 'Phòng gửi', 'Cần Marketing làm gì', 'Mã dự án', 'Strategy ID', 'Idea ID', 'Tình trạng', 'Chiến dịch', 'Gửi lúc'])];
+        jsave('chienluoc-mkt', $c);
+        return $c;
+    } catch (Throwable $e) {
+        if ($c) { $c['stale'] = $e->getMessage(); return $c; }
+        return ['at' => 0, 'products' => [], 'camps' => [], 'reqs' => [], 'stale' => $e->getMessage()];
+    }
+}

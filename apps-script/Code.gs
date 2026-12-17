@@ -1090,7 +1090,7 @@ const IDEA_KIND = ['Ý tưởng', 'Emergent', 'Chiến lược mới', 'Quyết 
 const IDEA_STATUS = ['Mới', 'Đang cân nhắc', 'Thử nghiệm', 'Đưa vào chiến lược', 'Đã chốt', 'Bỏ'];
 function ideas_() {
   return table_(IDS.STRAT, IDEA_TAB, 1).filter((o) => o['Mã'] && o['Nội dung'])
-    .map((o) => pick_(o, ['Mã', 'Ngày ghi', 'Loại', 'Nội dung', 'Vì sao / cơ hội', 'Liên quan', 'Trạng thái', 'Bước tiếp', 'Người ghi', 'Cập nhật lúc']));
+    .map((o) => Object.assign(pick_(o, ['Mã', 'Ngày ghi', 'Loại', 'Nội dung', 'Vì sao / cơ hội', 'Liên quan', 'Trạng thái', 'Bước tiếp', 'Người ghi', 'Cập nhật lúc']), { _row: o._row }));
 }
 function addIdea_(b) {
   const text = String(b.text || '').trim().slice(0, 1000);
@@ -1199,7 +1199,7 @@ function stratEdit_(b) {
     const idx = headerIndex_(sh, 6);
     if (!idx['Lịch sử sửa web']) { const c = sh.getLastColumn() + 1; sh.getRange(6, c).setValue('Lịch sử sửa web'); idx['Lịch sử sửa web'] = c; }
     const changed = editRow_(sh, idx, Number(b.row), 'Mã', b.code, {
-      name: 'Chiến lược', goal: 'Nội dung và mục tiêu', target: 'KPI • Mức cần đạt', actual: 'Kết quả thực tế',
+      name: 'Chiến lược', goal: 'Nội dung và mục tiêu', kpi: 'KPI · Đo bằng gì?', target: 'KPI • Mức cần đạt', actual: 'Kết quả thực tế',
       owner: 'Người phụ trách', status: 'Trạng thái', quarters: 'Outcome • mốc quý',
     }, b, 'Lịch sử sửa web');
     return { code: b.code, changed };
@@ -1216,6 +1216,7 @@ function projEdit_(b) {
     const changed = editRow_(sh, idx, Number(b.row), 'Mã dự án', b.code, {
       out: 'Mục tiêu và đầu ra', owner: 'Người chủ trì', start: 'Bắt đầu dự kiến', end: 'Kết thúc dự kiến',
       budget: 'Ngân sách được duyệt (VND)', status: 'Trạng thái', approve: 'Duyệt', actual: 'Thực tế',
+      strategy: 'Mã chiến lược', name: 'Tên dự án', kpi: 'KPI · Đo bằng gì?', target: 'KPI • Mức cần đạt',
     }, b, 'Lịch sử sửa web');
     // Chủ trì: ghi luôn mã nhân sự (Mã chủ trì) nếu khớp tên trong Nguồn và mapping, để Dashboard tự cập nhật
     if (b.owner !== undefined && idx['Mã chủ trì']) {
@@ -1300,7 +1301,7 @@ function projAdd_(b) {
     sh.getRange(row, idx['Năm']).setValue(Number(year));
     sh.getRange(row, idx['Mã dự án']).setValue(code);
     setNew_(sh, idx, row, { strategy: 'Mã chiến lược', name: 'Tên dự án', out: 'Mục tiêu và đầu ra', start: 'Bắt đầu dự kiến', end: 'Kết thúc dự kiến',
-      budget: 'Ngân sách được duyệt (VND)', owner: 'Người chủ trì' }, b);
+      budget: 'Ngân sách được duyệt (VND)', owner: 'Người chủ trì', kpi: 'KPI · Đo bằng gì?', target: 'KPI • Mức cần đạt' }, b);
     sh.getRange(row, idx['Trạng thái']).setValue('Dự thảo');
     if (idx['Duyệt']) sh.getRange(row, idx['Duyệt']).setValue('Chờ duyệt');
     const ns = b.owner ? nsOf_(b.owner) : '';

@@ -1,0 +1,125 @@
+<?php
+declare(strict_types=1);
+// Phòng Chiến lược: đọc dữ liệu thật, lưu thay đổi trên web, gửi Sheets theo đợt. Phải đăng nhập và có quyền 'chienluoc'.
+require __DIR__ . '/app/lib.php';
+require __DIR__ . '/app/chienluoc.php';
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+
+function cl_out(array $d, int $code = 200): never
+{
+    http_response_code($code);
+    echo json_encode($d, JSON_UNESCAPED_UNICODE);
+    if (function_exists('refresh_after_reply')) refresh_after_reply();
+    exit;
+}
+$cut = fn($v, int $n) => mb_substr(trim((string) $v), 0, $n);
+$date = function ($v) { $v = trim((string) $v); if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m)) return "$m[3]/$m[2]/$m[1]"; return preg_match('/^\d{2}\/\d{2}\/\d{4}$/', $v) ? $v : ''; };
+$okCode = fn($v) => (bool) preg_match('/^(\d{4}-[CS]\d{2,3}|NEW-\d{3,})$/', (string) $v);
+
+$u = current_user();
+if (!$u) cl_out(['ok' => false, 'error' => 'Cần đăng nhập'], 401);
+if (!can($u, 'chienluoc')) cl_out(['ok' => false, 'error' => 'Bạn chưa có quyền vào Phòng Chiến lược'], 403);
+$a = $_GET['a'] ?? '';
+$post = $_SERVER['REQUEST_METHOD'] === 'POST';
+if ($post && !csrf_ok()) cl_out(['ok' => false, 'error' => 'Phiên đã cũ, tải lại trang'], 403);
+$b = json_decode((string) file_get_contents('php://input'), true) ?: [];
+$by = giver_name($u);
+
+try {
+    if ($post && !in_array($a, ['set', 'put', 'drop', 'sync'], true)) cl_out(['ok' => false, 'error' => 'Thao tác không hợp lệ'], 400);
+    switch ($a) {
+        case 'data':
+            start_session();
+            $sd = sheet_data(!empty($_GET['refresh']));
+            $d = [];
+            foreach (['strategy', 'projects', 'tasks', 'ideas', 'dh', 'people', 'projMoney', 'depts'] as $k) $d[$k] = $sd[$k] ?? null;
+            $s = cl_load();
+            cl_out(['ok' => true, 'data' => $d, 'at' => (int) ($sd['_at'] ?? 0), 'stale' => $sd['_stale'] ?? '', 'demo' => !empty($sd['_demo']),
+                'store' => ['state' => $s['state'], 'queue' => $s['queue'], 'log' => array_slice($s['log'], 0, 20), 'last' => $s['last']],
+                'csrf' => $_SESSION['csrf'] ?? '', 'name' => $u['name'], 'by' => $by]);
+
+        case 'mkt':
+            cl_out(['ok' => true, 'mkt' => cfg('api_url') ? cl_mkt(!empty($_GET['refresh'])) : ['products' => [], 'camps' => [], 'reqs' => []]]);
+
+        case 'set':
+            $col = (string) ($b['col'] ?? ''); $id = (string) ($b['id'] ?? '');
+            if (!in_array($col, CL_COLS, true) || !preg_match('/^[\w.:-]{1,80}$/u', $id)) cl_out(['ok' => false, 'error' => 'Dữ liệu không hợp lệ'], 400);
+            $data = $b['data'] ?? null;
+            if ($data !== null && strlen((string) json_encode($data, JSON_UNESCAPED_UNICODE)) > ($col === 'covers' ? 400000 : 40000)) cl_out(['ok' => false, 'error' => 'Nội dung quá lớn, ảnh chị chọn ảnh nhỏ hơn'], 400);
+            if ($col === 'covers' && $data !== null && !preg_match('#^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$#', (string) ($data['src'] ?? ''))) cl_out(['ok' => false, 'error' => 'Ảnh không hợp lệ'], 400);
+            cl_set($col, $id, $data);
+            cl_out(['ok' => true]);
+
+        case 'put':
+            $type = (string) ($b['type'] ?? ''); $in = is_array($b['body'] ?? null) ? $b['body'] : [];
+            $body = [];
+            switch ($type) {
+                case 'stratEdit':
+                    if (!preg_match('/^\d{4}-S\d{2,3}$/', (string) ($in['code'] ?? ''))) cl_out(['ok' => false, 'error' => 'Mã chiến lược không đúng'], 400);
+                    $body['code'] = $in['code'];
+                    foreach (['name', 'goal', 'kpi', 'target', 'actual', 'owner', 'status', 'quarters'] as $k) if (isset($in[$k])) $body[$k] = $cut($in[$k], 3000);
+                    break;
+                case 'projEdit':
+                    if (!$okCode($in['code'] ?? '') || str_contains((string) $in['code'], '-S')) cl_out(['ok' => false, 'error' => 'Mã dự án không đúng'], 400);
+                    $body['code'] = $in['code'];
+                    foreach (['name', 'out', 'kpi', 'target', 'actual', 'owner', 'status', 'strategy'] as $k) if (isset($in[$k])) $body[$k] = $cut($in[$k], 3000);
+                    foreach (['start', 'end'] as $k) if (isset($in[$k])) $body[$k] = $date($in[$k]);
+                    if (isset($body['strategy']) && !preg_match('/^\d{4}-S\d{2,3}$/', $body['strategy'])) unset($body['strategy']);
+                    // Không sửa ngân sách, duyệt ở đây: ngân sách đi qua đề xuất, chị duyệt trong Strategy OS
+                    break;
+                case 'projAdd':
+                    if (!preg_match('/^\d{4}-S\d{2,3}$/', (string) ($in['strategy'] ?? ''))) cl_out(['ok' => false, 'error' => 'Chọn chiến lược cho dự án'], 400);
+                    if (mb_strlen(trim((string) ($in['name'] ?? ''))) < 3) cl_out(['ok' => false, 'error' => 'Ghi tên dự án giúp chị'], 400);
+                    $body = ['year' => substr((string) $in['strategy'], 0, 4), 'strategy' => $in['strategy'], 'name' => $cut($in['name'], 300), 'out' => $cut($in['out'] ?? '', 3000),
+                        'kpi' => $cut($in['kpi'] ?? '', 1000), 'target' => $cut($in['target'] ?? '', 1000), 'owner' => $cut($in['owner'] ?? '', 120),
+                        'start' => $date($in['start'] ?? ''), 'end' => $date($in['end'] ?? '')];
+                    break;
+                case 'addTask':
+                    $f = is_array($in['fields'] ?? null) ? $in['fields'] : [];
+                    $fields = ['Bộ phận' => $cut($f['Bộ phận'] ?? '', 40), 'Công việc' => $cut($f['Công việc'] ?? '', 300), 'Người làm' => $cut($f['Người làm'] ?? '', 120),
+                        'Kết quả cần đạt' => $cut($f['Kết quả cần đạt'] ?? '', 1000), 'Hạn' => $date($f['Hạn'] ?? ''), 'Ghi chú' => $cut($f['Ghi chú'] ?? '', 1000)];
+                    if (!empty($f['Mã dự án']) && $okCode($f['Mã dự án'])) $fields['Mã dự án'] = $f['Mã dự án'];
+                    if (mb_strlen($fields['Công việc']) < 4) cl_out(['ok' => false, 'error' => 'Ghi tên việc rõ hơn giúp chị'], 400);
+                    if (!$fields['Bộ phận'] || !$fields['Người làm']) cl_out(['ok' => false, 'error' => 'Chọn bộ phận và người làm'], 400);
+                    $body = ['fields' => array_filter($fields, fn($v) => $v !== '')];
+                    break;
+                case 'idea':
+                    if (mb_strlen(trim((string) ($in['text'] ?? ''))) < 4) cl_out(['ok' => false, 'error' => 'Ghi ý tưởng rõ hơn giúp chị'], 400);
+                    $body = ['kind' => in_array($in['kind'] ?? '', ['Ý tưởng', 'Emergent', 'Chiến lược mới', 'Quyết định'], true) ? $in['kind'] : 'Ý tưởng',
+                        'text' => $cut($in['text'], 1000), 'why' => $cut($in['why'] ?? '', 1000), 'link' => $cut($in['link'] ?? '', 200)];
+                    break;
+                case 'ideaUpdate':
+                    if (!preg_match('/^Y-\d{6}-\d{6}$/', (string) ($in['code'] ?? ''))) cl_out(['ok' => false, 'error' => 'Mã ý tưởng không đúng'], 400);
+                    $body = ['code' => $in['code']];
+                    if (isset($in['status'])) { if (!in_array($in['status'], ['Mới', 'Đang cân nhắc', 'Thử nghiệm', 'Đưa vào chiến lược', 'Đã chốt', 'Bỏ'], true)) cl_out(['ok' => false, 'error' => 'Trạng thái không hợp lệ'], 400); $body['status'] = $in['status']; }
+                    if (isset($in['next'])) $body['next'] = $cut($in['next'], 500);
+                    break;
+                case 'mktReq':
+                    $need = $cut($in['need'] ?? '', 1000);
+                    if (mb_strlen($need) < 4) cl_out(['ok' => false, 'error' => 'Ghi rõ cần Marketing làm gì'], 400);
+                    $code = 'YC-MK-CL' . date('ymdHis');
+                    $body = ['Mã' => $code, 'Phòng gửi' => 'Chiến lược', 'Người gửi' => $by, 'Cần Marketing làm gì' => $need, 'Bối cảnh' => $cut($in['ctx'] ?? '', 1000),
+                        'Mã dự án' => $okCode($in['proj'] ?? '') ? $in['proj'] : '', 'Strategy ID' => preg_match('/^\d{4}-S\d{2,3}$/', (string) ($in['strat'] ?? '')) ? $in['strat'] : '',
+                        'Sản phẩm' => $cut($in['prods'] ?? '', 300), 'Cần trước' => $date($in['due'] ?? ''), 'Tình trạng' => 'Mới', 'Gửi lúc' => cl_now(),
+                        'Nguồn' => 'Phòng Chiến lược', 'Idea ID' => preg_match('/^Y-\d{6}-\d{6}$/', (string) ($in['idea'] ?? '')) ? $in['idea'] : '', 'Ưu tiên' => $cut($in['prio'] ?? '', 20)];
+                    break;
+                default:
+                    cl_out(['ok' => false, 'error' => 'Thao tác không hợp lệ'], 400);
+            }
+            cl_out(['ok' => true, 'item' => cl_put($type, $body, $by)]);
+
+        case 'drop':
+            cl_drop((string) ($b['id'] ?? ''));
+            cl_out(['ok' => true]);
+
+        case 'sync':
+            if (($u['role'] ?? '') !== 'chi') cl_out(['ok' => false, 'error' => 'Chỉ chị bấm gửi ngay'], 403);
+            $r = cl_sync($by);
+            $s = cl_load();
+            cl_out(['ok' => true, 'result' => $r, 'queue' => $s['queue'], 'log' => array_slice($s['log'], 0, 20)]);
+    }
+    cl_out(['ok' => false, 'error' => 'Thao tác không hợp lệ'], 400);
+} catch (Throwable $e) {
+    cl_out(['ok' => false, 'error' => $e->getMessage()], 500);
+}

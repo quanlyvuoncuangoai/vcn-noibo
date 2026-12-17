@@ -19,6 +19,12 @@ Trang nội bộ Vườn Của Ngoại: Hôm nay, Định hướng (dự án chi
 - Trang đầy đủ trong khung của phòng 'sanpham', cần quyền `sanpham` (mặc định chỉ chị). Mã nguồn ở `tools/san-pham/src`, ghép bằng `python3 tools/san-pham/build.py` ra `app/san-pham.html`.
 - Sửa trên trang lưu vào `data/sanpham.json` qua `sanpham-api.php` (state + hàng chờ). Cron gửi hàng chờ lên Drive lúc 12:00 và 21:00 (Apps Script `spSync`, thư mục "Phòng Sản phẩm · Hàng chờ ghi OS"), gửi xong xoá hàng chờ. Không ghi thẳng vào Product OS; Claude đọc file đợt rồi ghi sau khi chị xác nhận.
 
+## Phòng Chiến lược (chienluoc.php)
+- Trang đầy đủ trong khung phòng 'chienluoc' (quyền `chienluoc`, chị). Mã nguồn `tools/chien-luoc/src`, ghép bằng `python3 tools/chien-luoc/build.py` ra `app/chien-luoc.html`.
+- Đọc Strategy OS, Task OS từ bộ đệm chung; sản phẩm (Product OS) và chiến dịch (Marketing OS) qua `what=mkt`, đệm 20 phút ở `data/chienluoc-mkt.json`.
+- Sửa, tạo dự án, tạo việc, ý tưởng, yêu cầu Marketing lưu trên web trước (`data/chienluoc.json`, hàng chờ). Cron gửi một đợt mỗi 30 phút (hoặc chị bấm Gửi ngay): Strategy OS (stratEdit, projEdit, projAdd, idea), Task OS (addTask), Marketing OS · Yêu cầu các phòng (mktSave). Gửi xong xoá khỏi hàng chờ; dự án mới mang mã tạm NEW-xxx tới khi có mã thật.
+- Ảnh bìa, kho tư liệu (link), sản phẩm chọn cho chiến lược chỉ lưu trên web. Nhờ AI = một việc cho "Trợ lý AI" trong Task OS.
+
 ## Không làm
 - Không đưa `config.php`, `data/` lên GitHub.
 - Sự cố: luôn ghi vào file "VCN Nội bộ · Góp ý hệ thống" tab Sổ sự cố. Khách phàn nàn ghi thêm 1 dòng sang Sales OS · Khiếu nại & phản hồi; An toàn, Cơ sở vật chất, Cây / khu vườn ghi thêm sang Operation OS · Hạng mục & sự cố (cột N–R, ISS mới).
