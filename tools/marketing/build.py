@@ -47,9 +47,10 @@ app = rep(app, "k === 'viec' ? ` <small>${tasksOf(id).length}</small>`", "k === 
 app = rep(app, "${al.length} điều cần để ý</button>", "${al.length} chỗ trễ hoặc lệch dữ liệu</button>")
 app = rep(app, "return `<div class=\"crumb\"><a href=\"#tongquan\">‹ Tổng quan</a></div>", "return `<div class=\"crumb\"><a href=\"#chiendich\">‹ Chiến dịch</a></div>")
 app = rep(app, "v === 'camp' ? weekMatrix(mon, 'camp')", "v === 'camp' ? calCamp(mon)")
+app = rep(app, "return sec('bc', 'Bài & Clip', `${kinds}${filt}", "return sec('bc', 'Bài & Clip', `${bcScope()}${kinds}${filt}")
 # Cho live.js gọi lại app
 i = app.rstrip().rfind('render();')
-app = app[:i] + open(os.path.join(here, 'v4.js'), encoding='utf-8').read() + "\nwindow.MKAPP = { get DB() { return DB; }, save, rr, toast, camp };\n" + app[i:]
+app = app[:i] + open(os.path.join(here, 'v4.js'), encoding='utf-8').read() + open(os.path.join(here, 'v5.js'), encoding='utf-8').read() + "\nwindow.MKAPP = { get DB() { return DB; }, save, rr, toast, camp };\n" + app[i:]
 
 css += '''
 /* noibo: trang ngoài đã có thanh bên và tiêu đề */
