@@ -215,6 +215,20 @@ try {
             out(['ok' => true, 'result' => $r, 'task' => $task]);
 
         // Cụm việc cho một khách (Bộ phận Sale, hoặc Điều hành / Quản lý khi quy trình bàn giao): Sale tự tạo được, không cần quyền giao việc chung.
+        // Giao thị trường: kho trường _CRM_Backend (chỉ chị)
+        case 'market':
+            if (($u['role'] ?? '') !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị giao thị trường'], 403);
+            $r = cfg('api_url') ? api_call('GET', ['what' => 'market']) : ['market' => []];
+            out(['ok' => true, 'market' => $r['market'] ?? []]);
+        case 'marketAssign':
+            if (($u['role'] ?? '') !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị giao thị trường'], 403);
+            $ids = array_slice(array_values(array_filter(array_map(fn($x) => mb_substr(trim((string) $x), 0, 40), (array) ($body['ids'] ?? [])))), 0, 200);
+            $sale = mb_substr(trim((string) ($body['sale'] ?? '')), 0, 60);
+            if (!$ids || $sale === '') out(['ok' => false, 'error' => 'Chọn trường và người nhận'], 400);
+            $r = api_call('POST', [], ['action' => 'marketAssign', 'ids' => $ids, 'sale' => $sale, 'per' => mb_substr((string) ($body['per'] ?? ''), 0, 40), 'by' => giver_name($u)]);
+            cache_stale();
+            out(['ok' => true, 'result' => $r]);
+
         // Dịch vụ mới Sale thêm trong báo giá → Product OS (Chờ chị duyệt)
         case 'productAdd':
             if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
