@@ -2,7 +2,7 @@
 // ===== Đợt chị nhắn tối 17/12: đầu mối + SĐT, form sửa rộng, khối lớp, suất thầy cô, hoạt động chương trình,
 // tủ hồ sơ có file thật (ảnh, bản in PDF, phiếu cọc), phiếu cọc tự nhập tiền, lịch khách có ô quét đơn, yêu cầu riêng hiện rõ.
 const yLive = () => typeof LIVE !== 'undefined' && !!LIVE.csrf;
-const yQuoteOf = (q) => (q && q.snap) ? q.snap : q;
+const yQuoteOf = (q) => (q && q.snap) ? Object.assign({ offers: [], svc: {}, acts: [], items: [], kids: 0, teachers: 0, parents: 0 }, q.snap) : null;
 
 // ---- 1. Đầu mối (Người liên hệ) đọc từ Sales Pipeline cột "Người liên hệ"; khách cũ ghi "Đại diện: …" trong Ghi chú ----
 { const _ld = liveData; liveData = function (d) { const r = _ld(d); const by = {};
@@ -127,8 +127,8 @@ async function ySaveDoc(cid, type, name, code, payload) { const c = cust(cid); i
 // ---- 7. Phiếu đặt cọc: tự nhập số tiền (gợi ý 30%), không cần giữ chỗ trước, chọn hình thức, lưu phiếu vào tủ hồ sơ, báo Tài chính xác nhận ----
 depositForm = function (cid) { const c = cust(cid), b = S.data.bookings.find((x) => x.cid === cid && /giu|yc/.test(x.st));
   const qr = S.data.quotes.filter((x) => x.cid === cid && !/Đã thay/.test(x.state || '')).sort((a, z) => z.v - a.v)[0], qs = qr ? yQuoteOf(qr) : null, k = qs ? calc(qs) : null;
-  const tot = k ? k.total : 0, sug = k ? k.dep : 0, hint = Math.round(tot * R('deposit') / 100 / 1000) * 1000;
-  modal('Phiếu đặt cọc · ' + c.name, `<dl class="kv"><dt>Đơn vị</dt><dd>${esc(c.name)} · ${esc(c.contact || 'chưa có đầu mối')} · ${esc(c.phone || 'chưa có SĐT')}</dd><dt>Báo giá</dt><dd>${qr ? esc(qr.id + ' v' + qr.v) + ' · ' + vnd(tot) + (qs.date ? ' · ngày ' + dd(qs.date) : '') : '<span style="color:var(--amber)">Chưa có báo giá (vẫn tạo phiếu được)</span>'}</dd><dt>Giữ chỗ</dt><dd>${b ? esc(b.id + ' · ' + dd(b.date) + ' · ' + b.kids + ' khách') : 'Chưa giữ chỗ (không bắt buộc)'}</dd></dl>
+  const tot = k ? k.total : (qr?.total || 0), sug = k ? k.dep : 0, hint = Math.round(tot * R('deposit') / 100 / 1000) * 1000;
+  modal('Phiếu đặt cọc · ' + c.name, `<dl class="kv"><dt>Đơn vị</dt><dd>${esc(c.name)} · ${esc(c.contact || 'chưa có đầu mối')} · ${esc(c.phone || 'chưa có SĐT')}</dd><dt>Báo giá</dt><dd>${qr ? esc(qr.id + ' v' + qr.v) + ' · ' + vnd(tot) + (qs && qs.date ? ' · ngày ' + dd(qs.date) : '') : '<span style="color:var(--amber)">Chưa có báo giá (vẫn tạo phiếu được)</span>'}</dd><dt>Giữ chỗ</dt><dd>${b ? esc(b.id + ' · ' + dd(b.date) + ' · ' + b.kids + ' khách') : 'Chưa giữ chỗ (không bắt buộc)'}</dd></dl>
     <div class="fg yfg" style="margin-top:10px"><label>Số tiền cọc (đồng)<input type="number" min="0" step="100000" id="dp-a" value="${sug || ''}" placeholder="Ví dụ 2000000"><span class="sm muted">${tot ? `Gợi ý ${R('deposit')}% = ${vnd(hint)}. Nhập số khác được.` : 'Nhập số tiền khách cọc.'}</span></label>
       <label>Hạn cọc<input type="date" id="dp-d" value="${esc(b?.holdTo || D(3))}"></label>
       <div class="yfull"><div class="sm muted" style="margin-bottom:4px">Hình thức</div><div class="qseg" role="radiogroup" aria-label="Hình thức cọc" style="margin:0">${['Chuyển khoản', 'Tiền mặt'].map((x, i) => `<button type="button" role="radio" aria-checked="${i ? 'false' : 'true'}" class="${i ? '' : 'on'}" data-ydph="${x}">${x}</button>`).join('')}</div></div>
@@ -139,11 +139,11 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-yd
 doDeposit = function (cid) { const c = cust(cid), a = +($('#dp-a')?.value || 0), due = $('#dp-d')?.value || D(3), how = document.querySelector('[data-ydph].on')?.dataset.ydph || 'Chuyển khoản', note = ($('#dp-n')?.value || '').trim();
   if (!(a > 0)) return toast('Nhập số tiền cọc trước');
   const b = S.data.bookings.find((x) => x.cid === cid && /giu|yc/.test(x.st)), code = nextCode('PC');
-  const qr = S.data.quotes.filter((x) => x.cid === cid && !/Đã thay/.test(x.state || '')).sort((x, z) => z.v - x.v)[0], qs = qr ? yQuoteOf(qr) : null, tot = qs ? calc(qs).total : 0;
+  const qr = S.data.quotes.filter((x) => x.cid === cid && !/Đã thay/.test(x.state || '')).sort((x, z) => z.v - x.v)[0], qs = qr ? yQuoteOf(qr) : null, tot = qs ? calc(qs).total : (qr?.total || 0);
   if (b) { b.dep = `Chờ cọc ${vnd(a)}`; b.depAmt = a; b.depCode = code; b.holdTo = due; }
   c.dep = { code, amt: a, due, how, note, quote: qr ? qr.id + ' v' + qr.v : '', at: iso(T0), st: 'Chờ Tài chính xác nhận' };
   const nm = `Phiếu đặt cọc ${vnd(a)} · hạn ${dd(due)}`;
-  const inner = `<h4>Vườn Của Ngoại · Phiếu đặt cọc</h4><div class="sm">Mã ${esc(code)}</div><table class="yinfo">${[['Đơn vị', c.name], ['Đầu mối', c.contact || '—'], ['Điện thoại', c.phone || '—'], ['Theo báo giá', qr ? qr.id + ' bản ' + qr.v + (qs.date ? ' · ngày tổ chức ' + dd(qs.date) + '/' + qs.date.slice(0, 4) : '') : '—'], ['Tổng giá trị', tot ? vnd(tot) : '—'], ['Số tiền cọc', vnd(a)], ['Còn lại', tot ? vnd(Math.max(0, tot - a)) : '—'], ['Hạn cọc', dd(due) + '/' + due.slice(0, 4)], ['Hình thức', how]].map(([x, y]) => `<tr><td>${esc(x)}</td><td><b>${esc(y)}</b></td></tr>`).join('')}</table>${note ? `<p class="yreq">${esc(note)}</p>` : ''}<p class="sm">${how === 'Chuyển khoản' ? 'Thông tin tài khoản nhận cọc: Phòng Tài chính Vườn Của Ngoại gửi kèm phiếu này.' : 'Nộp tiền mặt tại Vườn, có biên nhận.'} Phiếu có giá trị khi Vườn xác nhận đã nhận tiền.</p>`;
+  const inner = `<h4>Vườn Của Ngoại · Phiếu đặt cọc</h4><div class="sm">Mã ${esc(code)}</div><table class="yinfo">${[['Đơn vị', c.name], ['Đầu mối', c.contact || '—'], ['Điện thoại', c.phone || '—'], ['Theo báo giá', qr ? qr.id + ' bản ' + qr.v + (qs && qs.date ? ' · ngày tổ chức ' + dd(qs.date) + '/' + qs.date.slice(0, 4) : '') : '—'], ['Tổng giá trị', tot ? vnd(tot) : '—'], ['Số tiền cọc', vnd(a)], ['Còn lại', tot ? vnd(Math.max(0, tot - a)) : '—'], ['Hạn cọc', dd(due) + '/' + due.slice(0, 4)], ['Hình thức', how]].map(([x, y]) => `<tr><td>${esc(x)}</td><td><b>${esc(y)}</b></td></tr>`).join('')}</table>${note ? `<p class="yreq">${esc(note)}</p>` : ''}<p class="sm">${how === 'Chuyển khoản' ? 'Thông tin tài khoản nhận cọc: Phòng Tài chính Vườn Của Ngoại gửi kèm phiếu này.' : 'Nộp tiền mặt tại Vườn, có biên nhận.'} Phiếu có giá trị khi Vườn xác nhận đã nhận tiền.</p>`;
   ySaveDoc(cid, 'Phiếu cọc', nm, code, { html: yDocHtml('Phiếu cọc ' + code, inner) }).then(() => { c360(cid); });
   tickByName(cid, /phiếu đặt cọc/i); tl(cid, `Tạo phiếu cọc ${code}: ${vnd(a)}, ${how.toLowerCase()}, hạn ${dd(due)}${note ? ' · ' + note : ''}`);
   addTask('dep:' + code, cid, `Xác nhận đã nhận cọc ${vnd(a)} của ${c.name} (${code}, ${how.toLowerCase()}, hạn ${dd(due)})`, Math.max(0, diff(due)), 'Phiếu cọc', 'Tài chính');
