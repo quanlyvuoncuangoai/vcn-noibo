@@ -61,6 +61,7 @@ function doGet(e) {
       try { out.projMoney = projMoney_(); } catch (err) { out.projMoney = []; }
       try { const pp = projPerms_(); out.projPerms = pp.rows; out.people = pp.people; } catch (err) { out.projPerms = []; out.people = []; }
     }
+    if (want('fin')) { try { out.fin = fin_(); } catch (err) { out.fin = { err: String(err.message || err) }; } }
     return out;
   });
 }
@@ -96,6 +97,8 @@ function doPost(e) {
     if (body.action === 'dhSave') return dhSave_(body);
     if (body.action === 'permSave') return permSave_(body);
     if (body.action === 'fbUpdate') return fbUpdate_(body);
+    if (body.action === 'finPlan') return finPlan_(body);
+    if (body.action === 'finTag') return finTag_(body);
     // Tạo chiến lược, dự án xong thì tạo luôn thư mục kho tư liệu trên Drive (ghi vào tab Kho tư liệu)
     if (body.action === 'stratAdd' || body.action === 'projAdd') {
       const r = body.action === 'stratAdd' ? stratAdd_(body) : projAdd_(body);
@@ -1864,4 +1867,116 @@ function mktDaily() {
 function caiLichMarketing() {
   ScriptApp.getProjectTriggers().filter((x) => x.getHandlerFunction() === 'mktDaily').forEach((x) => ScriptApp.deleteTrigger(x));
   ScriptApp.newTrigger('mktDaily').timeBased().everyDays(1).atHour(7).inTimezone('Asia/Ho_Chi_Minh').create();
+}
+
+
+/* ---------- Phòng Tài chính (12/2026): dự toán theo dự án, gắn dự án và cấu phần cho khoản thu chi ----------
+ * Đọc: KeHoach (dự toán, mỗi dòng là một cấu phần thu/chi dự kiến), 06_DongTien (sổ chính thức), Nhập nhanh, AP/AR/TamUng, 04_TaiKhoan (không lấy số tài khoản).
+ * Ghi: finPlan thêm/sửa/bỏ dòng KeHoach (không xoá dòng: bỏ thì Tình trạng web = Đã bỏ, Độ chắc chắn = Kịch bản);
+ *      finTag chỉ ghi 2 ô Mã dự án, Danh mục của một khoản ở 06_DongTien hoặc Nhập nhanh. Không đụng ô công thức.
+ */
+const FIN_PLAN_TAB = 'KeHoach';
+const FIN_PLAN_EXTRA = ['Tình trạng web', 'Cần chuẩn bị', 'Lịch sử sửa web'];
+const FIN_SURE = ['Chắc chắn', 'Dự kiến', 'Kịch bản'];
+
+function fin_() {
+  const debt = (tab) => table_(IDS.FIN, tab, 4).filter((o) => o['Mã khoản']).map((o) => pick_(o, ['Mã khoản', 'Ngày ghi nhận', 'Loại khoản', 'Đối tác / người', 'Nội dung', 'Số gốc', 'Đã thu / trả', 'Còn theo sổ', 'Hạn xử lý', 'Tình trạng nguồn', 'Kiểm tra']));
+  const out = {};
+  out.plan = table_(IDS.FIN, FIN_PLAN_TAB, 4).filter((o) => o['Mã kế hoạch']).map((o) => pick_(o, ['Mã kế hoạch', 'Ngày dự kiến', 'Thu / Chi', 'Danh mục', 'Nội dung', 'Ngân sách / dự kiến', 'Tài khoản',
+    'Mã booking / dự án', 'Độ chắc chắn', 'Mã thực chi/thu', 'Thực tế theo mã', 'Chênh lệch', 'Kiểm tra dự báo (tự)', 'Tình trạng web', 'Cần chuẩn bị']));
+  out.ledger = table_(IDS.FIN, '06_DongTien', 4).filter((o) => o['Mã dòng tiền'] && o['Số tiền']).map((o) => pick_(o, ['Mã dòng tiền', 'Ngày', 'Nội dung', 'Thu / Chi', 'Số tiền', 'Mã tài khoản',
+    'Loại nghiệp vụ', 'Đối tác / người', 'Mã booking', 'Link chứng từ', 'Trạng thái', 'Kiểm tra tự động', 'Danh mục', 'Trung tâm chi phí', 'Mã dự án']));
+  out.quick = table_(IDS.FIN, 'Nhập nhanh', 4).filter((o) => o['Mã nhập']).map((o) => pick_(o, ['Mã nhập', 'Thời điểm nhập', 'Ngày giao dịch', 'Thu / Chi', 'Số tiền', 'Nội dung',
+    'Mã dự án', 'Danh mục', 'Hình thức / tài khoản', 'Người nhập', 'Trạng thái', 'Mã dòng tiền 06']));
+  out.ap = debt('AP_PhaiTra'); out.ar = debt('AR_PhaiThu'); out.tu = debt('TamUng');
+  out.acc = table_(IDS.FIN, '04_TaiKhoan', 4).filter((o) => o['Mã tài khoản']).map((o) => pick_(o, ['Mã tài khoản', 'Tên sử dụng', 'Ngân hàng', 'Người đứng tên / giữ', 'Trạng thái',
+    'Số dư theo sổ', 'Tiền thuộc VCN?', 'Loại tài khoản']));
+  return out;
+}
+
+function finPlanSheet_() {
+  const sh = SpreadsheetApp.openById(IDS.FIN).getSheetByName(FIN_PLAN_TAB);
+  if (!sh) throw new Error('Financial OS chưa có tab KeHoach');
+  const idx = headerIndex_(sh, 4);
+  FIN_PLAN_EXTRA.forEach((h) => { if (!idx[h]) { const c = sh.getLastColumn() + 1; sh.getRange(4, c).setValue(h).setFontWeight('bold'); idx[h] = c; } });
+  return { sh, idx };
+}
+const finDate_ = (v) => { const m = String(v || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : ''; };
+
+function finPlan_(b) {
+  const op = String(b.op || '');
+  if (['add', 'edit', 'drop'].indexOf(op) < 0) throw new Error('Thao tác dự toán không hợp lệ');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const { sh, idx } = finPlanSheet_();
+    const stamp = stampOf_(b) + ' · ' + (b.by || '');
+    const setCells = (row, f) => {
+      const map = { date: 'Ngày dự kiến', kind: 'Thu / Chi', cat: 'Danh mục', text: 'Nội dung', amount: 'Ngân sách / dự kiến', acc: 'Tài khoản', proj: 'Mã booking / dự án', sure: 'Độ chắc chắn', need: 'Cần chuẩn bị' };
+      const changed = [];
+      Object.keys(map).forEach((k) => {
+        if (f[k] === undefined || !idx[map[k]]) return;
+        const cell = sh.getRange(row, idx[map[k]]);
+        if (cell.getFormula()) return;
+        let v = f[k];
+        if (k === 'kind' && ['Thu', 'Chi'].indexOf(v) < 0) throw new Error('Chọn Thu hoặc Chi');
+        if (k === 'sure' && FIN_SURE.indexOf(v) < 0) v = 'Dự kiến';
+        if (k === 'amount') { v = Number(String(v).replace(/[^\d]/g, '')) || 0; if (!v) throw new Error('Thiếu số tiền'); }
+        else if (k === 'date') v = finDate_(v);
+        else v = String(v).trim().slice(0, 1000);
+        cell.setValue(v); changed.push(map[k]);
+      });
+      if (idx['Ngày dự kiến']) sh.getRange(row, idx['Ngày dự kiến']).setNumberFormat('dd/MM/yyyy');
+      if (idx['Ngân sách / dự kiến']) sh.getRange(row, idx['Ngân sách / dự kiến']).setNumberFormat('#,##0');
+      return changed;
+    };
+    const logTo = (row, what) => { const c = sh.getRange(row, idx['Lịch sử sửa web']); c.setValue([stamp + ' ' + what].concat(String(c.getDisplayValue()).split('\n').filter(String)).slice(0, 15).join('\n')); };
+    if (op === 'add') {
+      const w = webCode_(sh, idx['Mã kế hoạch'], 5, b, /^KH-\d{6}-\d{6}$/, 'KH-' + Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyMMdd-HHmmss'));
+      if (w.dup) return { code: w.code, dup: true };
+      if (!b.f || !b.f.text || !b.f.amount) throw new Error('Thiếu nội dung hoặc số tiền');
+      const row = lastFilled_(sh, idx['Mã kế hoạch'], 5) + 1;
+      if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 50);
+      sh.getRange(row, idx['Mã kế hoạch']).setValue(w.code);
+      setCells(row, b.f);
+      sh.getRange(row, idx['Tình trạng web']).setValue('Đang dùng');
+      logTo(row, 'tạo trên web');
+      return { code: w.code, row };
+    }
+    const row = rowByCode_(sh, idx, b.row, String(b.code || ''), 'Mã kế hoạch', 5);
+    if (!row) throw new Error('Không tìm thấy dòng dự toán ' + b.code);
+    if (op === 'drop') {
+      sh.getRange(row, idx['Tình trạng web']).setValue('Đã bỏ');
+      if (idx['Độ chắc chắn']) sh.getRange(row, idx['Độ chắc chắn']).setValue('Kịch bản');
+      logTo(row, 'bỏ trên web' + (b.why ? ': ' + String(b.why).slice(0, 200) : ''));
+      return { code: b.code, dropped: true };
+    }
+    const changed = setCells(row, b.f || {});
+    if (b.f && b.f.restore) sh.getRange(row, idx['Tình trạng web']).setValue('Đang dùng');
+    if (changed.length) logTo(row, 'sửa trên web: ' + changed.join(', '));
+    return { code: b.code, changed };
+  } finally { lock.releaseLock(); }
+}
+
+/** Gắn Mã dự án, Danh mục cho một khoản đã có (06_DongTien theo Mã dòng tiền, Nhập nhanh theo Mã nhập). */
+function finTag_(b) {
+  const src = b.src === 'quick' ? { tab: 'Nhập nhanh', key: 'Mã nhập' } : b.src === 'ledger' ? { tab: '06_DongTien', key: 'Mã dòng tiền' } : null;
+  if (!src) throw new Error('Nguồn không hợp lệ');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.FIN).getSheetByName(src.tab);
+    const idx = headerIndex_(sh, 4);
+    const row = rowByCode_(sh, idx, b.row, String(b.code || ''), src.key, 5);
+    if (!row) throw new Error('Không tìm thấy ' + b.code + ' trong ' + src.tab);
+    const changed = [];
+    [['proj', 'Mã dự án'], ['cat', 'Danh mục']].forEach(([k, h]) => {
+      if (b[k] === undefined || !idx[h]) return;
+      const cell = sh.getRange(row, idx[h]);
+      if (cell.getFormula()) return;
+      const v = String(b[k]).trim().slice(0, 80);
+      if (cell.getDisplayValue() !== v) { cell.setValue(v); changed.push(h); }
+    });
+    return { code: b.code, changed };
+  } finally { lock.releaseLock(); }
 }

@@ -10,7 +10,7 @@ declare(strict_types=1);
  * Bật từng phòng bằng OB_ROOMS (chị dặn chuyển dần, báo trước từng phòng).
  */
 
-const OB_ROOMS = ['viec', 'sale', 'thuchi', 'suco', 'gopy', 'vuon'];
+const OB_ROOMS = ['viec', 'sale', 'thuchi', 'suco', 'gopy', 'vuon', 'taichinh'];
 const OB_EVERY = 1800; // 30 phút
 const OB_MAX_TRIES = 3; // lỗi do dữ liệu (không phải mất mạng) thử 3 đợt rồi chuyển sang "Chưa gửi được"
 
@@ -280,8 +280,10 @@ function ob_what(array $a): string
     $act = (string) ($a['action'] ?? '');
     $names = ['addTask' => 'Thêm việc', 'task' => 'Sửa việc', 'leave' => 'Đơn nghỉ', 'leaveDecide' => 'Duyệt đơn nghỉ', 'lead' => 'Thêm khách', 'saleSet' => 'Sửa khách', 'checkin' => 'Check-in khách lẻ', 'custLog' => 'Lịch sử tư vấn',
         'care' => 'Chăm khách', 'quickEntry' => 'Thu chi', 'request' => 'Đề nghị chi', 'reqDecide' => 'Duyệt chi', 'incident' => 'Sự cố', 'incUpdate' => 'Cập nhật sự cố',
-        'feedback' => 'Góp ý', 'fbUpdate' => 'Xử lý góp ý', 'area' => 'Khu vườn', 'decide' => 'Chị duyệt việc'];
+        'feedback' => 'Góp ý', 'fbUpdate' => 'Xử lý góp ý', 'area' => 'Khu vườn', 'decide' => 'Duyệt chi', 'paid' => 'Báo đã trả',
+        'finPlan' => 'Dự toán dự án', 'finTag' => 'Gắn dự án cho khoản thu chi'];
     $t = $names[$act] ?? $act;
+    if ($act === 'finPlan' && !empty($a['f']['text'])) $a['text'] = $a['f']['text'];
     foreach (['title', 'name', 'content', 'text', 'problem', 'note', 'code'] as $k) {
         if (!empty($a[$k]) && is_string($a[$k])) { $t .= ': ' . mb_substr(trim($a[$k]), 0, 80); break; }
     }
@@ -311,7 +313,7 @@ function ob_history(): array
     $l = array_values($lg);
     usort($l, fn($a, $b) => ($b['t'] ?? 0) <=> ($a['t'] ?? 0));
     $q = ob_load();
-    $rooms = [['name' => 'Hàng chờ chung (Việc, Sale, Thu chi, Sự cố, Góp ý, Khu vườn)', 'pending' => count($q['queue']), 'failed' => count($q['failed']), 'last' => $q['last']['at'] ?? null, 'err' => $q['last']['err'] ?? '']];
+    $rooms = [['name' => 'Hàng chờ chung (Việc, Sale, Thu chi, Tài chính, Sự cố, Góp ý, Khu vườn)', 'pending' => count($q['queue']), 'failed' => count($q['failed']), 'last' => $q['last']['at'] ?? null, 'err' => $q['last']['err'] ?? '']];
     if (function_exists('cl_load')) { $c = cl_load(); $rooms[] = ['name' => 'Phòng Chiến lược (Strategy OS)', 'pending' => count($c['queue']), 'failed' => 0, 'last' => $c['last']['at'] ?? null, 'err' => $c['last']['err'] ?? '']; }
     if (function_exists('mk_load')) { $m = mk_load(); $rooms[] = ['name' => 'Phòng Marketing (Marketing OS)', 'pending' => count($m['queue']), 'failed' => 0, 'last' => $m['last']['at'] ?? null, 'err' => is_string($m['last']['err'] ?? null) ? $m['last']['err'] : '']; }
     return ['log' => array_slice($l, 0, 800), 'rooms' => $rooms, 'days' => OB_LOG_DAYS, 'oldest' => $q['queue'][0]['t'] ?? null, 'every' => OB_EVERY];
