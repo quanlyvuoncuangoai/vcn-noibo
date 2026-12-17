@@ -1,0 +1,25 @@
+<?php
+declare(strict_types=1);
+// Mở file trong tủ hồ sơ khách (ảnh, bản in báo giá, phiếu cọc). Phải đăng nhập noibo và có quyền xem khách.
+require __DIR__ . '/app/lib.php';
+header('X-Frame-Options: SAMEORIGIN');
+header('Referrer-Policy: same-origin');
+header('X-Content-Type-Options: nosniff');
+header('Cache-Control: private, no-store');
+$u = current_user();
+if (!$u) { header('Location: ./'); exit; }
+if (!can($u, 'khach')) { http_response_code(403); echo 'Bạn chưa có quyền xem hồ sơ khách.'; exit; }
+$k = (string) ($_GET['k'] ?? '');
+if (!preg_match('/^\d{8}-[a-f0-9]{16}$/', $k)) { http_response_code(404); echo 'Không thấy file.'; exit; }
+$dir = DATA . '/docs';
+if (is_file("$dir/$k.png")) {
+    header('Content-Type: image/png');
+    if (isset($_GET['tai'])) header('Content-Disposition: attachment; filename="bao-gia-' . $k . '.png"');
+    readfile("$dir/$k.png"); exit;
+}
+if (is_file("$dir/$k.html")) {
+    header('Content-Type: text/html; charset=utf-8');
+    header("Content-Security-Policy: sandbox allow-scripts allow-modals; default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'");
+    readfile("$dir/$k.html"); exit;
+}
+http_response_code(404); echo 'Không thấy file.';
