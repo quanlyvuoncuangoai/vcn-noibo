@@ -966,7 +966,7 @@
   const ROOMS = [
     { key: 'chienluoc', ic: '🧭', name: 'Phòng Chiến lược', desc: 'Ý tưởng, emergent, chiến lược và dự án chờ chị chốt', depts: ['Quản lý'] },
     { key: 'kehoach', ic: '🗂️', name: 'Phòng Kế hoạch', desc: 'Tải việc từng bộ phận, việc trễ, lịch nghỉ', depts: [] },
-    { key: 'taichinh', ic: '💰', name: 'Phòng Tài chính', desc: 'Thu chi, đề nghị chi chờ duyệt, ngân sách dự án', depts: [] },
+    { key: 'taichinh', ic: '💰', name: 'Phòng Tài chính', desc: 'Dự toán từng dự án, thực chi, duyệt chi, lợi nhuận', depts: [] },
     { key: 'sanpham', ic: '🎁', name: 'Phòng Sản phẩm', desc: 'Sản phẩm, kit, combo, shop online', depts: ['Sản phẩm'] },
     { key: 'marketing', ic: '📣', name: 'Phòng Marketing', desc: 'Nội dung, live, quảng cáo', depts: ['Marketing'] },
     { key: 'sale', ic: '🤝', name: 'Phòng Sale', desc: 'Khách đang theo đuổi, khách cần chăm, booking', depts: ['Sale'] },
@@ -1031,6 +1031,10 @@
     if (r.key === 'marketing' && can('marketing')) {
       // Phòng Marketing: một khung trang đầy đủ, đọc ghi Marketing OS
       return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><a href="marketing.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="marketing.php${subHash()}" data-hash="${esc(location.hash)}" title="Phòng Marketing"></iframe>`;
+    }
+    if (r.key === 'taichinh' && can('taichinh')) {
+      // Phòng Tài chính: một khung trang đầy đủ (dự toán dự án, thực chi, duyệt chi, sổ thu chi, công nợ)
+      return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><a href="taichinh.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="taichinh.php${subHash()}" data-hash="${esc(location.hash)}" title="Phòng Tài chính"></iframe>`;
     }
     if (r.key === 'sanpham' && can('sanpham')) {
       // Phòng Sản phẩm: một khung trang đầy đủ, giống Phòng Sale
