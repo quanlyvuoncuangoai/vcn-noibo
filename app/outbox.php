@@ -227,6 +227,14 @@ function ob_status(bool $isChi): array
         $s['failed'] = array_map(fn($f) => ['id' => $f['id'], 'by' => $f['by'], 't' => $f['t'], 'action' => $f['args']['action'] ?? '', 'code' => $f['args']['code'] ?? '', 'err' => $f['err'] ?? ''], $d['failed']);
         $s['stuck'] = $d['queue'] && !empty($d['queue'][0]['err']) ? $d['queue'][0]['err'] : '';
     }
+    // Hàng chờ Phòng Chiến lược (data/chienluoc.json): chị dặn 18/12 trạng thái lưu/gửi chỉ hiện ở Quản trị
+    if (is_file(__DIR__ . '/chienluoc.php')) {
+        require_once __DIR__ . '/chienluoc.php';
+        $cq = cl_load()['queue'];
+        $s['pending'] += count($cq);
+        if ($cq && !$s['oldest']) $s['oldest'] = $cq[0]['t'] ?? null;
+        if ($isChi) foreach ($cq as $q) if (!empty($q['err'])) $s['failed'][] = ['id' => 'cl:' . $q['id'], 'by' => $q['by'] ?? '', 't' => $q['t'] ?? 0, 'action' => 'Phòng Chiến lược · ' . ($q['type'] ?? ''), 'code' => (string) ($q['body']['code'] ?? $q['id']), 'err' => (string) $q['err']];
+    }
     return $s;
 }
 
@@ -278,7 +286,7 @@ const OB_LOG_DAYS = 30;
 function ob_what(array $a): string
 {
     $act = (string) ($a['action'] ?? '');
-    $names = ['addTask' => 'Thêm việc', 'task' => 'Sửa việc', 'leave' => 'Đơn nghỉ', 'leaveDecide' => 'Duyệt đơn nghỉ', 'lead' => 'Thêm khách', 'saleSet' => 'Sửa khách', 'checkin' => 'Check-in khách lẻ', 'custLog' => 'Lịch sử tư vấn',
+    $names = ['addTask' => 'Thêm việc', 'task' => 'Sửa việc', 'leave' => 'Đơn nghỉ', 'leaveDecide' => 'Duyệt đơn nghỉ', 'lead' => 'Thêm khách', 'saleSet' => 'Sửa khách', 'checkin' => 'Check-in khách lẻ', 'custLog' => 'Lịch sử tư vấn', 'saleEdit' => 'Sửa thông tin khách',
         'care' => 'Chăm khách', 'quickEntry' => 'Thu chi', 'request' => 'Đề nghị chi', 'reqDecide' => 'Duyệt chi', 'incident' => 'Sự cố', 'incUpdate' => 'Cập nhật sự cố',
         'feedback' => 'Góp ý', 'fbUpdate' => 'Xử lý góp ý', 'area' => 'Khu vườn', 'decide' => 'Duyệt chi', 'paid' => 'Báo đã trả',
         'finPlan' => 'Dự toán dự án', 'finTag' => 'Gắn dự án cho khoản thu chi'];
