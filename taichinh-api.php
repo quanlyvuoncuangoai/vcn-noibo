@@ -29,7 +29,9 @@ try {
             start_session();
             $sd = sheet_data(!empty($_GET['refresh']));
             $d = [];
-            foreach (['fin', 'requests', 'projects', 'tasks', 'depts'] as $k) $d[$k] = $sd[$k] ?? null;
+            foreach (['fin', 'requests', 'projects', 'tasks', 'depts', 'bookings', 'walkins'] as $k) $d[$k] = $sd[$k] ?? null;
+            // Khách lẻ: chỉ cần tiền, không cần số điện thoại
+            if (is_array($d['walkins'])) $d['walkins'] = array_map(fn($w) => array_diff_key((array) $w, ['SĐT' => 1, 'Ghi chú khách' => 1]), $d['walkins']);
             // Đề nghị chi đầy đủ (không lọc theo người) vì phòng này là của chị và người được giao Tài chính
             $pend = [];
             foreach (ob_load()['queue'] as $it) if (in_array($it['room'] ?? '', ['taichinh', 'thuchi'], true)) $pend[] = (string) ($it['args']['code'] ?? '');
@@ -46,6 +48,17 @@ try {
             if (!$post) break;
             if (!ob_on('taichinh')) tc_out(['ok' => false, 'error' => 'Chưa nối Apps Script'], 400);
             tc_out(['ok' => true, 'result' => qf_tag($b, $by)]);
+
+        case 'tagMany':
+            // Gắn hàng loạt: mỗi khoản một dòng hàng chờ như gắn từng khoản
+            if (!$post) break;
+            if (!ob_on('taichinh')) tc_out(['ok' => false, 'error' => 'Chưa nối Apps Script'], 400);
+            $items = array_slice(is_array($b['items'] ?? null) ? $b['items'] : [], 0, 200);
+            $ok = 0; $err = [];
+            foreach ($items as $it) {
+                try { qf_tag(is_array($it) ? $it : [], $by); $ok++; } catch (Throwable $e) { $err[] = ($it['code'] ?? '?') . ': ' . $e->getMessage(); }
+            }
+            tc_out(['ok' => true, 'result' => ['done' => $ok, 'errors' => $err]]);
     }
     tc_out(['ok' => false, 'error' => 'Thao tác không hợp lệ'], 400);
 } catch (Throwable $e) {

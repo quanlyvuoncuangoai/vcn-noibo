@@ -66,7 +66,7 @@ function build() {
     const code = o['Mã dòng tiền']; ledgerCodes.add(code);
     if (/chuyển nội bộ/i.test(o['Loại nghiệp vụ'] || '')) return;
     const own = String(o['Mã dự án'] || '').trim();
-    ACT.push({ src: 'ledger', code, d: pdv(o['Ngày']), text: o['Nội dung'], k: o['Thu / Chi'] === 'Thu' ? 'Thu' : 'Chi', v: num(o['Số tiền']), cat: o['Danh mục'] || '', proj: own || cfProj[code] || '', inh: !own && !!cfProj[code], ownProj: own, st: o['Trạng thái'] || '', who: o['Đối tác / người'] || '', acc: o['Mã tài khoản'] || '', link: o['Link chứng từ'] || '', kind: o['Loại nghiệp vụ'] || '' });
+    ACT.push({ src: 'ledger', code, d: pdv(o['Ngày']), text: o['Nội dung'], k: o['Thu / Chi'] === 'Thu' ? 'Thu' : 'Chi', v: num(o['Số tiền']), cat: o['Danh mục'] || '', proj: own || cfProj[code] || '', inh: !own && !!cfProj[code], ownProj: own, st: o['Trạng thái'] || '', who: o['Đối tác / người'] || '', acc: o['Mã tài khoản'] || '', bk: o['Mã booking'] || '', link: o['Link chứng từ'] || '', kind: o['Loại nghiệp vụ'] || '' });
   });
   (F.quick || []).forEach((o) => {
     const st = o['Trạng thái'] || '';
@@ -80,6 +80,7 @@ function build() {
   ACC = (F.acc || []).map((a) => ({ id: a['Mã tài khoản'], name: a['Tên sử dụng'], bank: a['Ngân hàng'], holder: a['Người đứng tên / giữ'], st: a['Trạng thái'], bal: a['Số dư theo sổ'], vcn: String(a['Tiền thuộc VCN?']).toUpperCase() === 'TRUE', type: a['Loại tài khoản'] }));
   // Mã có số liệu nhưng không phải dự án chiến lược (mã booking, mã cũ): vẫn hiện để không mất tiền
   PLAN.concat(ACT, REQ).forEach((x) => { if (x.proj && !PROJ[x.proj]) PROJ[x.proj] = { id: x.proj, name: x.proj, status: '', budget: 0, real: false, other: true }; });
+  buildMoney();
 }
 const projName = (id) => !id ? 'Chi chung (không thuộc dự án)' : PROJ[id] ? PROJ[id].name : id;
 const isPend = (code) => PEND.has(code);
@@ -97,6 +98,7 @@ function projSum(id) {
   pl.forEach((p) => { const c = o.cats[p.k][p.cat] = o.cats[p.k][p.cat] || { plan: 0, act: 0, lines: [], acts: [] }; c.plan += p.v; c.lines.push(p); });
   ac.forEach((a) => { const k = a.cat || NOCAT; const c = o.cats[a.k][k] = o.cats[a.k][k] || { plan: 0, act: 0, lines: [], acts: [] }; c.act += a.v; c.acts.push(a); });
   o.profitPlan = o.planThu - o.planChi; o.profitAct = o.actThu - o.actChi; o.forecast = o.actChi + o.commit;
+  budPlan(o);
   o.has = pl.length + ac.length + rq.length > 0;
   o.over = Object.entries(o.cats.Chi).filter(([k, c]) => c.plan && c.act > c.plan).map(([k, c]) => [k, c.act - c.plan]);
   return o;
@@ -107,13 +109,13 @@ function month(off) { const a = new Date(TODAY.getFullYear(), TODAY.getMonth() +
 const inR = (d, r) => d && d >= r.a && d <= r.b;
 
 /* ---------- khung trang ---------- */
-const TABS = [['tongquan', 'Tổng quan'], ['duan', 'Dự án'], ['duyet', 'Duyệt chi'], ['so', 'Sổ thu chi'], ['congno', 'Công nợ & quỹ']];
-const route = () => { const [v, id] = (location.hash.slice(1) || 'tongquan').split('/'); return { v: TABS.some((t) => t[0] === v) ? v : 'tongquan', id: id ? decodeURIComponent(id) : '' }; };
+const TABS = [['tien', 'Tiền của chị'], ['loilo', 'Lời lỗ'], ['duan', 'Dự án'], ['duyet', 'Duyệt chi'], ['so', 'Sổ thu chi'], ['congno', 'Công nợ & quỹ']];
+const route = () => { const [v, id] = (location.hash.slice(1) || 'tien').split('/'); return { v: TABS.some((t) => t[0] === v) ? v : 'tien', id: id ? decodeURIComponent(id) : '' }; };
 function shell() {
   const r = route(), waitN = REQ.filter((x) => x.st === 'wait').length + TASKS.filter(budWait).length;
   const n = OB ? OB.pending || 0 : 0, failed = OB && OB.failed ? OB.failed.length : 0;
   const st = `<div class="stbar">${n ? `<span class="doty"></span> ${n} thay đổi trên web chờ gửi Sheets${OB.last && OB.last.at ? ' · đợt trước ' + new Date(OB.last.at * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : ''}${ME.chi ? ' · <button class="lnk" id="syncBtn">Gửi ngay</button>' : ''}` : '<span class="dotg"></span> Đã khớp với Financial OS'}${failed ? ` · <b class="red">${failed} dòng chưa gửi được (xem ở Quản trị)</b>` : ''} · số liệu lúc ${AT ? new Date(AT * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—'} · <button class="lnk" id="reloadBtn">Lấy số mới</button></div>`;
-  return `<div class="top"><div class="logo"><svg viewBox="0 0 24 24">${ICON}</svg></div><div><h1>Phòng Tài chính</h1><small>Dự toán từng dự án, thực chi, duyệt chi và lợi nhuận</small></div>
+  return `<div class="top"><div class="logo"><svg viewBox="0 0 24 24">${ICON}</svg></div><div><h1>Phòng Tài chính</h1><small>Tiền đang có, dòng tiền, lời lỗ từng đoàn, dự án và duyệt chi</small></div>
     <div class="r"><a class="pill" href="${FIN_URL}" target="_blank" rel="noopener">Mở Financial OS ↗</a><button class="btn sun sm" data-plan="">＋ Lập dự toán</button></div></div>
     <nav class="tabs">${TABS.map(([k, l]) => `<a href="#${k}" class="${r.v === k ? 'on' : ''}">${l}${k === 'duyet' && waitN ? `<span class="n">${waitN}</span>` : ''}</a>`).join('')}</nav>
     ${st}<div id="view">${view(r)}</div>`;
@@ -123,9 +125,11 @@ function view(r) {
   if (r.v === 'duyet') return vReqs();
   if (r.v === 'so') return vLedger();
   if (r.v === 'congno') return vDebt();
-  return vHome();
+  if (r.v === 'loilo') return vPnl();
+  return vMoney();
 }
-function render() { build(); $('#app').innerHTML = shell(); }
+function keepBulk() { const pj = ($('#bkProj') || {}).value || '', cat = ($('#bkCat') || {}).value || '', y = window.scrollY; render(); if ($('#bkProj')) { $('#bkProj').value = pj; $('#bkCat').value = cat; } window.scrollTo(0, y); }
+function render() { SUG = null; build(); $('#app').innerHTML = shell(); }
 
 /* ---------- mảnh giao diện ---------- */
 function meter(act, commit, plan) {
@@ -151,58 +155,6 @@ function actRow(a, showProj) {
 }
 
 /* ---------- Tổng quan ---------- */
-function vHome() {
-  const m = month(UI.m), inM = ACT.filter((a) => inR(a.d, m));
-  const thu = inM.filter((a) => a.k === 'Thu').reduce((t, a) => t + a.v, 0), chi = inM.filter((a) => a.k === 'Chi').reduce((t, a) => t + a.v, 0);
-  const wait = REQ.filter((r) => r.st === 'wait'), okUnpaid = REQ.filter((r) => r.st === 'ok');
-  const sums = Object.keys(PROJ).map(projSum).filter((s) => s.has || (PROJ[s.id].real && runningSt(PROJ[s.id].status) && PROJ[s.id].budget));
-  const untag = ACT.filter((a) => !a.proj && a.src !== 'req'), over = sums.filter((s) => s.over.length || (s.planChi && s.forecast > s.planChi));
-  const qWait = ACT.filter((a) => a.src === 'quick'), budW = TASKS.filter(budWait);
-  const tu = ((RAW.fin || {}).tu || []).filter((x) => num(x['Còn theo sổ']) > 0);
-  const todo = [
-    [wait.length, `phiếu đề nghị chi chờ chị duyệt · ${vnd(wait.reduce((t, r) => t + r.v, 0))}`, '#duyet', 'y'],
-    [budW.length, 'đề xuất ngân sách dự án chờ duyệt', '#duyet', 'y'],
-    [okUnpaid.length, `phiếu đã duyệt chưa trả · ${vnd(okUnpaid.reduce((t, r) => t + r.v, 0))}`, '#duyet', 'b'],
-    [over.length, 'dự án chi vượt dự toán', '#duan', 'r'],
-    [untag.length, `khoản thu chi chưa gắn dự án · ${vnd(untag.reduce((t, a) => t + a.v, 0))}`, '#so', 'x'],
-    [qWait.length, 'khoản nhập nhanh chờ đối soát vào sổ', '#so', 'x'],
-    [tu.length, 'khoản tạm ứng chưa quyết toán', '#congno', 'x'],
-  ].filter((x) => x[0]);
-  // 6 tháng gần nhất
-  const six = [5, 4, 3, 2, 1, 0].map((i) => { const r = month(UI.m - i), a = ACT.filter((x) => inR(x.d, r)); return { r, thu: a.filter((x) => x.k === 'Thu').reduce((t, x) => t + x.v, 0), chi: a.filter((x) => x.k === 'Chi').reduce((t, x) => t + x.v, 0) }; });
-  const mx = Math.max(1, ...six.map((x) => Math.max(x.thu, x.chi)));
-  const byCat = {}; inM.filter((a) => a.k === 'Chi').forEach((a) => { const k = a.cat || NOCAT; byCat[k] = (byCat[k] || 0) + a.v; });
-  const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
-  const top = sums.sort((a, b) => (b.planChi + b.actChi) - (a.planChi + a.actChi)).slice(0, 8);
-  return `<div class="box"><div class="sech"><h2>${m.label}</h2><div class="per"><div class="nav"><button data-m="-1" aria-label="Tháng trước">‹</button><b>${m.label}</b><button data-m="1" aria-label="Tháng sau">›</button></div>${UI.m ? '<button class="btn gh sm" data-m="0">Tháng này</button>' : ''}</div></div>
-    <div class="g4">
-      <div class="kc"><div class="n">Thu trong tháng</div><div class="v g money">${money(thu)}</div><div class="u">${inM.filter((a) => a.k === 'Thu').length} khoản</div></div>
-      <div class="kc"><div class="n">Chi trong tháng</div><div class="v r money">${money(chi)}</div><div class="u">${inM.filter((a) => a.k === 'Chi').length} khoản, gồm cả chị chi hộ</div></div>
-      <div class="kc"><div class="n">Thu trừ chi</div><div class="v money ${profitCls(thu - chi)}">${money(thu - chi)}</div><div class="u">Theo sổ 06 và nhập nhanh</div></div>
-      <div class="kc click" data-go="#duyet"><div class="n">Chờ chị duyệt</div><div class="v money" style="color:var(--amber)">${wait.length + budW.length}</div><div class="u">${vnd(wait.reduce((t, r) => t + r.v, 0))} đề nghị chi</div></div>
-    </div></div>
-  <div class="two3" style="margin-top:14px">
-    <div class="box"><div class="sech"><h2>Dự án: dự toán và thực tế</h2><a class="lnk" href="#duan">Tất cả dự án</a></div>
-      ${top.length ? `<div class="tw"><table class="ft"><thead><tr><th class="l">Dự án</th><th>Dự toán chi</th><th>Đã chi</th><th>Lời dự kiến</th><th>Lời thực tế</th></tr></thead><tbody>
-        ${top.map((s) => `<tr class="click" data-go="#duan/${encodeURIComponent(s.id)}"><td class="l"><b style="font-weight:600">${esc(short(projName(s.id), 38))}</b><small>${esc(s.id)}</small></td><td class="money">${vnd(s.planChi)}</td><td class="money ${s.planChi && s.forecast > s.planChi ? 'neg' : ''}">${vnd(s.actChi)}${s.planChi ? `<small>${pct(s.actChi, s.planChi)}% dự toán</small>` : ''}</td><td class="money ${profitCls(s.profitPlan)}">${s.planThu || s.planChi ? vndS(s.profitPlan) : '—'}</td><td class="money ${profitCls(s.profitAct)}">${s.actThu || s.actChi ? vndS(s.profitAct) : '—'}</td></tr>`).join('')}
-      </tbody></table></div>` : '<div class="empty">Chưa có dự án nào có dự toán hay thu chi. Bấm "＋ Lập dự toán" để bắt đầu.</div>'}
-    </div>
-    <div class="box"><div class="sech"><h2>Cần xử lý</h2></div>
-      ${todo.length ? todo.map(([n, l, h, c]) => `<a class="row" href="${h}"><div class="ic"><span class="dot ${c === 'r' ? 'r' : c === 'g' ? 'g' : ''}">${n}</span></div><div class="t"><b>${esc(l)}</b></div><span class="muted">›</span></a>`).join('') : '<div class="warn g">✓ Không có gì tồn đọng.</div>'}
-    </div>
-  </div>
-  <div class="two3" style="margin-top:14px">
-    <div class="box"><div class="sech"><h2>Thu chi 6 tháng</h2><div class="leg"><span><i style="background:var(--green)"></i>Thu</span><span><i style="background:var(--red)"></i>Chi</span></div></div>
-      <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:10px;align-items:end;height:180px;padding-top:10px">
-        ${six.map((x) => `<div style="display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end"><div style="display:flex;gap:3px;align-items:flex-end;height:140px"><div title="Thu ${vnd(x.thu)}" style="width:16px;border-radius:6px 6px 0 0;background:var(--green);height:${Math.max(2, x.thu / mx * 140)}px"></div><div title="Chi ${vnd(x.chi)}" style="width:16px;border-radius:6px 6px 0 0;background:var(--red);height:${Math.max(2, x.chi / mx * 140)}px"></div></div><small class="muted" style="font-size:12px">T${x.r.a.getMonth() + 1}</small></div>`).join('')}
-      </div>
-      <p class="muted sm" style="margin:8px 0 0">Rê chuột vào cột để xem số. Tính cả khoản chị chi hộ và nhập nhanh chưa đối soát.</p></div>
-    <div class="box"><div class="sech"><h2>Chi theo cấu phần · ${m.label.toLowerCase()}</h2></div>
-      ${cats.length ? cats.map(([k, v]) => `<div class="dept" style="grid-template-columns:1fr 1fr 110px"><span class="sm">${esc(k)}</span><div class="bar ${k === NOCAT ? 'y' : ''}"><i style="width:${pct(v, cats[0][1])}%"></i></div><b class="money sm" style="text-align:right">${vnd(v)}</b></div>`).join('') : '<div class="empty">Tháng này chưa có khoản chi.</div>'}
-      ${byCat[NOCAT] ? '<p class="muted sm" style="margin:8px 0 0">Khoản "Chưa phân cấu phần" gắn ở tab Sổ thu chi để so được với dự toán.</p>' : ''}</div>
-  </div>`;
-}
-
 /* ---------- Dự án ---------- */
 function vProjs() {
   const all = Object.values(PROJ).map((p) => [p, projSum(p.id)]);
@@ -220,10 +172,10 @@ function vProjs() {
     </div>
     ${list.length ? list.map(([p, s]) => `<a class="pj" href="#duan/${encodeURIComponent(p.id)}">
       <div class="nm"><b>${esc(p.name)}</b><small>${esc(p.id)}${p.status ? ' · ' + esc(p.status) : ''}${p.owner ? ' · ' + esc(p.owner) : ''}${p.other ? ' · mã ngoài Strategy OS' : ''}</small></div>
-      <div class="c2">Chi ${s.planChi ? pct(s.forecast, s.planChi) + '% dự toán' : ''}<b class="money">${vnd(s.actChi)} <span class="muted" style="font-weight:500">/ ${vnd(s.planChi)}</span></b>${meter(s.actChi, s.commit, s.planChi)}</div>
-      <div class="c2">Thu<b class="money">${vnd(s.actThu)} <span class="muted" style="font-weight:500">/ ${vnd(s.planThu)}</span></b>${meter(s.actThu, 0, s.planThu).replace('meter r', 'meter')}</div>
+      <div class="c2">Chi ${s.planChi ? pct(s.forecast, s.planChi) + '% dự toán' : ''}<b class="money">${money(s.actChi)} <span class="muted" style="font-weight:500">/ ${money(s.planChi)}</span></b>${meter(s.actChi, s.commit, s.planChi)}</div>
+      <div class="c2">Thu<b class="money">${money(s.actThu)} <span class="muted" style="font-weight:500">/ ${money(s.planThu)}</span></b>${meter(s.actThu, 0, s.planThu).replace('meter r', 'meter')}</div>
       <div class="pf"><small class="muted">Lời dự kiến → thực tế</small><b class="money ${profitCls(s.planThu || s.planChi ? s.profitPlan : 0)}">${s.planThu || s.planChi ? money(s.profitPlan) : '—'}</b><small class="money ${profitCls(s.profitAct)}">${s.actThu || s.actChi ? money(s.profitAct) : 'chưa có thực tế'}</small></div></a>`).join('') : '<div class="empty">Không có dự án ở mục này.</div>'}
-    ${gen.ac.length ? `<a class="pj" href="#so" style="background:#faf6ef"><div class="nm"><b>Chi chung, chưa gắn dự án</b><small>${gen.ac.length} khoản · gắn dự án ở Sổ thu chi</small></div><div class="c2">Chi<b class="money">${vnd(gen.actChi)}</b></div><div class="c2">Thu<b class="money">${vnd(gen.actThu)}</b></div><div class="pf"></div></a>` : ''}
+    ${gen.ac.length ? `<a class="pj" href="#so" style="background:#faf6ef"><div class="nm"><b>Chi chung, chưa gắn dự án</b><small>${gen.ac.length} khoản · gắn dự án ở Sổ thu chi</small></div><div class="c2">Chi<b class="money">${money(gen.actChi)}</b></div><div class="c2">Thu<b class="money">${money(gen.actThu)}</b></div><div class="pf"></div></a>` : ''}
     <p class="muted sm" style="margin:12px 0 0">Dự toán ghi ở Financial OS · tab KeHoach (cột Mã booking / dự án). Thực tế lấy từ sổ 06_DongTien và Nhập nhanh theo cột Mã dự án. Lời = thu trừ chi của dự án.</p></div>`;
 }
 
@@ -252,7 +204,8 @@ function vProj(id) {
   const p = PROJ[id] || { id, name: id, status: '', budget: 0 }, s = projSum(id);
   const margin = s.actThu ? Math.round(s.profitAct / s.actThu * 100) : null, marginPlan = s.planThu ? Math.round(s.profitPlan / s.planThu * 100) : null;
   const warns = [];
-  if (p.budget && s.planChi > p.budget) warns.push(['r', `Dự toán chi <b>${vnd(s.planChi)}</b> vượt ngân sách chị đã duyệt trong Strategy OS <b>${vnd(p.budget)}</b> (thêm ${vnd(s.planChi - p.budget)}).`]);
+  if (s.fromBud) warns.push(['y', `Dự án chưa chia cấu phần: dự toán chi đang lấy bằng ngân sách chị đã duyệt <b>${vnd(p.budget)}</b>. Bấm "＋ Cấu phần chi" để chia nhỏ khi cần.`]);
+  else if (p.budget && s.planChi > p.budget) warns.push(['r', `Dự toán chi <b>${vnd(s.planChi)}</b> vượt ngân sách chị đã duyệt trong Strategy OS <b>${vnd(p.budget)}</b> (thêm ${vnd(s.planChi - p.budget)}).`]);
   if (s.planChi && s.forecast > s.planChi) warns.push(['r', `Đã chi và đã duyệt chờ trả <b>${vnd(s.forecast)}</b>, vượt dự toán chi ${vnd(s.forecast - s.planChi)}.`]);
   s.over.forEach(([k, v]) => warns.push(['y', `Cấu phần <b>${esc(k)}</b> chi vượt dự toán ${vnd(v)}.`]));
   if (s.cats.Chi[NOCAT] && s.cats.Chi[NOCAT].act) warns.push(['y', `${s.cats.Chi[NOCAT].acts.length} khoản chi ${vnd(s.cats.Chi[NOCAT].act)} chưa phân cấu phần, chưa so được với dự toán.`]);
@@ -265,7 +218,7 @@ function vProj(id) {
     <div class="tags">${p.status ? `<span class="tag">${esc(p.status)}</span>` : ''}${p.owner ? `<span class="tag">👤 ${esc(p.owner)}</span>` : ''}${p.start || p.end ? `<span class="tag">🗓 ${esc(p.start || '?')} → ${esc(p.end || '?')}</span>` : ''}${p.budget ? `<span class="tag">Ngân sách duyệt ${vnd(p.budget)}</span>` : ''}</div>
     <div class="pl"><div><small>Lời dự kiến (dự toán)</small><b>${money(s.profitPlan)}</b>${marginPlan !== null ? `<small>biên ${marginPlan}%</small>` : ''}</div><div><small>Lời thực tế tới nay</small><b>${money(s.profitAct)}</b>${margin !== null ? `<small>biên ${margin}%</small>` : ''}</div><div><small>Chi dự kiến cuối (đã chi + đã duyệt)</small><b>${money(s.forecast)}</b><small>${s.planChi ? pct(s.forecast, s.planChi) + '% dự toán chi' : 'chưa có dự toán chi'}</small></div></div></div>
   <div class="g4" style="margin-top:14px">
-    <div class="kc"><div class="n">Dự toán chi</div><div class="v money">${money(s.planChi)}</div><div class="sub2"><span>Ngân sách duyệt</span><b>${vnd(p.budget)}</b></div></div>
+    <div class="kc"><div class="n">Dự toán chi${s.fromBud ? " · theo ngân sách" : ""}</div><div class="v money">${money(s.planChi)}</div><div class="sub2"><span>Ngân sách duyệt</span><b>${vnd(p.budget)}</b></div></div>
     <div class="kc"><div class="n">Thực chi</div><div class="v r money">${money(s.actChi)}</div>${meter(s.actChi, s.commit, s.planChi)}<div class="sub2"><span>Đã duyệt chờ trả</span><b>${vnd(s.commit)}</b></div></div>
     <div class="kc"><div class="n">Dự toán thu</div><div class="v money">${money(s.planThu)}</div><div class="sub2"><span>Đề nghị chờ duyệt</span><b>${vnd(s.wait)}</b></div></div>
     <div class="kc"><div class="n">Thực thu</div><div class="v g money">${money(s.actThu)}</div>${meter(s.actThu, 0, s.planThu).replace('meter r', 'meter')}<div class="sub2"><span>Còn phải thu</span><b>${vnd(Math.max(0, s.planThu - s.actThu))}</b></div></div>
@@ -301,6 +254,7 @@ function vReqs() {
 }
 
 /* ---------- Sổ thu chi ---------- */
+let LEDGER_ROWS = [];
 function vLedger() {
   const m = month(UI.m);
   let a = ACT.slice();
@@ -309,14 +263,17 @@ function vLedger() {
   if (UI.lp === 'none') a = a.filter((x) => !x.proj); else if (UI.lp) a = a.filter((x) => x.proj === UI.lp);
   if (UI.lq) { const q = fold(UI.lq); a = a.filter((x) => fold([x.text, x.code, x.who, x.cat, x.proj].join(' ')).includes(q)); }
   a.sort((x, y) => (y.d || 0) - (x.d || 0));
+  LEDGER_ROWS = a.filter((x) => x.src !== 'req').slice(0, 400);
   const thu = a.filter((x) => x.k === 'Thu').reduce((t, x) => t + x.v, 0), chi = a.filter((x) => x.k === 'Chi').reduce((t, x) => t + x.v, 0);
   const pids = [...new Set(ACT.map((x) => x.proj).filter(Boolean))];
   return `<div class="box"><div class="sech"><h2>Sổ thu chi</h2><div class="per">${UI.lm === 'month' ? `<div class="nav"><button data-m="-1" aria-label="Tháng trước">‹</button><b>${m.label}</b><button data-m="1" aria-label="Tháng sau">›</button></div>` : ''}<div class="seg2"><button data-lm="month" class="${UI.lm === 'month' ? 'on' : ''}">Theo tháng</button><button data-lm="all" class="${UI.lm === 'all' ? 'on' : ''}">Tất cả</button></div></div></div>
     <div class="filters"><select id="lk"><option value="">Thu và chi</option><option ${UI.lk === 'Thu' ? 'selected' : ''}>Thu</option><option ${UI.lk === 'Chi' ? 'selected' : ''}>Chi</option></select>
       <select id="lp"><option value="">Mọi dự án</option><option value="none" ${UI.lp === 'none' ? 'selected' : ''}>Chưa gắn dự án</option>${pids.map((x) => `<option value="${esc(x)}" ${UI.lp === x ? 'selected' : ''}>${esc(short(projName(x), 40))}</option>`).join('')}</select>
-      <input id="lq" type="search" placeholder="Tìm nội dung, mã, người…" value="${esc(UI.lq)}"></div>
+      <input id="lq" type="search" placeholder="Tìm nội dung, mã, người…" value="${esc(UI.lq)}">
+      <button class="btn ${UI.bulk ? 'sun' : 'gh'} sm" data-bulk="1">${UI.bulk ? '✓ Đang gắn hàng loạt' : '☑ Gắn hàng loạt'}</button></div>
+    ${UI.bulk ? bulkBar(a.filter((x) => x.src !== 'req').slice(0, 400)) : ''}
     <div class="g3" style="margin-bottom:12px"><div class="kc"><div class="n">Thu</div><div class="v g money">${money(thu)}</div></div><div class="kc"><div class="n">Chi</div><div class="v r money">${money(chi)}</div></div><div class="kc"><div class="n">Thu trừ chi</div><div class="v money ${profitCls(thu - chi)}">${money(thu - chi)}</div><div class="u">${a.length} khoản</div></div></div>
-    ${a.length ? `<div class="tw"><table class="ft"><thead><tr><th class="l">Ngày</th><th class="l">Nội dung</th><th class="l">Dự án · cấu phần</th><th>Thu</th><th>Chi</th></tr></thead><tbody>${a.slice(0, 400).map((x) => actRow(x, true)).join('')}</tbody></table></div>${a.length > 400 ? '<p class="muted sm">Hiện 400 khoản mới nhất, lọc thêm để xem khoản cũ.</p>' : ''}` : '<div class="empty">Không có khoản nào khớp bộ lọc.</div>'}
+    ${a.length ? `<div class="tw"><table class="ft"><thead><tr><th class="l">Ngày</th><th class="l">Nội dung</th><th class="l">Dự án · cấu phần</th><th>Thu</th><th>Chi</th></tr></thead><tbody>${a.slice(0, 400).map((x) => UI.bulk ? bulkRow(x) : actRow(x, true)).join('')}</tbody></table></div>${a.length > 400 ? '<p class="muted sm">Hiện 400 khoản mới nhất, lọc thêm để xem khoản cũ.</p>' : ''}` : '<div class="empty">Không có khoản nào khớp bộ lọc.</div>'}
     <p class="muted sm" style="margin:12px 0 0">Gồm sổ 06_DongTien (chính thức), Nhập nhanh chưa đối soát và phiếu đã trả chưa vào sổ. Gắn dự án, cấu phần chỉ ghi 2 ô Mã dự án, Danh mục của khoản đó, không sửa số tiền.</p></div>`;
 }
 
@@ -445,10 +402,14 @@ document.addEventListener('click', async (e) => {
   try {
     if (t.id === 'reloadBtn') { t.disabled = true; await load(true, false); return toast('Đã lấy số mới từ Financial OS'); }
     if (t.id === 'syncBtn') { t.disabled = true; t.textContent = 'Đang gửi…'; const j = await papi('obSync', {}); await load(false, false); return toast(j.result && j.result.err ? 'Gửi chưa xong: ' + j.result.err : 'Đã gửi về Sheets', j.result && j.result.err); }
-    if (d.lp !== undefined && d.go) { UI.lp = d.lp; UI.lm = 'all'; location.hash = d.go; return; }
+    if (d.lp !== undefined && d.go) { e.preventDefault(); UI.lp = d.lp; UI.lm = 'all'; UI.bulk = d.lp === 'none'; SEL.clear(); location.hash = d.go; return; }
     if (d.go) { location.hash = d.go; return; }
     if (d.open) { UI.open[d.open] = !UI.open[d.open]; return render(); }
     if (d.m !== undefined) { UI.m = d.m === '0' ? 0 : UI.m + +d.m; return render(); }
+    if (d.bulk) { UI.bulk = !UI.bulk; SEL.clear(); if (UI.bulk) { UI.lp = 'none'; UI.lm = 'all'; } return render(); }
+    if (d.bk) { t.disabled = true; return bulkApply(d.bk, LEDGER_ROWS); }
+    if (d.pp) { UI.pp = d.pp; UI.po = 0; return render(); }
+    if (d.po !== undefined) { UI.po = d.po === '0' ? 0 : (UI.po || 0) + +d.po; return render(); }
     if (d.pjf) { UI.pjf = d.pjf; return render(); }
     if (d.rq) { UI.rq = d.rq; return render(); }
     if (d.lm) { UI.lm = d.lm; return render(); }
@@ -470,6 +431,8 @@ document.addEventListener('change', (e) => {
   if (t.id === 'rqp') { UI.rqp = t.value; render(); }
   if (t.id === 'lk') { UI.lk = t.value; render(); }
   if (t.id === 'lp') { UI.lp = t.value; render(); }
+  if (t.dataset && t.dataset.pick) { if (t.checked) SEL.add(t.dataset.pick); else SEL.delete(t.dataset.pick); keepBulk(); }
+  if (t.id === 'bkAll') { LEDGER_ROWS.forEach((x) => { const k = x.src + '|' + x.code; if (t.checked) SEL.add(k); else SEL.delete(k); }); keepBulk(); }
 });
 let qTimer = 0;
 document.addEventListener('input', (e) => {

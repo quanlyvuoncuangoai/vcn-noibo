@@ -46,6 +46,8 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 - Dự án = Mã dự án. Dự toán: mỗi dòng KeHoach là một cấu phần (Danh mục) thu hoặc chi, cột "Mã booking / dự án". Thực tế: 06_DongTien + Nhập nhanh chưa vào sổ theo cột Mã dự án, Danh mục; phiếu đã trả chưa vào sổ cũng tính. Lời = thu trừ chi.
 - Ghi (hàng chờ chung, phòng `taichinh`): `finPlan` thêm/sửa/bỏ dòng KeHoach (bỏ = Tình trạng web "Đã bỏ", không xoá dòng); `finTag` chỉ ghi 2 ô Mã dự án, Danh mục. Duyệt chi, đã trả, đề nghị chi, duyệt đề xuất ngân sách dùng lại api.php.
 - Apps Script phải có `fin_`, `finPlan_`, `finTag_` trước khi lên web.
+- Tab "Tiền của chị" (`tools/tai-chinh/src/money.js`): số dư tài khoản VCN (04_TaiKhoan), VCN nợ chị (AP_PhaiTra loại "VCN nợ chị"), dòng tiền 30 ngày theo tuần (lịch đoàn × giá gói, vé khách lẻ còn lại, KeHoach, phiếu đã duyệt, AP/AR có hạn). Tab "Lời lỗ": theo tháng/quý/năm, từng đoàn tạm tính bằng số bé × giá trường và vốn cao của gói (Product OS · Gói & Combo, `fin.pkg`); đoàn [THỬ]/[TEST] không cộng.
+- Dự án chưa có dòng dự toán chi thì lấy ngân sách đã duyệt (Strategy OS) làm dự toán chi. Sổ thu chi có "Gắn hàng loạt" (`a=tagMany`, mỗi khoản một dòng finTag), gợi ý dự án theo chữ trùng tên dự án và khoản đã gắn, cấu phần theo từ khoá.
 
 ## Không làm
 - Không đưa `config.php`, `data/` lên GitHub.
