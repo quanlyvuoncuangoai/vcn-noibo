@@ -92,3 +92,24 @@ const LE_DEMO_UNTIL = '2026-12-31';
     if (!cust(cid)) S.data.customers.push(C(cid, 'le', name, { kind: 'Gia đình', contact: name, phone, owner: AIO, stage: st === 'xn' ? 'Đã đặt, đã cọc' : 'Đã đặt, chờ cọc', kids: kid, back: false, channel: 'Website', last: '', next: '', nextDate: '', demo: true }));
     S.data.bookings.push({ id, cid, ws: 'le', date: D(d), slot, prog, kids: kid, adults: ad, st, dep, holdTo: '', special: food, src: 'Website · đơn thử, không ghi vào Sheets', demo: true }); });
   render(); }; }
+
+// Khách & follow-up (18:05): Sale vào xem khách mình chăm. Ô "Sale phụ trách" chọn theo tên; khách chưa giao không hiện;
+// khách cũ gom riêng một khối "Khách cũ cần chăm lại"; nút Thêm việc chỉ chị thấy.
+{ const _k = V.khach; V.khach = () => {
+  const all = S.data.customers, who = S.ksale || '', kw = S.kwho; S.kwho = '';
+  const owned = (c) => c.owner && c.owner !== 'Chưa giao';
+  const pickW = (c) => owned(c) && (!who || c.owner === who);
+  S.data.customers = all.filter((c) => pickW(c) && !isOld(c));
+  let h; try { h = _k(); } finally { S.data.customers = all; S.kwho = kw; }
+  const names = [...new Set(S.cfg.salesTeam.map((m) => m.name).concat(all.map((c) => c.owner)).filter((o) => o && o !== 'Chưa giao' && o !== AIO && isSaleOwner(o)))];
+  const sel = seeAll() ? `<label>Sale phụ trách<select data-ksale="1"><option value="">Tất cả Sale</option>${names.map((n) => `<option ${who === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="${esc(AIO)}" ${who === AIO ? 'selected' : ''}>🤖 AI chăm sóc</option></select></label>` : `<label>Sale phụ trách<select disabled><option>${esc(me())}</option></select></label>`;
+  h = h.replace(/<label>Ai chăm<select data-kwho="1">[^]*?<\/select><\/label>/, sel);
+  if (!isBoss()) h = h.replace(/<button class="btn ghost" data-addtask="">＋ Thêm việc<\/button>/g, '');
+  // khối khách cũ
+  const q = (S.search || '').toLowerCase();
+  const old = all.filter((c) => pickW(c) && isOld(c) && !STOP(c) && (seeAll() || c.owner === me()) && inSeg(c) && (!S.kst || c.stage === S.kst) && (!q || (c.name + c.phone + c.id).toLowerCase().includes(q)));
+  const owners = [...new Set(names.concat([AIO]))];
+  const last = (c) => S.data.bookings.filter((b) => b.cid === c.id && b.st === 'xong').map((b) => b.date).sort().pop() || c.last || '';
+  const card = `<div class="card scroll ksec sc-old"><h2>♻️ Khách cũ cần chăm lại · ${old.length}</h2><table class="stack"><thead><tr><th>Tên khách</th><th>Lần đến gần nhất</th><th>Tình trạng</th><th>Phụ trách</th></tr></thead><tbody>${old.map((c) => `<tr><td>${segTag(c)}<a href="#" data-c="${esc(c.id)}"><b>${esc(c.name)}</b></a><div class="sm muted">${esc(c.next || '')}${c.nextDate ? ' · ' + rel(c.nextDate) : ''}</div></td><td>${last(c) ? dd(last(c)) : '—'}</td><td>${stageSel(c)}</td><td>${isBoss() ? `<select data-own="${esc(c.id)}" aria-label="Người phụ trách">${owners.map((o) => `<option ${o === c.owner ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : esc(c.owner)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Không có khách cũ.</td></tr>'}</tbody></table></div>`;
+  return h + card; }; }
+document.addEventListener('change', (e) => { if (e.target.dataset.ksale !== undefined) { S.ksale = e.target.value; render(); } });
