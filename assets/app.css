@@ -539,3 +539,5 @@ tr.combo td:first-child{border-left:4px solid #2f7d6d}tr.combo{background:#eef7f
 .dhsub .dstar{font-size:18px;vertical-align:middle}
 .hnpick{display:inline-flex;gap:8px;align-items:center;margin-top:8px;font-size:14px;opacity:.95}
 .hnpick select{min-height:32px;padding:4px 8px;border-radius:9px;border:0;font:inherit;color:var(--brand)}
+.tstar{color:var(--sun);font-size:15px}
+li.task.focus{box-shadow:inset 3px 0 0 var(--sun)}

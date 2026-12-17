@@ -587,13 +587,10 @@ body.notchi [data-apcamp],body.notchi [data-adok]{display:none!important}
   }
   function setStatus(t, k, html) { const el = document.getElementById('mkSync'); if (el) { if (html) el.innerHTML = t; else el.textContent = t; el.className = 'mksync ' + (k || ''); } }
   const hm = (t) => t ? new Date(t * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
+  // Tình trạng gửi về Marketing OS chỉ xem ở trang Quản trị. Ở đây chỉ báo "Đã lưu" thoáng qua.
   function showSync(k) {
-    const L = MKLIVE.last || {}; const n = MKLIVE.pending || 0;
-    let t = n ? `Đã lưu trên web. ${n} thay đổi chờ gửi về Marketing OS (tự gửi mỗi 30 phút).` : 'Đã lưu trên web, Marketing OS đã khớp.';
-    if (L.at) t += ` Lần gửi gần nhất ${hm(L.at)}` + (L.err ? ` bị lỗi: ${L.err}` : '') + '.';
-    if (L.warn && L.warn.length) t += ' Ô chưa ghi được: ' + L.warn.join('; ') + '.';
-    const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    setStatus(esc(t) + (n && INFO.isChi ? ' <a href="#" id="mkSyncNow">Gửi ngay</a>' : ''), L.err ? 'err' : (k || ''), true);
+    if (k !== 'ok') return setStatus('');
+    setStatus('Đã lưu', 'ok'); clearTimeout(showSync.t); showSync.t = setTimeout(() => setStatus(''), 2500);
   }
   document.addEventListener('click', async (e) => {
     if (!e.target || e.target.id !== 'mkSyncNow') return; e.preventDefault();

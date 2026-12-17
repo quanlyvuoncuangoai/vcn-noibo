@@ -139,7 +139,7 @@
         ${d && d._demo ? '<div class="banner">Đang xem bằng dữ liệu mẫu. Khi nối Google Sheets, số liệu thật sẽ hiện ở đây.</div>' : ''}
         ${d && d._stale ? `<div class="banner">Chưa lấy được dữ liệu mới (${esc(d._stale)}). Đang hiện bản gần nhất.</div>` : ''}
         ${S.err ? `<div class="msg err">${esc(S.err)}</div>` : ''}
-        ${obLine()}
+        ${route() === 'quantri' ? obLine() : ''}
         ${content}
         <p class="small muted monly" style="margin-top:22px;text-align:center"><button id="out2" class="btn ghost" style="min-height:0;padding:6px 14px;font-weight:500">Đăng xuất</button></p>
       </main>
@@ -202,17 +202,26 @@
     document.querySelectorAll('[data-aproom]').forEach((b) => (b.onclick = () => { S.apRoom = b.dataset.aproom; render(); }));
   }
 
-  async function load(force) {
-    S.loading = true; S.err = ''; if (S.data) render();
+  /**
+   * Lấy dữ liệu. mode: '' = bấm Làm mới (vẽ lại ngay), 'nav' = vừa chuyển trang (vẽ lại khi có số mới),
+   * 'bg' = lấy ngầm, không vẽ lại (để trang không tự nhảy khi chị đang xem; số mới hiện ở lần chuyển trang tới).
+   */
+  async function load(force, mode) {
+    mode = mode || '';
+    S.loading = true; S.err = ''; if (S.data && !mode) render();
     let d = null;
+    const before = S.data ? (S.data._at || 0) + '|' + JSON.stringify(S.outbox || {}) : '';
     try { const j = await api('data', null, force ? '&refresh=1' : ''); d = j.data; S.outbox = j.outbox || null; }
-    catch (e) { S.err = e.message; if (!S.data) S.data = {}; }
+    catch (e) { S.err = mode === 'bg' ? '' : e.message; if (!S.data) S.data = {}; }
     // Máy chủ trả bản đang có ngay rồi lấy bản mới ngầm. Bản cũ hơn lần mình vừa ghi thì giữ số trên màn hình (đã sửa tại chỗ).
     const older = d && d._refreshing && S.data && S.wroteAt && (d._at || 0) * 1000 < S.wroteAt;
+    const first = !S.data || !Object.keys(S.data).length;
     if (d && !older) S.data = d;
-    S.loading = false; render();
+    S.loading = false; S.loadedAt = Date.now();
+    const changed = before !== (S.data ? (S.data._at || 0) + '|' + JSON.stringify(S.outbox || {}) : '');
+    if (!mode || first || (mode === 'nav' && changed)) render();
     clearTimeout(S.reloadT);
-    if (d && d._refreshing && !force) { S.reloadN = (S.reloadN || 0) + 1; if (S.reloadN <= 6) S.reloadT = setTimeout(() => { if (!S.loading) load(false); }, 12000); }
+    if (d && d._refreshing && !force) { S.reloadN = (S.reloadN || 0) + 1; if (S.reloadN <= 6) S.reloadT = setTimeout(() => { if (!S.loading) load(false, 'bg'); }, 12000); }
     else S.reloadN = 0;
   }
 
@@ -305,8 +314,8 @@
     const late = open && t._d && days(t._d) < 0;
     return `<div class="due">${chip(late ? 'Trễ hạn' : t['Trạng thái'])}${t._d ? `<b class="${late ? 'late' : ''}">${ddmm(t._d)}</b><span class="small muted">${open ? rel(t._d) : ''}</span>` : '<span class="small muted">chưa có hạn</span>'}</div>`;
   }
-  const taskLi = (t) => `<li class="click task" data-task="${esc(t['Mã'])}"><div class="body">
-      <div class="t">${t['Loại khách'] ? `<span class="ckind k-${{ 'Đoàn trường': 'tr', 'Đoàn khách': 'dk', 'Khách lẻ': 'le' }[t['Loại khách']] || 'x'}">${esc(t['Loại khách'])}</span> ` : ''}${esc(t['Công việc'])}</div>
+  const taskLi = (t) => `<li class="click task${inFocus(t['Mã dự án']) ? ' focus' : ''}" data-task="${esc(t['Mã'])}"><div class="body">
+      <div class="t">${inFocus(t['Mã dự án']) ? '<span class="tstar" title="Việc thuộc trọng tâm chị đánh dấu">★</span> ' : ''}${t['Loại khách'] ? `<span class="ckind k-${{ 'Đoàn trường': 'tr', 'Đoàn khách': 'dk', 'Khách lẻ': 'le' }[t['Loại khách']] || 'x'}">${esc(t['Loại khách'])}</span> ` : ''}${esc(t['Công việc'])}</div>
       <div class="s">${esc(t['Người làm'] || '')}${t['Người làm'] && t['Kết quả cần đạt'] ? ' · ' : ''}${t['Kết quả cần đạt'] ? '🎯 ' + esc(String(t['Kết quả cần đạt']).slice(0, 90)) : ''}${t['Trạng thái'] === 'Chờ duyệt' ? ' · <i>chờ chị duyệt</i>' : ''}</div>
     </div>${dueBox(t)}</li>`;
   /** Hạn chót: việc giao lấy cột Hạn; việc lặp lại là ngày cuối của kỳ hiện tại. */
@@ -1222,6 +1231,14 @@
   }
   /** ⭐ Trọng tâm: chiến lược hoặc dự án chị muốn dồn sức. Bấm sao để thêm/bỏ, ghi vào tab Định hướng web (Loại Trọng tâm). */
   const FOCUS_MAX = 8;
+  /** Mã dự án (hoặc chiến lược) có thuộc trọng tâm không: dự án được đánh sao, hoặc nằm trong chiến lược được đánh sao. */
+  function inFocus(code) {
+    if (!code || !S.data) return false;
+    const ids = new Set(dhCfg('Trọng tâm').flatMap((f) => String(f['Mã dự án'] || '').split(/[,;\s]+/).filter(Boolean)));
+    if (ids.has(code)) return true;
+    const p = (S.data.projects || []).find((x) => x['Project ID'] === code);
+    return !!(p && ids.has(p['Mã chiến lược']));
+  }
   const isFocus = (id) => dhCfg('Trọng tâm').some((f) => String(f['Mã dự án'] || '').split(/[,;\s]+/).includes(id));
   const star = (id) => dhBoss() ? `<button class="dstar ${isFocus(id) ? 'on' : ''}" data-focus="${esc(id)}" title="${isFocus(id) ? 'Bỏ khỏi trọng tâm' : 'Đánh dấu trọng tâm'}" aria-label="Trọng tâm">${isFocus(id) ? '★' : '☆'}</button>` : (isFocus(id) ? '<span class="dstar on" title="Trọng tâm">★</span>' : '');
   async function toggleFocus(id, btn) {
@@ -2719,16 +2736,8 @@
       render(); load(false);
     } catch (e) { if (!S.user) renderLogin(); }
   }
-  window.addEventListener('hashchange', () => { S.q = ''; render(); });
-  // Tự làm mới mỗi phút để thấy thay đổi của người khác (chỉ đọc bản lưu trên web, không gọi Google).
-  // Bỏ qua khi trang đang ẩn, đang mở hộp thoại hoặc đang gõ, để không mất chữ đang nhập.
-  setInterval(() => {
-    if (!S.user || S.loading || document.visibilityState !== 'visible' || document.querySelector('.sheet')) return;
-    const a = document.activeElement;
-    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
-    if (String(window.getSelection ? window.getSelection() : '').length) return;
-    load(false);
-  }, 60000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.user && !S.loading && !document.querySelector('.sheet')) load(false); });
+  // Không tự làm mới theo giờ (trang tự nhảy khi đang xem). Số mới lấy khi chị bấm chuyển trang, chuyển tab, hoặc bấm ↻ Làm mới.
+  window.addEventListener('hashchange', () => { S.q = ''; render(); if (S.user && !S.loading && Date.now() - (S.loadedAt || 0) > 15000) load(false, 'nav'); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.user && !S.loading && Date.now() - (S.loadedAt || 0) > 60000) load(false, 'bg'); });
   boot();
 })();
