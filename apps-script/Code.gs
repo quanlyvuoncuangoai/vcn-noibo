@@ -83,6 +83,7 @@ function doPost(e) {
     if (body.action === 'care') return updateCare_(body);
     if (body.action === 'lead') return addLead_(body);
     if (body.action === 'saleSet') return saleSet_(body);
+    if (body.action === 'checkin') return checkin_(body);
     if (body.action === 'productAdd') return productAdd_(body);
     if (body.action === 'marketAssign') return marketAssign_(body);
     if (body.action === 'idea') return addIdea_(body);
@@ -202,7 +203,7 @@ function walkins_() {
     .filter((o) => o['Mã đặt chỗ'] && !/huỷ|hủy/i.test(o['Trạng thái'] || ''))
     .filter((o) => { const d = new Date(String(o['Ngày đến']).slice(0, 10)); return isNaN(d) || d >= from; })
     .map((o) => pick_(o, ['Mã đặt chỗ', 'Ngày đến', 'Thứ', 'Họ tên', 'SĐT', 'Người lớn', 'Bé 3-12', 'Bé dưới 3', 'Gói',
-      'Món đặt trước', 'Tổng', 'Cọc', 'Đã trả', 'Còn lại', 'Thanh toán', 'Trạng thái', 'Check-in lúc', 'Ghi chú khách', 'Nguồn']));
+      'Món đặt trước', 'Tổng', 'Cọc', 'Đã trả', 'Còn lại', 'Thanh toán', 'Trạng thái', 'Check-in lúc', 'Nhân viên check-in', 'Ghi chú khách', 'Nguồn']));
 }
 
 /** Khu vực và sự cố từ Operation OS · Hạng mục & sự cố. */
@@ -1139,6 +1140,27 @@ function saleSet_(b) {
       }
     }
     return out;
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- Lịch khách: check-in khách lẻ tại Vườn (Sales OS · Đặt vé Web, tiêu đề hàng 1) ---------- */
+function checkin_(b) {
+  const code = String(b.code || '').trim();
+  if (!/^VCN-[A-Z0-9]{2,8}-[A-Z0-9]{2,8}$/i.test(code)) throw new Error('Mã đặt chỗ không đúng');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.SALES).getSheetByName('Đặt vé Web');
+    const idx = headerIndex_(sh, 1);
+    const row = rowByCode_(sh, idx, b.row, code, 'Mã đặt chỗ', 2);
+    if (!row) throw new Error('Không tìm thấy đơn ' + code);
+    const cell = sh.getRange(row, idx['Check-in lúc']);
+    if (cell.getDisplayValue()) return { code, at: cell.getDisplayValue(), already: true };
+    const at = stampOf_(b);
+    cell.setValue(at);
+    if (idx['Nhân viên check-in']) sh.getRange(row, idx['Nhân viên check-in']).setValue(String(b.by || '').slice(0, 60));
+    if (idx['Cập nhật lúc']) sh.getRange(row, idx['Cập nhật lúc']).setValue(at);
+    return { code, at };
   } finally { lock.releaseLock(); }
 }
 

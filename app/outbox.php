@@ -278,11 +278,11 @@ const OB_LOG_DAYS = 30;
 function ob_what(array $a): string
 {
     $act = (string) ($a['action'] ?? '');
-    $names = ['addTask' => 'Thêm việc', 'task' => 'Sửa việc', 'leave' => 'Đơn nghỉ', 'leaveDecide' => 'Duyệt đơn nghỉ', 'lead' => 'Thêm khách', 'saleSet' => 'Sửa khách',
+    $names = ['addTask' => 'Thêm việc', 'task' => 'Sửa việc', 'leave' => 'Đơn nghỉ', 'leaveDecide' => 'Duyệt đơn nghỉ', 'lead' => 'Thêm khách', 'saleSet' => 'Sửa khách', 'checkin' => 'Check-in khách lẻ',
         'care' => 'Chăm khách', 'quickEntry' => 'Thu chi', 'request' => 'Đề nghị chi', 'reqDecide' => 'Duyệt chi', 'incident' => 'Sự cố', 'incUpdate' => 'Cập nhật sự cố',
         'feedback' => 'Góp ý', 'fbUpdate' => 'Xử lý góp ý', 'area' => 'Khu vườn', 'decide' => 'Chị duyệt việc'];
     $t = $names[$act] ?? $act;
-    foreach (['title', 'name', 'content', 'text', 'problem', 'note'] as $k) {
+    foreach (['title', 'name', 'content', 'text', 'problem', 'note', 'code'] as $k) {
         if (!empty($a[$k]) && is_string($a[$k])) { $t .= ': ' . mb_substr(trim($a[$k]), 0, 80); break; }
     }
     return $t;

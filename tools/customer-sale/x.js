@@ -1,0 +1,59 @@
+/* ===== Đợt sửa 18/12 00:35: Sale phụ trách hiện trên từng khách, bếp khách lẻ, check-in, Bảng giá mở Product OS ===== */
+const xOwners = () => [...new Set(S.cfg.salesTeam.map((m) => m.name).concat(S.data.customers.map((c) => c.owner)).filter((o) => o && isSaleOwner(o)))].concat([AIO]);
+const xOwnName = (o) => !o || o === 'Chưa giao' ? 'Chưa giao' : o === AIO ? '🤖 AI chăm sóc' : o;
+// Ô chọn Sale (chỉ chị) hoặc tên Sale + nút xin đổi (Sale khác)
+const xOwnCell = (c) => {
+  if (isBoss()) { const os = xOwners(); if (c.owner && !os.includes(c.owner)) os.unshift(c.owner);
+    return `<label class="xown xstop"><span class="sm muted">Sale</span><select data-own="${esc(c.id)}" aria-label="Sale phụ trách ${esc(c.name)}">${(isSaleOwner(c.owner) || c.owner === AIO ? [] : ['Chưa giao']).concat(os).map((o) => `<option value="${esc(o)}" ${o === c.owner ? 'selected' : ''}>${esc(xOwnName(o))}</option>`).join('')}</select></label>`; }
+  return `<span class="xown xstop"><span class="chip ${isSaleOwner(c.owner) ? 'blue' : ''}">👤 ${esc(xOwnName(c.owner))}</span><button type="button" class="btn sm ghost" data-xreq="${esc(c.id)}" title="Gửi chị yêu cầu đổi Sale">Xin đổi Sale</button></span>`;
+};
+{ const _li = itemLi; itemLi = (x) => { let h = _li(x); if (x[0] !== 'c' || S.view !== 'homnay') return h; const c = x[1];
+  return h.replace(/<\/li>$/, xOwnCell(c) + '</li>'); }; }
+function xReq(cid) { const c = cust(cid); if (!c) return;
+  modal('Xin chị đổi Sale phụ trách', `<p class="sm">Khách <b>${esc(c.name)}</b> đang do <b>${esc(xOwnName(c.owner))}</b> phụ trách. Chỉ chị đổi được. Em gửi chị 1 việc "Chờ duyệt" để chị quyết.</p>
+    <div class="fg"><label>Muốn giao cho<select id="xr-who">${xOwners().filter((o) => o !== c.owner).map((o) => `<option value="${esc(o)}">${esc(xOwnName(o))}</option>`).join('')}</select></label><label class="full">Vì sao<textarea id="xr-why" rows="2" placeholder="Ví dụ: khách quen của em, em đã gọi 2 lần"></textarea></label></div>`,
+    `<button class="btn ghost" data-close="1">Huỷ</button><button class="btn sun" data-xreqgo="${esc(cid)}">Gửi chị</button>`); }
+function xReqGo(cid) { const c = cust(cid), who = $('#xr-who').value, why = ($('#xr-why').value || '').trim();
+  addTask('manual:req:own:' + cid + ':' + iso(T0), cid, `Duyệt đổi Sale phụ trách ${c.name}: ${xOwnName(c.owner)} → ${xOwnName(who)}${why ? ' (' + why + ')' : ''}`, 0, 'Sale xin đổi', 'Tài chính');
+  tl(cid, me() + ' xin chị đổi Sale phụ trách sang ' + xOwnName(who)); save(); closeLayer(); render(); toast('Đã gửi chị yêu cầu đổi Sale'); }
+document.addEventListener('click', (e) => { const s = e.target.closest('.xstop'); if (!s) return; e.stopPropagation();
+  const b = e.target.closest('[data-xreq]'); if (b) { e.preventDefault(); xReq(b.dataset.xreq); } }, true);
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-xreqgo]'); if (!b) return; e.stopPropagation(); xReqGo(b.dataset.xreqgo); }, true);
+
+// Khách cũ cần chăm lại: cột "Đang chăm" ra trước, hiện cả khách chưa có ai chăm (chị thấy) để giao
+{ const _k = V.khach; V.khach = () => { let h = _k(); const i = h.lastIndexOf('<div class="card scroll ksec sc-old">'); if (i < 0) return h;
+  const who = S.ksale || '', q = (S.search || '').toLowerCase();
+  const old = S.data.customers.filter((c) => c.ws === 'doan' && isOld(c) && !STOP(c) && inSeg(c) && (seeAll() || c.owner === me()) && (!who || c.owner === who) && (!S.kst || c.stage === S.kst) && (!q || (c.name + c.phone + c.id).toLowerCase().includes(q)));
+  const last = (c) => S.data.bookings.filter((b) => b.cid === c.id && b.st === 'xong').map((b) => b.date).sort().pop() || c.last || '';
+  const none = old.filter((c) => !isSaleOwner(c.owner)).length;
+  const card = `<div class="card scroll ksec sc-old"><h2>♻️ Khách cũ cần chăm lại · ${old.length}${none && isBoss() ? ` <span class="chip red">${none} khách chưa có Sale chăm</span>` : ''}</h2><table class="stack"><thead><tr><th>Tên khách</th><th>Đang chăm</th><th>Lần đến gần nhất</th><th>Tình trạng</th></tr></thead><tbody>${old.sort((a, b) => (isSaleOwner(a.owner) ? 1 : 0) - (isSaleOwner(b.owner) ? 1 : 0)).map((c) => `<tr><td>${segTag(c)}<a href="#" data-c="${esc(c.id)}"><b>${esc(c.name)}</b></a><div class="sm muted">${esc(c.next || '')}${c.nextDate ? ' · ' + rel(c.nextDate) : ''}</div></td><td>${isBoss() ? xOwnCell(c) : `<b>${esc(xOwnName(c.owner))}</b>`}</td><td>${last(c) ? dd(last(c)) : '—'}</td><td>${stageSel(c)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Không có khách cũ.</td></tr>'}</tbody></table></div>`;
+  return h.slice(0, i) + card; }; }
+
+// Lịch khách · Khách lẻ: bếp cộng dồn người và món, nút Check-in dưới nút Sửa
+{ const _l = V.lich; V.lich = () => { let h = _l(); if (!/<div class="kitchen">/.test(h)) return h;
+  const sel = S.data.bookings.filter((b) => vis(b) && b.st !== 'huy' && b.date === S.calDay && segOf(cust(b.cid)) === 'le');
+  const ad = sel.reduce((a, b) => a + b.adults, 0), kd = sel.reduce((a, b) => a + b.kids, 0), food = {};
+  sel.forEach((b) => (b.food || []).forEach((f) => (food[f.n] = (food[f.n] || 0) + f.q)));
+  const fl = Object.entries(food).sort((a, b) => b[1] - a[1]), done = sel.filter((b) => b.st === 'xong').length;
+  const box = `<div class="xkit"><div class="xkh">🍲 Bếp cần chuẩn bị cho <b>${ad} người lớn</b> và <b>${kd} bé</b> <span class="sm muted">· ${sel.length} đơn · đã check-in ${done}/${sel.length}</span></div>
+    ${fl.length ? `<table class="stack xkt"><thead><tr><th>Món đặt trước</th><th>Số phần</th></tr></thead><tbody>${fl.map(([n, q]) => `<tr><td>${esc(n)}</td><td><b>${q}</b></td></tr>`).join('')}</tbody></table>` : '<p class="sm muted" style="margin:6px 0 0">Chưa có món đặt trước.</p>'}</div>`;
+  h = h.replace(/<div class="kitchen">[^]*?<\/div>/, box);
+  sel.forEach((b) => { const ci = b.st === 'xong' ? `<div class="sm" style="color:var(--green);margin-top:4px">✓ Đã đến${b.ci ? ' ' + esc(String(b.ci).slice(-5)) : ''}${b.ciBy ? ' · ' + esc(b.ciBy) : ''}</div>` : `<button class="btn sm sun xci" data-xci="${esc(b.id)}">✓ Check-in</button>`;
+    h = h.replace(`<button class="btn sm ghost" data-bked="${esc(b.id)}">✎</button></td></tr>`, `<div class="xcol"><button class="btn sm ghost" data-bked="${esc(b.id)}">✎ Sửa</button>${ci}</div></td></tr>`); });
+  return h; }; }
+async function xCheckin(id) { const b = S.data.bookings.find((x) => x.id === id); if (!b || b.st === 'xong') return;
+  const now = new Date(), hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  const prev = { st: b.st, ci: b.ci, ciBy: b.ciBy };
+  b.st = 'xong'; b.ci = dd(iso(now)) + ' ' + hm; b.ciBy = me(); const c = cust(b.cid); if (c) { c.stage = 'Đã đến Vườn'; tl(c.id, 'Check-in tại Vườn ' + hm); }
+  save(); render();
+  if (typeof LIVE !== 'undefined' && LIVE.csrf) { try { await liveApi('checkin', { code: id }); toast('Đã check-in ' + (c ? c.name : id) + ', lưu Sales OS · Đặt vé Web'); }
+    catch (err) { Object.assign(b, prev); save(); render(); toast('Chưa check-in được: ' + err.message); } }
+  else toast('Đã check-in ' + (c ? c.name : id)); }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-xci]'); if (!b) return; e.stopPropagation(); e.preventDefault(); b.disabled = true; xCheckin(b.dataset.xci); }, true);
+
+// Bảng giá sản phẩm: chị bấm tên món để mở đúng dòng trong Product OS · Master Bảng giá (sửa giá, cấu phần). Sale chỉ xem.
+const X_PROW = {"Nông Dân Nhí":132,"Nếp Quê Cùng Ngoại":130,"Nghệ Nhân Nhí":131,"Hạt Mầm Xanh":119,"Nghệ Nhân Nhí · Lò lu Tương Bình Hiệp":47,"Nghệ Nhân Nhí · Sơn mài Tương Bình Hiệp":48,"Hành trình Tre Xanh":46,"Nông trại + ăn trưa + 2 workshop":133,"Bé trải nghiệm nửa ngày":87,"Suất ăn trưa giáo viên":144,"Combo gia đình 2+1 · Về thăm Ngoại mùa 12-03":55,"Combo gia đình 2+2 · Về thăm Ngoại mùa 12-03":56,"Về thăm Ngoại · vé trải nghiệm bé":150,"Tết Chợ quê · vé bé 3-10 tuổi":92,"Tết Chợ quê · vé người lớn":93,"Tết Chợ quê · gia đình 2 lớn + 1 bé":90,"Tết Chợ quê · gia đình 2 lớn + 2 bé":91,"Vé tham quan · tặng nước sâm":149,"Vé trạm bắt cá":96,"Vé trạm làm gốm":97,"Combo ẩm thực 3 · Mâm quê nhỏ gà nướng":51,"Combo ẩm thực 4 · Mâm quê sum vầy gà nướng":52,"Combo ẩm thực 5 · Mâm quê nhỏ mẹt đồng quê":53,"Combo ẩm thực 6 · Mâm quê sum vầy mẹt đồng quê":54,"Cơm quê phần 1 người":23,"Cơm quê phần 2 người":24,"Gà nướng":116,"Cá lóc nướng trui":104,"Mẹt đồng quê":30,"Gỏi gà măng cụt nửa con":28,"Rau luộc/xào thập cẩm":139,"Cơm chiên":112,"Mì xào":128,"Cà phê sữa đá":41,"Cà phê đen đá":40,"Nước sâm tại vườn":42,"Trà tắc":44,"Soda tắc":43,"Nước suối":135,"Coca":107,"Bia Ken lon":35,"Làm gốm":200,"Bánh Ít":190,"Chậu rau tái chế":194,"Học làm diều + tô màu":195,"Vẽ túi vải, tô màu":98,"Thuê đồ bà ba":67,"Thuê võng":69,"Thuê bạt":65,"Thuê giường xếp":68,"Thuê dụng cụ hái trái cây":66,"Khăn tắm":63,"Áo mưa":57,"Phụ thu ăn uống":64};
+const xProdUrl = (name) => PRODUCT_OS_URL + '#gid=923100031' + (X_PROW[name] ? '&range=A' + X_PROW[name] : '');
+{ const _bg = V.banggia; V.banggia = () => { let h = _bg(); if (!isBoss()) return h;
+  (S.cfg.catalog || PCAT).forEach((p) => { h = h.replace(`<b class="pn">${esc(p.name)}</b>`, `<a class="pn xpn" href="${xProdUrl(p.name)}" target="_blank" rel="noopener" title="Mở Product OS để sửa giá, cấu phần"><b>${esc(p.name)}</b> ↗</a>`); });
+  return h.replace('<div class="pgrid">', '<p class="sm muted" style="margin:0 0 8px">Chị bấm tên món để mở đúng dòng trong Product OS (sửa giá bán, giá vốn, cấu phần). Sale chỉ xem, không bấm được.</p><div class="pgrid">'); }; }

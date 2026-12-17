@@ -55,7 +55,7 @@ const AI_SEED = {
 
 // ---- Hoa hồng: bảng của từng Sale, chị duyệt và chi ----
 V.hoahong = () => {
-  const P = S.hhP || 'mua', [a, z, lbl] = P === 'thang' ? [...perRange('thang'), 'Tháng này'] : P === 'quy' ? [...perRange('quy'), 'Quý này'] : SEASON();
+  const P = S.hhP || 'mua', [a, z, lbl] = P === 'thang' ? [...perRange('thang'), 'Tháng này'] : P === 'quy' ? [...perRange('quy'), 'Quý này'] : P === 'nam' ? [...perRange('nam'), 'Năm nay'] : SEASON();
   const boss = isBoss();
   const bk = S.data.bookings.filter((b) => b.st !== 'huy' && b.date >= a && b.date <= z && cust(b.cid));
   const sale = bk.filter((b) => !isAI(cust(b.cid))), ai = bk.filter((b) => isAI(cust(b.cid)));
@@ -81,7 +81,7 @@ V.hoahong = () => {
       ${boss && (du.length || dy.length) ? `<div class="row hhact">${du.length ? `<button class="btn sm" data-hhok="${esc(p)}">✓ Duyệt ${du.length} lượt · ${vnd(sum(du))}</button>` : ''}${dy.length ? `<button class="btn sm sun" data-hhpay="${esc(p)}">💸 Chi ${vnd(sum(dy))} cho ${esc(p)}</button>` : ''}</div>` : ''}
       ${arr.length ? `<div class="scroll"><table class="stack hhtab"><thead><tr><th>Ngày đi</th><th>Khách</th><th>Doanh thu</th><th>Hoa hồng</th><th>Tình trạng</th></tr></thead><tbody>${arr.map(row).join('')}</tbody></table></div>` : '<p class="sm muted" style="margin:8px 0 0">Chưa có lượt đặt trong kỳ.</p>'}</div>`; };
   const aiBox = ai.length && (seeAll()) ? `<details class="card hhai"><summary>🤖 AI tự xử lý · ${ai.length} lượt · ${cnt(ai, ['ai'])} không tính hoa hồng</summary><table class="stack"><thead><tr><th>Ngày đi</th><th>Khách</th><th>Gói</th><th>Kênh</th></tr></thead><tbody>${ai.sort((x, y) => x.date < y.date ? -1 : 1).map((b) => `<tr><td>${dd(b.date)}</td><td><a href="#" data-c="${esc(b.cid)}"><b>${esc(cust(b.cid).name)}</b></a></td><td>${esc(b.prog)}</td><td>${esc(b.src || '')}</td></tr>`).join('')}</tbody></table><p class="sm muted" style="margin:6px 0 0">Khách này AI lo từ lúc hỏi tới lúc đến, không Sale nào chăm nên không chia hoa hồng. Nếu Sale nhận lại khách, đổi ô Phụ trách ở Khách & follow-up.</p></details>` : '';
-  return `<div class="row" style="margin-bottom:12px"><div class="filters" style="margin:0">${[['thang', 'Tháng này'], ['quy', 'Quý này'], ['mua', SEASON()[2]]].map(([k, l]) => `<button data-hhp="${k}" class="${P === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div><span style="flex:1"></span>${boss ? pen('commission', 'Sửa mức hoa hồng') : ''}</div>
+  return `<div class="row" style="margin-bottom:12px"><div class="filters" style="margin:0">${[['thang', 'Tháng này'], ['quy', 'Quý này'], ['nam', 'Năm nay'], ['mua', SEASON()[2]]].map(([k, l]) => `<button data-hhp="${k}" class="${P === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div><span style="flex:1"></span>${boss ? pen('commission', 'Sửa mức hoa hồng') : ''}</div>
     <div class="hh-sum card sec"><div class="r"><span>Chờ chị duyệt</span><b>${vnd(sum(mine, ['du']))}</b><em>${cnt(mine, ['du'])} lượt đã đi xong</em></div><div class="g"><span>Đã duyệt, chờ chi</span><b>${vnd(sum(mine, ['duyet']))}</b><em>${cnt(mine, ['duyet'])} lượt</em></div><div><span>Đã chi · ${esc(lbl)}</span><b>${vnd(sum(mine, ['chi']))}</b><em>${cnt(mine, ['chi'])} lượt</em></div>${seeAll() ? `<div><span>🤖 AI tự xử lý</span><b>${ai.length}</b><em>lượt, không tính hoa hồng</em></div>` : ''}</div>
     <ol class="hhflow"><li><b>Đã cọc</b><span>Sale thấy "sắp có"</span></li><li><b>Đoàn đi xong, thu đủ</b><span>vào Chờ chị duyệt</span></li><li><b>Chị duyệt</b><span>sửa số được nếu cần</span></li><li><b>Chị bấm Chi</b><span>máy tạo việc cho Tài chính, ghi Financial OS</span></li></ol>
     <div class="hhcards hh1">${ppl.map(card).join('')}</div>${aiBox}
@@ -92,7 +92,7 @@ V.hoahong = () => {
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-hhok],[data-hhpay]'); if (!t) return; e.stopImmediatePropagation(); e.preventDefault();
   if (!isBoss()) return toast('Chỉ chị duyệt và chi hoa hồng');
-  const P = S.hhP || 'mua', [a, z] = P === 'thang' ? perRange('thang') : P === 'quy' ? perRange('quy') : SEASON();
+  const P = S.hhP || 'mua', [a, z] = P === 'thang' ? perRange('thang') : P === 'quy' ? perRange('quy') : P === 'nam' ? perRange('nam') : SEASON();
   const list = (k) => S.data.bookings.filter((b) => b.st !== 'huy' && b.date >= a && b.date <= z && cust(b.cid) && !isAI(cust(b.cid)) && hhWho(b) === (t.dataset.hhok || t.dataset.hhpay) && hhSt(b) === k);
   if (t.dataset.hhok) { const l = list('du'); l.forEach((b) => hhSet(b, { st: 'duyet', amt: hhAmt(b), okAt: iso(T0) })); save(); render(); toast('Đã duyệt ' + l.length + ' lượt của ' + t.dataset.hhok); return; }
   const p = t.dataset.hhpay, l = list('duyet'), tot = l.reduce((s, b) => s + hhAmt(b), 0);

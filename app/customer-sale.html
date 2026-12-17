@@ -277,6 +277,7 @@ body.shallow [data-bked],body.shallow #app a.btn[href="#baogia"]{display:none!im
 .offr{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;cursor:pointer}.offr input{width:auto}.offr em{font-style:normal;font-weight:800;color:var(--brand);white-space:nowrap}.offr.on{border-color:var(--sun);background:var(--sun2)}.offr.no{opacity:.6;cursor:default}
 .qperk{margin:0 0 8px;padding-left:18px;font-size:13px}.qempty{margin:0 0 6px}.qmore summary{cursor:pointer;margin:4px 0 6px;color:var(--muted)}
 .sc-old{border-left-color:#7a6a58!important}
+.xown{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:6px}.xown select{min-width:8em;padding:4px 6px}.xkit{background:#fff8ec;border:1px solid #f0d9b5;border-radius:12px;padding:10px 12px;margin-bottom:12px}.xkh{font-size:15px}.xkt{margin-top:8px;max-width:420px}.xcol{display:flex;flex-direction:column;gap:6px;align-items:flex-start}.xpn{color:inherit;text-decoration:none;border-bottom:1px dashed #b08a5a}.xpn:hover{color:var(--brand,#7a4b1e)}
 .qfor{min-height:28px!important;padding:2px 10px!important;margin-left:6px}
 @media (max-width:560px){.qg2,.qcust{grid-template-columns:1fr}.qadd{grid-template-columns:1fr 80px}.qadd .btn{grid-column:1/-1}}
 
@@ -1413,6 +1414,7 @@ function perRange(p) {
   if (p === 'tuan') { a.setDate(t.getDate() - ((t.getDay() + 6) % 7)); b = new Date(a); b.setDate(a.getDate() + 6); }
   if (p === 'thang') { a = new Date(t.getFullYear(), t.getMonth(), 1); b = new Date(t.getFullYear(), t.getMonth() + 1, 0); }
   if (p === 'quy') { const q = Math.floor(t.getMonth() / 3) * 3; a = new Date(t.getFullYear(), q, 1); b = new Date(t.getFullYear(), q + 3, 0); }
+  if (p === 'nam') { a = new Date(t.getFullYear(), 0, 1); b = new Date(t.getFullYear(), 11, 31); }
   return [iso(a), iso(b)];
 }
 const PER = [['ngay', 'Ngày'], ['tuan', 'Tuần'], ['thang', 'Tháng'], ['quy', 'Quý']];
@@ -2232,7 +2234,7 @@ const AI_SEED = {
 
 // ---- Hoa hồng: bảng của từng Sale, chị duyệt và chi ----
 V.hoahong = () => {
-  const P = S.hhP || 'mua', [a, z, lbl] = P === 'thang' ? [...perRange('thang'), 'Tháng này'] : P === 'quy' ? [...perRange('quy'), 'Quý này'] : SEASON();
+  const P = S.hhP || 'mua', [a, z, lbl] = P === 'thang' ? [...perRange('thang'), 'Tháng này'] : P === 'quy' ? [...perRange('quy'), 'Quý này'] : P === 'nam' ? [...perRange('nam'), 'Năm nay'] : SEASON();
   const boss = isBoss();
   const bk = S.data.bookings.filter((b) => b.st !== 'huy' && b.date >= a && b.date <= z && cust(b.cid));
   const sale = bk.filter((b) => !isAI(cust(b.cid))), ai = bk.filter((b) => isAI(cust(b.cid)));
@@ -2258,7 +2260,7 @@ V.hoahong = () => {
       ${boss && (du.length || dy.length) ? `<div class="row hhact">${du.length ? `<button class="btn sm" data-hhok="${esc(p)}">✓ Duyệt ${du.length} lượt · ${vnd(sum(du))}</button>` : ''}${dy.length ? `<button class="btn sm sun" data-hhpay="${esc(p)}">💸 Chi ${vnd(sum(dy))} cho ${esc(p)}</button>` : ''}</div>` : ''}
       ${arr.length ? `<div class="scroll"><table class="stack hhtab"><thead><tr><th>Ngày đi</th><th>Khách</th><th>Doanh thu</th><th>Hoa hồng</th><th>Tình trạng</th></tr></thead><tbody>${arr.map(row).join('')}</tbody></table></div>` : '<p class="sm muted" style="margin:8px 0 0">Chưa có lượt đặt trong kỳ.</p>'}</div>`; };
   const aiBox = ai.length && (seeAll()) ? `<details class="card hhai"><summary>🤖 AI tự xử lý · ${ai.length} lượt · ${cnt(ai, ['ai'])} không tính hoa hồng</summary><table class="stack"><thead><tr><th>Ngày đi</th><th>Khách</th><th>Gói</th><th>Kênh</th></tr></thead><tbody>${ai.sort((x, y) => x.date < y.date ? -1 : 1).map((b) => `<tr><td>${dd(b.date)}</td><td><a href="#" data-c="${esc(b.cid)}"><b>${esc(cust(b.cid).name)}</b></a></td><td>${esc(b.prog)}</td><td>${esc(b.src || '')}</td></tr>`).join('')}</tbody></table><p class="sm muted" style="margin:6px 0 0">Khách này AI lo từ lúc hỏi tới lúc đến, không Sale nào chăm nên không chia hoa hồng. Nếu Sale nhận lại khách, đổi ô Phụ trách ở Khách & follow-up.</p></details>` : '';
-  return `<div class="row" style="margin-bottom:12px"><div class="filters" style="margin:0">${[['thang', 'Tháng này'], ['quy', 'Quý này'], ['mua', SEASON()[2]]].map(([k, l]) => `<button data-hhp="${k}" class="${P === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div><span style="flex:1"></span>${boss ? pen('commission', 'Sửa mức hoa hồng') : ''}</div>
+  return `<div class="row" style="margin-bottom:12px"><div class="filters" style="margin:0">${[['thang', 'Tháng này'], ['quy', 'Quý này'], ['nam', 'Năm nay'], ['mua', SEASON()[2]]].map(([k, l]) => `<button data-hhp="${k}" class="${P === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div><span style="flex:1"></span>${boss ? pen('commission', 'Sửa mức hoa hồng') : ''}</div>
     <div class="hh-sum card sec"><div class="r"><span>Chờ chị duyệt</span><b>${vnd(sum(mine, ['du']))}</b><em>${cnt(mine, ['du'])} lượt đã đi xong</em></div><div class="g"><span>Đã duyệt, chờ chi</span><b>${vnd(sum(mine, ['duyet']))}</b><em>${cnt(mine, ['duyet'])} lượt</em></div><div><span>Đã chi · ${esc(lbl)}</span><b>${vnd(sum(mine, ['chi']))}</b><em>${cnt(mine, ['chi'])} lượt</em></div>${seeAll() ? `<div><span>🤖 AI tự xử lý</span><b>${ai.length}</b><em>lượt, không tính hoa hồng</em></div>` : ''}</div>
     <ol class="hhflow"><li><b>Đã cọc</b><span>Sale thấy "sắp có"</span></li><li><b>Đoàn đi xong, thu đủ</b><span>vào Chờ chị duyệt</span></li><li><b>Chị duyệt</b><span>sửa số được nếu cần</span></li><li><b>Chị bấm Chi</b><span>máy tạo việc cho Tài chính, ghi Financial OS</span></li></ol>
     <div class="hhcards hh1">${ppl.map(card).join('')}</div>${aiBox}
@@ -2269,7 +2271,7 @@ V.hoahong = () => {
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-hhok],[data-hhpay]'); if (!t) return; e.stopImmediatePropagation(); e.preventDefault();
   if (!isBoss()) return toast('Chỉ chị duyệt và chi hoa hồng');
-  const P = S.hhP || 'mua', [a, z] = P === 'thang' ? perRange('thang') : P === 'quy' ? perRange('quy') : SEASON();
+  const P = S.hhP || 'mua', [a, z] = P === 'thang' ? perRange('thang') : P === 'quy' ? perRange('quy') : P === 'nam' ? perRange('nam') : SEASON();
   const list = (k) => S.data.bookings.filter((b) => b.st !== 'huy' && b.date >= a && b.date <= z && cust(b.cid) && !isAI(cust(b.cid)) && hhWho(b) === (t.dataset.hhok || t.dataset.hhpay) && hhSt(b) === k);
   if (t.dataset.hhok) { const l = list('du'); l.forEach((b) => hhSet(b, { st: 'duyet', amt: hhAmt(b), okAt: iso(T0) })); save(); render(); toast('Đã duyệt ' + l.length + ' lượt của ' + t.dataset.hhok); return; }
   const p = t.dataset.hhpay, l = list('duyet'), tot = l.reduce((s, b) => s + hhAmt(b), 0);
@@ -2625,6 +2627,8 @@ const LIVE_ST_BACK = { 'Chưa liên hệ': 'Mới', 'Đang tư vấn': 'Đã li�
 const lfold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 const lnum = (v) => Number(String(v ?? '').replace(/[^\d-]/g, '')) || 0;
 const liso = (s) => { s = String(s || '').trim(); let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[0] : ''; };
+// Món đặt trước của vé web: "Cơm lam × 1, Gà nướng × 1" → [{n, q}]
+const lfood = (s) => String(s || '').split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean).map((x) => { const m = x.match(/^(.*?)\s*[×x]\s*(\d+)\s*$/); return m ? { n: m[1].trim(), q: +m[2] } : { n: x, q: 1 }; });
 const ldmy = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
 // Phân loại khách: tên có chữ trường, mầm non, trung tâm… là đoàn trường; còn lại theo Phân khúc (Trường/Tổ chức không đủ để biết)
 const SCHOOL_RE = /truong|mam non|mau giao|tieu hoc|thcs|thpt|montessori|preschool|kindergarten|school|nha tre|kids|baby|lop hoc/;
@@ -2667,7 +2671,7 @@ function liveData(d) {
   (d.walkins || []).forEach((w) => { const code = w['Mã đặt chỗ']; if (!code) return; const paid = /coc|tra|thanh toan/.test(lfold(w['Thanh toán'])) && !/chua/.test(lfold(w['Thanh toán']));
     const c = C('KL-' + code, 'le', w['Họ tên'] || code, { kind: 'Gia đình', contact: w['Họ tên'] || '', phone: w['SĐT'] || '', owner: AIO, stage: w['Check-in lúc'] ? 'Đã đến Vườn' : paid ? 'Đã đặt, đã cọc' : 'Đã đặt, chờ cọc', last: '', next: '', nextDate: '', kids: lnum(w['Bé 3-12']) + lnum(w['Bé dưới 3']), back: false, channel: w['Nguồn'] || 'Website', req: w['Ghi chú khách'] || '', src: 'web' });
     customers.push(c);
-    bookings.push({ id: code, cid: c.id, ws: 'le', date: liso(w['Ngày đến']), slot: w['Thứ'] || '', prog: w['Gói'] || '', kids: lnum(w['Bé 3-12']) + lnum(w['Bé dưới 3']), adults: lnum(w['Người lớn']), st: w['Check-in lúc'] ? 'xong' : paid ? 'xn' : 'giu', dep: w['Thanh toán'] || '', holdTo: '', special: [w['Món đặt trước'], w['Ghi chú khách']].filter(Boolean).join(' · '), src: w['Nguồn'] || 'Website', total: lnum(w['Tổng']) }); });
+    bookings.push({ id: code, cid: c.id, ws: 'le', date: liso(w['Ngày đến']), slot: w['Thứ'] || '', prog: w['Gói'] || '', kids: lnum(w['Bé 3-12']) + lnum(w['Bé dưới 3']), adults: lnum(w['Người lớn']), st: w['Check-in lúc'] ? 'xong' : paid ? 'xn' : 'giu', dep: w['Thanh toán'] || '', holdTo: '', special: w['Ghi chú khách'] || '', food: lfood(w['Món đặt trước']), ci: w['Check-in lúc'] || '', ciBy: w['Nhân viên check-in'] || '', src: w['Nguồn'] || 'Website', total: lnum(w['Tổng']) }); });
   const findC = (txt) => { const f = String(txt || ''); return customers.find((c) => f.includes(c.id) || (c.custId && f.includes(c.custId))) || customers.find((c) => c.name.length > 6 && lfold(f).includes(lfold(c.name))); };
   (d.tasks || []).filter((t) => t['Loại'] === 'Việc giao' && !/Hoàn thành|Đã hủy|Tạm cất/.test(t['Trạng thái'] || '')).forEach((t) => {
     const note = String(t['Ghi chú'] || ''), c = findC(note + ' ' + (t['Công việc'] || ''));
@@ -2859,6 +2863,65 @@ document.addEventListener('change', (e) => { const d = e.target.dataset; if (d.d
   const card = `<div class="card scroll ksec sc-old"><h2>♻️ Khách cũ cần chăm lại · ${old.length}</h2><table class="stack"><thead><tr><th>Tên khách</th><th>Lần đến gần nhất</th><th>Tình trạng</th><th>Phụ trách</th></tr></thead><tbody>${old.map((c) => `<tr><td>${segTag(c)}<a href="#" data-c="${esc(c.id)}"><b>${esc(c.name)}</b></a><div class="sm muted">${esc(c.next || '')}${c.nextDate ? ' · ' + rel(c.nextDate) : ''}</div></td><td>${last(c) ? dd(last(c)) : '—'}</td><td>${stageSel(c)}</td><td>${isBoss() ? `<select data-own="${esc(c.id)}" aria-label="Người phụ trách">${owners.map((o) => `<option ${o === c.owner ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : esc(c.owner)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Không có khách cũ.</td></tr>'}</tbody></table></div>`;
   return h + card; }; }
 document.addEventListener('change', (e) => { if (e.target.dataset.ksale !== undefined) { S.ksale = e.target.value; render(); } });
+/* ===== Đợt sửa 18/12 00:35: Sale phụ trách hiện trên từng khách, bếp khách lẻ, check-in, Bảng giá mở Product OS ===== */
+const xOwners = () => [...new Set(S.cfg.salesTeam.map((m) => m.name).concat(S.data.customers.map((c) => c.owner)).filter((o) => o && isSaleOwner(o)))].concat([AIO]);
+const xOwnName = (o) => !o || o === 'Chưa giao' ? 'Chưa giao' : o === AIO ? '🤖 AI chăm sóc' : o;
+// Ô chọn Sale (chỉ chị) hoặc tên Sale + nút xin đổi (Sale khác)
+const xOwnCell = (c) => {
+  if (isBoss()) { const os = xOwners(); if (c.owner && !os.includes(c.owner)) os.unshift(c.owner);
+    return `<label class="xown xstop"><span class="sm muted">Sale</span><select data-own="${esc(c.id)}" aria-label="Sale phụ trách ${esc(c.name)}">${(isSaleOwner(c.owner) || c.owner === AIO ? [] : ['Chưa giao']).concat(os).map((o) => `<option value="${esc(o)}" ${o === c.owner ? 'selected' : ''}>${esc(xOwnName(o))}</option>`).join('')}</select></label>`; }
+  return `<span class="xown xstop"><span class="chip ${isSaleOwner(c.owner) ? 'blue' : ''}">👤 ${esc(xOwnName(c.owner))}</span><button type="button" class="btn sm ghost" data-xreq="${esc(c.id)}" title="Gửi chị yêu cầu đổi Sale">Xin đổi Sale</button></span>`;
+};
+{ const _li = itemLi; itemLi = (x) => { let h = _li(x); if (x[0] !== 'c' || S.view !== 'homnay') return h; const c = x[1];
+  return h.replace(/<\/li>$/, xOwnCell(c) + '</li>'); }; }
+function xReq(cid) { const c = cust(cid); if (!c) return;
+  modal('Xin chị đổi Sale phụ trách', `<p class="sm">Khách <b>${esc(c.name)}</b> đang do <b>${esc(xOwnName(c.owner))}</b> phụ trách. Chỉ chị đổi được. Em gửi chị 1 việc "Chờ duyệt" để chị quyết.</p>
+    <div class="fg"><label>Muốn giao cho<select id="xr-who">${xOwners().filter((o) => o !== c.owner).map((o) => `<option value="${esc(o)}">${esc(xOwnName(o))}</option>`).join('')}</select></label><label class="full">Vì sao<textarea id="xr-why" rows="2" placeholder="Ví dụ: khách quen của em, em đã gọi 2 lần"></textarea></label></div>`,
+    `<button class="btn ghost" data-close="1">Huỷ</button><button class="btn sun" data-xreqgo="${esc(cid)}">Gửi chị</button>`); }
+function xReqGo(cid) { const c = cust(cid), who = $('#xr-who').value, why = ($('#xr-why').value || '').trim();
+  addTask('manual:req:own:' + cid + ':' + iso(T0), cid, `Duyệt đổi Sale phụ trách ${c.name}: ${xOwnName(c.owner)} → ${xOwnName(who)}${why ? ' (' + why + ')' : ''}`, 0, 'Sale xin đổi', 'Tài chính');
+  tl(cid, me() + ' xin chị đổi Sale phụ trách sang ' + xOwnName(who)); save(); closeLayer(); render(); toast('Đã gửi chị yêu cầu đổi Sale'); }
+document.addEventListener('click', (e) => { const s = e.target.closest('.xstop'); if (!s) return; e.stopPropagation();
+  const b = e.target.closest('[data-xreq]'); if (b) { e.preventDefault(); xReq(b.dataset.xreq); } }, true);
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-xreqgo]'); if (!b) return; e.stopPropagation(); xReqGo(b.dataset.xreqgo); }, true);
+
+// Khách cũ cần chăm lại: cột "Đang chăm" ra trước, hiện cả khách chưa có ai chăm (chị thấy) để giao
+{ const _k = V.khach; V.khach = () => { let h = _k(); const i = h.lastIndexOf('<div class="card scroll ksec sc-old">'); if (i < 0) return h;
+  const who = S.ksale || '', q = (S.search || '').toLowerCase();
+  const old = S.data.customers.filter((c) => c.ws === 'doan' && isOld(c) && !STOP(c) && inSeg(c) && (seeAll() || c.owner === me()) && (!who || c.owner === who) && (!S.kst || c.stage === S.kst) && (!q || (c.name + c.phone + c.id).toLowerCase().includes(q)));
+  const last = (c) => S.data.bookings.filter((b) => b.cid === c.id && b.st === 'xong').map((b) => b.date).sort().pop() || c.last || '';
+  const none = old.filter((c) => !isSaleOwner(c.owner)).length;
+  const card = `<div class="card scroll ksec sc-old"><h2>♻️ Khách cũ cần chăm lại · ${old.length}${none && isBoss() ? ` <span class="chip red">${none} khách chưa có Sale chăm</span>` : ''}</h2><table class="stack"><thead><tr><th>Tên khách</th><th>Đang chăm</th><th>Lần đến gần nhất</th><th>Tình trạng</th></tr></thead><tbody>${old.sort((a, b) => (isSaleOwner(a.owner) ? 1 : 0) - (isSaleOwner(b.owner) ? 1 : 0)).map((c) => `<tr><td>${segTag(c)}<a href="#" data-c="${esc(c.id)}"><b>${esc(c.name)}</b></a><div class="sm muted">${esc(c.next || '')}${c.nextDate ? ' · ' + rel(c.nextDate) : ''}</div></td><td>${isBoss() ? xOwnCell(c) : `<b>${esc(xOwnName(c.owner))}</b>`}</td><td>${last(c) ? dd(last(c)) : '—'}</td><td>${stageSel(c)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Không có khách cũ.</td></tr>'}</tbody></table></div>`;
+  return h.slice(0, i) + card; }; }
+
+// Lịch khách · Khách lẻ: bếp cộng dồn người và món, nút Check-in dưới nút Sửa
+{ const _l = V.lich; V.lich = () => { let h = _l(); if (!/<div class="kitchen">/.test(h)) return h;
+  const sel = S.data.bookings.filter((b) => vis(b) && b.st !== 'huy' && b.date === S.calDay && segOf(cust(b.cid)) === 'le');
+  const ad = sel.reduce((a, b) => a + b.adults, 0), kd = sel.reduce((a, b) => a + b.kids, 0), food = {};
+  sel.forEach((b) => (b.food || []).forEach((f) => (food[f.n] = (food[f.n] || 0) + f.q)));
+  const fl = Object.entries(food).sort((a, b) => b[1] - a[1]), done = sel.filter((b) => b.st === 'xong').length;
+  const box = `<div class="xkit"><div class="xkh">🍲 Bếp cần chuẩn bị cho <b>${ad} người lớn</b> và <b>${kd} bé</b> <span class="sm muted">· ${sel.length} đơn · đã check-in ${done}/${sel.length}</span></div>
+    ${fl.length ? `<table class="stack xkt"><thead><tr><th>Món đặt trước</th><th>Số phần</th></tr></thead><tbody>${fl.map(([n, q]) => `<tr><td>${esc(n)}</td><td><b>${q}</b></td></tr>`).join('')}</tbody></table>` : '<p class="sm muted" style="margin:6px 0 0">Chưa có món đặt trước.</p>'}</div>`;
+  h = h.replace(/<div class="kitchen">[^]*?<\/div>/, box);
+  sel.forEach((b) => { const ci = b.st === 'xong' ? `<div class="sm" style="color:var(--green);margin-top:4px">✓ Đã đến${b.ci ? ' ' + esc(String(b.ci).slice(-5)) : ''}${b.ciBy ? ' · ' + esc(b.ciBy) : ''}</div>` : `<button class="btn sm sun xci" data-xci="${esc(b.id)}">✓ Check-in</button>`;
+    h = h.replace(`<button class="btn sm ghost" data-bked="${esc(b.id)}">✎</button></td></tr>`, `<div class="xcol"><button class="btn sm ghost" data-bked="${esc(b.id)}">✎ Sửa</button>${ci}</div></td></tr>`); });
+  return h; }; }
+async function xCheckin(id) { const b = S.data.bookings.find((x) => x.id === id); if (!b || b.st === 'xong') return;
+  const now = new Date(), hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  const prev = { st: b.st, ci: b.ci, ciBy: b.ciBy };
+  b.st = 'xong'; b.ci = dd(iso(now)) + ' ' + hm; b.ciBy = me(); const c = cust(b.cid); if (c) { c.stage = 'Đã đến Vườn'; tl(c.id, 'Check-in tại Vườn ' + hm); }
+  save(); render();
+  if (typeof LIVE !== 'undefined' && LIVE.csrf) { try { await liveApi('checkin', { code: id }); toast('Đã check-in ' + (c ? c.name : id) + ', lưu Sales OS · Đặt vé Web'); }
+    catch (err) { Object.assign(b, prev); save(); render(); toast('Chưa check-in được: ' + err.message); } }
+  else toast('Đã check-in ' + (c ? c.name : id)); }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-xci]'); if (!b) return; e.stopPropagation(); e.preventDefault(); b.disabled = true; xCheckin(b.dataset.xci); }, true);
+
+// Bảng giá sản phẩm: chị bấm tên món để mở đúng dòng trong Product OS · Master Bảng giá (sửa giá, cấu phần). Sale chỉ xem.
+const X_PROW = {"Nông Dân Nhí":132,"Nếp Quê Cùng Ngoại":130,"Nghệ Nhân Nhí":131,"Hạt Mầm Xanh":119,"Nghệ Nhân Nhí · Lò lu Tương Bình Hiệp":47,"Nghệ Nhân Nhí · Sơn mài Tương Bình Hiệp":48,"Hành trình Tre Xanh":46,"Nông trại + ăn trưa + 2 workshop":133,"Bé trải nghiệm nửa ngày":87,"Suất ăn trưa giáo viên":144,"Combo gia đình 2+1 · Về thăm Ngoại mùa 12-03":55,"Combo gia đình 2+2 · Về thăm Ngoại mùa 12-03":56,"Về thăm Ngoại · vé trải nghiệm bé":150,"Tết Chợ quê · vé bé 3-10 tuổi":92,"Tết Chợ quê · vé người lớn":93,"Tết Chợ quê · gia đình 2 lớn + 1 bé":90,"Tết Chợ quê · gia đình 2 lớn + 2 bé":91,"Vé tham quan · tặng nước sâm":149,"Vé trạm bắt cá":96,"Vé trạm làm gốm":97,"Combo ẩm thực 3 · Mâm quê nhỏ gà nướng":51,"Combo ẩm thực 4 · Mâm quê sum vầy gà nướng":52,"Combo ẩm thực 5 · Mâm quê nhỏ mẹt đồng quê":53,"Combo ẩm thực 6 · Mâm quê sum vầy mẹt đồng quê":54,"Cơm quê phần 1 người":23,"Cơm quê phần 2 người":24,"Gà nướng":116,"Cá lóc nướng trui":104,"Mẹt đồng quê":30,"Gỏi gà măng cụt nửa con":28,"Rau luộc/xào thập cẩm":139,"Cơm chiên":112,"Mì xào":128,"Cà phê sữa đá":41,"Cà phê đen đá":40,"Nước sâm tại vườn":42,"Trà tắc":44,"Soda tắc":43,"Nước suối":135,"Coca":107,"Bia Ken lon":35,"Làm gốm":200,"Bánh Ít":190,"Chậu rau tái chế":194,"Học làm diều + tô màu":195,"Vẽ túi vải, tô màu":98,"Thuê đồ bà ba":67,"Thuê võng":69,"Thuê bạt":65,"Thuê giường xếp":68,"Thuê dụng cụ hái trái cây":66,"Khăn tắm":63,"Áo mưa":57,"Phụ thu ăn uống":64};
+const xProdUrl = (name) => PRODUCT_OS_URL + '#gid=923100031' + (X_PROW[name] ? '&range=A' + X_PROW[name] : '');
+{ const _bg = V.banggia; V.banggia = () => { let h = _bg(); if (!isBoss()) return h;
+  (S.cfg.catalog || PCAT).forEach((p) => { h = h.replace(`<b class="pn">${esc(p.name)}</b>`, `<a class="pn xpn" href="${xProdUrl(p.name)}" target="_blank" rel="noopener" title="Mở Product OS để sửa giá, cấu phần"><b>${esc(p.name)}</b> ↗</a>`); });
+  return h.replace('<div class="pgrid">', '<p class="sm muted" style="margin:0 0 8px">Chị bấm tên món để mở đúng dòng trong Product OS (sửa giá bán, giá vốn, cấu phần). Sale chỉ xem, không bấm được.</p><div class="pgrid">'); }; }
 /* ---------- Báo giá: hành động ---------- */
 function qStore(state) {
   const q = S.q, k = calc(q); q.state = state || q.state;
