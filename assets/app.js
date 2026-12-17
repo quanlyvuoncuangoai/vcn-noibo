@@ -1007,6 +1007,10 @@
 
   /* ---------- Phòng Chiến lược (chỉ chị) ---------- */
   function strategyRoom() {
+    // Phòng Chiến lược: một khung trang đầy đủ (chienluoc.php), lưu trên web, Sheets nhận theo đợt 30 phút
+    return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><a href="chienluoc.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="chienluoc.php" title="Phòng Chiến lược"></iframe>`;
+  }
+  function strategyRoomOld() {
     const r = ROOMS[0], tab = S.slTab || 'tq';
     const st = S.data.strategy || { years: [], five: [] }, ideas = S.data.ideas || [];
     const projs = D.projects().filter((p) => /^\d{4}-C\d+$/.test(p['Project ID'] || ''));
