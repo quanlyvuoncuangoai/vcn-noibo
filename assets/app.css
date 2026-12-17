@@ -393,6 +393,19 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .dkt{width:100%;border-collapse:collapse;font-size:15px}
 .dkt td,.dkt th{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .dkt th{font-size:13px;color:var(--muted);font-weight:500}
+.dko{display:flex;flex-direction:column;gap:6px;color:inherit;text-decoration:none}
+.dko .ko{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.dko .ko b{font-weight:600;white-space:nowrap}
+.vcnum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.vcnum>*{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column}
+.vcnum b{font-size:26px;line-height:1.1}
+.vcnum span{font-size:13px;color:var(--muted)}
+.vcnum .r b{color:#c0392b}.vcnum .y b{color:#b7791f}
+.dscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+tr.vg{cursor:pointer}tr.vg:hover{background:rgba(0,0,0,.03)}
+table.vct{min-width:640px}table.vct input,table.vct select{width:100%;min-width:0;box-sizing:border-box;font-size:14px;padding:6px}
+table.vct td.st{min-width:120px}table.vct select{min-width:112px}
+.dkpi{min-width:720px}.dkpi td:first-child{font-weight:600}
 .dgrp{font-weight:700;margin:16px 0 4px;color:var(--brand)}
 .dss{width:auto !important;font-size:14px !important;padding:4px 8px !important;flex:none;max-width:150px}
 .dmoney{margin-top:12px}
@@ -409,7 +422,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .dcal button.sel{background:var(--brs)}
 .dcal button i{font-size:11px;padding:0 5px;width:fit-content}
 .dcal .e{visibility:hidden}
-@media(max-width:600px){.dh{padding:16px;border-radius:16px}.dg2{grid-template-columns:minmax(0,1fr)}.dg3{grid-template-columns:minmax(0,1fr)}.dkc .v{font-size:32px}.ddir h3{font-size:21px}.dhd h2{font-size:22px}.dkv{grid-template-columns:100px minmax(0,1fr)}.dcal button{min-height:48px}.dcal button i{font-size:10px;padding:0 4px}.dcal .lg{display:none}}
+@media(max-width:600px){.vcnum{grid-template-columns:repeat(2,minmax(0,1fr))}.dh{padding:16px;border-radius:16px}.dg2{grid-template-columns:minmax(0,1fr)}.dg3{grid-template-columns:minmax(0,1fr)}.dkc .v{font-size:32px}.ddir h3{font-size:21px}.dhd h2{font-size:22px}.dkv{grid-template-columns:100px minmax(0,1fr)}.dcal button{min-height:48px}.dcal button i{font-size:10px;padding:0 4px}.dcal .lg{display:none}}
 .dperm{border-top:1px solid var(--line);padding:12px 0}
 .dsec h4 + .dperm{border-top:0;padding-top:4px}
 .dph{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
