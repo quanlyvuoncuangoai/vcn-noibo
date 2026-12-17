@@ -202,6 +202,20 @@ try {
 
         // Customer Sale (Phòng Sale): đổi tình trạng, người phụ trách của khách đoàn. Chị đổi được người phụ trách; Sale chỉ đổi tình trạng khách của mình hoặc khách AI.
         // Khi khách sang "Đã thắng": tự tạo 1 cụm việc "Chốt đoàn" cho Sale phụ trách (danh sách tick ở cột Ghi chú Task OS).
+        // Lịch sử tư vấn: mỗi thao tác với khách (liên hệ, báo giá, giữ chỗ, hợp đồng, lịch hẹn…) một dòng ở Customer & Sales OS · Lịch sử tư vấn.
+        case 'custLog':
+            if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền sửa khách'], 403);
+            $cut = fn($k, $n) => mb_substr(trim((string) ($body[$k] ?? '')), 0, $n);
+            $args = ['action' => 'custLog', 'cid' => $cut('cid', 40), 'name' => $cut('name', 120), 'kind' => $cut('kind', 20), 'what' => $cut('what', 60),
+                'text' => $cut('text', 1000), 'link' => $cut('link', 500), 'by' => giver_name($u), 'src' => 'noibo'];
+            if ($args['cid'] === '' || $args['what'] === '') out(['ok' => false, 'error' => 'Thiếu mã khách hoặc việc đã làm'], 400);
+            if ($args['link'] !== '' && !preg_match('#^https?://#i', $args['link'])) $args['link'] = '';
+            $args['code'] = 'LS-' . ob_now()->format('ymdHis') . '-' . substr(bin2hex(random_bytes(2)), 0, 3);
+            $row = ['Mã ghi' => $args['code'], 'Thời gian' => ob_now()->format('d/m/Y H:i'), 'Mã khách' => $args['cid'], 'Tên khách' => $args['name'], 'Loại khách' => $args['kind'],
+                'Việc đã làm' => $args['what'], 'Nội dung' => $args['text'], 'Link' => $args['link'], 'Người làm' => $args['by'], 'Nguồn' => 'noibo'];
+            if (ob_on('sale')) { ob_push('sale', $args, [['op' => 'add', 'list' => 'custlog', 'key' => 'Mã ghi', 'id' => $args['code'], 'row' => $row, 'end' => 1]], $args['by']); $r = ['code' => $args['code'], 'queued' => true]; }
+            else $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => $args['code'], 'demo' => true];
+            out(['ok' => true, 'result' => $r]);
         // Lịch khách: check-in khách lẻ tại Vườn. Lưu web trước, đợt gửi kế ghi Sales OS · Đặt vé Web (Check-in lúc, Nhân viên check-in).
         case 'checkin':
             if (!can($u, 'quet_don') && !can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền check-in'], 403);

@@ -43,6 +43,7 @@ function doGet(e) {
     if (want('pipeline')) { out.pipeline = pipeline_(); try { out.offers = offers_(); } catch (err) { out.offers = []; } }
     if (want('bookings')) out.bookings = bookings_();
     if (want('walkins')) out.walkins = walkins_();
+    if (want('custlog')) { try { out.custlog = custlog_(); } catch (err) { out.custlog = []; } }
     if (want('areas')) out.areas = areas_();
     if (want('care')) out.care = care_();
     if (want('garden')) out.garden = garden_();
@@ -84,6 +85,7 @@ function doPost(e) {
     if (body.action === 'lead') return addLead_(body);
     if (body.action === 'saleSet') return saleSet_(body);
     if (body.action === 'checkin') return checkin_(body);
+    if (body.action === 'custLog') return custLog_(body);
     if (body.action === 'productAdd') return productAdd_(body);
     if (body.action === 'marketAssign') return marketAssign_(body);
     if (body.action === 'idea') return addIdea_(body);
@@ -1161,6 +1163,31 @@ function checkin_(b) {
     if (idx['Nhân viên check-in']) sh.getRange(row, idx['Nhân viên check-in']).setValue(String(b.by || '').slice(0, 60));
     if (idx['Cập nhật lúc']) sh.getRange(row, idx['Cập nhật lúc']).setValue(at);
     return { code, at };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- Lịch sử tư vấn (Customer & Sales OS · Lịch sử tư vấn, tab ẩn, tiêu đề hàng 1): mỗi thao tác với khách một dòng ---------- */
+const CUSTLOG_TAB = 'Lịch sử tư vấn';
+function custlog_() {
+  const sh = SpreadsheetApp.openById(IDS.SALES).getSheetByName(CUSTLOG_TAB);
+  if (!sh || sh.getLastRow() < 2) return [];
+  const from = Math.max(2, sh.getLastRow() - 1499);
+  return table_(IDS.SALES, CUSTLOG_TAB, 1).filter((o) => o._row >= from && o['Mã khách']);
+}
+function custLog_(b) {
+  const cut = (v, n) => String(v == null ? '' : v).slice(0, n);
+  if (!b.cid || !b.what) throw new Error('Thiếu mã khách hoặc việc đã làm');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.SALES).getSheetByName(CUSTLOG_TAB);
+    if (!sh) throw new Error('Chưa có tab ' + CUSTLOG_TAB);
+    const idx = headerIndex_(sh, 1), row = [];
+    const val = { 'Mã ghi': cut(b.code, 30), 'Thời gian': stampOf_(b), 'Mã khách': cut(b.cid, 40), 'Tên khách': cut(b.name, 120), 'Loại khách': cut(b.kind, 20),
+      'Việc đã làm': cut(b.what, 60), 'Nội dung': cut(b.text, 1000), 'Link': cut(b.link, 500), 'Người làm': cut(b.by, 60), 'Nguồn': cut(b.src || 'noibo', 40) };
+    Object.keys(idx).forEach((h) => { row[idx[h] - 1] = val[h] !== undefined ? val[h] : ''; });
+    sh.appendRow(row);
+    return { code: val['Mã ghi'], row: sh.getLastRow() };
   } finally { lock.releaseLock(); }
 }
 
