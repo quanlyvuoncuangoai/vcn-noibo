@@ -77,6 +77,7 @@ function doPost(e) {
     if (body.action === 'taskDecide') return decideTask_(body);
     if (body.action === 'care') return updateCare_(body);
     if (body.action === 'lead') return addLead_(body);
+    if (body.action === 'saleSet') return saleSet_(body);
     if (body.action === 'idea') return addIdea_(body);
     if (body.action === 'ideaUpdate') return updateIdea_(body);
     if (body.action === 'stratEdit') return stratEdit_(body);
@@ -517,8 +518,19 @@ function updateTask_(b) {
       if (!TASK_STATUS.includes(b.status)) throw new Error('Trạng thái không hợp lệ');
       sh.getRange(row, idx['Trạng thái']).setValue(b.status);
       if (b.report !== undefined && b.report !== null) repCell.setValue(report);
+      // Tổ hợp việc: tick danh sách ở cột Ghi chú (dòng "☐ việc" / "☑ việc"), giữ nguyên chữ, chỉ đổi dấu tick
+      if (Array.isArray(b.checks) && idx['Ghi chú']) {
+        const nc = sh.getRange(row, idx['Ghi chú']);
+        let i = 0;
+        nc.setValue(nc.getDisplayValue().split('\n').map((l) => {
+          const m = l.match(/^\s*([☐☑])\s*(.*)$/); if (!m) return l;
+          const done = i < b.checks.length ? !!b.checks[i] : m[1] === '☑'; i++;
+          return (done ? '☑ ' : '☐ ') + m[2];
+        }).join('\n'));
+      }
     }
-    const links = saveFiles_(b.files, code);
+    // Ảnh, file báo cáo việc: Drive "Nhân sự · Lưu trữ hình ảnh", mỗi người một thư mục con
+    const links = saveFiles_(b.files, code, 'Nhân sự · Lưu trữ hình ảnh', 'PHOTO_FOLDER_ID', b.by);
     if (links.length) {
       const cell = sh.getRange(row, idx['Bằng chứng']);
       cell.setValue([cell.getDisplayValue()].concat(links).filter(String).join('\n'));
@@ -530,8 +542,8 @@ function updateTask_(b) {
   }
 }
 
-/** Lưu file đính kèm báo cáo task vào thư mục Drive "VCN Nội bộ · Bằng chứng task". Trả danh sách link. */
-function saveFiles_(files, code, folderName, propKey) {
+/** Lưu file đính kèm vào thư mục Drive (mặc định "VCN Nội bộ · Bằng chứng task"). sub: tên thư mục con (ví dụ tên nhân sự). Trả danh sách link. */
+function saveFiles_(files, code, folderName, propKey, sub) {
   if (!Array.isArray(files) || !files.length) return [];
   const props = PropertiesService.getScriptProperties();
   propKey = propKey || 'UPLOAD_FOLDER_ID';
@@ -541,6 +553,11 @@ function saveFiles_(files, code, folderName, propKey) {
   if (!folder) {
     folder = DriveApp.createFolder(folderName || 'VCN Nội bộ · Bằng chứng task');
     props.setProperty(propKey, folder.getId());
+  }
+  if (sub) {
+    const nm = String(sub).trim().slice(0, 60) || 'Khác';
+    const it = folder.getFoldersByName(nm);
+    folder = it.hasNext() ? it.next() : folder.createFolder(nm);
   }
   const stamp = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyMMdd-HHmm');
   return files.slice(0, 5).map((f) => {
@@ -1015,6 +1032,41 @@ function addLead_(b) {
     set('Ghi chú', String(b.note || '').slice(0, 500));
     if (b.phone) set('SĐT liên hệ', "'" + String(b.phone).replace(/[^\d |+]/g, '').slice(0, 40));
     return { code, row };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- Customer Sale: đổi tình trạng, người phụ trách của khách đoàn (Sales Pipeline, tiêu đề hàng 5) ---------- */
+
+const PIPE_STAGES = ['Mới', 'Đã liên hệ', 'Đã xác định nhu cầu', 'Đã gửi báo giá', 'Đang thương lượng', 'Đã thắng', 'Đã mất'];
+const AI_OWNER = 'AI chăm sóc';
+function saleSet_(b) {
+  if (b.stage && PIPE_STAGES.indexOf(b.stage) < 0) throw new Error('Tình trạng không hợp lệ');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.SALES).getSheetByName('Sales Pipeline');
+    const idx = headerIndex_(sh, 5);
+    const row = Number(b.row);
+    if (!row || row < 6 || row > sh.getLastRow() || sh.getRange(row, idx['Opportunity ID']).getDisplayValue() !== b.id)
+      throw new Error('Không tìm thấy khách ' + b.id + '. Tải lại trang rồi thử lại.');
+    const today = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy');
+    const out = { id: b.id };
+    if (b.stage) { sh.getRange(row, idx['Giai đoạn']).setValue(b.stage); out.stage = b.stage; }
+    if (b.owner !== undefined && b.owner !== null && b.owner !== '') {
+      const cell = sh.getRange(row, idx['Phụ trách']), old = cell.getDisplayValue();
+      const owner = String(b.owner).trim().slice(0, 60);
+      if (owner !== old) {
+        cell.setValue(owner); out.owner = owner;
+        // Khách AI chuyển cho người: ghi lại ngày nhận để tính khách, hoa hồng cho Sale từ ngày đó
+        if (old === AI_OWNER && owner !== AI_OWNER && idx['Ghi chú']) {
+          const g = sh.getRange(row, idx['Ghi chú']);
+          const line = 'Nhận từ AI ' + today + ' · ' + owner;
+          g.setValue([line].concat(g.getDisplayValue().split('\n').filter(String)).join('\n'));
+          out.fromAI = line;
+        }
+      }
+    }
+    return out;
   } finally { lock.releaseLock(); }
 }
 

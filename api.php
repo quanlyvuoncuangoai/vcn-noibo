@@ -91,6 +91,7 @@ try {
                 ? api_call('POST', [], ['action' => 'updateTask', 'row' => (int) $body['row'], 'code' => (string) $body['code'],
                     'status' => (string) $body['status'], 'report' => $body['report'] ?? null, 'by' => $u['name'],
                     'files' => clean_files($body['files'] ?? []),
+                    'checks' => is_array($body['checks'] ?? null) ? array_map(fn($x) => !empty($x), array_slice($body['checks'], 0, 40)) : null,
                     'depts' => can($u, 'viec_sua_khac') ? [] : (ROLE_DEPTS[$u['role']] ?? ['—'])])
                 : ['code' => $body['code'], 'status' => $body['status'], 'demo' => true];
             cache_stale();
@@ -101,7 +102,7 @@ try {
             if (!can($u, 'giao_viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền giao việc'], 403);
             $in = is_array($body['fields'] ?? null) ? $body['fields'] : [];
             $fields = [];
-            foreach (['Bộ phận' => 40, 'Công việc' => 300, 'Kết quả cần đạt' => 1000, 'Người làm' => 120, 'Hạn' => 10, 'Ghi chú' => 1000, 'Mã dự án' => 12] as $k => $n)
+            foreach (['Bộ phận' => 40, 'Công việc' => 300, 'Kết quả cần đạt' => 1000, 'Người làm' => 120, 'Hạn' => 10, 'Ghi chú' => 3000, 'Mã dự án' => 12] as $k => $n)
                 if (isset($in[$k])) $fields[$k] = mb_substr(trim((string) $in[$k]), 0, $n);
             $mine = ROLE_DEPTS[$u['role']] ?? [];
             if (isset($fields['Bộ phận']) && $mine && !in_array($fields['Bộ phận'], $mine, true))
@@ -174,6 +175,65 @@ try {
             $shown = array_map(function ($r) use ($hide) { foreach ($hide as $c) if (isset($r[$c])) $r[$c] = ''; return $r; }, $hits);
             usort($shown, fn($a, $b) => strcmp((string) ($b['Ngày đến'] ?? ''), (string) ($a['Ngày đến'] ?? '')));
             out(['ok' => true, 'code' => $code, 'rows' => array_slice($shown, 0, 10), 'fresh' => $fresh]);
+
+        // Customer Sale (Phòng Sale): đổi tình trạng, người phụ trách của khách đoàn. Chị đổi được người phụ trách; Sale chỉ đổi tình trạng khách của mình hoặc khách AI.
+        // Khi khách sang "Đã thắng": tự tạo 1 cụm việc "Chốt đoàn" cho Sale phụ trách (danh sách tick ở cột Ghi chú Task OS).
+        case 'saleSet':
+            if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền sửa khách'], 403);
+            $id = (string) ($body['id'] ?? '');
+            $p = null;
+            foreach ((sheet_data(false)['pipeline'] ?? []) as $x) if (($x['Opportunity ID'] ?? '') === $id) { $p = $x; break; }
+            if (!$p) out(['ok' => false, 'error' => 'Không tìm thấy khách, tải lại trang'], 404);
+            $boss = $u['role'] === 'chi';
+            $own = (string) ($p['Phụ trách'] ?? '');
+            $mineRow = $boss || $own === '' || $own === 'AI chăm sóc' || mb_strtolower(trim(preg_replace('/^.*\s/u', '', $own))) === mb_strtolower(trim(preg_replace('/^.*\s/u', '', (string) $u['name'])));
+            if (!$mineRow) out(['ok' => false, 'error' => 'Khách này do ' . $own . ' phụ trách'], 403);
+            $args = ['action' => 'saleSet', 'row' => (int) ($p['_row'] ?? 0), 'id' => $id, 'by' => giver_name($u)];
+            if (isset($body['stage'])) $args['stage'] = mb_substr(trim((string) $body['stage']), 0, 40);
+            if (isset($body['owner'])) {
+                if (!$boss) out(['ok' => false, 'error' => 'Chỉ chị đổi người phụ trách'], 403);
+                $args['owner'] = mb_substr(trim((string) $body['owner']), 0, 60);
+            }
+            $r = cfg('api_url') ? api_call('POST', [], $args) : ['id' => $id, 'demo' => true];
+            $task = null;
+            if (($args['stage'] ?? '') === 'Đã thắng') {
+                $name = (string) ($p['Khách hàng'] ?? '');
+                $dup = false;
+                foreach ((sheet_data(false)['tasks'] ?? []) as $t) if (strpos((string) ($t['Ghi chú'] ?? ''), $id) !== false && strpos((string) ($t['Công việc'] ?? ''), 'Chốt đoàn') === 0) $dup = true;
+                if (!$dup) {
+                    $who = $args['owner'] ?? $own;
+                    if ($who === '' || $who === 'AI chăm sóc') $who = $boss ? 'Chị Thương' : (string) $u['name'];
+                    $items = ['Gửi hợp đồng và phiếu cọc', 'Khách chuyển cọc, báo Tài chính xác nhận', 'Gửi chính sách, hướng dẫn, welcome pack',
+                        'Báo Điều hành ngày đi, sĩ số, món, dị ứng', 'D-3 gọi chốt sĩ số, gửi lịch hoạt động'];
+                    $note = implode("\n", array_map(fn($x) => '☐ ' . $x, $items)) . "\nKhách: " . $name . ' · ' . $id . ($p['Customer ID'] ?? '' ? ' · ' . $p['Customer ID'] : '');
+                    $fields = ['Bộ phận' => 'Sale', 'Công việc' => mb_substr('Chốt đoàn ' . $name, 0, 300), 'Người làm' => $who,
+                        'Kết quả cần đạt' => 'Khách đã cọc, Điều hành nắm đủ thông tin đoàn', 'Hạn' => date('d/m/Y', strtotime('+2 days')), 'Ghi chú' => $note];
+                    $task = cfg('api_url') ? api_call('POST', [], ['action' => 'addTask', 'fields' => $fields, 'by' => giver_name($u)]) : ['code' => 'TASK-DEMO', 'demo' => true];
+                }
+            }
+            cache_stale();
+            out(['ok' => true, 'result' => $r, 'task' => $task]);
+
+        // Cụm việc cho một khách (Bộ phận Sale): Sale tự tạo được, không cần quyền giao việc chung.
+        case 'saleTask':
+            if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
+            $title = mb_substr(trim((string) ($body['title'] ?? '')), 0, 300);
+            if (mb_strlen($title) < 4) out(['ok' => false, 'error' => 'Ghi tên cụm việc rõ hơn giúp nha'], 400);
+            $items = array_values(array_filter(array_map(fn($x) => mb_substr(trim((string) $x), 0, 200), (array) ($body['items'] ?? []))));
+            if (!$items) out(['ok' => false, 'error' => 'Ghi ít nhất một việc trong danh sách'], 400);
+            $items = array_slice($items, 0, 30);
+            $who = mb_substr(trim((string) ($body['who'] ?? '')), 0, 120) ?: (string) $u['name'];
+            $due = preg_match('/^\d{2}\/\d{2}\/\d{4}$/', (string) ($body['due'] ?? '')) ? (string) $body['due'] : '';
+            $note = implode("\n", array_map(fn($x) => '☐ ' . $x, $items));
+            $cust = mb_substr(trim((string) ($body['cust'] ?? '')), 0, 200);
+            if ($cust !== '') $note .= "\nKhách: " . $cust;
+            $extra = mb_substr(trim((string) ($body['note'] ?? '')), 0, 1000);
+            if ($extra !== '') $note .= "\n" . $extra;
+            $fields = ['Bộ phận' => 'Sale', 'Công việc' => $title, 'Người làm' => $who, 'Hạn' => $due, 'Ghi chú' => $note,
+                'Kết quả cần đạt' => mb_substr(trim((string) ($body['result'] ?? '')), 0, 1000)];
+            $r = cfg('api_url') ? api_call('POST', [], ['action' => 'addTask', 'fields' => $fields, 'by' => giver_name($u)]) : ['code' => 'TASK-DEMO', 'demo' => true];
+            cache_stale();
+            out(['ok' => true, 'result' => $r]);
 
         case 'lead':
             if (!can($u, 'them_khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền thêm khách'], 403);
