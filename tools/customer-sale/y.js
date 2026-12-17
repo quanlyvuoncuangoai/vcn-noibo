@@ -175,6 +175,6 @@ function yReqOf(b) { const c = cust(b.cid) || {}, out = []; if (b.special) out.p
   const scan = `<div class="card yscan"><form id="y-scanf" class="row" style="gap:8px;flex-wrap:nowrap"><input id="y-scan" value="${esc(S.yScan || '')}" placeholder="📷 Quét mã vé hoặc gõ mã, SĐT, tên khách…" aria-label="Quét đơn" autocomplete="off" style="flex:1;min-width:0"><button class="btn sun">Tìm</button>${S.yScan ? '<button type="button" class="btn ghost" data-yscanx="1">Xoá</button>' : ''}<a class="btn ghost" href="index.php#quet" target="_top" title="Mở camera điện thoại để quét QR (trang Quầy)">Camera</a></form>${list}</div>`;
   return scan + h; }; }
 document.addEventListener('submit', (e) => { if (e.target.id !== 'y-scanf') return; e.preventDefault(); e.stopPropagation(); const v = $('#y-scan').value.trim(); S.yScan = v;
-  const r = yScanFind(v); if (r.length === 1) S.calDay = r[0].date; render(); setTimeout(() => $('#y-scan')?.focus(), 30); }, true);
+  const r = yScanFind(v); if (r.length === 1) { S.calDay = r[0].date; S.calM = r[0].date.slice(0, 7) + '-01'; } render(); if (r.length === 1) c360(r[0].cid); else setTimeout(() => $('#y-scan')?.focus(), 30); }, true);
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-yscanx],[data-yday]'); if (!b) return; e.stopPropagation(); e.preventDefault();
   if (b.dataset.yscanx) S.yScan = ''; else { S.calDay = b.dataset.yday; S.calM = b.dataset.yday.slice(0, 7) + '-01'; } render(); }, true);
