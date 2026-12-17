@@ -1,5 +1,5 @@
 /* ===== Lưu trên trang (db) + AI (sample) ===== */
-const S={dev:{},newprod:{},tasks:{},edits:{},prices:{},incidents:{},mkt:{},approve:{},projects:{},sopstate:{},psop:{}};
+const S={dev:{},newprod:{},tasks:{},edits:{},prices:{},incidents:{},mkt:{},approve:{},projects:{},sopstate:{},psop:{},folders:{},plinks:{}};
 let DB=null,AI=null;
 const now=()=>new Date();
 const fmtT=t=>{if(!t)return '';const d=new Date(t);return d.toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})};
@@ -17,7 +17,7 @@ const applyEdits=()=>{if(!ALLX)ALLX=[...ALL];Object.entries(S.newprod).forEach((
 (async()=>{try{const u=window.claude?.use;if(!u)return;
  u('sample').then(s=>{AI=s;if(AI&&!busy())route()}).catch(()=>{});
  const db=await u('db');if(!db)return;DB=db;
- Object.keys(S).forEach(col=>db.collection(col).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=d.data());S[col]=o;applyEdits();if(busy())dirty=true;else route(true)},()=>{}));
+ Object.keys(S).forEach(col=>db.collection(col).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=d.data());S[col]=o;if(col==='folders')Object.entries(o).forEach(([k,v])=>{if(v&&v.id)FOLDER[k]=v.id});applyEdits();if(busy())dirty=true;else route(true)},()=>{}));
 }catch(e){}})();
 document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty&&!busy()){dirty=false;route(true)}},300));
 const aiAsk=async(prompt,btn)=>{if(!AI){toast('AI chỉ chạy khi mở trang trên claude.ai');return null}
@@ -35,12 +35,14 @@ const D0=new Date(2025,0,1);
 const dIdx=s=>{const [y,m,d]=s.split('-').map(Number);return Math.round((new Date(y,m-1,d)-D0)/864e5)};
 const dStr=i=>{const d=new Date(D0.getTime()+i*864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const RMIN='2025-03-21',RMAX='2026-07-12';
-st.rg=st.rg||{mode:'y',y:'2026',from:'2026-01-01',to:RMAX};
+const RQ=[['1','Tháng cuối',1],['3','3 tháng',3],['6','6 tháng',6],['12','12 tháng',12],['all','Cả kỳ',0]];
+const rqFrom=n=>{if(!n)return RMIN;const d=new Date(RMAX+'T00:00:00');d.setMonth(d.getMonth()-n);d.setDate(d.getDate()+1);const s=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return s<RMIN?RMIN:s};
+st.rg=st.rg||{mode:'d',q:'3',from:rqFrom(3),to:RMAX};
 const rng=()=>{const r=st.rg;return r.mode==='y'?[dIdx(r.y+'-01-01'),dIdx(r.y+'-12-31')]:[dIdx(r.from||RMIN),dIdx(r.to||RMAX)]};
 const sumR=(id,[a,b])=>{let q=0,v=0;for(const x of DAILY.r[id]||[])if(x[0]>=a&&x[0]<=b){q+=x[1];v+=x[2]}return {q,v}};
 const monthsR=(ids,[a,b])=>{const m={};for(const id of ids)for(const x of DAILY.r[id]||[])if(x[0]>=a&&x[0]<=b){const k=dStr(x[0]).slice(0,7);m[k]=(m[k]||0)+x[2]}return m};
-const rngLabel=()=>{const r=st.rg;return r.mode==='y'?'Năm '+r.y+(r.y==='2026'?' (tới 12/7)':' (từ 21/3)'):(r.from||RMIN).split('-').reverse().join('/')+' – '+(r.to||RMAX).split('-').reverse().join('/')};
-const rngCtl=()=>`<div class="tools rg"><div class="chips" role="group" aria-label="Chọn năm">${['2025','2026'].map(y=>`<button data-rgy="${y}" aria-pressed="${st.rg.mode==='y'&&st.rg.y===y}">Năm ${y}</button>`).join('')}<button data-rgm="d" aria-pressed="${st.rg.mode==='d'}">Chọn ngày</button></div>${st.rg.mode==='d'?`<label class="fl">Từ <input type="date" id="rgf" min="${RMIN}" max="${RMAX}" value="${st.rg.from}"></label><label class="fl">Đến <input type="date" id="rgt" min="${RMIN}" max="${RMAX}" value="${st.rg.to}"></label>`:''}</div>`;
+const rngLabel=()=>{const r=st.rg;return r.mode==='y'?'Năm '+r.y+(r.y==='2026'?' (tới 12/7)':' (từ 21/3)'):'Từ '+(r.from||RMIN).split('-').reverse().join('/')+' – '+(r.to||RMAX).split('-').reverse().join('/')};
+const rngCtl=()=>`<div class="tools rg"><label class="fl">Từ ngày <input type="date" id="rgf" min="${RMIN}" max="${RMAX}" value="${st.rg.from||RMIN}"></label><label class="fl">Đến ngày <input type="date" id="rgt" min="${RMIN}" max="${RMAX}" value="${st.rg.to||RMAX}"></label><div class="chips" role="group" aria-label="Chọn nhanh">${RQ.map(([k,l])=>`<button data-rgq="${k}" aria-pressed="${st.rg.q===k}">${l}</button>`).join('')}</div><span class="sub">Số KiotViet có tới 12/7/2026</span></div>`;
 const barsM=m=>{const ks=Object.keys(m).sort(),mx=Math.max(1,...Object.values(m));if(!ks.length)return '<div class="empty">Không có số bán trong khoảng này.</div>';
  return `<div class="mc" style="grid-template-columns:repeat(${ks.length},minmax(0,1fr))">${ks.map(k=>`<div class="m" title="${k}: ${tr(m[k])}"><i class="y26" style="height:${m[k]/mx*100}%"></i></div>`).join('')}</div><div class="ml" style="grid-template-columns:repeat(${ks.length},minmax(0,1fr))">${ks.map(k=>`<span>${+k.slice(5)}/${k.slice(2,4)}</span>`).join('')}</div>`};
 
@@ -266,7 +268,7 @@ const route=keepScroll=>{const h=decodeURIComponent(location.hash.slice(1)),[a,b
  else if(a==='ban')pg.innerHTML=vBan7(b||'');
  else if(a==='duan')pg.innerHTML=vDuan5(b);
  else if(a==='ptrien')pg.innerHTML=b==='moi'?vIdeaNew():vPtrien6(b);
- else if(a==='mkt'||a==='day'){tab='mkt';pg.innerHTML=vMkt()+mkLink()+vVoucher()}
+ else if(a==='mkt'||a==='day'){tab='mkt';pg.innerHTML=vMkt()+mkLink()+vVoucher9()}
  else if(a==='luu'){tab='luu';pg.innerHTML=vLuu()}
  else if(a==='duyet'||a==='xuly'||a==='audit'){tab='xuly';pg.innerHTML=vXuly(b)}
  else if(a==='sop'){tab='xuly';pg.innerHTML=vSop(b)}
@@ -283,6 +285,7 @@ pg.addEventListener('click',async e=>{const t=e.target,q=s=>t.closest(s);let x;
  else if(x=q('[data-view]')){st.view=x.dataset.view;route(true)}
  else if(x=q('[data-rgy]')){st.rg={...st.rg,mode:'y',y:x.dataset.rgy};route(true)}
  else if(x=q('[data-rgm]')){st.rg={...st.rg,mode:'d'};route(true)}
+ else if(x=q('[data-rgq]')){const r=RQ.find(z=>z[0]===x.dataset.rgq);st.rg={mode:'d',q:r[0],from:rqFrom(r[2]),to:RMAX};route(true)}
  else if(x=q('[data-top]')){st.top=x.dataset.top;route(true)}
  else if(x=q('[data-mknew]')){st.mk={};location.hash==='#mkt'?route(true):location.hash='mkt'}
  else if(x=q('[data-mkcancel]')){st.mk=null;route(true)}
@@ -301,7 +304,7 @@ pg.addEventListener('click',async e=>{const t=e.target,q=s=>t.closest(s);let x;
 });
 pg.addEventListener('change',e=>{const t=e.target;
  if(t.id==='fgrp'){st.grp=t.value;drawGrid2(cur2.b)}if(t.id==='fsp'){st.sp=t.value;drawGrid2(cur2.b)}if(t.id==='fkho'){st.kho=t.value;drawGrid2(cur2.b)}if(t.id==='fsort'){st.sort=t.value;drawGrid2(cur2.b)}
- if(t.id==='rgf'||t.id==='rgt'){st.rg={...st.rg,from:V('rgf')||RMIN,to:V('rgt')||RMAX};route(true)}
+ if(t.id==='rgf'||t.id==='rgt'){let f=V('rgf')||RMIN,to=V('rgt')||RMAX;if(f>to)[f,to]=[to,f];st.rg={mode:'d',q:'',from:f,to};route(true)}
  if(t.id==='pj_sel')$('pj_newwrap').hidden=t.value!=='__new'});
 pg.addEventListener('input',e=>{if(e.target.closest('#fcomp')&&$('cs_out')){const p=byAll[$('fcomp').dataset.id];$('cs_out').innerHTML=costOut(p,readCE(),readCS())}if(e.target.id==='q'){st.q=e.target.value.trim().toLowerCase();drawGrid5(cur2.b)}});
 pg.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,id=f.dataset.id;

@@ -57,13 +57,14 @@ const PERMS = [
     'chienluoc'     => 'Các phòng|Vào Phòng Chiến lược: ý tưởng, emergent, quyết định',
     'sanpham'       => 'Các phòng|Vào Phòng Sản phẩm: giá vốn, biên, phát triển sản phẩm, bán hàng',
     'marketing'     => 'Các phòng|Vào Phòng Marketing: chiến dịch, nội dung, quảng cáo, ghi Marketing OS',
+    'taichinh'      => 'Các phòng|Vào Phòng Tài chính: dự toán dự án, thực chi, lợi nhuận, sổ thu chi, công nợ',
     'quantri'       => 'Quản trị|Thêm, khoá người dùng, đặt PIN và quyền',
 ];
 
 const ROLE_PERMS = [
     'chi'      => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'quet_don', 'vuon', 'vuon_sua', 'viec', 'viec_all',
                    'viec_sua_khac', 'giao_viec', 'dinh_kem', 'thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan', 'suco', 'suco_all', 'suco_xuly',
-                   'gopy', 'gopy_all', 'phongban', 'chienluoc', 'sanpham', 'marketing', 'quantri', 'dh_tao'],
+                   'gopy', 'gopy_all', 'phongban', 'chienluoc', 'sanpham', 'marketing', 'taichinh', 'quantri', 'dh_tao'],
     'sale'     => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'quet_don', 'vuon', 'viec',
                    'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all', 'suco_xuly', 'gopy'],
     'dieuhanh' => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'quet_don', 'vuon', 'viec', 'giao_viec', 'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all',
@@ -367,6 +368,7 @@ function data_for(array $u, array $d): array
     if (!can($u, 'dinhhuong')) { $d['projects'] = []; unset($d['strategy'], $d['dh'], $d['projPerms'], $d['people']); }
     if (!can($u, 'thuchi_all') && !can($u, 'chienluoc')) unset($d['projMoney']);
     if (!can($u, 'chienluoc')) unset($d['ideas']);
+    unset($d['fin']); // sổ tài chính đầy đủ chỉ Phòng Tài chính đọc (taichinh-api.php)
     // Việc chờ chị duyệt: chỉ chị thấy
     if (($u['role'] ?? '') !== 'chi') $d['tasks'] = array_values(array_filter($d['tasks'] ?? [], fn($t) => ($t['Loại'] ?? '') !== 'Chờ duyệt'));
     if (!can($u, 'lich_doan')) unset($d['bookings']);

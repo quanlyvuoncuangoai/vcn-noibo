@@ -24,8 +24,7 @@
   const PAGES = [
     { id: 'homnay', name: 'Hôm nay' },
     { id: 'dinhhuong', name: 'Định hướng', perm: 'dinhhuong' },
-    { id: 'quet', name: 'Quầy · Quét đơn, lịch khách', perm: 'quet_don' },
-    { id: 'lich', name: 'Lịch & khách', perm: ['lich_doan', 'lich_le', 'khach', 'cham_khach'] },
+    { id: 'lich', name: 'Lịch khách', perm: ['lich_doan', 'lich_le', 'khach', 'cham_khach', 'quet_don'] },
     { id: 'vuon', name: 'Khu vườn', perm: 'vuon' },
     { id: 'viec', name: 'Việc', perm: 'viec' },
     { id: 'nghi', name: 'Lịch nghỉ' },
@@ -172,7 +171,9 @@
   });
 
   function render() {
-    if (route() !== 'quet') camStop();
+    // Chị dặn 17/12: bỏ trang Quét đơn riêng, quét mã nằm luôn trong Lịch khách. Link cũ #quet, #quet-MÃ chuyển sang #lich.
+    if (/^#quet/.test(location.hash)) { const h = decodeURIComponent(location.hash.slice(1)).replace(/^quet-?/, ''); if (h) S.donAsk = h; S.calView = 'quay'; history.replaceState(null, '', '#lich'); }
+    if (route() !== 'lich') camStop();
     if (!S.user) return renderLogin();
     if (!S.data) { $app.innerHTML = frame('Đang mở…', '<div class="empty">Đang lấy dữ liệu từ Google Sheets…</div>'); bindFrame(); return; }
     const p = pagesFor().find((x) => x.id === route()) || PAGES[0];
@@ -436,7 +437,7 @@
     return `<div class="shortcuts">${a.map(([k, ic, n]) => `<button class="sc" data-sc="${k}"><span>${ic}</span>${n}${k === 'duyetchi' && pend ? ` <b class="cnt">${pend}</b>` : ''}</button>`).join('')}</div>`;
   }
   function runShortcut(k) {
-    if (k === 'quet') { location.hash = '#quet'; return; }
+    if (k === 'quet') { S.calView = 'quay'; S.focusScan = true; if (location.hash === '#lich') render(); else location.hash = '#lich'; return; }
     if (k === 'giao') return openTaskForm();
     if (k === 'khach') return openLeadForm();
     if (k === 'quick') return openQuick();
@@ -542,7 +543,7 @@
     camStop(); render();
     try { const j = await api('don', null, '&q=' + encodeURIComponent(code)); S.don = { q: code, rows: j.rows, byCode: !!j.code }; }
     catch (e) { S.don = { q: code, err: e.message }; }
-    if (route() === 'quet') render();
+    if (route() === 'lich') render();
   }
   function donResult() {
     const r = S.don;
@@ -681,13 +682,16 @@
 
     lich() {
       if (location.hash === '#lich-care') S.calView = 'care';
-      const tabs = [can('lich_doan') && ['doan', '🚌 Đoàn trường'], can('lich_le') && ['le', '👨‍👩‍👧 Khách lẻ & gia đình'], canAny(['lich_doan', 'lich_le']) && ['list', 'Danh sách'],
+      const tabs = [can('quet_don') && ['quay', '📷 Quầy hôm nay'], can('lich_doan') && ['doan', '🚌 Đoàn trường'], can('lich_le') && ['le', '👨‍👩‍👧 Khách lẻ & gia đình'], canAny(['lich_doan', 'lich_le']) && ['list', 'Danh sách'],
         can('khach') && ['pipe', 'Đang theo đuổi'], can('cham_khach') && ['care', 'Cần chăm lại']].filter(Boolean);
       if (!tabs.some((t) => t[0] === S.calView)) S.calView = tabs[0][0];
       const seg = `<div class="seg">${tabs.map(([k, n]) => `<button data-cv="${k}" class="${S.calView === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
       const v = S.calView;
-      if (v === 'doan' || v === 'le') return `<div class="filters">${seg}</div>` + calendar(v);
-      const filt = `<div class="filters">${seg}<input id="q" placeholder="Tìm tên khách, trường, chương trình…" value="${esc(S.q)}"></div>`;
+      // Ô quét đơn nằm luôn đầu Lịch khách: quét QR hoặc gõ mã vé, SĐT là ra ngay đơn của khách đó, check-in tại chỗ
+      const scan = can('quet_don') ? VIEWS.quet() : '';
+      if (v === 'quay') return scan + `<div class="filters">${seg}</div>` + quayDay();
+      if (v === 'doan' || v === 'le') return scan + `<div class="filters">${seg}</div>` + calendar(v);
+      const filt = scan + `<div class="filters">${seg}<input id="q" placeholder="Tìm tên khách, trường, chương trình…" value="${esc(S.q)}"></div>`;
       if (v === 'list') {
         const ev = D.events().filter((e) => matchQ({ n: e.name, ...e.raw }));
         const fut = ev.filter((e) => days(e.d) === null || days(e.d) >= 0), past = ev.filter((e) => days(e.d) < 0).reverse();
@@ -720,7 +724,7 @@
           <button type="button" class="btn sun" id="qcam">${S.cam ? '■ Tắt camera' : '📷 Quét QR'}</button></form>
         <div id="qvid" class="qvid"${S.cam ? '' : ' hidden'}><video playsinline muted></video><i></i></div>
         <p class="small muted" style="margin:8px 0 0">Đưa mã QR trong vé của khách vào khung, hoặc gõ mã vé / số điện thoại. Máy quét cầm tay cắm vào máy tính cũng dùng được: bấm vào ô rồi quét.</p></div>
-        <div id="qres">${donResult()}</div>${quayDay()}`;
+        <div id="qres">${donResult()}</div>`;
     },
     vuon() {
       const a = S.data.areas || { items: [], issues: [] };
@@ -966,7 +970,7 @@
   const ROOMS = [
     { key: 'chienluoc', ic: '🧭', name: 'Phòng Chiến lược', desc: 'Ý tưởng, emergent, chiến lược và dự án chờ chị chốt', depts: ['Quản lý'] },
     { key: 'kehoach', ic: '🗂️', name: 'Phòng Kế hoạch', desc: 'Tải việc từng bộ phận, việc trễ, lịch nghỉ', depts: [] },
-    { key: 'taichinh', ic: '💰', name: 'Phòng Tài chính', desc: 'Thu chi, đề nghị chi chờ duyệt, ngân sách dự án', depts: [] },
+    { key: 'taichinh', ic: '💰', name: 'Phòng Tài chính', desc: 'Dự toán từng dự án, thực chi, duyệt chi, lợi nhuận', depts: [] },
     { key: 'sanpham', ic: '🎁', name: 'Phòng Sản phẩm', desc: 'Sản phẩm, kit, combo, shop online', depts: ['Sản phẩm'] },
     { key: 'marketing', ic: '📣', name: 'Phòng Marketing', desc: 'Nội dung, live, quảng cáo', depts: ['Marketing'] },
     { key: 'sale', ic: '🤝', name: 'Phòng Sale', desc: 'Khách đang theo đuổi, khách cần chăm, booking', depts: ['Sale'] },
@@ -1031,6 +1035,10 @@
     if (r.key === 'marketing' && can('marketing')) {
       // Phòng Marketing: một khung trang đầy đủ, đọc ghi Marketing OS
       return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><a href="marketing.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="marketing.php${subHash()}" data-hash="${esc(location.hash)}" title="Phòng Marketing"></iframe>`;
+    }
+    if (r.key === 'taichinh' && can('taichinh')) {
+      // Phòng Tài chính: một khung trang đầy đủ (dự toán dự án, thực chi, duyệt chi, sổ thu chi, công nợ)
+      return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><a href="taichinh.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="taichinh.php${subHash()}" data-hash="${esc(location.hash)}" title="Phòng Tài chính"></iframe>`;
     }
     if (r.key === 'sanpham' && can('sanpham')) {
       // Phòng Sản phẩm: một khung trang đầy đủ, giống Phòng Sale
@@ -2438,9 +2446,8 @@
       f.onsubmit = (e) => { e.preventDefault(); donLookup(inp.value); };
       document.getElementById('qcam').onclick = () => (S.cam ? (camStop(), render()) : camStart());
       if (S.cam) camAttach();
-      else if (!S.don || !S.don.q) inp.focus();
-      const h = decodeURIComponent(location.hash.slice(1)).replace(/^quet-?/, '');
-      if (h) { history.replaceState(null, '', '#quet'); donLookup(h); }
+      if (S.donAsk) { const h = S.donAsk; S.donAsk = ''; donLookup(h); }
+      if (S.focusScan) { S.focusScan = false; inp.focus(); }
       document.querySelectorAll('[data-don]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); donLookup(b.dataset.don); window.scrollTo(0, 0); }));
       document.querySelectorAll('[data-qday]').forEach((b) => (b.onclick = () => { S.qOff = b.dataset.qday === '0' ? 0 : (S.qOff || 0) + +b.dataset.qday; render(); }));
       document.querySelectorAll('[data-qci]').forEach((b) => (b.onclick = () => quayCheckin(b.dataset.qci, b)));
@@ -2455,6 +2462,7 @@
       document.querySelectorAll('[data-leave]').forEach((li) => (li.onclick = () => openLeave(li.dataset.leave)));
     },
     lich() {
+      if (document.getElementById('qf')) BIND.quet();
       bindSearch();
       document.querySelectorAll('[data-cv]').forEach((b) => (b.onclick = () => { S.calView = b.dataset.cv; S.q = ''; if (location.hash !== '#lich') history.replaceState(null, '', '#lich'); render(); }));
       const mv = (n) => { S.month = new Date(S.month.getFullYear(), S.month.getMonth() + n, 1); render(); };
@@ -2509,13 +2517,13 @@
       const sl = document.getElementById('synclog');
       if (sl) {
         const hm = (t) => t ? new Date(t * 1000).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '';
-        const ROOMN = { viec: 'Việc', sale: 'Sale', thuchi: 'Thu chi', suco: 'Sự cố', gopy: 'Góp ý', vuon: 'Khu vườn' };
+        const ROOMN = { viec: 'Việc', sale: 'Sale', thuchi: 'Thu chi', suco: 'Sự cố', gopy: 'Góp ý', vuon: 'Khu vườn', sanpham: 'Phòng Sản phẩm' };
         const drawLog = (h) => {
           const f = S.logF || 'cho', L = h.log || [];
           const pick = { cho: (x) => x.st === 'Chờ gửi', gui: (x) => x.st === 'Đã gửi', loi: (x) => /Lỗi|Chưa gửi/.test(x.st), all: () => true };
           const n = (k) => L.filter(pick[k]).length, rows = L.filter(pick[f]).slice(0, 300);
           const tone2 = (st) => st === 'Đã gửi' ? 'g' : st === 'Chờ gửi' ? 'y' : st === 'Chị đã bỏ' ? '' : 'r';
-          sl.innerHTML = `<table class="tbl synct"><thead><tr><th>Hàng chờ</th><th>Đang chờ</th><th>Lần gửi gần nhất</th></tr></thead><tbody>${(h.rooms || []).map((r) => `<tr><td>${esc(r.name)}</td><td><b>${r.pending}</b>${r.failed ? ` · <span style="color:var(--red)">${r.failed} chưa gửi được</span>` : ''}</td><td>${r.last ? hm(r.last) : '<span style="color:var(--red)">chưa gửi lần nào</span>'}${r.err ? ' · lỗi: ' + esc(r.err) : ''}</td></tr>`).join('')}</tbody></table>
+          sl.innerHTML = `<table class="tbl synct"><thead><tr><th>Hàng chờ</th><th>Đang chờ</th><th>Lần gửi gần nhất</th></tr></thead><tbody>${(h.rooms || []).map((r) => `<tr><td>${esc(r.name)}</td><td><b>${r.pending}</b>${r.failed ? ` · <span style="color:var(--red)">${r.failed} chưa gửi được</span>` : ''}</td><td>${r.last ? hm(r.last) : '<span style="color:var(--red)">chưa gửi lần nào</span>'}${r.err ? ' · lỗi: ' + esc(r.err) : ''}${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener">file đợt trước</a>` : ''}${r.export && r.pending ? ` · <a href="${esc(r.export)}">tải hàng chờ</a>` : ''}</td></tr>`).join('')}</tbody></table>
             ${h.oldest && Date.now() / 1000 - h.oldest > (h.every || 1800) + 900 ? `<div class="msg err" style="margin:10px 0">Có thay đổi chờ từ ${hm(h.oldest)} mà chưa tự gửi. Lịch tự động (hPanel → Advanced → Cron Jobs, mỗi 5 phút chạy cron.php) có thể chưa bật. Trong lúc chờ, chị bấm Gửi ngay.</div>` : ''}
             <div class="filters" style="margin:12px 0 8px"><div class="seg">${[['cho', 'Chờ gửi'], ['gui', 'Đã gửi'], ['loi', 'Lỗi'], ['all', 'Tất cả']].map(([k, l]) => `<button data-logf="${k}" class="${f === k ? 'on' : ''}">${l} · ${n(k)}</button>`).join('')}</div>${n('cho') ? '<button class="btn sun" id="obNow2">Gửi ngay</button>' : ''}</div>
             ${rows.length ? `<ul class="list">${rows.map((x) => `<li><div class="body"><div class="t">${esc(x.what || x.action)}${x.code ? ` <span class="small muted">${esc(x.code2 && x.code2 !== x.code ? x.code + ' → ' + x.code2 : x.code)}</span>` : ''}</div>
