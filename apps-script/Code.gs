@@ -44,6 +44,7 @@ function doGet(e) {
     if (want('bookings')) out.bookings = bookings_();
     if (want('walkins')) out.walkins = walkins_();
     if (want('custlog')) { try { out.custlog = custlog_(); } catch (err) { out.custlog = []; } }
+    if (want('support')) { try { out.support = support_(); } catch (err) { out.support = {}; } }
     if (want('areas')) out.areas = areas_();
     if (want('care')) out.care = care_();
     if (want('garden')) out.garden = garden_();
@@ -1164,6 +1165,18 @@ function checkin_(b) {
     if (idx['Cập nhật lúc']) sh.getRange(row, idx['Cập nhật lúc']).setValue(at);
     return { code, at };
   } finally { lock.releaseLock(); }
+}
+
+/* ---------- Hỗ trợ & khiếu nại (Customer & Sales OS): khiếu nại, form góp ý khách lẻ, rút kinh nghiệm sau đoàn, báo cáo AI. Chỉ đọc, 300 dòng mới nhất mỗi tab. ---------- */
+function support_() {
+  const last = (rows) => rows.slice(-300);
+  const safe = (fn) => { try { return fn(); } catch (err) { return []; } };
+  return {
+    complaints: safe(() => last(table_(IDS.SALES, 'Khiếu nại & phản hồi', 7).filter((o) => o['Mã vụ']))),
+    formLe: safe(() => last(table_(IDS.SALES, 'Góp ý khách lẻ (form)', 1).filter((o) => o['Dấu thời gian']))),
+    doan: safe(() => last(table_(IDS.SALES, 'Rút kinh nghiệm sau đoàn', 3).filter((o) => o['Booking ID'] || o['Trường']))),
+    ai: safe(() => last(table_(IDS.SALES, 'Báo cáo AI', 1).filter((o) => o['Nội dung AI báo']))),
+  };
 }
 
 /* ---------- Lịch sử tư vấn (Customer & Sales OS · Lịch sử tư vấn, tab ẩn, tiêu đề hàng 1): mỗi thao tác với khách một dòng ---------- */

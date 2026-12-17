@@ -116,3 +116,34 @@ async function xQuoteImg() {
   return url;
 }
 { const _qd = qDo; qDo = function (a) { if (a === 'img') { _qd(a); xQuoteImg(); return; } return _qd(a); }; }
+
+// Hỗ trợ & khiếu nại: đọc thật từ Customer & Sales OS, tách Đoàn / Khách lẻ
+const CSOS = 'https://docs.google.com/spreadsheets/d/1DpPzYJsEtpEmTt31-FygK5CbzsD8qoVsQ6UlEqaZw7g/edit#gid=';
+{ const _ld = liveData; liveData = function (d) { const r = _ld(d); r.support = d.support || null; return r; }; }
+{ const _h = V.hotro; V.hotro = () => { const sp = S.data.support; if (!sp) return _h();
+  const web = (typeof webOpen === 'function' ? webOpen() : []);
+  const tab = S.seg === 'le' ? 'le' : S.seg ? 'doan' : (S.xhs || 'le');
+  const open = (st) => !/đã phản hồi|đã đóng|đã xong|hoàn thành/i.test(st || '');
+  const tbl = (head, rows) => `<div class="scroll"><table class="stack"><thead><tr>${head.map((x) => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.join('') || `<tr><td colspan="${head.length}" class="muted">Chưa có dòng nào.</td></tr>`}</tbody></table></div>`;
+  const lnk = (u, t) => /^https?:\/\//.test(u || '') ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t || 'Mở')} ↗</a>` : esc(t || '');
+  const ai = (sp.ai || []).filter((x) => tab === 'le' ? /lẻ/i.test(x['Loại khách'] || '') : !/lẻ/i.test(x['Loại khách'] || '')).slice().reverse();
+  const aiCard = `<div class="card sec"><h2>🤖 Báo cáo AI · ${ai.filter((x) => open(x['Trạng thái'])).length} đang mở<span class="r"><a class="btn sm ghost" href="${CSOS}2026121802" target="_blank" rel="noopener">Mở tab ↗</a></span></h2><p class="sm muted" style="margin-top:-6px">AI chăm khách ghi vào tab "Báo cáo AI" (Customer & Sales OS): khách hỏi gì khó, phàn nàn, cần người gọi lại.</p>
+    ${tbl(['Thời gian', 'Khách', 'AI báo', 'Mức độ', 'Đề xuất', 'Trạng thái'], ai.map((x) => `<tr><td>${esc(x['Thời gian'])}</td><td><b>${esc(x['Tên khách'] || x['Mã khách'])}</b><div class="sm muted">${esc(x['Kênh'] || '')}</div></td><td>${esc(x['Nội dung AI báo'])} ${lnk(x['Link'])}</td><td>${esc(x['Mức độ'] || '')}</td><td class="sm">${esc(x['Đề xuất'] || '')}</td><td>${chip(x['Trạng thái'] || 'Mới', open(x['Trạng thái']) ? 'amber' : 'green')}${x['Người xử lý'] ? `<div class="sm muted">${esc(x['Người xử lý'])}</div>` : ''}</td></tr>`))}</div>`;
+  let body;
+  if (tab === 'le') {
+    const cp = (sp.complaints || []).slice().sort((a, b) => (open(a['Trạng thái']) ? 0 : 1) - (open(b['Trạng thái']) ? 0 : 1));
+    const fm = (sp.formLe || []).slice().reverse();
+    const star = (v) => { const n = parseInt(v, 10); return n ? '★'.repeat(n) + '☆'.repeat(Math.max(0, 5 - n)) : esc(v || ''); };
+    body = `<div class="card sec"><h2>⚠️ Khiếu nại & phản hồi · ${cp.filter((x) => open(x['Trạng thái'])).length} đang mở / ${cp.length}<span class="r"><a class="btn sm ghost" href="${CSOS}291205162" target="_blank" rel="noopener">Mở tab ↗</a></span></h2>
+      ${tbl(['Mã', 'Nguồn', 'Điểm', 'Nhóm', 'Tóm tắt', 'Ưu tiên', 'Trạng thái'], cp.map((x) => `<tr><td><b>${esc(x['Mã vụ'])}</b><div class="sm muted">${esc(x['Ngày/giờ ghi nhận'])}</div></td><td>${lnk(x['Link gốc'], x['Nguồn'])}</td><td>${esc(x['Điểm /5'] || '')}</td><td>${esc(x['Nhóm vấn đề'] || '')}</td><td>${esc(x['Tóm tắt'])}${x['Xử lý nội bộ / bằng chứng'] ? `<div class="sm muted">${esc(x['Xử lý nội bộ / bằng chứng'])}</div>` : ''}</td><td>${chip(x['Ưu tiên'] || '', /khẩn|cao/i.test(x['Ưu tiên'] || '') ? 'red' : '')}</td><td>${chip(x['Trạng thái'] || '', open(x['Trạng thái']) ? 'amber' : 'green')}</td></tr>`))}</div>
+      <div class="card sec"><h2>📝 Form góp ý khách lẻ · ${fm.length}<span class="r"><a class="btn sm ghost" href="${CSOS}1135782298" target="_blank" rel="noopener">Mở tab ↗</a></span></h2>
+      ${tbl(['Ngày gửi', 'Đánh giá', 'Thích nhất', 'Chưa hài lòng', 'Ngày ghé, mã đặt chỗ'], fm.map((x) => `<tr><td>${esc(x['Dấu thời gian'])}</td><td style="color:#c98a1b;white-space:nowrap">${star(x[Object.keys(x).find((k) => /bao nhiêu sao/.test(k))])}</td><td class="sm">${esc(x[Object.keys(x).find((k) => /thích điều gì/.test(k))] || '')}</td><td class="sm" style="color:var(--red)">${esc(x[Object.keys(x).find((k) => /chưa hài lòng/.test(k))] || '')}</td><td class="sm">${esc(x[Object.keys(x).find((k) => /ghé Vườn vào ngày/.test(k))] || '')}</td></tr>`))}</div>${aiCard}`;
+  } else {
+    const dn = (sp.doan || []).slice().reverse();
+    body = `<div class="card sec"><h2>🏫 Góp ý của trường, rút kinh nghiệm sau đoàn · ${dn.length}<span class="r"><a class="btn sm ghost" href="${CSOS}1196256739" target="_blank" rel="noopener">Mở tab ↗</a></span></h2>
+      ${tbl(['Ngày đoàn', 'Trường', 'Góp ý của trường', 'Vấn đề', 'Đề xuất sửa', 'Người xử lý', 'Trạng thái'], dn.map((x) => `<tr><td>${esc(x['Ngày đoàn'])}</td><td><b>${esc(x['Trường'])}</b><div class="sm muted">${esc(x['Booking ID'] || '')}</div></td><td class="sm">${esc(x['Góp ý của trường'] || '')}</td><td class="sm" style="color:var(--red)">${esc(x['Vấn đề và tình huống suýt xảy ra'] || '')}</td><td class="sm">${esc(x['Đề xuất sửa'] || '')}</td><td>${esc(x['Người xử lý'] || '')}</td><td>${chip(x['Trạng thái'] || 'Mới', open(x['Trạng thái']) ? 'amber' : 'green')}</td></tr>`))}
+      <p class="sm muted" style="margin:6px 0 0">Form góp ý gửi trường (mail tự động hoặc Sale gửi): em chưa thấy tab trả lời form của trường trong Customer & Sales OS. Chị gửi em link form, em nối vào đây.</p></div>${aiCard}`;
+  }
+  const sw = S.seg ? '' : `<div class="qseg" role="group" aria-label="Loại khách"><button type="button" data-xhs="doan" class="${tab === 'doan' ? 'on' : ''}">👥 Đoàn (trường, đoàn khách)</button><button type="button" data-xhs="le" class="${tab === 'le' ? 'on' : ''}">🏡 Khách lẻ</button></div>`;
+  return `${web.length ? `<div class="card sec"><h2>🌐 Yêu cầu từ website · ${web.length}</h2>${list(web.map((o) => ['w', o]))}</div>` : ''}${sw}${body}`; }; }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-xhs]'); if (!b) return; e.stopPropagation(); S.xhs = b.dataset.xhs; render(); }, true);
