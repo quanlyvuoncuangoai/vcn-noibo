@@ -3,6 +3,9 @@ declare(strict_types=1);
 require __DIR__ . '/app/lib.php';
 header('X-Frame-Options: SAMEORIGIN');
 header('Referrer-Policy: same-origin');
+// Trang chính không lưu đệm, để máy nào cũng lấy đúng bản web mới nhất
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('X-LiteSpeed-Cache-Control: no-cache');
 $v = @filemtime(__DIR__ . '/assets/app.js') ?: 1;
 ?><!doctype html>
 <html lang="vi">
