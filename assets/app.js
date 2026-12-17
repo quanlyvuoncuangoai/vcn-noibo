@@ -867,11 +867,8 @@
     }
     const extra = [];
     if (r.key === 'sale' && can('khach')) {
-      const tab = S.saleTab || 'cs';
-      const tabs = `<div class="dtabs">${[['cs', 'Customer Sale'], ['tq', 'Tổng quan'], ['khach', 'Danh sách khách gọn']].map(([k, l]) => `<button data-stab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}<a class="btn ghost" href="customer-sale.php" target="_blank" rel="noopener" style="margin-left:auto;min-height:40px;padding:6px 14px">Mở toàn màn hình ↗</a></div>`;
-      if (tab === 'cs') return `<div class="crumb"><a href="#phong">‹ Các phòng</a></div>` + tabs + '<iframe class="csframe" src="customer-sale.php" title="Customer Sale"></iframe>';
-      if (tab === 'khach') return roomHead(r) + tabs + saleCustomers();
-      body = tabs;
+      // Phòng Sale: chỉ một khung Customer Sale, không thêm tab hay tiêu đề trùng
+      return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><a href="customer-sale.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="customer-sale.php" title="Customer Sale"></iframe>`;
     }
     if (r.key === 'sale') {
       const ps = D.pipeOpen(), st = {}; ps.forEach((p) => { const k = p['Giai đoạn'] || 'Chưa phân loại'; st[k] = (st[k] || 0) + 1; });
