@@ -39,7 +39,7 @@ const QCAT = [
 const SVC_OLD = () => (S.cfg.services || []).map((s) => ({ g: 'Xe, chụp ảnh, quà (giá VÍ DỤ)', code: '', name: s.name, unit: s.unit, price: +s.price, cost: +s.cost }));
 const catAll = () => QCAT.concat(SVC_OLD().filter((s) => !QCAT.some((p) => p.name === s.name)));
 // Món thầy cô theo Product OS (VCN-DV-018: 69.000đ, vốn 45.000đ). Thực đơn cô hiện có trên hệ thống.
-const ADULT_MEALS = [{ name: 'Thịt kho trứng', price: 69000, cost: 45000 }, { name: 'Cá kho tiêu', price: 69000, cost: 45000 }];
+const ADULT_MEALS = ['Thịt kho trứng', 'Cá kho tiêu', 'Thịt kho mắm ruốc', 'Cá nục kho', 'Cá kho thơm', 'Thịt kho tép', 'Gà kho sả'].map((name) => ({ name, price: 69000, cost: 45000 }));
 // Gói đoàn khách: chỉ 2 chương trình chị có (giá ước tính, Phòng Product chỉnh sau)
 const GROUP_PROGS2 = [
   { code: 'VCN-CT-DGMV-01', for: 'Đoàn khách', name: 'Đám giỗ miệt vườn', time: 'Cả ngày', perks: 'Giá ước tính, Phòng Product chỉnh sau', p30: 349000, p50: 349000, p80: 349000, p120: 349000, lo: 200000, hi: 200000, color: '#7a3b2e', nodisc: '' },
@@ -151,3 +151,17 @@ doOrder = () => { const p = SP_CAT.find((x) => x.name === $('#o-i').value) || { 
   (S.data.orders = S.data.orders || []).push({ id: `SP-${d}-${String(n).padStart(2, '0')}`, date: $('#o-d').value || iso(T0), ch, ext: $('#o-ext').value.trim(), item: p.name, code: p.code || '', qty: q, total: pr * q, st: 'Chờ giao', who: $('#o-w').value.trim() || 'Khách' });
   save(); closeLayer(); render(); toast('Đã ghi đơn ' + ch); };
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-odel]'); if (!b) return; e.stopPropagation(); const o = (S.data.orders || []).find((x) => x.id === b.dataset.odel); if (!o || !confirm('Xoá đơn ' + o.item + ' của ' + o.who + '?')) return; S.data.orders = S.data.orders.filter((x) => x !== o); save(); render(); toast('Đã xoá đơn'); }, true);
+
+/* ===== Tài liệu: thực đơn, menu, bảng giá thật trên Drive ===== */
+const DOCS_REAL = [
+  { name: 'Thực đơn trưa đoàn trường · Bé khỏe bé ngoan (5 món cho bé)', url: 'https://drive.google.com/file/d/1vyHlZCrkMxUChOPHrRL6DFti5ITJVyIT/view', ws: 'Đoàn' },
+  { name: 'Menu gửi phụ huynh + lưu ý (thực đơn theo ngày)', url: 'https://drive.google.com/file/d/1dA_Fj11PeQl6bdJ9R6EI_J1KaNEp4rgb/view', ws: 'Đoàn' },
+  { name: 'Bếp nhà quê · Thực đơn đoàn người lớn, suất thầy cô', url: 'https://drive.google.com/file/d/1Qca8XmtGwwVJx413HBO7148qxSF6ALES/view', ws: 'Đoàn' },
+  { name: 'Thực đơn Mâm Quê (combo ẩm thực, món gọi riêng, nước)', url: 'https://drive.google.com/file/d/1TLp_QrGB_lAyQwrKdltsU23x29zQQSII/view', ws: 'Cả hai' },
+  { name: 'Menu Vườn Của Ngoại · bản mới 16/12 (vé, combo, món, nước)', url: 'https://drive.google.com/file/d/1I8oMWPSrgIHgy5uiPZGlPkTiVgIJmvbH/view', ws: 'Cả hai' },
+  { name: 'Menu gia đình · Một ngày về thăm Ngoại (2 phương án)', url: 'https://drive.google.com/file/d/15EEnY9Y1BXLAoT0ihBUNc0ewWUxJbvBC/view', ws: 'Lẻ' },
+  { name: 'Mã ưu đãi (Marketing OS · tab Mã ưu đãi)', url: 'https://docs.google.com/spreadsheets/d/13LpPoNJDCXUig1JhU17ctvfCb4AMD5pr_xYN4IDLU1c/edit#gid=978519029', ws: 'Cả hai' },
+  { name: 'Product OS · 01_Master (giá bán, giá vốn từng món, dịch vụ)', url: 'https://docs.google.com/spreadsheets/d/1Nj2j6bpiSQYIVGTrzz0tK2kfxNaOhk-ZTDDNSU7TXtg/edit', ws: 'Cả hai' },
+];
+{ const _b = boot; boot = (saved) => { _b(saved); const have = new Set(S.cfg.docs.map((d) => d.url)); S.cfg.docs = DOCS_REAL.filter((d) => !have.has(d.url)).concat(S.cfg.docs.filter((d) => !/Product OS · Gói & Combo/.test(d.name))); render(); }; }
+{ const _t = V.tailieu; V.tailieu = () => _t().replace(/<span class="muted" style="flex:1">Tài liệu mở thẳng từ Drive, không chép lại.<\/span>/, '<span class="muted" style="flex:1">Thực đơn, menu, bảng giá mở thẳng từ Drive. Menu mới thì báo em thêm link.</span>'); }
