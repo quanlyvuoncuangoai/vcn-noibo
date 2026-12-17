@@ -24,8 +24,7 @@
   const PAGES = [
     { id: 'homnay', name: 'Hôm nay' },
     { id: 'dinhhuong', name: 'Định hướng', perm: 'dinhhuong' },
-    { id: 'quet', name: 'Quầy · Quét đơn, lịch khách', perm: 'quet_don' },
-    { id: 'lich', name: 'Lịch & khách', perm: ['lich_doan', 'lich_le', 'khach', 'cham_khach'] },
+    { id: 'lich', name: 'Lịch khách', perm: ['lich_doan', 'lich_le', 'khach', 'cham_khach', 'quet_don'] },
     { id: 'vuon', name: 'Khu vườn', perm: 'vuon' },
     { id: 'viec', name: 'Việc', perm: 'viec' },
     { id: 'nghi', name: 'Lịch nghỉ' },
@@ -172,7 +171,9 @@
   });
 
   function render() {
-    if (route() !== 'quet') camStop();
+    // Chị dặn 17/12: bỏ trang Quét đơn riêng, quét mã nằm luôn trong Lịch khách. Link cũ #quet, #quet-MÃ chuyển sang #lich.
+    if (/^#quet/.test(location.hash)) { const h = decodeURIComponent(location.hash.slice(1)).replace(/^quet-?/, ''); if (h) S.donAsk = h; S.calView = 'quay'; history.replaceState(null, '', '#lich'); }
+    if (route() !== 'lich') camStop();
     if (!S.user) return renderLogin();
     if (!S.data) { $app.innerHTML = frame('Đang mở…', '<div class="empty">Đang lấy dữ liệu từ Google Sheets…</div>'); bindFrame(); return; }
     const p = pagesFor().find((x) => x.id === route()) || PAGES[0];
@@ -436,7 +437,7 @@
     return `<div class="shortcuts">${a.map(([k, ic, n]) => `<button class="sc" data-sc="${k}"><span>${ic}</span>${n}${k === 'duyetchi' && pend ? ` <b class="cnt">${pend}</b>` : ''}</button>`).join('')}</div>`;
   }
   function runShortcut(k) {
-    if (k === 'quet') { location.hash = '#quet'; return; }
+    if (k === 'quet') { S.calView = 'quay'; S.focusScan = true; if (location.hash === '#lich') render(); else location.hash = '#lich'; return; }
     if (k === 'giao') return openTaskForm();
     if (k === 'khach') return openLeadForm();
     if (k === 'quick') return openQuick();
@@ -542,7 +543,7 @@
     camStop(); render();
     try { const j = await api('don', null, '&q=' + encodeURIComponent(code)); S.don = { q: code, rows: j.rows, byCode: !!j.code }; }
     catch (e) { S.don = { q: code, err: e.message }; }
-    if (route() === 'quet') render();
+    if (route() === 'lich') render();
   }
   function donResult() {
     const r = S.don;
@@ -681,13 +682,16 @@
 
     lich() {
       if (location.hash === '#lich-care') S.calView = 'care';
-      const tabs = [can('lich_doan') && ['doan', '🚌 Đoàn trường'], can('lich_le') && ['le', '👨‍👩‍👧 Khách lẻ & gia đình'], canAny(['lich_doan', 'lich_le']) && ['list', 'Danh sách'],
+      const tabs = [can('quet_don') && ['quay', '📷 Quầy hôm nay'], can('lich_doan') && ['doan', '🚌 Đoàn trường'], can('lich_le') && ['le', '👨‍👩‍👧 Khách lẻ & gia đình'], canAny(['lich_doan', 'lich_le']) && ['list', 'Danh sách'],
         can('khach') && ['pipe', 'Đang theo đuổi'], can('cham_khach') && ['care', 'Cần chăm lại']].filter(Boolean);
       if (!tabs.some((t) => t[0] === S.calView)) S.calView = tabs[0][0];
       const seg = `<div class="seg">${tabs.map(([k, n]) => `<button data-cv="${k}" class="${S.calView === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
       const v = S.calView;
-      if (v === 'doan' || v === 'le') return `<div class="filters">${seg}</div>` + calendar(v);
-      const filt = `<div class="filters">${seg}<input id="q" placeholder="Tìm tên khách, trường, chương trình…" value="${esc(S.q)}"></div>`;
+      // Ô quét đơn nằm luôn đầu Lịch khách: quét QR hoặc gõ mã vé, SĐT là ra ngay đơn của khách đó, check-in tại chỗ
+      const scan = can('quet_don') ? VIEWS.quet() : '';
+      if (v === 'quay') return scan + `<div class="filters">${seg}</div>` + quayDay();
+      if (v === 'doan' || v === 'le') return scan + `<div class="filters">${seg}</div>` + calendar(v);
+      const filt = scan + `<div class="filters">${seg}<input id="q" placeholder="Tìm tên khách, trường, chương trình…" value="${esc(S.q)}"></div>`;
       if (v === 'list') {
         const ev = D.events().filter((e) => matchQ({ n: e.name, ...e.raw }));
         const fut = ev.filter((e) => days(e.d) === null || days(e.d) >= 0), past = ev.filter((e) => days(e.d) < 0).reverse();
@@ -720,7 +724,7 @@
           <button type="button" class="btn sun" id="qcam">${S.cam ? '■ Tắt camera' : '📷 Quét QR'}</button></form>
         <div id="qvid" class="qvid"${S.cam ? '' : ' hidden'}><video playsinline muted></video><i></i></div>
         <p class="small muted" style="margin:8px 0 0">Đưa mã QR trong vé của khách vào khung, hoặc gõ mã vé / số điện thoại. Máy quét cầm tay cắm vào máy tính cũng dùng được: bấm vào ô rồi quét.</p></div>
-        <div id="qres">${donResult()}</div>${quayDay()}`;
+        <div id="qres">${donResult()}</div>`;
     },
     vuon() {
       const a = S.data.areas || { items: [], issues: [] };
@@ -2368,9 +2372,8 @@
       f.onsubmit = (e) => { e.preventDefault(); donLookup(inp.value); };
       document.getElementById('qcam').onclick = () => (S.cam ? (camStop(), render()) : camStart());
       if (S.cam) camAttach();
-      else if (!S.don || !S.don.q) inp.focus();
-      const h = decodeURIComponent(location.hash.slice(1)).replace(/^quet-?/, '');
-      if (h) { history.replaceState(null, '', '#quet'); donLookup(h); }
+      if (S.donAsk) { const h = S.donAsk; S.donAsk = ''; donLookup(h); }
+      if (S.focusScan) { S.focusScan = false; inp.focus(); }
       document.querySelectorAll('[data-don]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); donLookup(b.dataset.don); window.scrollTo(0, 0); }));
       document.querySelectorAll('[data-qday]').forEach((b) => (b.onclick = () => { S.qOff = b.dataset.qday === '0' ? 0 : (S.qOff || 0) + +b.dataset.qday; render(); }));
       document.querySelectorAll('[data-qci]').forEach((b) => (b.onclick = () => quayCheckin(b.dataset.qci, b)));
@@ -2385,6 +2388,7 @@
       document.querySelectorAll('[data-leave]').forEach((li) => (li.onclick = () => openLeave(li.dataset.leave)));
     },
     lich() {
+      if (document.getElementById('qf')) BIND.quet();
       bindSearch();
       document.querySelectorAll('[data-cv]').forEach((b) => (b.onclick = () => { S.calView = b.dataset.cv; S.q = ''; if (location.hash !== '#lich') history.replaceState(null, '', '#lich'); render(); }));
       const mv = (n) => { S.month = new Date(S.month.getFullYear(), S.month.getMonth() + n, 1); render(); };
