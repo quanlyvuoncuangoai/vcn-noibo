@@ -1191,7 +1191,7 @@
       ${fld('owner', 'Người phụ trách', s.owner)}
       <label class="dlab" for="sf-status">Trạng thái</label><select id="sf-status">${[...new Set([s.status, ...DH_STATUS].filter(Boolean))].map((o) => `<option ${o === s.status ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
       ${fld('quarters', 'Mốc theo quý (mỗi dòng một mốc)', s.quarters, true)}
-      <div class="dbtns"><button class="btn" data-stsave="${esc(id)}">Lưu vào Strategy OS</button><button class="btn ghost" data-dhedit="">Thôi</button></div><div id="dmsg"></div>
+      <div class="dbtns"><button class="btn" data-stsave="${esc(id)}">Lưu</button><button class="btn ghost" data-dhedit="">Thôi</button></div><div id="dmsg"></div>
       <p class="dwho">Lưu sẽ ghi vào Strategy OS › Chiến lược năm › dòng ${esc(id)}. Sửa trong Sheets thì trang này cũng tự cập nhật.</p></div>`;
     const own = tasksOf(id), allT = ps.flatMap((p) => tasksOf(p['Project ID'])).concat(own), c = cnt(allT);
     const kpiBox = `<div class="dsec"><h4>KPI của chiến lược${e || !dhBoss() ? '' : `<button class="dedit dadd" data-dhedit="st:${esc(id)}">+ Thêm KPI</button>`}</h4>${kp.length ? `<table class="dkt"><tbody>${kp.map((k) => `<tr><td>${esc(k)}</td></tr>`).join('')}</tbody></table>
@@ -1322,7 +1322,7 @@
       <label>Ngày rà lại quyền<input name="review" value="${esc(r && r.review ? r.review : def)}" placeholder="31/01/2027"></label>
       <label>Trạng thái<select name="status">${PERM_ST.map((x) => `<option ${(r ? r.status : 'Đã giao') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       <p class="small muted" style="margin:0">Muốn bỏ người này khỏi dự án thì chọn "Đã đóng". Dòng vẫn giữ trong Dashboard để tra lại.</p>
-      <div id="dmsg"></div><button class="btn">Lưu vào Strategy OS</button></form>`);
+      <div id="dmsg"></div><button class="btn">Lưu</button></form>`);
     el.querySelector('#pmf').onsubmit = (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const btn = el.querySelector('#pmf .btn');
       dhSaveBtn(btn, async () => {
         const res = await api('permSave', { row: r ? r.row : 0, code: id, ...f });
@@ -1383,12 +1383,12 @@
     const grp = (l, a) => a.length ? `<p class="dgrp">${l} · ${a.length}</p>` + order(a).map(trow).join('') : '';
     const info = e === 'info' ? `<div class="dkv">${[['owner', 'Chủ trì', p['Người chủ trì']], ['start', 'Bắt đầu', p['Bắt đầu dự kiến']], ['end', 'Kết thúc', p['Kết thúc dự kiến']], ['budget', 'Ngân sách (VND)', p['Ngân sách']], ['approve', 'Duyệt', p['Duyệt']]].map(([k, l, v]) => `<span>${l}</span><input type="text" id="pf-${k}" value="${esc(v)}">`).join('')}
         <span>Trạng thái</span><select id="pf-status">${[...new Set([p['Trạng thái kế hoạch'], ...DH_STATUS].filter(Boolean))].map((o) => `<option ${o === p['Trạng thái kế hoạch'] ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>
-        <div class="dbtns"><button class="btn" data-psave="info">Lưu vào Strategy OS</button><button class="btn ghost" data-pedit="">Thôi</button></div><div id="dmsg"></div>`
+        <div class="dbtns"><button class="btn" data-psave="info">Lưu</button><button class="btn ghost" data-pedit="">Thôi</button></div><div id="dmsg"></div>`
       : `<div class="dkv"><span>Chủ trì</span><span>${p['Người chủ trì'] ? esc(p['Người chủ trì']) : '<span style="color:var(--red)">Chưa có</span>'}</span><span>Thời gian</span><span>${esc(p['Bắt đầu dự kiến'] || 'Chưa có')} → ${esc(p['Kết thúc dự kiến'] || 'chưa có')}</span>
         <span>Ngân sách</span><span>${p['Ngân sách'] ? money(p['Ngân sách']) : 'Chưa cập nhật'}</span><span>Trạng thái</span><span>${esc(p['Trạng thái kế hoạch'] || '—')}</span><span>Duyệt</span><span>${esc(p['Duyệt'] || '—')}</span>
         <span>Chiến lược</span><span>${st ? `<a href="#dinhhuong-cl:${esc(st.id)}">${esc(shortName(st.name))}</a>` : esc(p['Mã chiến lược'] || '—')}</span><span>Mã</span><span>${esc(id)}</span></div>`;
     const out = e === 'out' ? `<textarea id="pf-out" style="min-height:200px">${esc(p['Mục đích và đầu ra'])}</textarea><label class="dlab" for="pf-actual">Kết quả thực tế</label><textarea id="pf-actual">${esc(p['Kết quả thực tế'])}</textarea>
-        <div class="dbtns"><button class="btn" data-psave="out">Lưu vào Strategy OS</button><button class="btn ghost" data-pedit="">Thôi</button></div><div id="dmsg"></div>`
+        <div class="dbtns"><button class="btn" data-psave="out">Lưu</button><button class="btn ghost" data-pedit="">Thôi</button></div><div id="dmsg"></div>`
       : `<div class="dpre" ${boss ? 'data-pedit="out" title="Bấm để sửa" style="cursor:pointer"' : ''}>${esc(p['Mục đích và đầu ra'] || 'Chưa ghi kết quả đầu ra.')}</div>
         <p class="dwho" style="margin:8px 0 0">Thực tế: ${p['Kết quả thực tế'] ? esc(p['Kết quả thực tế']) : '<span class="dtag x">Chưa cập nhật</span>'}</p>`;
     const left = p['Kết thúc dự kiến'] ? days(pdate(p['Kết thúc dự kiến'])) : null;
@@ -1469,13 +1469,13 @@
     const el = sheet(`<form class="form" id="dcf"><h2>Sửa ${kind === 'Định hướng' ? 'định hướng năm' : kind === 'KPI' ? 'KPI chính' : 'trọng tâm hiện tại'}</h2>
       <p class="small muted" style="margin:0">${kind === 'Trọng tâm' ? 'Tối đa 5 trọng tâm. Số việc xong, trễ, cần duyệt tự đếm từ Task OS theo mã dự án.' : kind === 'KPI' ? 'Chỉ giữ vài KPI chính. Để trống dòng nào thì bỏ dòng đó.' : ''}</p>
       ${list.map((r, i) => `<div class="card" style="padding:10px 12px;margin:6px 0">${cols.map(([k, l]) => `<label>${l}<input data-r="${i}" data-k="${esc(k)}" value="${esc(r[k] || '')}"></label>`).join('')}</div>`).join('')}
-      <div id="dmsg"></div><button class="btn">Lưu vào Strategy OS</button></form>`);
+      <div id="dmsg"></div><button class="btn">Lưu</button></form>`);
     el.querySelector('#dcf').onsubmit = (e) => { e.preventDefault(); const btn = el.querySelector('#dcf .btn');
       dhSaveBtn(btn, async () => {
         const out = list.map((_, i) => { const o = {}; el.querySelectorAll(`[data-r="${i}"]`).forEach((x) => (o[x.dataset.k] = x.value.trim())); return o; }).filter((o) => o['Tên']);
         await api('dhSave', { kind, rows: out });
         S.data.dh = (S.data.dh || []).filter((r) => r['Loại'] !== kind).concat(out.map((o) => ({ ...o, 'Loại': kind })));
-        el.remove(); S.toast = 'Đã lưu vào Strategy OS'; render(); toast(); load();
+        el.remove(); S.toast = 'Đã lưu trên web · Strategy OS nhận ở đợt gửi tới'; render(); toast(); load();
       }).catch(() => {}); };
   }
 
@@ -1500,14 +1500,14 @@
       if (d.stsave) {
         const s = ((S.data.strategy || {}).years || []).find((x) => x.id === d.stsave); if (!s) return;
         const b = { row: s._row, code: s.id }; ['name', 'goal', 'target', 'actual', 'owner', 'status', 'quarters'].forEach((k) => (b[k] = val('sf-' + k)));
-        return dhSaveBtn(t, async () => { await api('stratEdit', b); dDraftClear(); Object.assign(s, b); delete s.row; DH.edit = ''; S.toast = 'Đã lưu vào Strategy OS'; render(); toast(); load(); });
+        return dhSaveBtn(t, async () => { await api('stratEdit', b); dDraftClear(); Object.assign(s, b); delete s.row; DH.edit = ''; S.toast = 'Đã lưu trên web · Strategy OS nhận ở đợt gửi tới'; render(); toast(); load(); });
       }
       if (d.psave) {
         const id = (location.hash.split(':')[1] || ''); const p = (S.data.projects || []).find((x) => x['Project ID'] === id); if (!p) return;
         const keys = d.psave === 'out' ? ['out', 'actual'] : ['owner', 'start', 'end', 'budget', 'approve', 'status'];
         const b = { row: p._row, code: id }; keys.forEach((k) => (b[k] = val('pf-' + k)));
         const MAP = { out: 'Mục đích và đầu ra', actual: 'Kết quả thực tế', owner: 'Người chủ trì', start: 'Bắt đầu dự kiến', end: 'Kết thúc dự kiến', budget: 'Ngân sách', approve: 'Duyệt', status: 'Trạng thái kế hoạch' };
-        return dhSaveBtn(t, async () => { await api('projEdit', b); dDraftClear(); keys.forEach((k) => (p[MAP[k]] = b[k])); DH.pedit = ''; S.toast = 'Đã lưu vào Strategy OS'; render(); toast(); load(); });
+        return dhSaveBtn(t, async () => { await api('projEdit', b); dDraftClear(); keys.forEach((k) => (p[MAP[k]] = b[k])); DH.pedit = ''; S.toast = 'Đã lưu trên web · Strategy OS nhận ở đợt gửi tới'; render(); toast(); load(); });
       }
     };
     root.querySelectorAll('[data-ts]').forEach((sel) => (sel.onchange = async () => {
@@ -1800,13 +1800,13 @@
       <label>${kind === 'Quyết định' ? 'Vì sao quyết vậy' : 'Vì sao / cơ hội'}<textarea name="why"></textarea></label>
       <label>Liên quan dự án<select name="link"><option value="">Không gắn</option>${projs.map((p) => `<option value="${esc(p['Project ID'])}">${esc(p['Project ID'] + ' · ' + p['Tên dự án chiến lược'])}</option>`).join('')}</select></label>
       <label>Bước tiếp<input name="next" maxlength="500" placeholder="Ví dụ: nhờ Phòng Tài chính tính lời lỗ"></label>
-      <div id="ymsg"></div><button class="btn">Lưu vào Strategy OS</button></form>`);
+      <div id="ymsg"></div><button class="btn">Lưu</button></form>`);
     const f = el.querySelector('#yf');
     f.onsubmit = async (e) => {
       e.preventDefault();
       const btn = f.querySelector('.btn'); if (btn.disabled) return; btn.disabled = true; btn.textContent = 'Đang lưu…';
-      try { await api('idea', Object.fromEntries(new FormData(f))); el.remove(); S.slTab = 'em'; S.toast = 'Đã ghi vào Strategy OS'; toast(); if (route() === 'phong') render(); load(true); }
-      catch (err) { el.querySelector('#ymsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = 'Lưu vào Strategy OS'; }
+      try { await api('idea', Object.fromEntries(new FormData(f))); el.remove(); S.slTab = 'em'; S.toast = 'Đã lưu trên web · Strategy OS nhận ở đợt gửi tới'; toast(); if (route() === 'phong') render(); load(true); }
+      catch (err) { el.querySelector('#ymsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = 'Lưu'; }
     };
   }
   function openIdea(code) {

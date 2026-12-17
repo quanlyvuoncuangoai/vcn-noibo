@@ -4,10 +4,12 @@ declare(strict_types=1);
 // state: phần chỉ sống trên web (ảnh bìa nhỏ, kho tư liệu, sản phẩm chọn cho chiến lược, trọng tâm theo kỳ).
 // queue: thay đổi chờ ghi vào Sheets. Mỗi dòng: id, type, body, v (số lần sửa), t, by, err.
 //   stratEdit, projEdit → Strategy OS (sửa theo mã); projAdd → Strategy OS · Dự án chiến lược (mã thật có khi gửi);
-//   addTask → Task OS · Bảng việc; idea, ideaUpdate → Strategy OS · Ý tưởng & Emergent; mktReq → Marketing OS · Yêu cầu các phòng.
+//   addTask → Task OS · Bảng việc; idea, ideaUpdate → Strategy OS · Ý tưởng & Emergent; mktReq → Marketing OS · Yêu cầu các phòng;
+//   dhSave → Strategy OS · Định hướng web (cả nhóm KPI chính hoặc Trọng tâm, bản mới thay bản cũ).
+// Trang Định hướng và nút 💡 trên trang chính (api.php) cũng ghi vào hàng chờ này; cl_overlay ghép phần chờ vào dữ liệu trả về.
 // Gửi xong thì xoá khỏi queue, ghi vào log (giữ 60 dòng gần nhất). Không xoá dòng nào trong Sheets.
 
-const CL_TYPES = ['stratEdit', 'projEdit', 'projAdd', 'addTask', 'idea', 'ideaUpdate', 'mktReq'];
+const CL_TYPES = ['stratEdit', 'projEdit', 'projAdd', 'addTask', 'idea', 'ideaUpdate', 'mktReq', 'dhSave'];
 const CL_COLS = ['covers', 'kho', 'sprods', 'focus', 'mkreq'];
 const CL_EVERY = 1800;
 
@@ -47,11 +49,12 @@ function cl_put(string $type, array $body, string $by): array
     return cl_locked(function () use ($type, $body, $by) {
         $d = cl_load();
         if (count($d['queue']) >= 1500) throw new RuntimeException('Hàng chờ đầy, chị bấm Gửi ngay trước');
-        $merge = in_array($type, ['stratEdit', 'projEdit', 'ideaUpdate'], true) ? (string) ($body['code'] ?? '') : '';
+        $mk = $type === 'dhSave' ? 'kind' : 'code';
+        $merge = in_array($type, ['stratEdit', 'projEdit', 'ideaUpdate', 'dhSave'], true) ? (string) ($body[$mk] ?? '') : '';
         if ($merge !== '') {
             foreach ($d['queue'] as &$q) {
-                if ($q['type'] === $type && ($q['body']['code'] ?? '') === $merge) {
-                    $q['body'] = array_merge($q['body'], $body); $q['v']++; $q['t'] = time(); $q['by'] = $by; $q['err'] = '';
+                if ($q['type'] === $type && ($q['body'][$mk] ?? '') === $merge) {
+                    $q['body'] = $type === 'dhSave' ? $body : array_merge($q['body'], $body); $q['v']++; $q['t'] = time(); $q['by'] = $by; $q['err'] = '';
                     $out = $q; unset($q); jsave('chienluoc', $d); return $out;
                 }
             }
@@ -126,6 +129,9 @@ function cl_sync(string $by): array
                 case 'idea':
                     $r = api_call('POST', [], $args + ['action' => 'idea'] + $b);
                     break;
+                case 'dhSave':
+                    $r = api_call('POST', [], ['action' => 'dhSave', 'kind' => $b['kind'], 'rows' => $b['rows']]);
+                    break;
                 case 'mktReq':
                     $r = api_call('POST', [], ['action' => 'mktSave', 'items' => [['tab' => 'Yêu cầu các phòng', 'id' => $b['Mã'], 'cols' => $b]]]);
                     break;
@@ -171,9 +177,53 @@ function cl_what(array $q): string
         'addTask' => 'Việc: ' . ($b['fields']['Công việc'] ?? ''),
         'idea' => 'Ý tưởng: ' . mb_substr((string) ($b['text'] ?? ''), 0, 80),
         'ideaUpdate' => 'Cập nhật ý tưởng ' . ($b['code'] ?? ''),
+        'dhSave' => 'Định hướng: ' . ($b['kind'] ?? ''),
         'mktReq' => 'Yêu cầu Marketing: ' . mb_substr((string) ($b['Cần Marketing làm gì'] ?? ''), 0, 80),
         default => $q['type'],
     };
+}
+
+/** Số dòng còn chờ gửi (để trang chính báo chung với hàng chờ các phòng). */
+function cl_pending(): int { return count(cl_load()['queue']); }
+
+/**
+ * Ghép phần còn chờ vào dữ liệu Sheets cho trang chính (api.php · Định hướng, ý tưởng), để sửa xong thấy ngay.
+ * Không ghi vào bản đệm: Phòng Chiến lược tự ghép phía trình duyệt từ cùng hàng chờ.
+ */
+const CL_PROJ_COLS = ['name' => 'Tên dự án chiến lược', 'strategy' => 'Mã chiến lược', 'out' => 'Mục đích và đầu ra', 'kpi' => 'KPI', 'target' => 'Mức mục tiêu',
+    'actual' => 'Kết quả thực tế', 'owner' => 'Người chủ trì', 'start' => 'Bắt đầu dự kiến', 'end' => 'Kết thúc dự kiến', 'budget' => 'Ngân sách',
+    'approve' => 'Duyệt', 'status' => 'Trạng thái kế hoạch'];
+function cl_overlay(array $d): array
+{
+    foreach (cl_load()['queue'] as $q) {
+        $b = $q['body'];
+        switch ($q['type']) {
+            case 'stratEdit':
+                foreach ($d['strategy']['years'] ?? [] as $i => $s)
+                    if (($s['id'] ?? '') === ($b['code'] ?? '')) foreach ($b as $k => $v) if ($k !== 'code' && $k !== 'row') $d['strategy']['years'][$i][$k] = $v;
+                break;
+            case 'projEdit':
+                foreach ($d['projects'] ?? [] as $i => $p)
+                    if (($p['Project ID'] ?? '') === ($b['code'] ?? '')) foreach (CL_PROJ_COLS as $k => $col) if (isset($b[$k])) $d['projects'][$i][$col] = $b[$k];
+                break;
+            case 'idea':
+                if (isset($d['ideas'])) array_unshift($d['ideas'], ['Mã' => $q['id'], 'Ngày ghi' => substr((string) $q['at'], 6), 'Loại' => $b['kind'] ?? 'Ý tưởng',
+                    'Nội dung' => $b['text'] ?? '', 'Vì sao / cơ hội' => $b['why'] ?? '', 'Liên quan' => $b['link'] ?? '', 'Trạng thái' => ($b['kind'] ?? '') === 'Quyết định' ? 'Đã chốt' : 'Mới',
+                    'Bước tiếp' => $b['next'] ?? '', 'Người ghi' => $q['by'], 'Cập nhật lúc' => $q['at'], '_row' => 0, '_web' => 1]);
+                break;
+            case 'ideaUpdate':
+                foreach ($d['ideas'] ?? [] as $i => $x) if (($x['Mã'] ?? '') === ($b['code'] ?? '')) {
+                    if (isset($b['status'])) $d['ideas'][$i]['Trạng thái'] = $b['status'];
+                    if (isset($b['next'])) $d['ideas'][$i]['Bước tiếp'] = $b['next'];
+                }
+                break;
+            case 'dhSave':
+                if (array_key_exists('dh', $d)) $d['dh'] = array_values(array_merge(array_filter((array) $d['dh'], fn($r) => ($r['Loại'] ?? '') !== $b['kind']),
+                    array_map(fn($r) => $r + ['Loại' => $b['kind']], $b['rows'])));
+                break;
+        }
+    }
+    return $d;
 }
 
 /** Sản phẩm (Product OS) và chiến dịch (Marketing OS): lấy qua Apps Script, giữ bản đệm 20 phút. */
