@@ -31,7 +31,7 @@ const TASK_STATUS = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thà
 const TASK_TAB = 'Bảng việc'; // Task OS: việc giao theo bộ phận (tiêu đề hàng 1)
 const REC_TAB = 'Định kỳ'; // Task OS: việc hằng ngày và định kỳ, cùng cột với Bảng việc
 const TASK_COLS = ['Mã', 'Loại', 'Bộ phận', 'Công việc', 'Kết quả cần đạt', 'Người làm', 'Trạng thái', 'Chu kỳ', 'Hạn',
-  'Báo cáo kết quả', 'Bằng chứng', 'Cập nhật lúc', 'Ghi chú', 'Người giao', 'Mã dự án', 'Cần chị duyệt'];
+  'Báo cáo kết quả', 'Bằng chứng', 'Cập nhật lúc', 'Ghi chú', 'Người giao', 'Mã dự án', 'Cần chị duyệt', 'Loại khách', 'Mã khách'];
 
 function doGet(e) {
   return handle_(e, () => {
@@ -373,12 +373,14 @@ function decideLeave_(b) {
 
 /* ---------- thêm, sửa việc giao (chỉ người có quyền giao việc; máy chủ web đã kiểm quyền) ---------- */
 
-const TASK_EDIT_FIELDS = ['Bộ phận', 'Công việc', 'Kết quả cần đạt', 'Người làm', 'Hạn', 'Ghi chú', 'Mã dự án'];
+const TASK_EDIT_FIELDS = ['Bộ phận', 'Công việc', 'Kết quả cần đạt', 'Người làm', 'Hạn', 'Ghi chú', 'Mã dự án', 'Loại khách', 'Mã khách'];
+const TASK_CUST_KINDS = ['Đoàn trường', 'Đoàn khách', 'Khách lẻ'];
 function taskFields_(f) {
   const o = {};
   TASK_EDIT_FIELDS.forEach((k) => { if (f && f[k] !== undefined && f[k] !== null) o[k] = String(f[k]).trim().slice(0, k === 'Ghi chú' || k === 'Kết quả cần đạt' ? 1000 : 300); });
   if (o['Hạn'] && !/^\d{2}\/\d{2}\/\d{4}$/.test(o['Hạn'])) throw new Error('Hạn ghi theo kiểu 25/12/2026');
   if (o['Mã dự án'] && !/^\d{4}-[CS]\d{2,3}$/.test(o['Mã dự án'])) throw new Error('Mã dự án không đúng');
+  if (o['Loại khách'] && TASK_CUST_KINDS.indexOf(o['Loại khách']) < 0) throw new Error('Loại khách chỉ là Đoàn trường, Đoàn khách hoặc Khách lẻ');
   return o;
 }
 

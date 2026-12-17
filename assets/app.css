@@ -521,3 +521,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 
 /* Tổ hợp việc: màu riêng */
 tr.combo td:first-child{border-left:4px solid #2f7d6d}tr.combo{background:#eef7f4}.tchip.combo{background:#e3f2ee;border-color:#2f7d6d}
+
+/* Loại khách trên việc */
+.ckind{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;margin-right:4px;vertical-align:1px}.ckind.k-tr{background:#e6f2e6;color:#2d6a2d}.ckind.k-dk{background:#e4eef9;color:#2c5b86}.ckind.k-le{background:#fdf0e1;color:#8a4b12}
+.form .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:520px){.form .row2{grid-template-columns:1fr}}

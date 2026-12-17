@@ -274,7 +274,7 @@
     return `<div class="due">${chip(late ? 'Trễ hạn' : t['Trạng thái'])}${t._d ? `<b class="${late ? 'late' : ''}">${ddmm(t._d)}</b><span class="small muted">${open ? rel(t._d) : ''}</span>` : '<span class="small muted">chưa có hạn</span>'}</div>`;
   }
   const taskLi = (t) => `<li class="click task" data-task="${esc(t['Mã'])}"><div class="body">
-      <div class="t">${esc(t['Công việc'])}</div>
+      <div class="t">${t['Loại khách'] ? `<span class="ckind k-${{ 'Đoàn trường': 'tr', 'Đoàn khách': 'dk', 'Khách lẻ': 'le' }[t['Loại khách']] || 'x'}">${esc(t['Loại khách'])}</span> ` : ''}${esc(t['Công việc'])}</div>
       <div class="s">${esc(t['Người làm'] || '')}${t['Người làm'] && t['Kết quả cần đạt'] ? ' · ' : ''}${t['Kết quả cần đạt'] ? '🎯 ' + esc(String(t['Kết quả cần đạt']).slice(0, 90)) : ''}${t['Trạng thái'] === 'Chờ duyệt' ? ' · <i>chờ chị duyệt</i>' : ''}</div>
     </div>${dueBox(t)}</li>`;
   /** Hạn chót: việc giao lấy cột Hạn; việc lặp lại là ngày cuối của kỳ hiện tại. */
@@ -1816,6 +1816,8 @@
       <label>Kết quả cần đạt<textarea name="result" placeholder="Làm xong thì thấy gì, nộp gì (ảnh, số liệu…)">${v('Kết quả cần đạt')}</textarea></label>
       <label>Hạn<input name="due" type="date" value="${t ? toISO(t['Hạn']) : ''}"></label>
       ${projs.length ? `<label>Thuộc dự án / chiến lược<select name="proj"><option value="">Không thuộc dự án nào</option>${projs.map((p) => `<option value="${esc(p['Project ID'])}" ${p['Project ID'] === cur ? 'selected' : ''}>${esc(p['Project ID'] + ' · ' + p['Tên dự án chiến lược'])}</option>`).join('')}</select></label>` : ''}
+      <div class="row2"><label>Loại khách (nếu là việc theo khách)<select name="ckind"><option value="">Không theo khách nào</option>${['Đoàn trường', 'Đoàn khách', 'Khách lẻ'].map((x) => `<option ${t && t['Loại khách'] === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <label>Mã khách hoặc tên khách<input name="cid" maxlength="40" value="${v('Mã khách')}" placeholder="OPP-20261217-01"></label></div>
       <label>Ghi chú<textarea name="note">${esc(cl0.rest)}</textarea></label>
       <div class="s">Người giao: <b>${esc(t ? t['Người giao'] || giverName() : giverName())}</b>. Việc này chỉ người giao${S.user.role === 'chi' ? '' : ' và chị'} mới sửa, hủy được.</div>
       <div id="nmsg"></div><button class="btn">${t ? 'Lưu thay đổi' : 'Giao việc'}</button>
@@ -1829,6 +1831,7 @@
         f.title.value = 'Tổ hợp ' + items.length + ' việc: ' + items.slice(0, 2).join(', ') + (items.length > 2 ? '…' : ''); }
       const fields = { 'Bộ phận': f.dept.value, 'Công việc': f.title.value, 'Kết quả cần đạt': f.result.value, 'Người làm': f.who.value, 'Hạn': toDMY(f.due.value), 'Ghi chú': note };
       if (f.proj) fields['Mã dự án'] = f.proj.value;
+      fields['Loại khách'] = f.ckind.value; fields['Mã khách'] = f.cid.value.trim();
       try {
         await api(t ? 'taskEdit' : 'taskAdd', t ? { row: t._row, code: t['Mã'], fields, cancel } : { fields });
         el.remove(); S.taskKind = 'giao'; render(); load();
