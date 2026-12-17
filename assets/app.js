@@ -94,6 +94,8 @@
 
   /* ---------- đăng nhập ---------- */
   function renderLogin(msg = '') {
+    ++vh.seq;vh.doc=null;vh.err='';vh.saving=false;S.data=null;
+    document.querySelectorAll('.sheet').forEach(e=>e.remove());
     const setup = S.needSetup;
     $app.innerHTML = `<div class="login"><form class="card form" id="lf">
       <img src="${LOGO}" alt="Vườn Của Ngoại">
@@ -839,6 +841,7 @@
     <div class="hero room-hero"><div style="position:relative;z-index:1"><small style="opacity:.8;letter-spacing:.06em">VƯỜN CỦA NGOẠI / ${esc(r.name.toUpperCase())}</small><h2 style="font-size:26px;margin-top:4px">${r.ic} ${esc(r.name)}</h2><p>${esc(r.desc)}</p></div>${extra}</div>`;
   const statCards = (a) => `<div class="sum">${a.map(([n, l, c]) => `<div class="card"><b style="color:var(--${c || 'brand'})">${n}</b><span class="small muted">${esc(l)}</span></div>`).join('')}</div>`;
   function roomPage(r) {
+    if(r.key==='vanhanh')return vhStyle+vhView();
     const open = roomTasks(r).sort((a, b) => (a._d || 9e15) - (b._d || 9e15)), late = lateOf(open);
     const week = open.filter((t) => t._d && days(t._d) >= 0 && days(t._d) <= 7);
     const projs = projOf(r);
@@ -2194,6 +2197,7 @@
       document.querySelectorAll('[data-fbx]').forEach((b) => (b.onclick = (e) => { if (!e.target.closest('a')) openFbFix(b.dataset.fbx); }));
     },
     phong() {
+      if(document.getElementById('vh'))vhBind();
       document.querySelectorAll('[data-stab]').forEach((b) => (b.onclick = () => { S.saleTab = b.dataset.stab; render(); }));
       document.querySelectorAll('[data-sf]').forEach((x) => (x.onchange = () => { S.sf[x.dataset.sf] = x.dataset.sf === 'st' ? x.value.replace(/ \(\d+\)$/, '') : x.value; render(); }));
       const q = document.getElementById('sfq'); if (q) q.oninput = () => { S.sf.q = q.value; const pos = q.selectionStart; render(); const n = document.getElementById('sfq'); n.focus(); n.setSelectionRange(pos, pos); };
@@ -2227,6 +2231,181 @@
       };
     },
   };
+
+  // Vận hành – chỉ lưu checklist khi người dùng chủ động tạo. Task OS là bước riêng.
+  const vh = {day:null, tab:'Lịch khách', pick:'', doc:null, seq:0, saving:false};
+  const vhIso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  const vhSteps = retail => retail ? [
+    'Quầy · Q01 · Kiểm kê vé, vòng tay, áo bà ba, nước và dụng cụ đầu ca',
+    'Khu đón · Q02 · Kiểm tra lịch đặt, máy quét và bảng chỉ dẫn',
+    'Quầy · Q03 · Bàn giao món đặt trước và giờ phục vụ cho bếp',
+    'Bếp · GUEST-06 · Đối chiếu định lượng, tồn sẵn và phần thiếu',
+    'Khu chơi · Kiểm tra vệ sinh, lối đi và bố trí người trực khu nước',
+    'Điều hành · Q04 · Rà các trường hợp đổi vé, sự cố và việc còn treo',
+    'Quầy · Q05 · Kiểm tồn thực tế cuối ca và giải thích chênh lệch',
+    'Quầy · Q06 · Thu dụng cụ, khóa quầy và bàn giao chìa khóa'
+  ] : [
+    'Điều hành · B07 · Nhận lịch, đầu mối, chương trình và các yêu cầu từ Sale',
+    'Cổng · B08 · Chốt giờ xe, bãi đậu, chia nhóm và người đón',
+    'Kho · B08 · Đếm áo, dụng cụ, vật tư theo số nhóm và hoạt động',
+    'Bếp · GUEST-06 · Xác nhận suất ăn, giờ phục vụ và suất riêng với đầu mối',
+    'Khu ăn · Bàn giao bàn ghế, nước uống và vệ sinh cho người trực',
+    'Khu trải nghiệm · Kiểm tra dụng cụ, lối đi, khu nước và phương án mưa',
+    'Điều hành · B08B · Xác nhận kế hoạch với trường và chuyển lưu ý cho đúng người',
+    'Điều hành · B09 · Đối chiếu ảnh từng khu, người và giờ xác nhận sẵn sàng',
+    'Dẫn đoàn · B10 · Điểm danh khi đón, nhận nhóm và phổ biến quy tắc',
+    'Điều hành · B11 · Theo dõi chương trình, ghi mã sự cố nếu phát sinh',
+    'Cổng · B12 · Đếm người rời, đối chiếu trẻ về sớm, xác nhận với giáo viên',
+    'Điều hành · B13 · Thu hồi dụng cụ, bàn giao khu và chuyển kết quả cho Sale'
+  ];
+  function vhBookings(d){
+    return D.events().filter(e=>key(e.d)===key(d)&&e.d&&!/huỷ|hủy|cancel/i.test(e.raw['Giai đoạn']||e.raw['Trạng thái']||''));
+  }
+  function vhGroups(d){
+    const ev=vhBookings(d);
+    const groups=ev.filter(e=>e.kind==='doan').map(e=>({id:e.id,title:e.name,ev:[e],retail:false}));
+    if(can('lich_le'))groups.push({id:'le:'+vhIso(d),title:'Khách lẻ · '+ddmm(d),ev:ev.filter(e=>e.kind==='le'),retail:true});
+    return groups;
+  }
+  function vhSig(g){
+    const rows=g.ev.map(e=>[e.id,e.n,...['Ngày trải nghiệm','Ca','Giờ đến','Giờ rời','Trẻ em','Người lớn','Bé 3-12','Bé dưới 3','Chương trình','Gói','Phần ăn','Món đặt trước','Yêu cầu riêng','Ghi chú','Ghi chú khách','Hoạt động'].map(k=>e.raw[k])]).sort((a,b)=>a[0].localeCompare(b[0]));
+    return JSON.stringify(rows).split('').reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261).toString(36);
+  }
+  function vhBtn(t,a,main=false){return '<button type="button" class="btn '+(main?'':'ghost')+'" data-vh="'+esc(a)+'">'+esc(t)+'</button>';}
+  function vhDay(d,n){let x=new Date(d);x.setDate(x.getDate()+n);return x}
+  function vhMeals(ev){
+    const rows=ev.map(e=>e.raw[e.kind==='le'?'Món đặt trước':'Phần ăn']).filter(Boolean);
+    const totals=new Map(),unknown=[];
+    rows.flatMap(v=>String(v).split(/[,;\n]/)).map(x=>x.trim()).filter(Boolean).forEach(x=>{
+      let m=x.match(/^(.+?)\s*[×x]\s*(\d+)$/i);
+      if(m){let k=m[1].trim();totals.set(k,(totals.get(k)||0)+Number(m[2]))}else unknown.push(x);
+    });
+    return (totals.size?tally([...totals]):'')+(unknown.length?'<div class="iss">Cần chốt số lượng · '+esc(unknown.join(' · '))+'</div>':'')+(rows.length<ev.length?'<p class="muted small">'+(ev.length-rows.length)+' lượt chưa ghi món. Đối chiếu với Sale.</p>':'');
+  }
+  function vhPlan(){
+    const gs=vhGroups(vh.day);
+    return gs.find(g=>g.id===vh.pick)||gs[0];
+  }
+  function vhSource(g){
+    return g.ev.map(e=>{
+      let r=e.raw;
+      return '<div class="vh-line"><button class="vh-link" data-open="'+esc(e.id)+'">'+esc(e.name||e.id)+'</button> · '+esc(peopleTxt(people([e])))+
+        '<div class="small">'+esc([e.id.slice(2),r['Ca'],r['Giờ đến'],r['Giờ rời'],r['Phụ trách'],r['Chương trình']||r['Gói'],r['Hoạt động'],r['Phần ăn']||r['Món đặt trước']||'Chưa ghi món'].filter(Boolean).join(' · '))+'</div>'+
+        [r['Yêu cầu riêng'],r['Ghi chú khách'],r['Ghi chú']].filter(Boolean).map(s=>'<div class="iss">'+esc(s)+'</div>').join('')+'</div>';
+    }).join('')||'<p>Chưa có đơn web. Có thể chuẩn bị quầy cho khách đến trực tiếp.</p>';
+  }
+  function vhTick(x,i,k,disabled){
+    return '<label class="vh-check"><input type="checkbox" data-vht="'+esc(k)+'" data-i="'+i+'" '+(x.done?'checked ':'')+(disabled?'disabled':'')+'><span>'+esc(x.text)+'</span></label>';
+  }
+  function vhPanel(g){
+    if(!g)return '<div class="card">Chưa có lịch được phép xem.</div>';
+    const doc=vh.doc,p=doc.plans[g.id],stale=p&&p.sig!==vhSig(g);
+    const src='<div class="card"><h2>'+esc(g.title)+'</h2>'+vhSource(g)+'</div>';
+    if(!p)return src+'<div class="card"><h2>'+(g.retail?'WF-02 · Q01–Q06':'WF-01 · B07–B13')+'</h2><p>Kiểm tra khu bàn giao và bộ phận trước khi tạo. Chưa phát sinh Task OS.</p>'+vhBtn('Tạo checklist từ SOP','create',true)+'</div>';
+    const names=[...new Set(p.items.map(x=>x.uid).filter(Boolean))];
+    let body='<div class="card"><h2>Phân công · '+names.length+' người</h2>'+names.map(u=>{
+      let other=vhGroups(vh.day).filter(h=>h.id!==g.id&&doc.plans[h.id]?.items.some(x=>x.uid===u));
+      return '<div class="vh-line"><b>'+esc(doc.staff[u]||'Cần phân lại')+'</b> · '+p.items.filter(x=>x.uid===u).length+' bước'+(other.length?'<div class="iss">Cũng được xếp ở '+esc(other.map(h=>h.title).join(', '))+'. Kiểm tra giờ giao nhau.</div>':'')+'</div>';
+    }).join('')+'<small>Chọn người ngay trên từng bước. Để trống nếu chỉ cần kiểm tra chung.</small></div>';
+    if(stale)body+='<div class="card iss">Thông tin Sale đã thay đổi. '+(p.closed?'Hồ sơ đã khóa, cần đối chiếu lại với Sale.':vhBtn('Kiểm lại toàn bộ bước','ack'))+'</div>';
+    body+='<div class="card"><h2>Checklist · '+p.items.filter(x=>x.done).length+'/'+p.items.length+'</h2>'+p.items.map((x,i)=>
+      '<div class="vh-line">'+vhTick(x,i,g.id,stale||p.closed)+
+      '<div class="vh-row">'+(x.uid?esc(doc.staff[x.uid]||'Cần phân lại'):'Chung')+(x.at?' · '+esc(x.at)+' · '+esc(doc.staff[x.by]||'Đã ghi'):'')+
+      (x.task?'<button class="vh-link" data-task="'+esc(x.task)+'">'+esc(x.task)+'</button>':!p.closed&&!stale?vhBtn('Phân công','assign:'+i)+(x.uid&&!x.done?vhBtn('Giao Task OS','task:'+i):''):'')+'</div></div>').join('')+'</div>';
+    return src+body;
+  }
+  function vhStock(g){
+    if(!g)return '';
+    const p=vh.doc.plans[g.id];
+    return '<div class="card"><h2>Kiểm kê · '+esc(g.title)+'</h2>'+vhMeals(g.ev)+(p?Object.values(p.stock).map((x,i)=>{
+      let delta=+x.end-(+x.start + +x.in - x.out);
+      return '<div class="vh-line">'+(p.closed?esc(x.item):vhBtn(x.item,'stock:'+i))+' · Đầu '+x.start+' · Nhập '+x.in+' · Dùng '+x.out+' · Cuối '+x.end+' '+(delta?'<b class="late">Lệch '+delta+'</b>':'✓')+'</div>';
+    }).join('')+(p.closed?'':vhBtn('Thêm món / vật tư','stock',true)):'Tạo checklist trong Lịch khách trước khi kiểm kê.')+'</div>';
+  }
+  function vhView(){
+    const d=vh.day||(vh.day=today()),doc=vh.doc,owner=S.user.role==='chi',all=owner?vhBookings(d):[],gs=owner?vhGroups(d):[],g=gs.find(x=>x.id===vh.pick)||gs[0];
+    const parts=owner?['Lịch khách','Bếp & tồn','Kết ca','Khu & sự cố']:['Việc được giao'];
+    if(!parts.includes(vh.tab))vh.tab=parts[0];
+    const week=vhDay(d,-((d.getDay()+6)%7));
+    let html='<div id="vh"><div class="crumb"><a href="#phong">‹ Các phòng</a></div><div class="hero room-hero"><div><small>VƯỜN CỦA NGOẠI / ĐIỀU PHỐI</small><h2>Vận hành & Setup</h2><p>'+esc(fdate(d))+(owner?' · '+esc(peopleTxt(people(all))):'')+'</p></div></div>'+
+      '<div class="vh-row">'+parts.map(t=>vhBtn(t,'tab:'+t,t===vh.tab)).join('')+'<input type="date" aria-label="Ngày đón" id="vhDate" value="'+vhIso(d)+'">'+vhBtn('Làm mới','sync')+'</div>'+
+      '<div class="vh-week">'+Array.from({length:7},(_,i)=>{let day=vhDay(week,i),ev=owner?vhBookings(day):[];return '<button data-vh="day:'+i+'" class="'+(key(day)===key(d)?'sel':'')+'">'+WD[day.getDay()]+'<b>'+ddmm(day)+'</b><small>'+(owner?ev.filter(x=>x.kind==='doan').length+' đoàn · '+ev.filter(x=>x.kind==='le').length+' lẻ':'')+'</small></button>'}).join('')+'</div>';
+    if(!doc)return html+'<div class="card">'+esc(vh.err||'Đang lấy checklist…')+'</div></div>';
+    if(!doc.boss)return html+'<div class="card"><h2>Các bước được giao</h2>'+doc.mine.map(x=>'<div class="vh-line">'+vhTick(x,x.i,x.plan,false)+'</div>').join('')+(doc.mine.length?'':'Chưa có bước nào được giao.')+'</div></div>';
+    const p=g&&doc.plans[g.id];
+    if(vh.tab==='Khu & sự cố')return html+'<div class="card"><a href="#vuon">Kiểm tra khu vườn</a> · <a href="#suco">Sổ sự cố</a> · <a href="#nghi">Lịch nghỉ</a><p><a target="_blank" rel="noopener" href="'+OPS_URL+'#gid=240105">Sẵn sàng đón đoàn</a> · <a target="_blank" rel="noopener" href="'+OPS_URL+'#gid=291130103">Chi tiết chuẩn bị</a></p>'+list(D.incOpen(),incLi,'Chưa có sự cố mở.')+'</div></div>';
+    if(vh.tab==='Bếp & tồn')html+='<div class="card"><h2>Bếp cả ngày · theo đơn đã ghi</h2>'+vhMeals(all)+'</div>';
+    let right=vh.tab==='Bếp & tồn'?vhStock(g):vh.tab==='Kết ca'?'<div class="card"><h2>Bàn giao · '+esc(g?.title)+'</h2>'+(p?p.closed?esc(p.actual+' khách · '+p.report):vhBtn('Ghi báo cáo và khóa ca','close',true):'Chưa tạo checklist.')+'</div>':vhPanel(g);
+    return html+'<div class="vh-layout"><div class="card"><h2>Đoàn & khách lẻ</h2>'+gs.map((q,i)=>{let r=doc.plans[q.id];return '<button class="vh-pick '+(q===g?'sel':'')+'" data-vh="pick:'+i+'"><b>'+esc(q.title)+'</b><small>'+esc(peopleTxt(people(q.ev)))+'</small><small>'+esc(q.ev[0]?.raw['Giờ đến']||'')+' · '+(r?r.closed?'Đã kết ca':r.items.filter(x=>x.done).length+'/'+r.items.length+' bước':'Chưa tạo SOP')+'</small></button>'}).join('')+'</div><div>'+right+'</div></div></div>';
+  }
+  const vhStyle=`<style>
+#vh{overflow-wrap:anywhere}#vh .vh-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0;font-size:13px}
+#vh .btn,#vh input[type=date]{width:auto;padding:8px 12px;font-size:14px;border-radius:12px}#vh input[type=date]{background:white;border:1px solid var(--line)}
+#vh .vh-week{display:grid;grid-template-columns:repeat(7,minmax(93px,1fr));overflow:auto;gap:6px;margin:15px 0}
+#vh .vh-week button,#vh .vh-pick{border:1px solid var(--line);background:white;color:var(--ink);border-radius:14px;padding:12px 4px;cursor:pointer;font:inherit}
+#vh .vh-pick{width:100%;text-align:left;margin:4px 0;padding:12px}#vh .vh-week b{display:block;font-size:18px}#vh small{display:block;margin-top:4px;font-size:12px}
+#vh .vh-week .sel,#vh .vh-pick.sel{background:#fff2d3;color:var(--brand);border-color:var(--sun)}
+#vh .vh-layout{display:grid;grid-template-columns:minmax(210px,29%) minmax(0,1fr);align-items:start;gap:16px}
+#vh .card{margin-bottom:14px}#vh .vh-line{padding:12px 0;border-top:1px solid var(--line)}#vh .vh-check{display:flex;gap:10px;align-items:start;cursor:pointer}
+#vh .vh-check input{width:21px;height:21px;accent-color:var(--green);flex:none;margin:0}#vh input:checked+span{color:var(--green);text-decoration:line-through}
+#vh .vh-link{background:none;color:var(--brand);font:inherit;border:none;cursor:pointer;font-weight:bold;text-decoration:underline}
+@media(max-width:740px){#vh .vh-layout{grid-template-columns:1fr}#vh .vh-week .sel{border-width:2px}}
+</style>`;
+  async function vhSend(op,args={}){
+    if(vh.saving)return;
+    const seq=++vh.seq;
+    vh.saving=true;
+    try{
+      const res=await fetch('vanhanh-api.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':S.csrf},body:JSON.stringify({date:vhIso(vh.day),op,rev:vh.doc?.rev,...args})});
+      const doc=await res.json();
+      if(seq!==vh.seq)return;
+      if(!res.ok||doc.boss!==(S.user.role==='chi'))throw Error(doc.error||'Cần đăng nhập lại.');
+      vh.doc=doc;vh.err='';
+    }catch(e){if(seq===vh.seq){vh.doc=null;vh.err=e.message||'Chưa lưu được. Bấm Làm mới.'}}
+    finally{if(seq===vh.seq){vh.saving=false;render()}}
+  }
+  function vhForm(title,body,save){
+    const el=sheet('<h2>'+esc(title)+'</h2><form class="form">'+body+'<button class="btn">Xác nhận</button></form>');
+    const form=el.querySelector('form'),rev=vh.seq;
+    form.onsubmit=e=>{e.preventDefault();el.remove();if(rev===vh.seq)save(Object.fromEntries(new FormData(form)));else alert('Dữ liệu đã đổi, vui lòng mở lại.')};
+  }
+  function vhBind(){
+    const root=document.getElementById('vh');
+    if(!vh.doc&&!vh.err&&!vh.saving)vhSend('read');
+    const move=d=>{if(!d||vh.saving)return;vh.day=d;vh.pick='';vh.doc=null;vh.err='';render()};
+    root.querySelector('#vhDate').onchange=e=>move(pdate(e.target.value));
+    root.querySelectorAll('[data-vht]').forEach(el=>el.onchange=()=>{
+      if(vh.saving){el.checked=!el.checked;return}
+      vhSend('tick',{plan:el.dataset.vht,i:+el.dataset.i,done:el.checked});
+    });
+    root.querySelectorAll('[data-vh]').forEach(el=>el.onclick=()=>{
+      if(vh.saving)return;
+      const [a,b]=el.dataset.vh.split(':'),i=+b;
+      if(a==='day')return move(vhDay(vh.day,i-(vh.day.getDay()+6)%7));
+      if(a==='sync'){move(vh.day);load(true);return}
+      if(a==='tab'){vh.tab=b;render();return}
+      if(!vh.doc?.boss)return;
+      if(a==='pick'){vh.pick=vhGroups(vh.day)[i].id;render();return}
+      const g=vhPlan(),plan=g.id,p=vh.doc.plans[plan],x=p?.items[i],sig=vhSig(g);
+      const send=fields=>vhSend(a,{plan,i,sig,...fields});
+      if(a==='create'){
+        const lines=vhSteps(g.retail);
+        if(g.ev.some(e=>e.raw['Yêu cầu riêng']||e.raw['Ghi chú khách']))lines.splice(2,0,'Điều hành · Xác nhận yêu cầu riêng và bàn giao trực tiếp cho người phụ trách');
+        vhForm('Chuẩn bị · '+g.title,'<p>Mỗi dòng là một bước. Bổ sung khu, giờ và yêu cầu bàn giao. Chỉ ghi nội dung có thể chia sẻ với người nhận.</p><textarea style="width:100%;min-height:38vh" name="steps" required>'+esc(lines.join('\n'))+'</textarea>',v=>send({items:v.steps.split('\n').map(s=>s.trim()).filter(Boolean)}));
+      }
+      if(a==='ack'&&confirm('Bỏ toàn bộ dấu hoàn thành để kiểm lại? Các Task OS đã giao vẫn giữ nguyên.'))send({});
+      if(a==='assign')vhForm('Người phụ trách','<p>'+esc(x.text)+'</p><select name="uid"><option value="">Chung · quản trị kiểm tra</option>'+Object.entries(vh.doc.staff).map(([u,n])=>'<option value="'+esc(u)+'" '+(u===x.uid?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select><p>Người nhận thấy dòng này. Phân lại sẽ bỏ dấu hoàn thành.</p>',send);
+      if(a==='task'&&confirm('Tạo việc trên Task OS cho '+vh.doc.staff[x.uid]+'? Người có quyền Task OS cũng có thể xem nội dung này.\n'+x.text))send({});
+      if(a==='stock'){
+        const r=Object.values(p.stock)[i]||{};
+        vhForm('Kiểm kê tại khu','<label>Món hoặc vật tư và đơn vị<input name="item" required '+(r.item?'readonly':'')+' value="'+esc(r.item||'')+'"></label>'+['start','in','out','end'].map((k,j)=>'<label>'+['Tồn đầu','Nhập','Đã dùng','Thực đếm cuối'][j]+'<input name="'+k+'" required type="number" min="0" step="any" value="'+(r[k]||0)+'"></label>').join(''),send);
+      }
+      if(a==='close'){
+        if(p.sig!==sig||p.items.some(y=>!y.done))return alert('Vào Lịch khách kiểm lại các bước trước khi kết ca.');
+        vhForm('Khóa ca · '+g.title,'<label>Khách thực tế<input name="actual" type="number" required min="0"></label><label>Bàn giao khu, chênh lệch và việc cần Sale theo dõi<textarea name="report" required></textarea></label><p>Chỉ quản trị xem báo cáo. Khóa xong không thể sửa.</p>',v=>send({...v,actual:+v.actual}));
+      }
+    });
+  }
 
   /* ---------- khởi động ---------- */
   async function boot() {
