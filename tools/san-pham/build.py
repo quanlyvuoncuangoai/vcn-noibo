@@ -4,7 +4,7 @@
 import os, sys
 SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), 'src')
 here = os.path.dirname(os.path.abspath(__file__))
-order = ['data.js','sales.js','folders.js','stock.js','bom.js','hd.js','daily.js','core.js','consts.js','extra.js','app3.js','app4.js','app5.js','app6.js','app7.js']
+order = ['data.js','sales.js','folders.js','stock.js','bom.js','hd.js','daily.js','core.js','consts.js','extra.js','app3.js','app4.js','app5.js','app6.js','app7.js','app8.js']
 rd = lambda p: open(p, encoding='utf-8').read()
 h = rd(os.path.join(SRC, 'head.html'))
 css = '''

@@ -39,7 +39,7 @@ const vVoucher=()=>{const L=[];Object.entries(S.dev).forEach(([id,d])=>(d.prog?.
 
 /* --- Lưu & gửi Drive (chỉ khi chạy trên web nội bộ) --- */
 const COLN={dev:'Phát triển',edits:'Sửa món',tasks:'Task',newprod:'Món mới',mkt:'Marketing',approve:'Duyệt',prices:'Giá',incidents:'Sự cố',projects:'Dự án',psop:'Tiêu chuẩn món',sopstate:'Quy trình'};
-if(window.SPLIVE)TABS2.push(['luu','Lưu & gửi Drive']);
+/* 17/12 chị dặn: thanh Lưu & gửi Drive chuyển sang trang Quản trị của noibo (Lịch sử gửi), không để trong phòng */
 const vLuu=()=>{if(!window.SPLIVE)return head('Lưu & gửi Drive','Trang này chỉ chạy trên web nội bộ.');setTimeout(loadLuu,0);return head('Lưu & gửi Drive','Mọi thay đổi trên trang được lưu ở web nội bộ. Mỗi ngày 2 đợt (12:00 và 21:00) web tự gửi một file lên Drive rồi xoá hàng chờ. Chị bấm gửi ngay cũng được.')+'<div id="luu"><div class="empty">Đang tải…</div></div>'};
 const loadLuu=async()=>{const el=$('luu');if(!el)return;let j;try{j=await window.SPLIVE.queue()}catch(e){el.innerHTML=`<p class="warn">${esc(e.message||e)}</p>`;return}
  const by={};j.items.forEach(x=>(by[x.col]=by[x.col]||[]).push(x));
@@ -58,4 +58,4 @@ pg.addEventListener('click',async e=>{const t=e.target,q=s=>t.closest(s);let x;
  else if(x=q('[data-sync7]')){x.disabled=true;x.textContent='Đang gửi…';try{const r=await window.SPLIVE.sync();toast('Đã gửi '+r.n+' dòng lên Drive');}catch(e2){toast(e2.message||String(e2))}loadLuu()}
 });
 
-applyEdits();route();
+

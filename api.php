@@ -604,12 +604,17 @@ try {
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị bấm gửi ngay'], 403);
             if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
             $r = ob_sync(giver_name($u), 100);
+            // Gửi ngay cũng gửi luôn hàng chờ Phòng Sản phẩm (một file lên Drive)
+            require_once __DIR__ . '/app/sanpham.php';
+            try { if (sp_load()['queue']) { $sr = sp_sync(giver_name($u)); $r['n'] = ($r['n'] ?? 0) + ($sr['n'] ?? 0); } }
+            catch (Throwable $e) { $r['err'] = trim(($r['err'] ?? '') . ' Phòng Sản phẩm: ' . $e->getMessage()); }
             out(['ok' => true, 'result' => $r, 'outbox' => ob_status(true)]);
 
         case 'obLog':
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị xem được'], 403);
             require_once __DIR__ . '/app/chienluoc.php';
             require_once __DIR__ . '/app/marketing.php';
+            require_once __DIR__ . '/app/sanpham.php';
             out(['ok' => true, 'history' => ob_history()]);
 
         case 'obDrop':
