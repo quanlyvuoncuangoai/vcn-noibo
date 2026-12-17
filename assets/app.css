@@ -541,3 +541,8 @@ tr.combo td:first-child{border-left:4px solid #2f7d6d}tr.combo{background:#eef7f
 .hnpick select{min-height:32px;padding:4px 8px;border-radius:9px;border:0;font:inherit;color:var(--brand)}
 .tstar{color:var(--sun);font-size:15px}
 li.task.focus{box-shadow:inset 3px 0 0 var(--sun)}
+/* Quầy: lịch khách trong ngày */
+.qday{margin-top:14px}.qkit{background:#fff8ec;border:1px solid #f0d9b5;border-radius:12px;padding:10px 12px;margin:6px 0 12px;font-size:15px}
+.qkt,.qlt{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}.qkt{max-width:420px}
+.qkt th,.qkt td,.qlt th,.qlt td{text-align:left;padding:6px 8px;border-bottom:1px solid #eee;vertical-align:top}
+.qlt td:nth-child(2),.qlt td:nth-child(3){text-align:center}
