@@ -604,7 +604,7 @@ body.notchi [data-apcamp],body.notchi [data-adok]{display:none!important}
     async boot() {
       const j = await api('data'); CSRF = j.csrf || ''; INFO = { name: j.name, isChi: j.isChi };
       if (!j.data) throw new Error('Không đọc được Marketing OS');
-      this.data = j.data; this.ai = !!j.data.ai; this.info = INFO; this.pending = j.pending || 0; this.last = j.last || null; setTimeout(() => showSync(), 0);
+      this.data = j.data; this.kho = j.kho || []; this.ai = !!j.data.ai; this.info = INFO; this.pending = j.pending || 0; this.last = j.last || null; setTimeout(() => showSync(), 0);
       if (!INFO.isChi) document.body.classList.add('notchi');
       this.cat = (j.data.products || []).map((p) => ({ id: p['Mã chuẩn'], name: p['Tên sản phẩm / dịch vụ'], grp: p['Nhóm'], price: String(p['Giá bán tham chiếu'] || '').replace(/[^\d]/g, '') }));
       if (!this.cat.length) this.cat = null;
@@ -1183,7 +1183,8 @@ function driveBox(c) {
   const tree = ['1. Hình ảnh gốc', '2. Video gốc', '3. Ảnh đã chọn', '4. Hình ảnh AI', '5. Kịch bản và bài viết', '6. Video đang dựng', '7. Thành phẩm đã duyệt', '8. Thiết kế và Canva', '9. Tài liệu tham khảo'];
   const url = c.drive ? (/^https?:/.test(c.drive) ? c.drive : `https://drive.google.com/drive/folders/${c.drive}`) : '';
   return sec('cd-drive', 'Kho tư liệu Drive', c.drive ? `<div class="row"><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Mở kho tư liệu</a><span class="sm mute">Folder ID: ${esc(c.drive)}</span></div>`
-    : `<div class="row"><button class="btn" data-mkdrive="${esc(c.id)}">Tạo kho tư liệu</button><span class="sm mute">Chưa có Folder ID trong Marketing OS.</span></div>`) + '';
+    : `<div class="row"><button class="btn" data-mkdrive="${esc(c.id)}">Tạo kho tư liệu</button><span class="sm mute">Chưa có Folder ID trong Marketing OS.</span></div>`) + khoImgBox(c);
+function khoImgBox(c) { const ids = String(c.proj || '').split(/[,;\s]+/).filter(Boolean); const ks = (MKLIVE.kho || []).filter((k) => ids.includes(k['Mã']) && (k['Hình ảnh'] || k['Thư mục Drive'])); return ks.length ? sec('cd-kho', 'Hình ảnh trong kho chiến lược, dự án', ks.map((k) => `<div class="row"><a class="btn" href="${esc(k['Hình ảnh'] || k['Thư mục Drive'])}" target="_blank" rel="noopener">🖼 ${esc(k['Mã'])} · Hình ảnh</a><span class="sm mute">${esc(String(k['Tên'] || '').split('\n')[0].slice(0, 60))}</span></div>`).join('')) : ''; }
 }
 
 /* ================= BẢNG DÙNG CHUNG ================= */
