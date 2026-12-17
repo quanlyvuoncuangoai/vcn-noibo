@@ -202,6 +202,23 @@ try {
 
         // Customer Sale (Phòng Sale): đổi tình trạng, người phụ trách của khách đoàn. Chị đổi được người phụ trách; Sale chỉ đổi tình trạng khách của mình hoặc khách AI.
         // Khi khách sang "Đã thắng": tự tạo 1 cụm việc "Chốt đoàn" cho Sale phụ trách (danh sách tick ở cột Ghi chú Task OS).
+        // Lịch khách: check-in khách lẻ tại Vườn. Lưu web trước, đợt gửi kế ghi Sales OS · Đặt vé Web (Check-in lúc, Nhân viên check-in).
+        case 'checkin':
+            if (!can($u, 'quet_don') && !can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền check-in'], 403);
+            $code = strtoupper(trim((string) ($body['code'] ?? '')));
+            if (!preg_match('/^VCN-[A-Z0-9]{2,8}-[A-Z0-9]{2,8}$/', $code)) out(['ok' => false, 'error' => 'Mã đặt chỗ không đúng'], 400);
+            $w = null;
+            foreach ((sheet_data(false)['walkins'] ?? []) as $x) if (strtoupper((string) ($x['Mã đặt chỗ'] ?? '')) === $code) { $w = $x; break; }
+            if (!$w) out(['ok' => false, 'error' => 'Không tìm thấy đơn ' . $code . ', tải lại trang'], 404);
+            if (($w['Check-in lúc'] ?? '') !== '') out(['ok' => true, 'result' => ['code' => $code, 'at' => $w['Check-in lúc'], 'already' => true]]);
+            $by = giver_name($u);
+            $args = ['action' => 'checkin', 'code' => $code, 'row' => (int) ($w['_row'] ?? 0), 'by' => $by];
+            if (ob_on('sale')) {
+                ob_push('sale', $args, [['op' => 'set', 'list' => 'walkins', 'key' => 'Mã đặt chỗ', 'id' => $code, 'cols' => ['Check-in lúc' => ob_now()->format('d/m/Y H:i'), 'Nhân viên check-in' => $by]]], $by);
+                $r = ['code' => $code, 'queued' => true];
+            } else $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => $code, 'demo' => true];
+            cache_stale();
+            out(['ok' => true, 'result' => $r]);
         case 'saleSet':
             if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền sửa khách'], 403);
             $id = (string) ($body['id'] ?? '');

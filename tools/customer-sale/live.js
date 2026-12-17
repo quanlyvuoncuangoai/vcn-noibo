@@ -6,6 +6,8 @@ const LIVE_ST_BACK = { 'Chưa liên hệ': 'Mới', 'Đang tư vấn': 'Đã li�
 const lfold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 const lnum = (v) => Number(String(v ?? '').replace(/[^\d-]/g, '')) || 0;
 const liso = (s) => { s = String(s || '').trim(); let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[0] : ''; };
+// Món đặt trước của vé web: "Cơm lam × 1, Gà nướng × 1" → [{n, q}]
+const lfood = (s) => String(s || '').split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean).map((x) => { const m = x.match(/^(.*?)\s*[×x]\s*(\d+)\s*$/); return m ? { n: m[1].trim(), q: +m[2] } : { n: x, q: 1 }; });
 const ldmy = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
 // Phân loại khách: tên có chữ trường, mầm non, trung tâm… là đoàn trường; còn lại theo Phân khúc (Trường/Tổ chức không đủ để biết)
 const SCHOOL_RE = /truong|mam non|mau giao|tieu hoc|thcs|thpt|montessori|preschool|kindergarten|school|nha tre|kids|baby|lop hoc/;
@@ -48,7 +50,7 @@ function liveData(d) {
   (d.walkins || []).forEach((w) => { const code = w['Mã đặt chỗ']; if (!code) return; const paid = /coc|tra|thanh toan/.test(lfold(w['Thanh toán'])) && !/chua/.test(lfold(w['Thanh toán']));
     const c = C('KL-' + code, 'le', w['Họ tên'] || code, { kind: 'Gia đình', contact: w['Họ tên'] || '', phone: w['SĐT'] || '', owner: AIO, stage: w['Check-in lúc'] ? 'Đã đến Vườn' : paid ? 'Đã đặt, đã cọc' : 'Đã đặt, chờ cọc', last: '', next: '', nextDate: '', kids: lnum(w['Bé 3-12']) + lnum(w['Bé dưới 3']), back: false, channel: w['Nguồn'] || 'Website', req: w['Ghi chú khách'] || '', src: 'web' });
     customers.push(c);
-    bookings.push({ id: code, cid: c.id, ws: 'le', date: liso(w['Ngày đến']), slot: w['Thứ'] || '', prog: w['Gói'] || '', kids: lnum(w['Bé 3-12']) + lnum(w['Bé dưới 3']), adults: lnum(w['Người lớn']), st: w['Check-in lúc'] ? 'xong' : paid ? 'xn' : 'giu', dep: w['Thanh toán'] || '', holdTo: '', special: [w['Món đặt trước'], w['Ghi chú khách']].filter(Boolean).join(' · '), src: w['Nguồn'] || 'Website', total: lnum(w['Tổng']) }); });
+    bookings.push({ id: code, cid: c.id, ws: 'le', date: liso(w['Ngày đến']), slot: w['Thứ'] || '', prog: w['Gói'] || '', kids: lnum(w['Bé 3-12']) + lnum(w['Bé dưới 3']), adults: lnum(w['Người lớn']), st: w['Check-in lúc'] ? 'xong' : paid ? 'xn' : 'giu', dep: w['Thanh toán'] || '', holdTo: '', special: w['Ghi chú khách'] || '', food: lfood(w['Món đặt trước']), ci: w['Check-in lúc'] || '', ciBy: w['Nhân viên check-in'] || '', src: w['Nguồn'] || 'Website', total: lnum(w['Tổng']) }); });
   const findC = (txt) => { const f = String(txt || ''); return customers.find((c) => f.includes(c.id) || (c.custId && f.includes(c.custId))) || customers.find((c) => c.name.length > 6 && lfold(f).includes(lfold(c.name))); };
   (d.tasks || []).filter((t) => t['Loại'] === 'Việc giao' && !/Hoàn thành|Đã hủy|Tạm cất/.test(t['Trạng thái'] || '')).forEach((t) => {
     const note = String(t['Ghi chú'] || ''), c = findC(note + ' ' + (t['Công việc'] || ''));

@@ -1,5 +1,5 @@
 # Bản chạy trên noibo: thêm live.js trước h.js, ghi ra vcn-noibo/app/customer-sale.html
-order=['a.js','b.js','c.js','d.js','e.js','f.js','g.js','g2.js','i.js','j.js','k.js','l.js','m.js','n.js','o.js','p.js','q.js','r.js','s.js','t.js','u.js','v.js','live.js','w.js','h.js']
+order=['a.js','b.js','c.js','d.js','e.js','f.js','g.js','g2.js','i.js','j.js','k.js','l.js','m.js','n.js','o.js','p.js','q.js','r.js','s.js','t.js','u.js','v.js','live.js','w.js','x.js','h.js']
 h=open('head.html',encoding='utf-8').read()
 h=h.replace('%%TITLE%%','Customer Sale').replace('%%OTHER%%','#').replace('%%OTHERNAME%%','')
 css='''.livebar{background:#fff7e0;border-bottom:1px solid #f0d58a;color:#5b4200;font-size:13px;padding:8px 16px;position:relative;z-index:50}.livebar.err{background:#fde8e8;border-color:#f3b4b4;color:#8a1c1c}.livebar a{margin-left:8px;font-weight:700;color:inherit}
@@ -18,6 +18,7 @@ css='''.livebar{background:#fff7e0;border-bottom:1px solid #f0d58a;color:#5b4200
 .offr{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;cursor:pointer}.offr input{width:auto}.offr em{font-style:normal;font-weight:800;color:var(--brand);white-space:nowrap}.offr.on{border-color:var(--sun);background:var(--sun2)}.offr.no{opacity:.6;cursor:default}
 .qperk{margin:0 0 8px;padding-left:18px;font-size:13px}.qempty{margin:0 0 6px}.qmore summary{cursor:pointer;margin:4px 0 6px;color:var(--muted)}
 .sc-old{border-left-color:#7a6a58!important}
+.xown{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:6px}.xown select{min-width:8em;padding:4px 6px}.xkit{background:#fff8ec;border:1px solid #f0d9b5;border-radius:12px;padding:10px 12px;margin-bottom:12px}.xkh{font-size:15px}.xkt{margin-top:8px;max-width:420px}.xcol{display:flex;flex-direction:column;gap:6px;align-items:flex-start}.xpn{color:inherit;text-decoration:none;border-bottom:1px dashed #b08a5a}.xpn:hover{color:var(--brand,#7a4b1e)}
 .qfor{min-height:28px!important;padding:2px 10px!important;margin-left:6px}
 @media (max-width:560px){.qg2,.qcust{grid-template-columns:1fr}.qadd{grid-template-columns:1fr 80px}.qadd .btn{grid-column:1/-1}}
 
