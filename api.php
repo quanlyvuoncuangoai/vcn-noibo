@@ -398,7 +398,7 @@ try {
         case 'projEdit':
             if (!can($u, 'chienluoc')) out(['ok' => false, 'error' => 'Chỉ chị sửa được chiến lược và dự án'], 403);
             $args = ['action' => $action, 'by' => giver_name($u), 'row' => (int) ($body['row'] ?? 0), 'code' => (string) ($body['code'] ?? '')];
-            $keys = $action === 'stratEdit' ? ['name', 'goal', 'target', 'actual', 'owner', 'status', 'quarters'] : ['out', 'owner', 'start', 'end', 'budget', 'status', 'approve', 'actual'];
+            $keys = array_merge($action === 'stratEdit' ? ['name', 'goal', 'target', 'actual', 'owner', 'status', 'quarters'] : ['out', 'owner', 'start', 'end', 'budget', 'status', 'approve', 'actual'], ['aud', 'insight', 'msg', 'kw', 'cta']);
             foreach ($keys as $k) if (isset($body[$k])) $args[$k] = mb_substr(trim((string) $body[$k]), 0, 3000);
             $r = cfg('api_url') ? api_call('POST', [], $args) : ['demo' => true];
             cache_stale();
