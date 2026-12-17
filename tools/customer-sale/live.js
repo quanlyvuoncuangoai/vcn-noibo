@@ -125,3 +125,16 @@ function onNewCust(c, f) { if (!LIVE.csrf) return;
     const r = j.result || {}; if (r.code) { const old = c.id; c.id = r.code; c.src = 'pipe'; c.row = r.row; c.pipeSt = 'Mới'; S.data.tasks.forEach((x) => { if (x.cid === old) x.cid = r.code; }); render(true); } return j; }); }
 function onOwnerChange(c, nv) { if (!LIVE.csrf || c.src !== 'pipe') return;
   livePush('Đã lưu Sale phụ trách vào Sales Pipeline', () => liveApi('saleSet', { id: c.id, row: c.row, owner: nv === AIO ? 'AI chăm sóc' : nv })); }
+
+// Giao thị trường: kho trường thật (_CRM_Backend), chỉ chị
+async function loadMarket() { if (S.mkLoading || S.mkDone) return; S.mkLoading = true;
+  try { const j = await liveApi('market'); S.data.pool = (j.market || []).filter((r) => !r[8]).map((r) => ({ id: r[0], name: r[1], kind: r[2] || 'Khác', area: [r[4], r[3]].filter(Boolean).join(', ') || 'Chưa rõ', km: r[6] || 'Thiếu km', kids: '', phone: String(r[7] || '').split('|')[0].trim() }));
+    S.mkDone = true; render(); } catch (err) { toast('Chưa tải được kho trường: ' + err.message); } finally { S.mkLoading = false; } }
+{ const _dp = V.dieuphoi; V.dieuphoi = () => { if (LIVE.csrf && isBoss() && S.dpTab === 'giao' && !S.mkDone) { loadMarket(); S.data.pool = []; return _dp().replace(/Kho trường chưa giao · 0/, 'Đang tải kho trường thật…'); } return _dp(); }; }
+{ const _as = dpAssign; dpAssign = () => { if (!LIVE.csrf || !S.mkDone) return _as();
+  const ids = [...document.querySelectorAll('.dpck')].filter((x) => x.checked).map((x) => x.value); if (!ids.length) return toast('Tick chọn trường trước');
+  const who = $('#dp-who').value, per = S.dpF.per === 'tuan' ? 'tuần từ ' + dd(weekStart()) : 'tháng ' + (S.dpF.month || iso(T0).slice(0, 7)).split('-').reverse().join('/');
+  livePush('Đã giao ' + ids.length + ' trường cho ' + who + ', ghi Sales Pipeline và Task OS', async () => { const j = await liveApi('marketAssign', { ids, sale: who, per });
+    ((j.result || {}).made || []).forEach((m) => { const p = S.data.pool.find((x) => x.id === m.id) || { name: m.name, area: '', km: '' };
+      S.data.customers.push({ id: m.code, ws: 'doan', name: m.name, kind: lkind('Trường học', m.name), contact: '', phone: p.phone || '', addr: p.area, km: p.km, need: '', budget: '', owner: who, stage: 'Chưa liên hệ', last: '', next: 'Gọi làm quen', nextDate: D(2), kids: 0, back: false, links: [], req: '', tl: [{ d: iso(T0), who: 'Chị', t: 'Giao cho ' + who + ' ' + per }], src: 'pipe', row: m.row, pipeSt: 'Mới', custId: m.id }); });
+    S.data.pool = S.data.pool.filter((p) => !ids.includes(p.id)); render(); return j; }); }; }

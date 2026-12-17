@@ -38,6 +38,7 @@ function doGet(e) {
     const what = (e.parameter.what || 'all').split(',');
     const out = { updated: new Date().toISOString() };
     const want = (k) => what.includes('all') || what.includes(k);
+    if (what.includes('market')) out.market = market_();
     if (want('pipeline')) { out.pipeline = pipeline_(); try { out.offers = offers_(); } catch (err) { out.offers = []; } }
     if (want('bookings')) out.bookings = bookings_();
     if (want('walkins')) out.walkins = walkins_();
@@ -81,6 +82,7 @@ function doPost(e) {
     if (body.action === 'lead') return addLead_(body);
     if (body.action === 'saleSet') return saleSet_(body);
     if (body.action === 'productAdd') return productAdd_(body);
+    if (body.action === 'marketAssign') return marketAssign_(body);
     if (body.action === 'idea') return addIdea_(body);
     if (body.action === 'ideaUpdate') return updateIdea_(body);
     if (body.action === 'stratEdit') return stratEdit_(body);
@@ -1425,4 +1427,46 @@ function gomAnhVeNhanSu() {
     const ds = old.getFolders(); while (ds.hasNext()) { ds.next().moveTo(dst); moved++; }
   }
   Logger.log('Thư mục ảnh: ' + photo.getUrl() + ' · đã chuyển ' + moved + ' mục ảnh cũ');
+}
+
+/* ---------- Giao thị trường: kho trường _CRM_Backend (A..AO, tiêu đề hàng 1). AN = Giao cho Sale, AO = Ngày giao ---------- */
+function market_() {
+  const sh = SpreadsheetApp.openById(IDS.SALES).getSheetByName('_CRM_Backend');
+  const n = sh.getLastRow() - 1; if (n < 1) return [];
+  const v = sh.getRange(2, 1, n, 41).getDisplayValues();
+  // [Mã, Tên, Cấp học, Tỉnh, Quận, km, Nhóm km, SĐT, Giao cho Sale, Ngày giao]
+  return v.filter((r) => r[0] && r[1]).map((r) => [r[0], r[1], r[2], r[4], r[5], r[20], r[21], r[28] || r[9], r[39], r[40]]);
+}
+function marketAssign_(b) {
+  const ids = (Array.isArray(b.ids) ? b.ids : []).map(String).slice(0, 200), sale = String(b.sale || '').trim().slice(0, 60);
+  if (!ids.length || !sale) throw new Error('Chọn trường và người nhận');
+  const tz = 'Asia/Ho_Chi_Minh', now = new Date(), dmy = Utilities.formatDate(now, tz, 'dd/MM/yyyy');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  let made = [];
+  try {
+    const ss = SpreadsheetApp.openById(IDS.SALES), cb = ss.getSheetByName('_CRM_Backend');
+    const v = cb.getRange(2, 1, cb.getLastRow() - 1, 41).getDisplayValues();
+    const pick = []; v.forEach((r, i) => { if (ids.indexOf(r[0]) >= 0 && !r[39]) pick.push({ row: i + 2, r }); });
+    if (!pick.length) throw new Error('Các trường này đã được giao rồi');
+    pick.forEach((p) => cb.getRange(p.row, 40, 1, 2).setValues([[sale, dmy]]));
+    const sh = ss.getSheetByName('Sales Pipeline'), idx = headerIndex_(sh, 5), width = sh.getLastColumn();
+    const today = Utilities.formatDate(now, tz, 'yyyyMMdd'); let n = 0;
+    if (sh.getLastRow() > 5) sh.getRange(6, idx['Opportunity ID'], sh.getLastRow() - 5, 1).getDisplayValues().forEach((x) => { const m = String(x[0]).match(new RegExp('^OPP-' + today + '-(\\d+)$')); if (m) n = Math.max(n, Number(m[1])); });
+    const names = sh.getRange(6, idx['Khách hàng'], Math.max(sh.getLastRow() - 5, 1), 1).getDisplayValues();
+    let last = 5; names.forEach((x, i) => { if (String(x[0]).trim()) last = 6 + i; });
+    const rows = pick.map((p) => { const row = new Array(width).fill(''); const set = (k, val) => { if (idx[k]) row[idx[k] - 1] = val; };
+      const code = 'OPP-' + today + '-' + String(++n).padStart(2, '0'); made.push({ id: p.r[0], code, name: p.r[1], row: 0 });
+      set('Opportunity ID', code); set('Customer ID', p.r[0]); set('Khách hàng', p.r[1]); set('Phân khúc', p.r[2] === 'Trung tâm' ? 'Trung tâm' : 'Trường học');
+      set('Tỉnh / thành', p.r[4]); set('Nhóm km', p.r[21]); set('Giai đoạn', 'Mới'); set('Phụ trách', sale); set('Hành động tiếp', 'Gọi làm quen');
+      set('Nguồn', 'Kho trường · chị giao ' + dmy); set('Ghi chú', 'Giao thị trường ' + (b.per || '') + ' cho ' + sale + ' ngày ' + dmy);
+      const ph = p.r[28] || p.r[9]; if (ph) set('SĐT liên hệ', "'" + String(ph).split('|')[0].trim()); return row; });
+    sh.getRange(last + 1, 1, rows.length, width).setValues(rows);
+    made.forEach((m, i) => { m.row = last + 1 + i; });
+  } finally { lock.releaseLock(); }
+  const due = Utilities.formatDate(new Date(now.getTime() + 7 * 864e5), tz, 'dd/MM/yyyy');
+  const items = made.map((m) => '☐ Gọi ' + m.name).join('\n');
+  let task = null;
+  try { task = addTask_({ fields: { 'Bộ phận': 'Sale', 'Công việc': ('Gọi ' + made.length + ' trường được giao ' + (b.per || '')).slice(0, 300), 'Người làm': sale, 'Hạn': due,
+    'Kết quả cần đạt': 'Gọi làm quen hết danh sách, ghi kết quả từng trường trong Khách & follow-up', 'Ghi chú': items.slice(0, 1000) }, by: b.by || 'Chị Thương' }); } catch (e) { task = { error: e.message }; }
+  return { made, task };
 }
