@@ -105,6 +105,7 @@ function ob_push(string $room, array $args, array $patch, string $by): string
             file_put_contents(ob_files_path($id), json_encode($files));
         }
         $d['queue'][] = ['id' => $id, 't' => time(), 'by' => $by, 'room' => $room, 'args' => $args, 'patch' => $patch, 'files' => count($files), 'tries' => 0];
+        ob_log_set($id, ['t' => time(), 'by' => $by, 'room' => $room, 'action' => (string) ($args['action'] ?? ''), 'code' => (string) ($args['code'] ?? ''), 'what' => ob_what($args), 'st' => 'Chờ gửi']);
         if (preg_match('/^TASK-(\d+)$/', (string) ($args['code'] ?? ''), $m) && ($args['action'] ?? '') === 'addTask') $d['taskN'] = max($d['taskN'], (int) $m[1]);
         jsave('outbox', $d);
         $c = jload('cache', null);
@@ -184,6 +185,7 @@ function ob_sync(string $by, int $maxSeconds = 240): array
                     jsave('outbox', $d);
                     return $out;
                 });
+                ob_log_set($it['id'], ['st' => $gaveUp ? 'Chưa gửi được' : 'Lỗi, thử lại đợt sau', 'err' => $m]);
                 if ($gaveUp) { $failedNow[] = $m; continue; }
                 $err = $m; break; // giữ thứ tự: việc sau có thể dựa vào việc này
             }
@@ -199,6 +201,7 @@ function ob_sync(string $by, int $maxSeconds = 240): array
                 }
                 jsave('outbox', $d);
             });
+            ob_log_set($it['id'], ['st' => 'Đã gửi', 'sentAt' => time(), 'sentBy' => $by, 'err' => '', 'code2' => (string) ($r['code'] ?? '')]);
             @unlink(ob_files_path($it['id']));
             $sent++;
         }
@@ -231,6 +234,7 @@ function ob_status(bool $isChi): array
 function ob_drop_failed(string $id): void
 {
     ob_locked(function () use ($id) {
+        ob_log_set($id, ['st' => 'Chị đã bỏ', 'sentAt' => time()]);
         $d = ob_load();
         $d['failed'] = array_values(array_filter($d['failed'], fn($f) => $f['id'] !== $id));
         jsave('outbox', $d);
@@ -265,4 +269,50 @@ function ob_cleanup(): array
             if (!isset($keep[$f]) && filemtime($f) < time() - 3600) { @unlink($f); $removed++; }
         return ['removed' => $removed, 'size' => ob_files_size()];
     });
+}
+
+/* ---------- Lịch sử gửi về Google Sheets (chị dặn 18/12: xem ở Quản trị, giữ 30 ngày) ---------- */
+const OB_LOG_DAYS = 30;
+
+/** Một dòng tóm tắt: việc gì, mã gì, để chị đọc được trong Quản trị. */
+function ob_what(array $a): string
+{
+    $act = (string) ($a['action'] ?? '');
+    $names = ['addTask' => 'Thêm việc', 'task' => 'Sửa việc', 'leave' => 'Đơn nghỉ', 'leaveDecide' => 'Duyệt đơn nghỉ', 'lead' => 'Thêm khách', 'saleSet' => 'Sửa khách',
+        'care' => 'Chăm khách', 'quickEntry' => 'Thu chi', 'request' => 'Đề nghị chi', 'reqDecide' => 'Duyệt chi', 'incident' => 'Sự cố', 'incUpdate' => 'Cập nhật sự cố',
+        'feedback' => 'Góp ý', 'fbUpdate' => 'Xử lý góp ý', 'area' => 'Khu vườn', 'decide' => 'Chị duyệt việc'];
+    $t = $names[$act] ?? $act;
+    foreach (['title', 'name', 'content', 'text', 'problem', 'note'] as $k) {
+        if (!empty($a[$k]) && is_string($a[$k])) { $t .= ': ' . mb_substr(trim($a[$k]), 0, 80); break; }
+    }
+    return $t;
+}
+
+function ob_log_set(string $id, array $f): void
+{
+    $l = jload('outbox-log', []);
+    $l[$id] = array_merge($l[$id] ?? ['id' => $id], $f);
+    $cut = time() - OB_LOG_DAYS * 86400;
+    foreach ($l as $k => $e) {
+        if (($e['st'] ?? '') !== 'Chờ gửi' && ($e['sentAt'] ?? $e['t'] ?? 0) < $cut) unset($l[$k]);
+    }
+    if (count($l) > 5000) $l = array_slice($l, -5000, null, true);
+    jsave('outbox-log', $l);
+}
+
+/** Cho trang Quản trị: lịch sử 30 ngày (mới nhất trước) + tình trạng các hàng chờ phòng khác. */
+function ob_history(): array
+{
+    $lg = jload('outbox-log', []);
+    $q0 = ob_load();
+    foreach (array_merge($q0['queue'], $q0['failed']) as $it) {
+        if (!isset($lg[$it['id']])) $lg[$it['id']] = ['id' => $it['id'], 't' => $it['t'] ?? 0, 'by' => $it['by'] ?? '', 'room' => $it['room'] ?? '', 'action' => (string) ($it['args']['action'] ?? ''), 'code' => (string) ($it['args']['code'] ?? ''), 'what' => ob_what($it['args'] ?? []), 'st' => isset($it['failedAt']) ? 'Chưa gửi được' : 'Chờ gửi', 'err' => $it['err'] ?? ''];
+    }
+    $l = array_values($lg);
+    usort($l, fn($a, $b) => ($b['t'] ?? 0) <=> ($a['t'] ?? 0));
+    $q = ob_load();
+    $rooms = [['name' => 'Hàng chờ chung (Việc, Sale, Thu chi, Sự cố, Góp ý, Khu vườn)', 'pending' => count($q['queue']), 'failed' => count($q['failed']), 'last' => $q['last']['at'] ?? null, 'err' => $q['last']['err'] ?? '']];
+    if (function_exists('cl_load')) { $c = cl_load(); $rooms[] = ['name' => 'Phòng Chiến lược (Strategy OS)', 'pending' => count($c['queue']), 'failed' => 0, 'last' => $c['last']['at'] ?? null, 'err' => $c['last']['err'] ?? '']; }
+    if (function_exists('mk_load')) { $m = mk_load(); $rooms[] = ['name' => 'Phòng Marketing (Marketing OS)', 'pending' => count($m['queue']), 'failed' => 0, 'last' => $m['last']['at'] ?? null, 'err' => is_string($m['last']['err'] ?? null) ? $m['last']['err'] : '']; }
+    return ['log' => array_slice($l, 0, 800), 'rooms' => $rooms, 'days' => OB_LOG_DAYS, 'oldest' => $q['queue'][0]['t'] ?? null, 'every' => OB_EVERY];
 }

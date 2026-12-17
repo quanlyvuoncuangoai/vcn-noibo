@@ -456,6 +456,12 @@ try {
             $r = ob_sync(giver_name($u), 100);
             out(['ok' => true, 'result' => $r, 'outbox' => ob_status(true)]);
 
+        case 'obLog':
+            if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị xem được'], 403);
+            require_once __DIR__ . '/app/chienluoc.php';
+            require_once __DIR__ . '/app/marketing.php';
+            out(['ok' => true, 'history' => ob_history()]);
+
         case 'obDrop':
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị bỏ được'], 403);
             ob_drop_failed((string) ($body['id'] ?? ''));

@@ -525,3 +525,17 @@ tr.combo td:first-child{border-left:4px solid #2f7d6d}tr.combo{background:#eef7f
 /* Loại khách trên việc */
 .ckind{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;margin-right:4px;vertical-align:1px}.ckind.k-tr{background:#e6f2e6;color:#2d6a2d}.ckind.k-dk{background:#e4eef9;color:#2c5b86}.ckind.k-le{background:#fdf0e1;color:#8a4b12}
 .form .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:520px){.form .row2{grid-template-columns:1fr}}
+/* Ô Chờ chị duyệt: cụm + tab từng phòng */
+.apseg{display:flex;flex-wrap:wrap;margin:2px 0 12px;max-width:100%}
+.apseg button{white-space:nowrap}
+.apseg .cnt{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--sun,#f2b233);color:#3b2a10;font-size:11px;line-height:18px;text-align:center;margin-left:2px}
+.apseg button.on .cnt{background:#fff;color:var(--brand)}
+.apsub{background:var(--bg,#faf6ef)}
+.apsub button{padding:6px 10px;font-size:13px}
+/* ⭐ Trọng tâm */
+.dstar{border:0;background:none;font-size:22px;line-height:1;color:#c9b9a3;cursor:pointer;padding:2px 6px;flex:none}
+.dstar.on{color:var(--sun)}
+.dstar:hover{color:var(--sun)}
+.dhsub .dstar{font-size:18px;vertical-align:middle}
+.hnpick{display:inline-flex;gap:8px;align-items:center;margin-top:8px;font-size:14px;opacity:.95}
+.hnpick select{min-height:32px;padding:4px 8px;border-radius:9px;border:0;font:inherit;color:var(--brand)}
