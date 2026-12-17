@@ -267,7 +267,7 @@ body.shallow [data-bked],body.shallow #app a.btn[href="#baogia"]{display:none!im
 .livebar{display:none}.livebar.err{display:block}
 .hrow h1{display:none}.hrow{row-gap:10px;flex-wrap:nowrap}
 .hrow .segs{flex:1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.segs button{white-space:nowrap;padding:7px 14px;min-height:38px;flex:none}
-.viewas>span{display:none}.viewas{margin-right:0}.viewas select{max-width:170px}.editbtn{white-space:nowrap;padding:7px 12px;min-height:38px}
+.viewas{display:none!important}.editbtn{white-space:nowrap;padding:7px 12px;min-height:38px}
 @media (max-width:600px){.hrow{flex-wrap:wrap}.hrow .segs{flex-basis:100%}}
 main>section,main>.segcards,main>.tiles9{margin-bottom:14px}
 .kpis{grid-template-columns:repeat(6,1fr)}
@@ -2268,6 +2268,65 @@ document.addEventListener('change', (e) => {
     save(); render(); toast('Đã lưu hoa hồng ' + cust(b.cid).name); return; }
   if (d.own) { const c = cust(d.own); if (c && isAI(c) && t.value !== AIO) { c.fromAI = iso(T0); tl(c.id, 'Sale nhận từ AI: ' + t.value); } else if (c && t.value === AIO) { delete c.fromAI; tl(c.id, 'Giao lại cho AI chăm sóc'); } }
 });
+/* ===== Vòng 13 (17/12 17:09): gọn lại theo ý chị ===== */
+const SALE_OFF = ['Chưa giao', 'CS Linh', ''];
+const isSaleOwner = (o) => !!o && o !== AIO && !SALE_OFF.includes(o);
+const SCHOOL_KINDS = ['Trường mầm non', 'Trường tiểu học', 'Trung tâm, CLB kỹ năng'];
+
+// Ô "Khách phụ trách": chỉ khách đang có Sale phụ trách (không tính khách AI, khách chưa giao)
+{ const _m = metric; metric = function (k) { const r = _m(k); return k === 'mine' ? r.filter(([, c]) => isSaleOwner(c.owner)) : r; }; }
+
+// Bấm ô Khách phụ trách: mở Điều phối, tab Khách phụ trách
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-tile="mine"]'); if (!b) return;
+  e.stopImmediatePropagation(); e.preventDefault(); S.tile = null; S.view = 'dieuphoi'; S.dpTab = 'chuyen'; try { history.replaceState(null, '', '#dieuphoi'); } catch (er) {} render(); }, true);
+
+// Điều phối · Khách phụ trách: lọc theo Sale, theo tình trạng; sửa người phụ trách ngay; chọn nhiều để chuyển giao
+{ const _dp = V.dieuphoi; V.dieuphoi = () => { const tab = S.dpTab || 'chuyen'; if (tab !== 'chuyen') return _dp().replace('Chuyển giao khách', 'Khách phụ trách');
+  const team = S.cfg.salesTeam.map((m) => m.name).filter(isSaleOwner);
+  const owners = [...new Set(team.concat(S.data.customers.map((c) => c.owner).filter(isSaleOwner)))];
+  const all = S.data.customers.filter((c) => inSeg(c) && isSaleOwner(c.owner) && !/Không tiếp tục/.test(c.stage));
+  const sts = [...new Set(all.map((c) => c.stage))];
+  const cs = all.filter((c) => (!S.asF || c.owner === S.asF) && (!S.asSt || c.stage === S.asSt));
+  const tabs = _dp().split('</div>')[0] + '</div>';
+  const boss = isBoss(), pick = [AIO, ...owners];
+  return tabs.replace('Chuyển giao khách', 'Khách phụ trách') + `<div class="card"><div class="kbar" style="border:0;padding:0;margin-bottom:12px">
+    <label>Sale<select data-asf="1"><option value="">Tất cả Sale</option>${owners.map((o) => `<option ${S.asF === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
+    <label>Tình trạng<select data-asst="1"><option value="">Mọi tình trạng</option>${sts.map((s) => `<option ${S.asSt === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
+    ${boss ? `<label>Chuyển các khách đã chọn cho<select id="as-who">${owners.map((o) => `<option>${esc(o)}</option>`).join('')}</select></label><button class="btn sun" data-asgo="1">Chuyển</button>` : ''}</div>
+    <p class="sm muted" style="margin-top:0">${cs.length} khách đang có Sale phụ trách. Khách AI chăm và khách chưa giao không hiện ở đây.</p>
+    <div class="scroll"><table class="stack"><thead><tr>${boss ? '<th><input type="checkbox" data-asall="1" style="width:auto" aria-label="Chọn hết"></th>' : ''}<th>Khách</th><th>Tình trạng</th><th>Sale phụ trách</th></tr></thead><tbody>${cs.map((c) => `<tr>${boss ? `<td><input type="checkbox" class="asck" value="${esc(c.id)}" style="width:auto" aria-label="Chọn ${esc(c.name)}"></td>` : ''}<td>${segTag(c)}<a href="#" data-c="${esc(c.id)}"><b>${esc(c.name)}</b></a><div class="sm muted">${esc(c.next || '')}${c.nextDate ? ' · ' + rel(c.nextDate) : ''}</div></td><td>${stageSel(c)}</td><td>${boss ? `<select data-own="${esc(c.id)}" aria-label="Sale phụ trách">${pick.map((o) => `<option ${o === c.owner ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : esc(c.owner)}</td></tr>`).join('') || `<tr><td colspan="4" class="muted">Không có khách ở bộ lọc này.</td></tr>`}</tbody></table></div></div>`;
+}; }
+document.addEventListener('change', (e) => { if (e.target.dataset.asst) { S.asSt = e.target.value; render(); } });
+
+// Thêm khách đoàn: trường hoặc tổ chức. Chỉ cần tên, người đại diện, SĐT, kênh, loại khách, nhu cầu ngắn
+{ const _n = newCust; newCust = function (ws) { if (ws) S.ws = ws; if (S.ws !== 'doan') return _n(ws);
+  const grp = (tpl) => S.cfg.custTypes.filter((t) => (tpl === 'Trường') === (t.tpl === 'Trường'));
+  modal('Thêm khách đoàn (trường hoặc tổ chức)', `<p class="sm muted">Khách đoàn gồm trường học và tổ chức khác (công ty, hội nhóm, khách nước ngoài, agency). Máy kiểm trùng theo số điện thoại và tên trước khi tạo.</p>
+    <div class="fg"><label>Tên trường hoặc tổ chức<input id="n-name" autofocus></label><label>Người đại diện<input id="n-rep" placeholder="Ví dụ: Cô Lan, hiệu phó"></label><label>Số điện thoại<input id="n-phone" inputmode="tel"></label>
+    <label>Kênh<select id="n-ch">${S.cfg.channels.map((x) => `<option>${esc(x.name)}</option>`).join('')}</select></label>
+    <label>Loại khách<select id="n-kind"><optgroup label="Đoàn trường">${grp('Trường').map((t) => `<option>${esc(t.name)}</option>`).join('')}</optgroup><optgroup label="Đoàn khách (không phải trường)">${grp('x').map((t) => `<option>${esc(t.name)}</option>`).join('')}</optgroup></select></label></div>
+    <label class="sm muted" style="display:block;margin-top:8px">Nhu cầu (viết ngắn)<input id="n-need" placeholder="Ví dụ: ngoại khoá cuối tháng 1, hỏi giá trọn gói"></label><div id="n-dup"></div>`,
+    `<button class="btn ghost" data-ncheck="1">Kiểm trùng</button><button class="btn sun" data-nsave2="1">Tạo</button>`); }; }
+// Sau khi tạo: ghi người đại diện, nhu cầu vào hồ sơ (bản noibo ghi thêm vào Sales Pipeline)
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-nsave2]'); if (!b || !$('#n-rep')) return;
+  const f = { name: $('#n-name').value.trim(), rep: $('#n-rep').value.trim(), need: $('#n-need').value.trim(), kind: $('#n-kind').value, phone: $('#n-phone').value.trim(), ch: $('#n-ch').value };
+  const n0 = S.data.customers.length;
+  setTimeout(() => { if (S.data.customers.length <= n0) return; const c = S.data.customers[S.data.customers.length - 1];
+    if (f.rep) c.contact = f.rep; if (f.need) c.need = f.need; save();
+    if (typeof onNewCust === 'function') onNewCust(c, f); }, 0); }, true);
+
+// Sửa thông tin khách: có ô Sale phụ trách (chị chuyển giao ở đây)
+{ const _e = editCust; editCust = function (cid) { _e(cid); const c = cust(cid); if (!c || c.ws !== 'doan') return;
+  const lab = [...document.querySelectorAll('.fg label')].find((l) => l.querySelector('#ec-contact')); if (lab) lab.firstChild.textContent = 'Người đại diện';
+  const owners = [...new Set([AIO, ...S.cfg.salesTeam.map((m) => m.name), ...S.data.customers.map((x) => x.owner)].filter((o) => o && o !== 'Chưa giao'))];
+  const box = document.querySelector('.fg'); if (box && isBoss()) box.insertAdjacentHTML('afterbegin', `<label>Sale phụ trách<select id="ec-owner">${['Chưa giao', ...owners].map((o) => `<option ${o === c.owner ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`); }; }
+{ const _d = doEditCust; doEditCust = function (cid) { const c = cust(cid), sel = $('#ec-owner'), nv = sel && sel.value, old = c && c.owner; _d(cid);
+  if (c && nv && nv !== old) { c.owner = nv; tl(cid, 'Chuyển giao: ' + old + ' → ' + nv); save(); render(true); if (typeof onOwnerChange === 'function') onOwnerChange(c, nv); toast('Đã chuyển ' + c.name + ' cho ' + nv); } }; }
+
+// Hồ sơ đoàn: hiện rõ Sale phụ trách
+{ const _c = c360; c360 = function (id) { _c(id); const c = cust(id); if (!c) return;
+  const s = [...document.querySelectorAll('.drawer .dh .sm')].find((x) => /^Phụ trách:/.test(x.textContent));
+  if (s) { s.innerHTML = `👤 Sale phụ trách: <b>${esc(c.owner === AIO ? 'AI chăm sóc' : c.owner)}</b>${isBoss() && c.ws === 'doan' ? ' · <a href="#" data-editc="' + esc(id) + '" style="color:inherit">chuyển giao</a>' : ''}`; s.style.cssText = 'background:rgba(255,255,255,.18);padding:4px 12px;border-radius:999px;font-size:14px'; } }; }
 /* ===== Bản chạy trên noibo: nạp khách, lịch, việc thật qua api.php (Apps Script → Sheets). Ghi: tình trạng, người phụ trách, cụm việc, tick việc. ===== */
 const LIVE = { user: null, csrf: '' };
 const LS_LIVE = 'vcn-cs-live-1';
@@ -2277,13 +2336,23 @@ const lfold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u
 const lnum = (v) => Number(String(v ?? '').replace(/[^\d-]/g, '')) || 0;
 const liso = (s) => { s = String(s || '').trim(); let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[0] : ''; };
 const ldmy = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
-const lkind = (seg) => { const f = lfold(seg); return /lu hanh|agency|du lich/.test(f) ? 'Công ty lữ hành, agency' : /nuoc ngoai/.test(f) ? 'Đoàn khách nước ngoài' : /cong ty|doanh nghiep|to chuc/.test(f) ? 'Công ty, doanh nghiệp' : /nguoi lon|hoi nhom|doi tac|gia dinh/.test(f) ? 'Đoàn người lớn (hội nhóm)' : /trung tam|clb/.test(f) ? 'Trung tâm, CLB kỹ năng' : /tieu hoc|thcs|cap/.test(f) ? 'Trường tiểu học' : 'Trường mầm non'; };
+// Phân loại khách: tên có chữ trường, mầm non, trung tâm… là đoàn trường; còn lại theo Phân khúc (Trường/Tổ chức không đủ để biết)
+const SCHOOL_RE = /truong|mam non|mau giao|tieu hoc|thcs|thpt|montessori|preschool|kindergarten|school|nha tre|kids|baby|lop hoc/;
+const lkind = (seg, name) => { const f = lfold(seg), n = lfold(name);
+  if (/lu hanh|agency|du lich/.test(f)) return 'Công ty lữ hành, agency';
+  if (/nuoc ngoai/.test(f)) return 'Đoàn khách nước ngoài';
+  if (/trung tam|anh ngu|english|clb|ky nang/.test(n) || /trung tam|clb/.test(f)) return 'Trung tâm, CLB kỹ năng';
+  if (/tieu hoc|thcs|thpt/.test(n) || /tieu hoc|thcs|cap/.test(f)) return 'Trường tiểu học';
+  if (SCHOOL_RE.test(n) || /truong hoc|mam non/.test(f)) return 'Trường mầm non';
+  if (/nguoi lon|hoi nhom|doi tac|gia dinh/.test(f)) return 'Đoàn người lớn (hội nhóm)';
+  if (/cong ty|doanh nghiep|to chuc/.test(f)) return 'Công ty, doanh nghiệp';
+  return 'Công ty, doanh nghiệp'; };
 const lOwner = (v) => /^ai cham soc$/.test(lfold(v).trim()) ? AIO : (String(v || '').trim() || 'Chưa giao');
 
 async function liveApi(a, body, q = '') {
   const r = await fetch('api.php?a=' + a + q, { method: body ? 'POST' : 'GET', credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json', 'X-CSRF': LIVE.csrf } : {}, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({ ok: false, error: 'Máy chủ trả lỗi' }));
-  if (r.status === 401) { location.href = './'; throw new Error('Cần đăng nhập'); }
+  if (r.status === 401) { if (window.top === window) location.href = './'; throw new Error('Phiên đăng nhập đã hết, chị tải lại trang noibo giúp em'); }
   if (!j.ok) throw new Error(j.error || 'Lỗi');
   return j;
 }
@@ -2293,13 +2362,13 @@ function liveData(d) {
   const byName = {};
   (d.pipeline || []).filter((p) => p['Khách hàng'] && p['Opportunity ID']).forEach((p) => {
     const fa = (String(p['Ghi chú'] || '').match(/Nhận từ AI (\d{2}\/\d{2}\/\d{4})/) || [])[1];
-    const c = C(p['Opportunity ID'], 'doan', p['Khách hàng'], { kind: lkind(p['Phân khúc']), contact: '', phone: p['SĐT liên hệ'] || '', addr: p['Tỉnh / thành'] || '', need: p['Nhu cầu / chương trình'] || '', budget: p['Giá trị dự kiến'] ? 'Dự kiến ' + p['Giá trị dự kiến'] : '',
+    const c = C(p['Opportunity ID'], 'doan', p['Khách hàng'], { kind: lkind(p['Phân khúc'], p['Khách hàng']), contact: '', phone: p['SĐT liên hệ'] || '', addr: p['Tỉnh / thành'] || '', need: p['Nhu cầu / chương trình'] || '', budget: p['Giá trị dự kiến'] ? 'Dự kiến ' + p['Giá trị dự kiến'] : '',
       owner: lOwner(p['Phụ trách']), stage: LIVE_ST[p['Giai đoạn']] || 'Chưa liên hệ', pipeSt: p['Giai đoạn'] || '', last: '', next: p['Hành động tiếp'] || '', nextDate: liso(p['Ngày hành động']), kids: lnum(p['Số khách dự kiến']), back: /khách cũ/i.test(p['Nguồn'] || ''), km: p['Nhóm km'] || '',
       req: p['Ghi chú'] || '', src: 'pipe', row: p._row, custId: p['Customer ID'] || '', fromAI: fa ? liso(fa) : '' });
     customers.push(c); byName[lfold(c.name).replace(/[^a-z0-9]/g, '')] = c;
   });
   (d.care || []).forEach((x) => { const k = lfold(x['Tên đơn vị']).replace(/[^a-z0-9]/g, ''); if (!x['Tên đơn vị'] || byName[k] || customers.some((c) => c.custId && c.custId === x['Customer ID'])) return;
-    const c = C('CS-' + x['Customer ID'], 'doan', x['Tên đơn vị'], { kind: lkind(x['Loại khách']), phone: String(x['SĐT ưu tiên'] || '').split('|')[0].trim(), owner: lOwner(x['Phụ trách']), stage: 'Cần chăm sóc lại', last: liso(x['Ngày đến gần nhất']), next: x['Hành động tiếp'] || 'Gọi hỏi thăm, mời quay lại', nextDate: liso(x['Ngày follow tiếp']), kids: lnum(x['Số khách gần nhất']), back: true, req: x['Lưu ý'] || '', src: 'care', row: x._row, custId: x['Customer ID'] });
+    const c = C('CS-' + x['Customer ID'], 'doan', x['Tên đơn vị'], { kind: lkind(x['Loại khách'], x['Tên đơn vị']), phone: String(x['SĐT ưu tiên'] || '').split('|')[0].trim(), owner: lOwner(x['Phụ trách']), stage: 'Cần chăm sóc lại', last: liso(x['Ngày đến gần nhất']), next: x['Hành động tiếp'] || 'Gọi hỏi thăm, mời quay lại', nextDate: liso(x['Ngày follow tiếp']), kids: lnum(x['Số khách gần nhất']), back: true, req: x['Lưu ý'] || '', src: 'care', row: x._row, custId: x['Customer ID'] });
     customers.push(c); byName[k] = c; });
   const bkSt = (g) => { const f = lfold(g); return /huy/.test(f) ? 'huy' : /da thuc hien|hoan thanh/.test(f) ? 'xong' : /da coc|xac nhan/.test(f) ? 'xn' : /giu|cho coc/.test(f) ? 'giu' : 'yc'; };
   (d.bookings || []).forEach((b) => { const k = lfold(b['Khách / đoàn']).replace(/[^a-z0-9]/g, ''); let c = byName[k];
@@ -2375,6 +2444,14 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-done]'); if (!b || !LIVE.csrf) return; const x = S.data.tasks.find((y) => y.id === b.dataset.done);
   if (x && x.tos && x.row) livePush('Đã báo xong trong Task OS', () => liveApi('task', { row: x.row, code: x.id, status: 'Hoàn thành', checks: x.check ? x.check.map(() => true) : null })); });
+
+// Khách đoàn mới tạo trên web → Sales Pipeline (Giai đoạn Mới)
+function onNewCust(c, f) { if (!LIVE.csrf) return;
+  const t = S.cfg.custTypes.find((x) => x.name === c.kind) || {};
+  livePush('Đã ghi khách mới vào Sales Pipeline', async () => { const j = await liveApi('lead', { name: c.name, phone: c.phone, segment: t.tpl === 'Trường' ? (c.kind === 'Trung tâm, CLB kỹ năng' ? 'Trung tâm' : 'Trường học') : c.kind, need: c.need, owner: c.owner === AIO ? 'AI chăm sóc' : c.owner, source: 'Nhập trên noibo · ' + (f.ch || ''), note: f.rep ? 'Đại diện: ' + f.rep : '' });
+    const r = j.result || {}; if (r.code) { const old = c.id; c.id = r.code; c.src = 'pipe'; c.row = r.row; c.pipeSt = 'Mới'; S.data.tasks.forEach((x) => { if (x.cid === old) x.cid = r.code; }); render(true); } return j; }); }
+function onOwnerChange(c, nv) { if (!LIVE.csrf || c.src !== 'pipe') return;
+  livePush('Đã lưu Sale phụ trách vào Sales Pipeline', () => liveApi('saleSet', { id: c.id, row: c.row, owner: nv === AIO ? 'AI chăm sóc' : nv })); }
 /* ---------- Báo giá: hành động ---------- */
 function qStore(state) {
   const q = S.q, k = calc(q); q.state = state || q.state;

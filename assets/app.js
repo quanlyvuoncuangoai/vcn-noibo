@@ -147,6 +147,9 @@
     if (!S.user) return renderLogin();
     if (!S.data) { $app.innerHTML = frame('Đang mở…', '<div class="empty">Đang lấy dữ liệu từ Google Sheets…</div>'); bindFrame(); return; }
     const p = pagesFor().find((x) => x.id === route()) || PAGES[0];
+    // Khung Customer Sale đang mở: không vẽ lại trang (vẽ lại làm khung tải lại, nhảy về Hôm nay)
+    const csf = document.querySelector('iframe.csframe');
+    if (csf && csf.dataset.hash === location.hash && csf.isConnected) return;
     $app.innerHTML = frame(p.name, VIEWS[p.id]());
     bindFrame();
     (BIND[p.id] || (() => {}))();
@@ -868,7 +871,7 @@
     const extra = [];
     if (r.key === 'sale' && can('khach')) {
       // Phòng Sale: chỉ một khung Customer Sale, không thêm tab hay tiêu đề trùng
-      return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><a href="customer-sale.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="customer-sale.php" title="Customer Sale"></iframe>`;
+      return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><a href="customer-sale.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="customer-sale.php" title="Customer Sale" data-hash="${esc(location.hash)}"></iframe>`;
     }
     if (r.key === 'sale') {
       const ps = D.pipeOpen(), st = {}; ps.forEach((p) => { const k = p['Giai đoạn'] || 'Chưa phân loại'; st[k] = (st[k] || 0) + 1; });

@@ -7,13 +7,23 @@ const lfold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u
 const lnum = (v) => Number(String(v ?? '').replace(/[^\d-]/g, '')) || 0;
 const liso = (s) => { s = String(s || '').trim(); let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[0] : ''; };
 const ldmy = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
-const lkind = (seg) => { const f = lfold(seg); return /lu hanh|agency|du lich/.test(f) ? 'Công ty lữ hành, agency' : /nuoc ngoai/.test(f) ? 'Đoàn khách nước ngoài' : /cong ty|doanh nghiep|to chuc/.test(f) ? 'Công ty, doanh nghiệp' : /nguoi lon|hoi nhom|doi tac|gia dinh/.test(f) ? 'Đoàn người lớn (hội nhóm)' : /trung tam|clb/.test(f) ? 'Trung tâm, CLB kỹ năng' : /tieu hoc|thcs|cap/.test(f) ? 'Trường tiểu học' : 'Trường mầm non'; };
+// Phân loại khách: tên có chữ trường, mầm non, trung tâm… là đoàn trường; còn lại theo Phân khúc (Trường/Tổ chức không đủ để biết)
+const SCHOOL_RE = /truong|mam non|mau giao|tieu hoc|thcs|thpt|montessori|preschool|kindergarten|school|nha tre|kids|baby|lop hoc/;
+const lkind = (seg, name) => { const f = lfold(seg), n = lfold(name);
+  if (/lu hanh|agency|du lich/.test(f)) return 'Công ty lữ hành, agency';
+  if (/nuoc ngoai/.test(f)) return 'Đoàn khách nước ngoài';
+  if (/trung tam|anh ngu|english|clb|ky nang/.test(n) || /trung tam|clb/.test(f)) return 'Trung tâm, CLB kỹ năng';
+  if (/tieu hoc|thcs|thpt/.test(n) || /tieu hoc|thcs|cap/.test(f)) return 'Trường tiểu học';
+  if (SCHOOL_RE.test(n) || /truong hoc|mam non/.test(f)) return 'Trường mầm non';
+  if (/nguoi lon|hoi nhom|doi tac|gia dinh/.test(f)) return 'Đoàn người lớn (hội nhóm)';
+  if (/cong ty|doanh nghiep|to chuc/.test(f)) return 'Công ty, doanh nghiệp';
+  return 'Công ty, doanh nghiệp'; };
 const lOwner = (v) => /^ai cham soc$/.test(lfold(v).trim()) ? AIO : (String(v || '').trim() || 'Chưa giao');
 
 async function liveApi(a, body, q = '') {
   const r = await fetch('api.php?a=' + a + q, { method: body ? 'POST' : 'GET', credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json', 'X-CSRF': LIVE.csrf } : {}, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({ ok: false, error: 'Máy chủ trả lỗi' }));
-  if (r.status === 401) { location.href = './'; throw new Error('Cần đăng nhập'); }
+  if (r.status === 401) { if (window.top === window) location.href = './'; throw new Error('Phiên đăng nhập đã hết, chị tải lại trang noibo giúp em'); }
   if (!j.ok) throw new Error(j.error || 'Lỗi');
   return j;
 }
@@ -23,13 +33,13 @@ function liveData(d) {
   const byName = {};
   (d.pipeline || []).filter((p) => p['Khách hàng'] && p['Opportunity ID']).forEach((p) => {
     const fa = (String(p['Ghi chú'] || '').match(/Nhận từ AI (\d{2}\/\d{2}\/\d{4})/) || [])[1];
-    const c = C(p['Opportunity ID'], 'doan', p['Khách hàng'], { kind: lkind(p['Phân khúc']), contact: '', phone: p['SĐT liên hệ'] || '', addr: p['Tỉnh / thành'] || '', need: p['Nhu cầu / chương trình'] || '', budget: p['Giá trị dự kiến'] ? 'Dự kiến ' + p['Giá trị dự kiến'] : '',
+    const c = C(p['Opportunity ID'], 'doan', p['Khách hàng'], { kind: lkind(p['Phân khúc'], p['Khách hàng']), contact: '', phone: p['SĐT liên hệ'] || '', addr: p['Tỉnh / thành'] || '', need: p['Nhu cầu / chương trình'] || '', budget: p['Giá trị dự kiến'] ? 'Dự kiến ' + p['Giá trị dự kiến'] : '',
       owner: lOwner(p['Phụ trách']), stage: LIVE_ST[p['Giai đoạn']] || 'Chưa liên hệ', pipeSt: p['Giai đoạn'] || '', last: '', next: p['Hành động tiếp'] || '', nextDate: liso(p['Ngày hành động']), kids: lnum(p['Số khách dự kiến']), back: /khách cũ/i.test(p['Nguồn'] || ''), km: p['Nhóm km'] || '',
       req: p['Ghi chú'] || '', src: 'pipe', row: p._row, custId: p['Customer ID'] || '', fromAI: fa ? liso(fa) : '' });
     customers.push(c); byName[lfold(c.name).replace(/[^a-z0-9]/g, '')] = c;
   });
   (d.care || []).forEach((x) => { const k = lfold(x['Tên đơn vị']).replace(/[^a-z0-9]/g, ''); if (!x['Tên đơn vị'] || byName[k] || customers.some((c) => c.custId && c.custId === x['Customer ID'])) return;
-    const c = C('CS-' + x['Customer ID'], 'doan', x['Tên đơn vị'], { kind: lkind(x['Loại khách']), phone: String(x['SĐT ưu tiên'] || '').split('|')[0].trim(), owner: lOwner(x['Phụ trách']), stage: 'Cần chăm sóc lại', last: liso(x['Ngày đến gần nhất']), next: x['Hành động tiếp'] || 'Gọi hỏi thăm, mời quay lại', nextDate: liso(x['Ngày follow tiếp']), kids: lnum(x['Số khách gần nhất']), back: true, req: x['Lưu ý'] || '', src: 'care', row: x._row, custId: x['Customer ID'] });
+    const c = C('CS-' + x['Customer ID'], 'doan', x['Tên đơn vị'], { kind: lkind(x['Loại khách'], x['Tên đơn vị']), phone: String(x['SĐT ưu tiên'] || '').split('|')[0].trim(), owner: lOwner(x['Phụ trách']), stage: 'Cần chăm sóc lại', last: liso(x['Ngày đến gần nhất']), next: x['Hành động tiếp'] || 'Gọi hỏi thăm, mời quay lại', nextDate: liso(x['Ngày follow tiếp']), kids: lnum(x['Số khách gần nhất']), back: true, req: x['Lưu ý'] || '', src: 'care', row: x._row, custId: x['Customer ID'] });
     customers.push(c); byName[k] = c; });
   const bkSt = (g) => { const f = lfold(g); return /huy/.test(f) ? 'huy' : /da thuc hien|hoan thanh/.test(f) ? 'xong' : /da coc|xac nhan/.test(f) ? 'xn' : /giu|cho coc/.test(f) ? 'giu' : 'yc'; };
   (d.bookings || []).forEach((b) => { const k = lfold(b['Khách / đoàn']).replace(/[^a-z0-9]/g, ''); let c = byName[k];
@@ -105,3 +115,11 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-done]'); if (!b || !LIVE.csrf) return; const x = S.data.tasks.find((y) => y.id === b.dataset.done);
   if (x && x.tos && x.row) livePush('Đã báo xong trong Task OS', () => liveApi('task', { row: x.row, code: x.id, status: 'Hoàn thành', checks: x.check ? x.check.map(() => true) : null })); });
+
+// Khách đoàn mới tạo trên web → Sales Pipeline (Giai đoạn Mới)
+function onNewCust(c, f) { if (!LIVE.csrf) return;
+  const t = S.cfg.custTypes.find((x) => x.name === c.kind) || {};
+  livePush('Đã ghi khách mới vào Sales Pipeline', async () => { const j = await liveApi('lead', { name: c.name, phone: c.phone, segment: t.tpl === 'Trường' ? (c.kind === 'Trung tâm, CLB kỹ năng' ? 'Trung tâm' : 'Trường học') : c.kind, need: c.need, owner: c.owner === AIO ? 'AI chăm sóc' : c.owner, source: 'Nhập trên noibo · ' + (f.ch || ''), note: f.rep ? 'Đại diện: ' + f.rep : '' });
+    const r = j.result || {}; if (r.code) { const old = c.id; c.id = r.code; c.src = 'pipe'; c.row = r.row; c.pipeSt = 'Mới'; S.data.tasks.forEach((x) => { if (x.cid === old) x.cid = r.code; }); render(true); } return j; }); }
+function onOwnerChange(c, nv) { if (!LIVE.csrf || c.src !== 'pipe') return;
+  livePush('Đã lưu Sale phụ trách vào Sales Pipeline', () => liveApi('saleSet', { id: c.id, row: c.row, owner: nv === AIO ? 'AI chăm sóc' : nv })); }
