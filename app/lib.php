@@ -32,6 +32,7 @@ const PERMS = [
     'khach'         => 'Lịch & khách|Xem khách đang theo đuổi (pipeline)',
     'cham_khach'    => 'Lịch & khách|Xem khách cần chăm lại, sửa SĐT, tình trạng, lưu ý',
     'them_khach'    => 'Lịch & khách|Thêm khách mới vào Sales Pipeline',
+    'quet_don'      => 'Lịch & khách|Quét mã QR vé của khách, xem đơn gồm những gì',
     'vuon'          => 'Khu vườn|Xem tình trạng khu vườn',
     'vuon_sua'      => 'Khu vườn|Sửa tình trạng khu, ghi vấn đề',
     'viec'          => 'Việc|Xem và cập nhật việc của mình',
@@ -56,12 +57,12 @@ const PERMS = [
 ];
 
 const ROLE_PERMS = [
-    'chi'      => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'vuon', 'vuon_sua', 'viec', 'viec_all',
+    'chi'      => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'quet_don', 'vuon', 'vuon_sua', 'viec', 'viec_all',
                    'viec_sua_khac', 'giao_viec', 'dinh_kem', 'thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan', 'suco', 'suco_all', 'suco_xuly',
                    'gopy', 'gopy_all', 'phongban', 'chienluoc', 'quantri', 'dh_tao'],
-    'sale'     => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'vuon', 'viec',
+    'sale'     => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'quet_don', 'vuon', 'viec',
                    'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all', 'suco_xuly', 'gopy'],
-    'dieuhanh' => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'vuon', 'viec', 'giao_viec', 'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all',
+    'dieuhanh' => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'quet_don', 'vuon', 'viec', 'giao_viec', 'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all',
                    'suco_xuly', 'gopy'],
 ];
 
@@ -85,6 +86,8 @@ function perms_of(array $u): array
     if (person_key((string) ($u['name'] ?? '')) === 'duy') $p[] = 'vuon_sua';
     // Bản 6 (16/12): Sale thêm khách mới vào pipeline
     if ((int) ($u['permsVer'] ?? 0) < 6 && ($u['role'] ?? '') === 'sale') $p[] = 'them_khach';
+    // Bản 7 (17/12): quản lý, quầy, sale đều quét được QR vé để xem đơn của khách
+    if ((int) ($u['permsVer'] ?? 0) < 7) $p[] = 'quet_don';
     return array_values(array_intersect(array_keys(PERMS), array_unique($p)));
 }
 
@@ -248,7 +251,7 @@ function save_user(string $phone, string $name, string $role, ?string $pin, bool
     $u['name'] = trim($name) ?: $phone;
     $u['role'] = $role;
     $u['active'] = $active;
-    if ($perms !== null) { $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms)); $u['permsVer'] = 6; }
+    if ($perms !== null) { $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms)); $u['permsVer'] = 7; }
     $all[$phone] = $u;
     jsave('users', $all);
 }

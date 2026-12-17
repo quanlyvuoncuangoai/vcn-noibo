@@ -150,6 +150,31 @@ try {
             cache_stale();
             out(['ok' => true, 'result' => $r]);
 
+        // Quét QR vé (vuoncuangoai.com/quay/?b=VCN-xxxx-xxxx) hoặc gõ mã / SĐT: trả đơn khách lẻ từ Sales OS · Đặt vé Web.
+        // Chỉ đọc. Không thấy trong bản đệm thì hỏi Google một lần cho đơn vừa đặt.
+        case 'don':
+            if (!can($u, 'quet_don')) out(['ok' => false, 'error' => 'Bạn chưa có quyền quét đơn'], 403);
+            $q = trim((string) ($_GET['q'] ?? ''));
+            $code = preg_match('/VCN-[A-Z0-9]{2,8}-[A-Z0-9]{2,8}/i', $q, $m) ? strtoupper($m[0]) : '';
+            $digits = preg_replace('/\D/', '', $q);
+            if ($code === '' && strlen($digits) < 9) out(['ok' => false, 'error' => 'Mã chưa đúng. Mã vé có dạng VCN-2612-AB12, hoặc gõ số điện thoại của khách.'], 400);
+            $find = function (array $rows) use ($code, $digits): array {
+                return array_values(array_filter($rows, function ($r) use ($code, $digits) {
+                    if ($code !== '') return strtoupper(trim((string) ($r['Mã đặt chỗ'] ?? ''))) === $code;
+                    return substr(preg_replace('/\D/', '', (string) ($r['SĐT'] ?? '')), -9) === substr($digits, -9);
+                }));
+            };
+            $hits = $find(sheet_data(false)['walkins'] ?? []);
+            $fresh = false;
+            if (!$hits && cfg('api_url')) {
+                try { $hits = $find(api_call('GET', ['what' => 'walkins'])['walkins'] ?? []); $fresh = true; }
+                catch (Throwable $e) { /* giữ kết quả rỗng */ }
+            }
+            $hide = array_merge(can($u, 'lien_he') ? [] : ['SĐT'], can($u, 'tien_khach') ? [] : ['Tổng', 'Cọc', 'Đã trả', 'Còn lại']);
+            $shown = array_map(function ($r) use ($hide) { foreach ($hide as $c) if (isset($r[$c])) $r[$c] = ''; return $r; }, $hits);
+            usort($shown, fn($a, $b) => strcmp((string) ($b['Ngày đến'] ?? ''), (string) ($a['Ngày đến'] ?? '')));
+            out(['ok' => true, 'code' => $code, 'rows' => array_slice($shown, 0, 10), 'fresh' => $fresh]);
+
         case 'lead':
             if (!can($u, 'them_khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền thêm khách'], 403);
             $args = ['action' => 'lead', 'by' => giver_name($u)];

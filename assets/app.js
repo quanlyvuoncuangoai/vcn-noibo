@@ -18,11 +18,13 @@
     suco: svg('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'),
     gopy: svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>'),
     phong: svg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
+    quet: svg('<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><path d="M13 7h4v4M7 13h4v4M13 13h4v4h-4z"/>'),
     quantri: svg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'),
   };
   const PAGES = [
     { id: 'homnay', name: 'Hôm nay' },
     { id: 'dinhhuong', name: 'Định hướng', perm: 'dinhhuong' },
+    { id: 'quet', name: 'Quét đơn', perm: 'quet_don' },
     { id: 'lich', name: 'Lịch & khách', perm: ['lich_doan', 'lich_le', 'khach', 'cham_khach'] },
     { id: 'vuon', name: 'Khu vườn', perm: 'vuon' },
     { id: 'viec', name: 'Việc', perm: 'viec' },
@@ -141,6 +143,7 @@
   }
 
   function render() {
+    if (route() !== 'quet') camStop();
     if (!S.user) return renderLogin();
     if (!S.data) { $app.innerHTML = frame('Đang mở…', '<div class="empty">Đang lấy dữ liệu từ Google Sheets…</div>'); bindFrame(); return; }
     const p = pagesFor().find((x) => x.id === route()) || PAGES[0];
@@ -365,7 +368,7 @@
 
   /* ---------- nút tắt & việc chờ chị duyệt ---------- */
   const SHORTCUTS = [
-    ['giao', '📝', 'Giao việc', 'giao_viec'], ['khach', '🤝', 'Thêm khách', 'them_khach'], ['quick', '💵', 'Ghi thu chi', 'thuchi'],
+    ['quet', '📷', 'Quét đơn', 'quet_don'], ['giao', '📝', 'Giao việc', 'giao_viec'], ['khach', '🤝', 'Thêm khách', 'them_khach'], ['quick', '💵', 'Ghi thu chi', 'thuchi'],
     ['denghi', '🧾', 'Đề nghị chi', 'denghi'], ['duyetchi', '✅', 'Duyệt chi', 'duyetchi'], ['suco', '⚠️', 'Báo sự cố', 'suco'],
     ['nghi', '🗓️', 'Xin nghỉ', ''], ['ytuong', '💡', 'Ghi ý tưởng', 'chienluoc'], ['gopy', '💬', 'Góp ý', 'gopy'],
   ];
@@ -375,6 +378,7 @@
     return `<div class="shortcuts">${a.map(([k, ic, n]) => `<button class="sc" data-sc="${k}"><span>${ic}</span>${n}${k === 'duyetchi' && pend ? ` <b class="cnt">${pend}</b>` : ''}</button>`).join('')}</div>`;
   }
   function runShortcut(k) {
+    if (k === 'quet') { location.hash = '#quet'; return; }
     if (k === 'giao') return openTaskForm();
     if (k === 'khach') return openLeadForm();
     if (k === 'quick') return openQuick();
@@ -400,6 +404,84 @@
     </div><div class="due">${chip(t['Cần chị duyệt'] || 'Chờ duyệt')}</div></li>`;
 
   /* ---------- các trang ---------- */
+  /* ---------- quét QR đơn khách (vé web: vuoncuangoai.com/quay/?b=VCN-…) ---------- */
+  async function donLookup(raw) {
+    const q = String(raw || '').trim(); if (!q) return;
+    const m = q.match(/[?&]b=([^&#\s]+)/); const code = m ? decodeURIComponent(m[1]) : q;
+    S.don = { q: code, loading: true };
+    camStop(); render();
+    try { const j = await api('don', null, '&q=' + encodeURIComponent(code)); S.don = { q: code, rows: j.rows, byCode: !!j.code }; }
+    catch (e) { S.don = { q: code, err: e.message }; }
+    if (route() === 'quet') render();
+  }
+  function donResult() {
+    const r = S.don;
+    if (!r || !r.q) return '';
+    if (r.loading) return '<div class="card"><div class="empty">Đang tìm đơn…</div></div>';
+    if (r.err) return `<div class="msg err">${esc(r.err)}</div>`;
+    if (!r.rows || !r.rows.length) return `<div class="card"><div class="empty">Không thấy đơn <b>${esc(r.q)}</b>. Đơn đặt trên web trong 30 ngày gần đây mới có ở đây. Kiểm lại mã, hoặc hỏi số điện thoại của khách rồi gõ vào ô trên.</div></div>`;
+    if (r.rows.length > 1) return `<div class="card"><h2>${r.rows.length} đơn của số này</h2><ul class="list">${r.rows.map((w) => `<li class="click" data-don="${esc(w['Mã đặt chỗ'])}"><div class="body"><b>${esc(w['Mã đặt chỗ'])}</b> · ${esc(w['Họ tên'])}<div class="s">${esc(fdate(pdate(w['Ngày đến'])))} · ${esc(w['Gói'])}</div></div>${chip(w['Trạng thái'])}</li>`).join('')}</ul></div>`;
+    const w = r.rows[0], d = pdate(w['Ngày đến']), n = days(d);
+    const huy = /huỷ|hủy/i.test(w['Trạng thái'] || '');
+    const items = String(w['Món đặt trước'] || '').split(/\n|;|\s\|\s/).map((x) => x.trim()).filter(Boolean);
+    const warn = huy ? 'Đơn này đã huỷ.' : n === null ? '' : n !== 0 ? `Vé cho ngày ${d.getDate()}/${d.getMonth() + 1}, không phải hôm nay (${rel(d)}).` : '';
+    return `<div class="card don${huy ? ' huy' : ''}">
+      <div class="row">${chip(w['Trạng thái'])}${chip(w['Thanh toán'])}${w['Check-in lúc'] ? '<span class="chip green">Đã check-in</span>' : ''}</div>
+      <h2 style="margin-top:8px;font-size:20px">${esc(w['Họ tên'])}</h2>
+      <div class="s"><b>${esc(w['Mã đặt chỗ'])}</b> · ${esc(fdate(d))}${n === 0 ? ' · <b>hôm nay</b>' : ''}</div>
+      ${warn ? `<div class="msg err" style="margin-top:10px">⚠️ ${esc(warn)}</div>` : ''}
+      <div class="sec">Khách gồm</div>
+      <div class="donppl"><span><b>${num(w['Người lớn'])}</b> người lớn</span><span><b>${num(w['Bé 3-12'])}</b> bé 3–12</span><span><b>${num(w['Bé dưới 3'])}</b> bé dưới 3</span></div>
+      <div class="sec">Đơn gồm</div>
+      <ul class="acts">${w['Gói'] ? `<li>🎟️ ${esc(w['Gói'])}</li>` : ''}${items.map((x) => `<li>🍲 ${esc(x)}</li>`).join('')}${!w['Gói'] && !items.length ? '<li class="muted">Chưa có món hay gói nào</li>' : ''}</ul>
+      ${w['Ghi chú khách'] ? `<div class="banner" style="margin:10px 0 0">📝 ${esc(w['Ghi chú khách'])}</div>` : ''}
+      ${kv([['Tổng', w['Tổng'] ? money(w['Tổng']) : ''], ['Đã trả', w['Đã trả'] ? money(w['Đã trả']) : ''], ['Còn lại', w['Còn lại'] ? `<b>${money(w['Còn lại'])}</b>` : ''],
+        ['Điện thoại', phoneLinks(w['SĐT'])], ['Check-in', esc([w['Check-in lúc'], w['Nhân viên check-in']].filter(Boolean).join(' · '))], ['Nguồn', esc(w['Nguồn'])]])}
+      <p class="small muted" style="margin:12px 0 0">Lấy từ Sales OS · Đặt vé Web. Check-in vẫn làm ở trang Quầy trên website như cũ.</p></div>`;
+  }
+  function camStop() {
+    clearTimeout(S.camT);
+    if (S.cam) { S.cam.getTracks().forEach((t) => t.stop()); S.cam = null; }
+  }
+  async function camStart() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return alertMsg('Máy này không mở được camera trên trình duyệt. Gõ mã vé vào ô.');
+    try { S.cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); }
+    catch (e) { return alertMsg('Chưa mở được camera. Cho phép trình duyệt dùng camera rồi bấm lại.'); }
+    render();
+  }
+  let qrReader = null;
+  async function qrDecoder() {
+    if (qrReader) return qrReader;
+    if ('BarcodeDetector' in window) {
+      try {
+        const fm = await window.BarcodeDetector.getSupportedFormats();
+        if (fm.includes('qr_code')) { const bd = new window.BarcodeDetector({ formats: ['qr_code'] }); return (qrReader = async (v) => { const r = await bd.detect(v); return r[0] && r[0].rawValue; }); }
+      } catch (e) { /* dùng jsQR */ }
+    }
+    await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'assets/jsqr.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+    return (qrReader = async (v) => {
+      const w = v.videoWidth, h = v.videoHeight; if (!w) return null;
+      const k = Math.min(1, 640 / Math.max(w, h)); c.width = Math.round(w * k); c.height = Math.round(h * k);
+      x.drawImage(v, 0, 0, c.width, c.height);
+      const r = window.jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'dontInvert' });
+      return r && r.data;
+    });
+  }
+  async function camAttach() {
+    const v = document.querySelector('#qvid video'); if (!v || !S.cam) return;
+    v.srcObject = S.cam; v.play().catch(() => {});
+    let read;
+    try { read = await qrDecoder(); } catch (e) { camStop(); render(); return alertMsg('Chưa tải được bộ đọc QR. Gõ mã vé vào ô.'); }
+    const tick = async () => {
+      if (!S.cam || !document.body.contains(v)) return;
+      let t = null; try { t = v.readyState >= 2 ? await read(v) : null; } catch (e) { /* khung lỗi, thử lại */ }
+      if (t && /VCN-[A-Z0-9]+-[A-Z0-9]+/i.test(t)) { if (navigator.vibrate) navigator.vibrate(80); return donLookup(t); }
+      S.camT = setTimeout(tick, 200);
+    };
+    tick();
+  }
+
   const VIEWS = {
     homnay() {
       const now = D.between(0, 0), week = D.between(1, 7);
@@ -473,6 +555,16 @@
       }).join('') || '<div class="empty">Chưa có cơ hội đang mở.</div>'}</div>`;
     },
 
+    quet() {
+      const r = S.don || {};
+      return `<div class="card quet"><form id="qf" class="filters" style="margin:0">
+          <input id="qin" name="q" autocomplete="off" autocapitalize="characters" placeholder="Mã vé (VCN-…) hoặc SĐT khách" value="${esc(r.q || '')}">
+          <button class="btn">Xem đơn</button>
+          <button type="button" class="btn sun" id="qcam">${S.cam ? '■ Tắt camera' : '📷 Quét QR'}</button></form>
+        <div id="qvid" class="qvid"${S.cam ? '' : ' hidden'}><video playsinline muted></video><i></i></div>
+        <p class="small muted" style="margin:8px 0 0">Đưa mã QR trong vé của khách vào khung, hoặc gõ mã vé / số điện thoại. Máy quét cầm tay cắm vào máy tính cũng dùng được: bấm vào ô rồi quét.</p></div>
+        <div id="qres">${donResult()}</div>`;
+    },
     vuon() {
       const a = S.data.areas || { items: [], issues: [] };
       const order = (s) => ({ red: 0, amber: 1, blue: 2, green: 3 }[tone(s)]);
@@ -1933,6 +2025,16 @@
   }
 
   const BIND = {
+    quet() {
+      const f = document.getElementById('qf'), inp = document.getElementById('qin');
+      f.onsubmit = (e) => { e.preventDefault(); donLookup(inp.value); };
+      document.getElementById('qcam').onclick = () => (S.cam ? (camStop(), render()) : camStart());
+      if (S.cam) camAttach();
+      else if (!S.don || !S.don.q) inp.focus();
+      const h = decodeURIComponent(location.hash.slice(1)).replace(/^quet-?/, '');
+      if (h) { history.replaceState(null, '', '#quet'); donLookup(h); }
+      document.querySelectorAll('[data-don]').forEach((b) => (b.onclick = () => donLookup(b.dataset.don)));
+    },
     vuon() {
       document.querySelectorAll('[data-area]').forEach((r) => (r.onclick = () => openArea(r.dataset.area)));
     },
