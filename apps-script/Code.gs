@@ -1449,18 +1449,20 @@ function marketAssign_(b) {
     const pick = []; v.forEach((r, i) => { if (ids.indexOf(r[0]) >= 0 && !r[39]) pick.push({ row: i + 2, r }); });
     if (!pick.length) throw new Error('Các trường này đã được giao rồi');
     pick.forEach((p) => cb.getRange(p.row, 40, 1, 2).setValues([[sale, dmy]]));
-    const sh = ss.getSheetByName('Sales Pipeline'), idx = headerIndex_(sh, 5), width = sh.getLastColumn();
+    const sh = ss.getSheetByName('Sales Pipeline'), idx = headerIndex_(sh, 5);
     const today = Utilities.formatDate(now, tz, 'yyyyMMdd'); let n = 0;
     if (sh.getLastRow() > 5) sh.getRange(6, idx['Opportunity ID'], sh.getLastRow() - 5, 1).getDisplayValues().forEach((x) => { const m = String(x[0]).match(new RegExp('^OPP-' + today + '-(\\d+)$')); if (m) n = Math.max(n, Number(m[1])); });
     const names = sh.getRange(6, idx['Khách hàng'], Math.max(sh.getLastRow() - 5, 1), 1).getDisplayValues();
     let last = 5; names.forEach((x, i) => { if (String(x[0]).trim()) last = 6 + i; });
-    const rows = pick.map((p) => { const row = new Array(width).fill(''); const set = (k, val) => { if (idx[k]) row[idx[k] - 1] = val; };
+    // chỉ ghi các cột có giá trị, từng cột một (cột công thức ARRAYFORMULA như Giá trị trọng số phải để trống)
+    const cols = {};
+    const rows = pick.map((p, ri) => { const row = {}; const set = (k, val) => { if (idx[k]) { row[k] = val; cols[k] = 1; } };
       const code = 'OPP-' + today + '-' + String(++n).padStart(2, '0'); made.push({ id: p.r[0], code, name: p.r[1], row: 0 });
       set('Opportunity ID', code); set('Customer ID', p.r[0]); set('Khách hàng', p.r[1]); set('Phân khúc', p.r[2] === 'Trung tâm' ? 'Trung tâm' : 'Trường học');
       set('Tỉnh / thành', p.r[4]); set('Nhóm km', p.r[21]); set('Giai đoạn', 'Mới'); set('Phụ trách', sale); set('Hành động tiếp', 'Gọi làm quen');
       set('Nguồn', 'Kho trường · chị giao ' + dmy); set('Ghi chú', 'Giao thị trường ' + (b.per || '') + ' cho ' + sale + ' ngày ' + dmy);
       const ph = p.r[28] || p.r[9]; if (ph) set('SĐT liên hệ', "'" + String(ph).split('|')[0].trim()); return row; });
-    sh.getRange(last + 1, 1, rows.length, width).setValues(rows);
+    Object.keys(cols).forEach((k) => sh.getRange(last + 1, idx[k], rows.length, 1).setValues(rows.map((r) => [r[k] === undefined ? '' : r[k]])));
     made.forEach((m, i) => { m.row = last + 1 + i; });
   } finally { lock.releaseLock(); }
   const due = Utilities.formatDate(new Date(now.getTime() + 7 * 864e5), tz, 'dd/MM/yyyy');
