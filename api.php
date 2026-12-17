@@ -202,6 +202,25 @@ try {
 
         // Customer Sale (Phòng Sale): đổi tình trạng, người phụ trách của khách đoàn. Chị đổi được người phụ trách; Sale chỉ đổi tình trạng khách của mình hoặc khách AI.
         // Khi khách sang "Đã thắng": tự tạo 1 cụm việc "Chốt đoàn" cho Sale phụ trách (danh sách tick ở cột Ghi chú Task OS).
+        // Quyền Sale trong Phòng Sale (Customer Sale): chị tick từng Sale được xem trang nào, thấy SĐT, giá vốn.
+        case 'salePerms':
+            if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
+            $boss = ($u['role'] ?? '') === 'chi';
+            if ($body) {
+                if (!$boss) out(['ok' => false, 'error' => 'Chỉ chị sửa quyền Sale'], 403);
+                $in = $body['perms'] ?? null; if (!is_array($in)) out(['ok' => false, 'error' => 'Dữ liệu quyền chưa đúng'], 400);
+                $okV = ['homnay', 'lich', 'khach', 'baogia', 'banggia', 'sanpham', 'hotro', 'tailieu', 'quytrinh', 'hoahong'];
+                $clean = [];
+                foreach (array_slice($in, 0, 40, true) as $name => $p) {
+                    $name = mb_substr(trim((string) $name), 0, 60); if ($name === '' || !is_array($p)) continue;
+                    $clean[$name] = ['views' => array_values(array_intersect($okV, (array) ($p['views'] ?? []))), 'phone' => !empty($p['phone']), 'cost' => !empty($p['cost']), 'deep' => !empty($p['deep'])];
+                }
+                jsave('sale_perms', ['perms' => $clean, 'at' => ob_now()->format('Y-m-d H:i'), 'by' => giver_name($u)]);
+                out(['ok' => true, 'perms' => $clean]);
+            }
+            $all = jload('sale_perms', [])['perms'] ?? [];
+            if (!$boss) { $k = person_key((string) $u['name']); $all = array_filter($all, fn($n) => person_key((string) $n) === $k, ARRAY_FILTER_USE_KEY); }
+            out(['ok' => true, 'perms' => (object) $all]);
         // Tủ báo giá: báo giá lưu trên web (mọi máy cùng thấy), mỗi bản một dòng theo mã + phiên bản.
         case 'quotes':
             if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền xem khách'], 403);

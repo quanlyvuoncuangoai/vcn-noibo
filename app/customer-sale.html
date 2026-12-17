@@ -3012,6 +3012,36 @@ const CSOS = 'https://docs.google.com/spreadsheets/d/1DpPzYJsEtpEmTt31-FygK5Cbzs
   const sw = S.seg ? '' : `<div class="qseg" role="group" aria-label="Loại khách"><button type="button" data-xhs="doan" class="${tab === 'doan' ? 'on' : ''}">👥 Đoàn (trường, đoàn khách)</button><button type="button" data-xhs="le" class="${tab === 'le' ? 'on' : ''}">🏡 Khách lẻ</button></div>`;
   return `${web.length ? `<div class="card sec"><h2>🌐 Yêu cầu từ website · ${web.length}</h2>${list(web.map((o) => ['w', o]))}</div>` : ''}${sw}${body}`; }; }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-xhs]'); if (!b) return; e.stopPropagation(); S.xhs = b.dataset.xhs; render(); }, true);
+
+// Điều phối · Quyền Sale: chị tick từng Sale được xem trang nào, thấy SĐT, giá vốn, mở hồ sơ đầy đủ. Lưu trên web.
+const XP_VIEWS = [['homnay', 'Hôm nay'], ['lich', 'Lịch khách'], ['khach', 'Khách & follow-up'], ['baogia', 'Báo giá & đặt chỗ'], ['banggia', 'Bảng giá sản phẩm'], ['sanpham', 'Bán sản phẩm'], ['hotro', 'Hỗ trợ & khiếu nại'], ['tailieu', 'Tài liệu tư vấn'], ['quytrinh', 'Quy trình'], ['hoahong', 'Hoa hồng']];
+const XP_FLAGS = [['phone', 'Thấy số điện thoại'], ['cost', 'Thấy giá vốn, biên lời'], ['deep', 'Mở hồ sơ khách đầy đủ']];
+const XP_DEF = { views: ['homnay', 'lich', 'khach', 'baogia', 'banggia', 'sanpham', 'hotro', 'tailieu', 'quytrinh', 'hoahong'], phone: true, cost: false, deep: true };
+const xPerm = (n) => (S.salePerms || {})[n] || XP_DEF;
+function xApplyPerm() { if (typeof LIVE === 'undefined' || !LIVE.user || LIVE.user.role === 'chi') return; const p = (S.salePerms || {})[LIVE.user.name]; if (!p) return;
+  const a = S.cfg.access.find((x) => x.k === 'live'); if (!a || !a.who) return;
+  a.views = p.views.join(', '); a.phone = p.phone ? 'Có' : 'Không'; a.cost = p.cost ? 'Có' : 'Không'; a.deep = p.deep ? 'Có' : 'Không';
+  if (!p.views.includes(S.view)) S.view = p.views[0] || 'homnay'; }
+{ const _b = boot; boot = async (x) => { await _b(x); if (typeof LIVE === 'undefined' || !LIVE.csrf) return;
+  try { const j = await liveApi('salePerms'); S.salePerms = j.perms || {}; xApplyPerm(); render(); } catch (err) {} }; }
+{ const _dp = V.dieuphoi; V.dieuphoi = () => { const q = S.dpTab === 'quyen'; if (q) S.dpTab = 'chuyen'; let h; try { h = _dp(); } finally { if (q) S.dpTab = 'quyen'; }
+  const btn = `<button role="tab" data-dptab="quyen" class="${q ? 'on' : ''}" style="border-left-color:var(--brand)"><span class="ic">🔐</span><span><b>Quyền Sale</b><em>Tick từng Sale được xem gì</em></span></button>`;
+  h = h.replace(/(<div class="qtabs sec" role="tablist">[^]*?)(<\/div>)/, `$1${btn}$2`);
+  if (!q) return h;
+  h = h.replace(/(<div class="qtabs sec" role="tablist">[^]*?<\/div>)[^]*$/, '$1').replace(/(data-dptab="chuyen" class=")on/, '$1');
+  if (!isBoss()) return h + '<p class="muted">Chỉ chị chỉnh quyền Sale.</p>';
+  const team = [...new Set(S.cfg.salesTeam.map((m) => m.name).filter(isSaleOwner))];
+  return h + `<div class="card"><p class="sm muted" style="margin-top:0">Tick ô là Sale đó được dùng. Bỏ tick là ẩn trang đó với Sale. Điều phối chỉ chị thấy. Đây là quyền trong Phòng Sale; quyền đăng nhập noibo vẫn chỉnh ở Quản trị.</p>
+    <div class="scroll"><table class="stack xperm"><thead><tr><th>Sale</th>${XP_VIEWS.concat(XP_FLAGS).map(([, l]) => `<th class="sm">${esc(l)}</th>`).join('')}</tr></thead><tbody>${team.map((n) => { const p = xPerm(n);
+      return `<tr data-xpn="${esc(n)}"><td><b>${esc(n)}</b></td>${XP_VIEWS.map(([k, l]) => `<td><input type="checkbox" data-xpv="${k}" ${p.views.includes(k) ? 'checked' : ''} aria-label="${esc(n)}: ${esc(l)}" style="width:auto"></td>`).join('')}${XP_FLAGS.map(([k, l]) => `<td><input type="checkbox" data-xpf="${k}" ${p[k] ? 'checked' : ''} aria-label="${esc(n)}: ${esc(l)}" style="width:auto"></td>`).join('')}</tr>`; }).join('') || `<tr><td colspan="${XP_VIEWS.length + XP_FLAGS.length + 1}" class="muted">Chưa có Sale nào.</td></tr>`}</tbody></table></div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn sun" data-xpsave="1">Lưu quyền Sale</button></div></div>`; }; }
+async function xPermSave() { const perms = {};
+  document.querySelectorAll('tr[data-xpn]').forEach((tr) => { const p = { views: [...tr.querySelectorAll('[data-xpv]')].filter((x) => x.checked).map((x) => x.dataset.xpv) };
+    tr.querySelectorAll('[data-xpf]').forEach((x) => (p[x.dataset.xpf] = x.checked)); perms[tr.dataset.xpn] = p; });
+  S.salePerms = perms; save();
+  if (typeof LIVE !== 'undefined' && LIVE.csrf) { try { await liveApi('salePerms', { perms }); toast('Đã lưu quyền Sale. Sale tải lại trang là thấy.'); } catch (err) { toast('Chưa lưu được: ' + err.message); } }
+  else toast('Đã lưu quyền Sale'); }
+document.addEventListener('click', (e) => { if (!e.target.closest('[data-xpsave]')) return; e.stopPropagation(); xPermSave(); }, true);
 /* ---------- Báo giá: hành động ---------- */
 function qStore(state) {
   const q = S.q, k = calc(q); q.state = state || q.state;
