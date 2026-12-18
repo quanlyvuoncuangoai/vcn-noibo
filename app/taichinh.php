@@ -125,27 +125,59 @@ function qf_int($v, bool $neg = false): int
 }
 
 /** Ghi Số dư đầu kỳ + Ngày đầu kỳ, hoặc Số dư đối chiếu + Ngày đối chiếu (kiểm quỹ), hoặc người giữ. */
+/** Các cột thông tin tài khoản sửa được từ web (tab Quỹ & tài khoản). */
+const QF_ACC_TXT = ['name' => 'Tên sử dụng', 'bank' => 'Ngân hàng', 'no' => 'Số tài khoản', 'holder' => 'Người đứng tên / giữ', 'purpose' => 'Mục đích', 'st' => 'Trạng thái', 'type' => 'Loại tài khoản'];
+
+/** Sửa tài khoản (thông tin, số dư đầu kỳ, kiểm quỹ) hoặc thêm tài khoản mới (add=1). Số dư được 0 và số âm. */
 function qf_acc(array $in, string $by): array
 {
-    $code = (string) ($in['code'] ?? '');
-    $cur = qf_find('acc', 'Mã tài khoản', $code);
-    if (!$cur) throw new RuntimeException('Không tìm thấy tài khoản ' . $code);
+    $add = !empty($in['add']);
+    $code = strtoupper(trim((string) ($in['code'] ?? '')));
+    if ($add) {
+        $name = trim((string) ($in['name'] ?? ''));
+        if ($name === '') throw new RuntimeException('Ghi tên tài khoản');
+        if ($code === '') {
+            $base = 'ACC_' . strtoupper(preg_replace('/[^A-Za-z0-9]+/', '_', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $name) ?: 'MOI'));
+            $base = substr(rtrim($base, '_'), 0, 24); $code = $base; $i = 2;
+            while (qf_find('acc', 'Mã tài khoản', $code)) $code = $base . '_' . $i++;
+        }
+        if (!preg_match('/^[A-Z0-9_]{3,30}$/', $code)) throw new RuntimeException('Mã tài khoản chỉ gồm chữ không dấu, số, gạch dưới');
+        if (qf_find('acc', 'Mã tài khoản', $code)) throw new RuntimeException('Đã có tài khoản mã ' . $code);
+        $cur = null;
+    } else {
+        $cur = qf_find('acc', 'Mã tài khoản', $code);
+        if (!$cur) throw new RuntimeException('Không tìm thấy tài khoản ' . $code);
+    }
     $args = ['action' => 'finAcc', 'code' => $code, 'row' => (int) ($cur['_row'] ?? 0), 'by' => $by];
+    if ($add) $args['add'] = 1;
     $cols = [];
-    if (isset($in['open'])) {
-        $args['open'] = qf_int($in['open'], true); $args['openDate'] = qf_date($in['openDate'] ?? '');
+    $neg = fn($v) => str_replace('−', '-', trim((string) $v));
+    if (isset($in['open']) && trim((string) $in['open']) !== '') {
+        $args['open'] = qf_int($neg($in['open']), true); $args['openDate'] = qf_date($in['openDate'] ?? '');
         if ($args['openDate'] === '') throw new RuntimeException('Ghi ngày chốt số dư đầu kỳ');
         $cols['Số dư đầu kỳ'] = qf_money($args['open']); $cols['Ngày đầu kỳ'] = $args['openDate'];
+        $cols['Số dư theo sổ'] = ''; // web tự tính lại tới khi Sheets trả số mới
     }
-    if (isset($in['check'])) {
-        $args['check'] = qf_int($in['check'], true); $args['checkDate'] = qf_date($in['checkDate'] ?? '');
+    if (isset($in['check']) && trim((string) $in['check']) !== '') {
+        $args['check'] = qf_int($neg($in['check']), true); $args['checkDate'] = qf_date($in['checkDate'] ?? '');
         if ($args['checkDate'] === '') throw new RuntimeException('Ghi ngày kiểm quỹ');
         $cols['Số dư đối chiếu'] = qf_money($args['check']); $cols['Ngày đối chiếu'] = $args['checkDate'];
     }
-    if (isset($in['holder'])) { $args['holder'] = mb_substr(trim((string) $in['holder']), 0, 80); $cols['Người đứng tên / giữ'] = $args['holder']; }
-    if (!$cols) throw new RuntimeException('Chưa có gì để lưu');
+    foreach (QF_ACC_TXT as $k => $h) if (isset($in[$k])) {
+        $v = mb_substr(trim(preg_replace('/\s+/', ' ', (string) $in[$k])), 0, $k === 'purpose' ? 160 : 80);
+        if ($k === 'no') $v = preg_replace('/[^0-9A-Za-z .-]/', '', $v);
+        if (!$add && (string) ($cur[$h] ?? '') === $v) continue;
+        $args[$k] = $v; $cols[$h] = $v;
+    }
+    if (isset($in['vcn'])) {
+        $v = !empty($in['vcn']) && $in['vcn'] !== '0' && $in['vcn'] !== 'false';
+        if ($add || (strtoupper((string) ($cur['Tiền thuộc VCN?'] ?? '')) === 'TRUE') !== $v) { $args['vcn'] = $v; $cols['Tiền thuộc VCN?'] = $v ? 'TRUE' : 'FALSE'; }
+    }
+    if (!$cols) throw new RuntimeException('Chưa có gì thay đổi');
     $args['note'] = mb_substr(trim((string) ($in['note'] ?? '')), 0, 200);
-    ob_push('taichinh', $args, [['op' => 'set', 'list' => 'fin.acc', 'key' => 'Mã tài khoản', 'id' => $code, 'cols' => $cols]], $by);
+    $patch = $add ? ['op' => 'add', 'list' => 'fin.acc', 'key' => 'Mã tài khoản', 'id' => $code, 'row' => $cols, 'end' => 1]
+                  : ['op' => 'set', 'list' => 'fin.acc', 'key' => 'Mã tài khoản', 'id' => $code, 'cols' => $cols];
+    ob_push('taichinh', $args, [$patch], $by);
     return ['code' => $code, 'queued' => true];
 }
 
@@ -219,7 +251,8 @@ function qf_voucher_new(array $in, string $by): array
     $code = ob_time_code('NN-', 'ymd-His', 'quick', 'Mã nhập');
     $content = $reason . ' · ' . ($kind === 'PT' ? 'Người nộp: ' : 'Người nhận: ') . $person . ($debt ? ' · Mã khoản nợ: ' . $debt : '');
     $v = qf_voucher_save($kind, substr($date, -4), 'quick|' . $code, ['kind' => $kind, 'src' => 'quick', 'code' => $code, 'person' => $person,
-        'addr' => qf_vtext($in, 'addr', 160), 'reason' => $reason, 'attach' => qf_vtext($in, 'attach', 100), 'debt' => $debt, 'by' => $by]);
+        'addr' => qf_vtext($in, 'addr', 160), 'reason' => $reason, 'attach' => qf_vtext($in, 'attach', 100), 'debt' => $debt, 'by' => $by,
+        'proj' => $proj, 'amount' => $amount, 'date' => $date]);
     $content .= ' · ' . $v['no'];
     $row = ['Mã nhập' => $code, 'Thời điểm nhập' => ob_stamp(), 'Ngày giao dịch' => $date, 'Thu / Chi' => $kind === 'PT' ? 'Thu' : 'Chi',
         'Số tiền' => qf_money($amount), 'Nội dung' => $content, 'Mã dự án' => $proj, 'Danh mục' => $cat, 'Hình thức / tài khoản' => $acc, 'Người nhập' => $by, 'Trạng thái' => 'Chờ đối soát'];

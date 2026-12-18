@@ -544,7 +544,7 @@ try {
             $kind = (string) ($body['kind'] ?? '');
             if (cfg('api_url')) {
                 if (!in_array($kind, ['KPI', 'Trọng tâm', 'Định hướng'], true)) out(['ok' => false, 'error' => 'Loại không hợp lệ'], 400);
-                cl_put('dhSave', ['kind' => $kind, 'rows' => array_slice($rows, 0, $kind === 'Trọng tâm' ? 5 : 8)], giver_name($u));
+                cl_put('dhSave', ['kind' => $kind, 'rows' => array_slice($rows, 0, 8)], giver_name($u));
                 out(['ok' => true, 'result' => ['kind' => $kind, 'queued' => true]]);
             }
             $r = cfg('api_url') ? api_call('POST', [], ['action' => 'dhSave', 'kind' => $kind, 'rows' => $rows]) : ['demo' => true];

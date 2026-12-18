@@ -180,3 +180,4 @@ details.camp[open]>summary{border-bottom:1px solid var(--line)}
 details.camp>.kv,details.camp>table,details.camp>.acts{margin:12px 14px}
 details.camp.foc{border-color:#e0b64a}
 details.camp table.kt td,details.camp table.kt th{padding:4px 18px 4px 0}
+.plain{color:inherit;text-decoration:none}.plain:hover b{color:var(--brand,#7a2e2e)}.kpit td{vertical-align:top}

@@ -54,6 +54,24 @@ function kiotDays() {
   });
   return by;
 }
+/** Bán hàng (18/12 12:43): chỉ ghi nhận bán được bao nhiêu ở từng kênh (đoàn, vé web, quầy). Thu chi của vườn xem ở Thu chi, Lời lỗ. */
+function salesSum() {
+  const kind = UI.sk || 'm', r = period(kind, UI.so || 0);
+  const bk = BK.filter((b) => inR(b.d, r) && !b.test && !b.cancel), ws = WALK.filter((w) => inR(w.d, r) && !w.test);
+  const pb = (POS().bills || []).filter((b) => inR(new Date(b.day + 'T00:00'), r)), ok = pb.filter((b) => b.st !== 'void'), dead = pb.filter((b) => b.st === 'void');
+  const qRev = ok.reduce((t, b) => t + posNet(b), 0), tm = ok.filter((b) => b.pay !== 'CK').reduce((t, b) => t + posNet(b), 0);
+  const ret = ok.reduce((t, b) => t + (b.ret || []).reduce((s, x) => s + (x.amt || 0), 0), 0);
+  const items = {}; ok.forEach((b) => (b.items || []).forEach((x) => { items[x.name] = (items[x.name] || 0) + (x.qty || 0); }));
+  const top = Object.entries(items).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const bRev = bk.reduce((t, b) => t + b.rev, 0), wRev = ws.reduce((t, w) => t + w.total, 0), all = bRev + wRev + qRev;
+  const ch = (ic, n, v, u) => `<div class="kc"><div class="n">${ic} ${n}</div><div class="v g money">${money(v)}</div><div class="u">${u}</div></div>`;
+  return `<div class="box"><div class="sech"><h2>Bán hàng · ${r.label} <small>tổng ${money(all)}</small></h2><div class="per"><div class="seg2">${[['m', 'Tháng'], ['q', 'Quý'], ['y', 'Năm']].map(([k, l]) => `<button data-sk="${k}" class="${kind === k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="nav"><button data-so="-1" aria-label="Kỳ trước">‹</button><b>${r.label}</b><button data-so="1" aria-label="Kỳ sau">›</button></div></div></div>
+    <div class="g3">${ch('🚌', 'Đoàn trường', bRev, `${bk.length} đoàn · ${bk.reduce((t, b) => t + b.kids, 0)} bé · tạm tính theo giá gói`)}
+      ${ch('🎟️', 'Vé web khách lẻ', wRev, `${ws.length} đơn · ${ws.reduce((t, w) => t + w.adults + w.kids, 0)} khách · đã trả ${money(ws.reduce((t, w) => t + w.paid, 0))}`)}
+      ${ch('🧾', 'Quầy bán hàng', qRev, `${ok.length} hoá đơn · tiền mặt ${money(tm)} · CK ${money(qRev - tm)}${dead.length ? ` · <span class="red">${dead.length} huỷ</span>` : ''}${ret ? ' · trả hàng ' + money(ret) : ''}`)}</div>
+    ${top.length ? `<p class="sm" style="margin:10px 0 0"><b>Quầy bán chạy:</b> ${top.map(([k, q]) => esc(k) + ' × ' + q.toLocaleString('vi-VN')).join(' · ')}</p>` : ''}
+    <p class="muted sm" style="margin:8px 0 0">Đây là số bán được (doanh số), không phải tiền thu chi của vườn. Thu chi xem ở tab Thu chi · phiếu; lời lỗ xem ở tab Doanh thu, lời lỗ. Quầy web chỉ giữ hoá đơn 40 ngày gần nhất ở đây; kỳ cũ hơn xem trong Financial OS · Kiot_HoaDon.</p></div>`;
+}
 function vKiot() {
   const K = KV(), by = kiotDays(), list = Object.values(by).sort((a, b) => b.d.localeCompare(a.d));
   const day = UI.kd || (list[0] && list[0].d) || isoOf(TODAY), s = by[day] || { n: 0, rev: 0, tm: 0, ck: 0, dead: 0, deadV: 0, count: null };
@@ -68,13 +86,13 @@ function vKiot() {
   const top = Object.entries(items).sort((a, b) => b[1] - a[1]);
   const lech = s.count !== null && s.count !== undefined ? s.count - (s.start || 0) - s.tm : null;
   const res = K.result || null;
-  const chi = chiByDay(), dchi = chi[day] || 0, open = posOpenDays();
+  const open = posOpenDays();
   const conn0 = K.connected ? `<span class="dotg"></span> Đã nối API KiotViet${K.last ? ' · lấy lần cuối ' + esc(K.last) : ''}${res && !res.ok ? ` · <b class="red">lỗi: ${esc(res.error)}</b>` : ''}`
     : '';
   const conn = `<span class="dotg"></span> Hoá đơn từ Quầy bán hàng noibo hiện ngay khi bán, không cần chờ Sheets${conn0 ? ' · ' + conn0 : ''}`;
-  return `<div class="box"><div class="sech"><h2>Quầy bán hàng</h2><div class="per"><div class="nav"><button data-kdd="-1" aria-label="Ngày trước">‹</button><input type="date" id="kdate" value="${day}"><button data-kdd="1" aria-label="Ngày sau">›</button></div></div></div>
+  return `${salesSum()}<div class="box" style="margin-top:14px"><div class="sech"><h2>Quầy bán hàng · từng ngày</h2><div class="per"><div class="nav"><button data-kdd="-1" aria-label="Ngày trước">‹</button><input type="date" id="kdate" value="${day}"><button data-kdd="1" aria-label="Ngày sau">›</button></div></div></div>
     <div class="stbar" style="margin:0 0 10px">${conn}</div>
-    <div class="acts" style="margin:0 0 12px"><a class="btn sm" href="quay.php" target="_blank" rel="noopener" style="text-decoration:none">🧾 Mở quầy bán hàng ↗</a>
+    <div class="acts" style="margin:0 0 12px"><a class="btn sm" href="quay.php" target="_blank" rel="noopener" style="text-decoration:none">🧾 Mở quầy bán hàng ↗</a><a class="btn gh sm" href="quay.php#bc" target="_blank" rel="noopener" style="text-decoration:none">📊 Báo cáo theo món, nhân viên ↗</a>
       ${s.pos ? '' : `<button class="btn gh sm" data-kcount="${day}">💵 Quầy đếm tiền ngày ${dm(new Date(day + 'T00:00'))}</button>`}
       <label class="btn gh sm" style="cursor:pointer">📥 Nhập file KiotViet cũ<input type="file" id="kfile" accept=".xlsx,.csv" hidden></label>
       ${K.connected ? '<button class="btn gh sm" id="kiotSync">Lấy ngay từ KiotViet</button>' : ''}<button class="btn gh sm" data-open="kguide">${UI.open.kguide ? 'Ẩn hướng dẫn' : 'Cách xuất file'}</button></div>
@@ -85,8 +103,6 @@ function vKiot() {
       <div class="kc"><div class="n">Tiền mặt bán được</div><div class="v money">${money(s.tm)}</div><div class="u">Chuyển khoản, thẻ ${money(s.ck)}</div></div>
       <div class="kc"><div class="n">Quầy đếm được</div><div class="v money">${s.count !== null && s.count !== undefined ? money(s.count) : '—'}</div><div class="u">${s.count !== null && s.count !== undefined ? 'đầu ngày ' + money(s.start || 0) : 'chưa đếm: bấm Quầy đếm tiền'}</div></div>
       <div class="kc"><div class="n">Lệch két</div><div class="v money ${lech === null ? '' : lech === 0 ? 'g' : 'r'}">${lech === null ? '—' : vndS(lech)}</div><div class="u">đếm − đầu ngày − tiền mặt bán được${s.who ? '<br>chốt: ' + esc(s.who) : ''}</div></div></div>
-    <div class="g4" style="margin-bottom:12px"><div class="kc"><div class="n">Chi trong ngày (theo sổ)</div><div class="v money">${money(dchi)}</div><div class="u">sổ 06 + Nhập nhanh chờ đối soát</div></div>
-      <div class="kc"><div class="n">Bán hàng − chi trong ngày</div><div class="v money ${s.rev - dchi < 0 ? 'r' : 'g'}">${vndS(s.rev - dchi)}</div><div class="u">chưa trừ giá vốn món, lương</div></div></div>
     ${unseen.length ? `<div class="warn blk" style="margin-bottom:12px"><b>${unseen.length} hoá đơn bị huỷ, sửa chưa ai xem.</b> Mỗi lần quầy huỷ hoá đơn (có lý do, ai huỷ) đều có ở đây.</div>` : ''}
     <div class="sech"><h2 style="font-size:16px">Nhật ký sửa, xoá, huỷ <small>${dlog.length} ngày này · ${unseen.length} chưa xem</small></h2><div class="seg2"><button data-kl="day" class="${UI.kl !== 'all' ? 'on' : ''}">Ngày này</button><button data-kl="all" class="${UI.kl === 'all' ? 'on' : ''}">Tất cả chưa xem</button></div></div>
     ${(UI.kl === 'all' ? unseen.slice().reverse() : dlog).slice(0, 60).map(kiotLogRow).join('') || '<div class="empty">Không có hoá đơn nào bị sửa, xoá hay huỷ.</div>'}
@@ -97,7 +113,7 @@ function vKiot() {
       <div><div class="sech"><h2 style="font-size:16px">Món bán trong ngày <small>${top.length}</small></h2></div>
       ${top.length ? `<div class="tw"><table class="ft"><thead><tr><th class="l">Món</th><th>Số lượng</th></tr></thead><tbody>${top.slice(0, 60).map(([n, q]) => `<tr><td class="l">${esc(n)}</td><td>${q.toLocaleString('vi-VN')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Chưa có món.</div>'}</div></div>
     <div class="sech" style="margin-top:16px"><h2 style="font-size:16px">Các ngày gần đây</h2></div>
-    ${list.length ? `<div class="tw"><table class="ft"><thead><tr><th class="l">Ngày</th><th>Hoá đơn</th><th>Doanh thu</th><th>Tiền mặt</th><th>CK, thẻ</th><th>Quầy đếm</th><th>Lệch két</th><th>Chi trong ngày</th><th>Bán − chi</th></tr></thead><tbody>${list.slice(0, 31).map((x) => { const l = x.count !== null && x.count !== undefined ? x.count - (x.start || 0) - x.tm : null; return `<tr class="click" data-kd="${x.d}"><td class="l">${dmy(new Date(x.d + 'T00:00'))}</td><td>${x.n}${x.dead ? ` <span class="red sm">(${x.dead} huỷ)</span>` : ''}</td><td class="money">${vnd(x.rev)}</td><td class="money">${vnd(x.tm)}</td><td class="money">${vnd(x.ck)}</td><td class="money">${l === null ? '<span class="muted">chưa đếm</span>' : vnd(x.count)}</td><td class="money ${l ? 'neg' : 'pos'}">${l === null ? '' : vndS(l)}</td><td class="money">${vnd(chi[x.d] || 0)}</td><td class="money ${x.rev - (chi[x.d] || 0) < 0 ? 'neg' : 'pos'}">${vndS(x.rev - (chi[x.d] || 0))}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">Chưa có dữ liệu quầy.</div>'}
+    ${list.length ? `<div class="tw"><table class="ft"><thead><tr><th class="l">Ngày</th><th>Hoá đơn</th><th>Doanh thu</th><th>Tiền mặt</th><th>CK, thẻ</th><th>Quầy đếm</th><th>Lệch két</th></tr></thead><tbody>${list.slice(0, 31).map((x) => { const l = x.count !== null && x.count !== undefined ? x.count - (x.start || 0) - x.tm : null; return `<tr class="click" data-kd="${x.d}"><td class="l">${dmy(new Date(x.d + 'T00:00'))}</td><td>${x.n}${x.dead ? ` <span class="red sm">(${x.dead} huỷ)</span>` : ''}</td><td class="money">${vnd(x.rev)}</td><td class="money">${vnd(x.tm)}</td><td class="money">${vnd(x.ck)}</td><td class="money">${l === null ? '<span class="muted">chưa đếm</span>' : vnd(x.count)}</td><td class="money ${l ? 'neg' : 'pos'}">${l === null ? '' : vndS(l)}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">Chưa có dữ liệu quầy.</div>'}
     <p class="muted sm" style="margin:12px 0 0">Hoá đơn quầy lưu trên web ngay khi bán. Khi quầy chốt ngày: hoá đơn gửi Financial OS · Kiot_HoaDon, tiền đếm vào 13_ChotNgay (dòng KIOT-ngày), và doanh thu vào Nhập nhanh thành MỘT dòng tổng tiền mặt + MỘT dòng tổng chuyển khoản (NN-ngày-QTM / -QCK) chờ Tài chính đối soát.</p></div>`;
 }
 function kiotCountForm(day) {

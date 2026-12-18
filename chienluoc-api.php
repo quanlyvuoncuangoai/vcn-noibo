@@ -3,6 +3,7 @@ declare(strict_types=1);
 // Phòng Chiến lược: đọc dữ liệu thật, lưu thay đổi trên web, gửi Sheets theo đợt. Phải đăng nhập và có quyền 'chienluoc'.
 require __DIR__ . '/app/lib.php';
 require __DIR__ . '/app/chienluoc.php';
+require_once __DIR__ . '/app/taichinh.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
@@ -27,17 +28,34 @@ $b = json_decode((string) file_get_contents('php://input'), true) ?: [];
 $by = giver_name($u);
 
 try {
-    if ($post && !in_array($a, ['set', 'put', 'drop', 'sync', 'khoEnsure'], true)) cl_out(['ok' => false, 'error' => 'Thao tác không hợp lệ'], 400);
+    if ($post && !in_array($a, ['set', 'put', 'drop', 'sync', 'khoEnsure', 'permSave', 'voucherNew'], true)) cl_out(['ok' => false, 'error' => 'Thao tác không hợp lệ'], 400);
     switch ($a) {
         case 'data':
             start_session();
             $sd = sheet_data(!empty($_GET['refresh']));
             $d = [];
-            foreach (['strategy', 'projects', 'tasks', 'ideas', 'dh', 'people', 'projMoney', 'depts', 'kho'] as $k) $d[$k] = $sd[$k] ?? null;
+            foreach (['strategy', 'projects', 'tasks', 'ideas', 'dh', 'people', 'projMoney', 'depts', 'kho', 'projPerms'] as $k) $d[$k] = $sd[$k] ?? null;
+            $d['vouchers'] = array_values(array_filter(jload('vouchers', ['list' => []])['list'] ?? [], fn($v) => !empty($v['proj'])));
             $s = cl_load();
             cl_out(['ok' => true, 'data' => $d, 'at' => (int) ($sd['_at'] ?? 0), 'stale' => $sd['_stale'] ?? '', 'demo' => !empty($sd['_demo']),
                 'store' => ['state' => $s['state'], 'queue' => $s['queue'], 'log' => array_slice($s['log'], 0, 20), 'last' => $s['last']],
                 'csrf' => $_SESSION['csrf'] ?? '', 'name' => $u['name'], 'by' => $by]);
+
+        case 'permSave':
+            // Nhân sự trong dự án, chiến lược: ghi Strategy OS · Dashboard (bảng Phân quyền), giống trang Định hướng
+            $args = ['action' => 'permSave', 'row' => (int) ($b['row'] ?? 0), 'by' => $by];
+            foreach (['code' => 20, 'ns' => 10, 'area' => 300, 'allow' => 1000, 'ask' => 1000, 'review' => 12, 'status' => 20] as $k => $n) $args[$k] = $cut($b[$k] ?? '', $n);
+            if (!preg_match('/^\d{4}-[CS]\d{2,3}$/', $args['code'])) cl_out(['ok' => false, 'error' => 'Mã dự án không đúng'], 400);
+            $r = cfg('api_url') ? api_call('POST', [], $args) : ['row' => 99, 'demo' => true];
+            cache_stale();
+            cl_out(['ok' => true, 'result' => $r]);
+
+        case 'voucherNew':
+            // Phiếu thu, phiếu chi lập từ dự án: dùng chung số phiếu, Nhập nhanh với Phòng Tài chính
+            if (!can($u, 'taichinh') && !can($u, 'chienluoc')) cl_out(['ok' => false, 'error' => 'Bạn chưa có quyền lập phiếu'], 403);
+            if (!ob_on('thuchi')) cl_out(['ok' => false, 'error' => 'Chưa nối Apps Script'], 400);
+            if (!$okCode($b['proj'] ?? '')) cl_out(['ok' => false, 'error' => 'Mã dự án không đúng'], 400);
+            cl_out(['ok' => true, 'result' => qf_voucher_new($b, $by)]);
 
         case 'mkt':
             cl_out(['ok' => true, 'mkt' => cfg('api_url') ? cl_mkt(!empty($_GET['refresh'])) : ['products' => [], 'camps' => [], 'reqs' => []]]);

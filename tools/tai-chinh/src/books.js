@@ -146,26 +146,44 @@ function debtBlock(id, title, rows, act, empty) {
         <td>${x.rest > 0 && act ? `<button class="btn sm" data-debt="${id}|${esc(x.code)}">${act[0]}</button>` : ''}</td></tr>`; }).join('')}
     </tbody></table></div>` : `<div class="empty">${empty}</div>`}</div>`;
 }
+/** Công nợ (18/12 12:42): hai nhóm Phải trả / Phải thu, mỗi ô bấm vào mới hiện chi tiết, mỗi lần chỉ mở một ô. */
 function vDebts() {
   const ap = debtList('ap'), ar = debtList('ar'), tu = debtList('tu');
   const owner = ap.filter((x) => isOwner(x)), ncc = ap.filter((x) => !isOwner(x));
-  const s = (a) => a.filter((x) => x.rest > 0).reduce((t, x) => t + x.rest, 0);
-  const late = [...ap, ...ar, ...tu].filter((x) => x.rest > 0 && x.due && x.due < TODAY);
-  return `<div class="g4"><div class="kc click" data-jump="dncc"><div class="n">VCN nợ nhà cung cấp</div><div class="v r money">${money(s(ncc))}</div><div class="u">${ncc.filter((x) => x.rest > 0).length} khoản phải trả</div></div>
-    <div class="kc click" data-jump="downer"><div class="n">VCN nợ chị (chị chi hộ)</div><div class="v r money">${money(s(owner))}</div><div class="u">${owner.filter((x) => x.rest > 0).length} khoản chờ hoàn chị</div></div>
-    <div class="kc click" data-jump="dar"><div class="n">Người khác nợ VCN</div><div class="v g money">${money(s(ar))}</div><div class="u">${ar.filter((x) => x.rest > 0).length} khoản phải thu</div></div>
-    <div class="kc click" data-jump="dtu"><div class="n">Tạm ứng chưa quyết toán</div><div class="v money">${money(s(tu))}</div><div class="u">${late.length ? `<b class="red">${late.length} khoản quá hạn</b>` : 'tiền đang nằm ở người được ứng'}</div></div></div>
-    ${debtBlock('dncc', 'Phải trả nhà cung cấp', ncc, ['Trả', 'PC', 'trả'], 'Không nợ nhà cung cấp nào.')}
-    ${debtBlock('downer', 'VCN nợ chị · chị chi hộ, ứng hộ', owner, ['Hoàn chị', 'PC', 'hoàn'], 'VCN không còn nợ chị.')}
-    ${debtBlock('dar', 'Phải thu', ar, ['Thu', 'PT', 'thu'], 'Chưa có khoản phải thu nào trong AR_PhaiThu. Tiền đoàn còn lại sau cọc xem ở Tiền của chị.')}
-    ${debtBlock('dtu', 'Tạm ứng · ai đang giữ tiền VCN', tu, ['Thu hoàn ứng', 'PT', 'thu'], 'Không có khoản tạm ứng.')}
-    <p class="muted sm" style="margin:12px 0 0">Bấm Trả / Thu: lập phiếu chi hoặc phiếu thu gắn mã khoản nợ, khoản đó vào Nhập nhanh. Tài chính đối soát sang sổ 06 (cột Mã khoản nợ) thì số "Còn" trong Financial OS tự giảm. Trong lúc chờ, dòng hiện "đang trả".</p>`;
+  const live = (a) => a.filter((x) => x.rest > 0), s = (a) => live(a).reduce((t, x) => t + x.rest, 0);
+  const lateN = (a) => live(a).filter((x) => x.due && x.due < TODAY).length;
+  const bk = BK.filter((b) => !b.test && !b.cancel && b.rev > b.actThu).sort((a, b) => a.d - b.d);
+  const wk = WALK.filter((w) => !w.test && w.d && w.d >= TODAY && (w.rest || (!w.paid && w.total))).sort((a, b) => a.d - b.d);
+  const bkS = bk.reduce((t, b) => t + b.rev - b.actThu, 0) + wk.reduce((t, w) => t + (w.rest || w.total), 0);
+  const weeks = flow30(), fin = [].concat(...weeks.map((w) => w.inn)), fout = [].concat(...weeks.map((w) => w.out));
+  const flowList = (xs, k) => xs.length ? `<div class="tw"><table class="ft"><tbody>${xs.map((x) => `<tr><td class="l">${esc(short(x.t, 90))}<small>${esc(x.src)}${x.late ? ' · quá hạn' : ''}</small></td><td class="money ${k}">${vnd(x.v)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Không có khoản nào trong 30 ngày tới.</div>';
+  const bkList = `${bk.length || wk.length ? `<div class="tw"><table class="ft"><thead><tr><th class="l">Đoàn, khách</th><th class="l">Ngày</th><th>Giá trị</th><th>Đã thu</th><th>Còn phải thu</th></tr></thead><tbody>
+    ${bk.map((b) => `<tr><td class="l"><b style="font-weight:600">${esc(b.name)}</b><small>${b.kids} bé · ${esc(b.prog || '')}${b.who ? ' · Sale ' + esc(b.who) : ''} · tạm tính theo giá gói</small></td><td class="l">${dmy(b.d)}${b.d && b.d < TODAY ? ' <span class="tag r">đã đón</span>' : ''}</td><td class="money">${vnd(b.rev)}</td><td class="money">${vnd(b.actThu)}</td><td class="money pos"><b>${vnd(b.rev - b.actThu)}</b></td></tr>`).join('')}
+    ${wk.map((w) => `<tr><td class="l"><b style="font-weight:600">Khách lẻ ${esc(w.name || w.id)}</b><small>vé web · ${esc(w.id)}</small></td><td class="l">${dmy(w.d)}</td><td class="money">${vnd(w.total)}</td><td class="money">${vnd(w.paid)}</td><td class="money pos"><b>${vnd(w.rest || w.total)}</b></td></tr>`).join('')}</tbody></table></div>` : ''}`;
+  const T = {
+    owe: ['Vườn nợ chị', s(owner), live(owner).length + ' khoản', 'r', () => debtBlock('downer', 'Vườn nợ chị', owner, ['Hoàn chị', 'PC', 'hoàn'], 'Vườn không còn nợ chị.'), lateN(owner)],
+    ncc: ['Vườn nợ nhà cung cấp', s(ncc), live(ncc).length + ' khoản', 'r', () => debtBlock('dncc', 'Vườn nợ nhà cung cấp, người khác', ncc, ['Trả', 'PC', 'trả'], 'Không nợ nhà cung cấp nào.'), lateN(ncc)],
+    chi: ['Sắp phải chi · 30 ngày', fout.reduce((t, x) => t + x.v, 0), fout.length + ' khoản', 'r', () => `<div class="box" style="margin-top:14px"><div class="sech"><h2>Sắp phải chi · 30 ngày</h2><a class="lnk" href="#tien">Xem dòng tiền</a></div>${flowList(fout, 'neg')}</div>`, 0],
+    khach: ['Khách, đoàn nợ vườn', s(ar) + bkS, live(ar).length + bk.length + wk.length + ' khoản', 'g', () => debtBlock('dar', 'Phải thu (AR)', ar, ['Thu', 'PT', 'thu'], 'Chưa có khoản phải thu nào ghi trong sổ AR.') + `<div class="box" style="margin-top:14px"><div class="sech"><h2>Đoàn, khách lẻ còn phải thu</h2></div>${bkList || '<div class="empty">Không có đoàn, vé nào còn phải thu.</div>'}</div>`, lateN(ar)],
+    tu: ['Tạm ứng chưa quyết toán', s(tu), live(tu).length + ' khoản', '', () => debtBlock('dtu', 'Tạm ứng · ai đang giữ tiền vườn', tu, ['Thu hoàn ứng', 'PT', 'thu'], 'Không có khoản tạm ứng.'), lateN(tu)],
+    thu: ['Sắp thu · 30 ngày', fin.reduce((t, x) => t + x.v, 0), fin.length + ' khoản', 'g', () => `<div class="box" style="margin-top:14px"><div class="sech"><h2>Sắp thu · 30 ngày</h2><a class="lnk" href="#tien">Xem dòng tiền</a></div>${flowList(fin, 'pos')}</div>`, 0],
+  };
+  const sel = UI.dk || '';
+  const tile = (k) => { const [n, v, u, c, , late] = T[k]; return `<div class="kc click ${sel === k ? 'sel' : ''}" data-dk="${k}"><div class="n">${n}</div><div class="v ${c} money">${money(v)}</div><div class="u">${u}${late ? ` · <b class="red">${late} quá hạn</b>` : ''} ${sel === k ? '▴' : '▾'}</div></div>`; };
+  const apT = s(owner) + s(ncc), arT = s(ar) + bkS + s(tu);
+  return `<div class="sech" style="margin:2px 0 8px"><h2>Phải trả (AP) <small>vườn nợ người khác · ${vnd(apT)}</small></h2></div>
+    <div class="g3">${['owe', 'ncc', 'chi'].map(tile).join('')}</div>
+    ${['owe', 'ncc', 'chi'].includes(sel) ? T[sel][4]() : ''}
+    <div class="sech" style="margin:18px 0 8px"><h2>Phải thu (AR) <small>người khác nợ vườn, tạm ứng · ${vnd(arT)}</small></h2></div>
+    <div class="g3">${['khach', 'tu', 'thu'].map(tile).join('')}</div>
+    ${['khach', 'tu', 'thu'].includes(sel) ? T[sel][4]() : ''}
+    <p class="muted sm" style="margin:14px 0 0">Bấm một ô để xem chi tiết, bấm lại để thu gọn. Trả / Thu: lập phiếu chi hoặc phiếu thu gắn mã khoản nợ; Tài chính đối soát sang sổ 06 (cột Mã khoản nợ) thì số "Còn" tự giảm. Tiền đoàn tạm tính bằng giá gói × số bé, trừ phần đã thu trong sổ.</p>`;
 }
 function debtAct(id, code) {
   const map = { dncc: 'ap', downer: 'ap', dar: 'ar', dtu: 'tu' };
   const x = debtList(map[id]).find((d) => d.code === code); if (!x) return;
   if (id === 'dncc') return voucherNew('PC', { amount: x.rest, person: x.who, reason: 'Trả ' + x.who + ': ' + short(x.text, 120), debt: x.code, debtKind: 'phải trả' });
-  if (id === 'downer') return voucherNew('PC', { amount: x.rest, person: x.who || 'Chị Thương', reason: 'Hoàn tiền chị chi hộ: ' + short(x.text, 120), debt: x.code, debtKind: 'VCN nợ chị' });
+  if (id === 'downer') return voucherNew('PC', { amount: x.rest, person: x.who || 'Chị Thương', reason: 'Hoàn tiền chị: ' + short(x.text, 120), debt: x.code, debtKind: 'vườn nợ chị' });
   if (id === 'dar') return voucherNew('PT', { amount: x.rest, person: x.who, reason: 'Thu nợ: ' + short(x.text, 120), debt: x.code, debtKind: 'phải thu' });
   return voucherNew('PT', { amount: x.rest, person: x.who, reason: 'Thu hoàn tạm ứng: ' + short(x.text, 120), debt: x.code, debtKind: 'tạm ứng' });
 }
@@ -181,28 +199,54 @@ function accState(a) {
   const bal = a.openD ? (book !== null ? book : calc) : null;
   return { ld, since, calc, bal, diff: a.openD && a.checkD ? a.check - upto(a.checkD) : null };
 }
+/** Quỹ & tài khoản (18/12 12:41): liệt kê rõ từng tài khoản, bấm vào sửa mọi thông tin và số dư đầu kỳ (0, số âm đều được), thêm tài khoản mới.
+ *  Tài khoản của chị (không thuộc vườn) để riêng, không cộng vào tiền của vườn. Quỹ thuế xem ở tab Thuế. */
+function accCard(a) {
+  const s = accState(a), bal = a.openD ? (s.bal || 0) : 0;
+  return `<div class="row click" data-acced="${esc(a.id)}"><div class="ic">${/tiền mặt/i.test(a.type + a.name) ? '💵' : /quản lý/i.test(a.type) ? '👜' : '🏦'}</div>
+    <div class="t"><b>${esc(a.name || a.id)}</b> ${a.web ? '<span class="pend">chờ gửi Sheets</span>' : ''}<small>${esc([a.bank, a.no ? 'STK ' + a.no : '', a.holder, a.purpose].filter(Boolean).join(' · ') || 'Chưa có thông tin, bấm để ghi')}</small>
+      <small>${a.openD ? `Đầu kỳ ${vndS(a.open)} ngày ${dmy(a.openD)} · thu ${vnd(sumV(s.since, 'Thu'))} · chi ${vnd(sumV(s.since, 'Chi'))} (${s.since.length} khoản)` : `Chưa chốt số dư đầu kỳ · ${s.ld.length} khoản trong sổ đi qua tài khoản này`}${a.st ? ' · ' + esc(a.st) : ''}</small>
+      ${a.checkD ? `<small>Kiểm quỹ ${dmy(a.checkD)}: thực có ${vndS(a.check)}${s.diff !== null && a.openD ? ` · <b class="${s.diff ? 'red' : 'green'}">${s.diff ? 'lệch ' + vndS(s.diff) : 'khớp sổ'}</b>` : ''}</small>` : ''}</div>
+    <div style="text-align:right"><b class="money ${bal < 0 ? 'neg' : ''}" style="font-size:18px">${vndS(bal).replace(/^\+/, '')}</b>${a.openD ? '' : '<small class="muted" style="display:block">chưa chốt đầu kỳ</small>'}
+      <div class="acts" style="justify-content:flex-end;margin-top:6px"><button class="btn gh sm" data-acced="${esc(a.id)}">Sửa</button>${a.vcn ? `<button class="btn sm" data-acc="check|${esc(a.id)}">Kiểm quỹ</button>` : ''}</div></div></div>`;
+}
 function vFunds() {
-  const vcn = ACC.filter((a) => a.vcn), own = [...new Set(ACT.filter((x) => /^OWNER/i.test(x.acc)).map((x) => x.acc))];
+  const vcn = ACC.filter((a) => a.vcn), mine = ACC.filter((a) => !a.vcn);
   const set = vcn.filter((a) => a.openD), total = set.reduce((t, a) => t + (accState(a).bal || 0), 0);
-  const tx = taxYear(TODAY.getFullYear());
-  return `<div class="hero"><div class="k">QUỸ VÀ TÀI KHOẢN VCN · ${dmy(TODAY)}</div>
-      <h2>${set.length ? `Tổng tiền VCN đang có ${money(total)}` : 'Chưa chốt số dư đầu kỳ tài khoản nào'}</h2>
-      <div class="tags">${set.length < vcn.length ? `<span class="tag y">${vcn.length - set.length}/${vcn.length} tài khoản chưa chốt số dư đầu kỳ</span>` : '<span class="tag g">Đủ số dư đầu kỳ</span>'}${tx.reserve > 0 ? `<span class="tag">Nên để riêng cho thuế ${money(tx.reserve)}</span>` : ''}</div>
-      <p style="margin:8px 0 0;opacity:.9">Chốt số dư đầu kỳ một lần cho mỗi tài khoản (số tiền thật trong tài khoản vào một ngày). Từ đó sổ tự cộng thu, trừ chi. Cuối tuần đếm tiền mặt, xem sao kê rồi bấm Kiểm quỹ để thấy lệch.</p></div>
-    <div class="box" style="margin-top:14px"><div class="sech"><h2>Tài khoản & quỹ của VCN</h2><a class="lnk" href="${FIN_URL}" target="_blank" rel="noopener">Mở 04_TaiKhoan ↗</a></div>
-    ${vcn.map((a) => { const s = accState(a); return `<div class="row"><div class="ic">${/tiền mặt/i.test(a.type) ? '💵' : /quản lý/i.test(a.type) ? '👜' : '🏦'}</div>
-      <div class="t"><b>${esc(a.name)}</b><small>${esc([a.bank, a.holder, a.purpose].filter(Boolean).join(' · '))}</small>
-        <small>${a.openD ? `Đầu kỳ ${vnd(a.open)} ngày ${dmy(a.openD)} · thu ${vnd(sumV(s.since, 'Thu'))} · chi ${vnd(sumV(s.since, 'Chi'))} (${s.since.length} khoản)` : `${s.ld.length} khoản trong sổ đi qua tài khoản này`}</small>
-        ${a.checkD ? `<small>Kiểm quỹ ${dmy(a.checkD)}: thực có ${vnd(a.check)}${s.diff !== null && a.openD ? ` · <b class="${s.diff ? 'red' : 'green'}">${s.diff ? 'lệch ' + vndS(s.diff) : 'khớp sổ'}</b>` : ''}</small>` : ''}</div>
-      <div style="text-align:right">${s.bal !== null && a.openD ? `<b class="money" style="font-size:18px">${vnd(s.bal)}</b>` : '<span class="tag y">Chưa chốt đầu kỳ</span>'}
-        <div class="acts" style="justify-content:flex-end;margin-top:6px"><button class="btn ${a.openD ? 'gh' : ''} sm" data-acc="open|${esc(a.id)}">${a.openD ? 'Sửa đầu kỳ' : 'Chốt số dư đầu kỳ'}</button>${a.openD ? `<button class="btn sm" data-acc="check|${esc(a.id)}">Kiểm quỹ</button>` : ''}</div></div></div>`; }).join('') || '<div class="empty">Chưa đọc được tab 04_TaiKhoan.</div>'}</div>
-    <div class="two3" style="margin-top:14px">
-      <div class="box"><div class="sech"><h2>Chị chi hộ (ngoài quỹ VCN)</h2><a class="lnk" href="#congno">Xem nợ chị</a></div>
-        ${own.length ? own.map((id) => { const r = ACT.filter((x) => x.acc === id); return `<div class="row"><div class="ic">🤝</div><div class="t"><b>${esc(accName(id))}</b><small>${r.length} khoản · chị trả từ tiền riêng, VCN ghi nợ lại chị</small></div><b class="money neg">${vnd(sumV(r, 'Chi') - sumV(r, 'Thu'))}</b></div>`; }).join('') : '<div class="empty">Không có khoản chị chi hộ.</div>'}</div>
-      <div class="box"><div class="sech"><h2>Quỹ thuế để riêng</h2><a class="lnk" href="#thue">Xem thuế</a></div>
-        <div class="row"><div class="ic">🧾</div><div class="t"><b>Thuế tạm tính năm ${TODAY.getFullYear()}</b><small>${tx.D > TAXLIM ? 'doanh thu đã vượt 1 tỷ' : `doanh thu ${money(tx.D)}, còn ${money(TAXLIM - tx.D)} nữa mới phải nộp thuế`}</small></div><b class="money">${vnd(tx.total)}</b></div>
-        <div class="row"><div class="ic">✓</div><div class="t"><b>Đã nộp thuế (theo sổ)</b><small>khoản chi có chữ "thuế" hoặc cấu phần Thuế</small></div><b class="money">${vnd(tx.paid)}</b></div>
-        <div class="row"><div class="ic">💰</div><div class="t"><b>Nên để riêng</b><small>chuyển sang quỹ riêng để tới hạn không thiếu tiền</small></div><b class="money ${tx.reserve > 0 ? 'neg' : ''}">${vnd(Math.max(0, tx.reserve))}</b></div></div></div>`;
+  const okU = REQ.filter((r) => r.st === 'ok');
+  return `<div class="hero"><div class="k">QUỸ & TÀI KHOẢN CỦA VƯỜN · ${dmy(TODAY)}</div>
+      <h2>${set.length ? `Vườn đang có ${money(total)}` : 'Chưa chốt số dư đầu kỳ tài khoản nào'}</h2>
+      <div class="tags">${set.length < vcn.length ? `<span class="tag y">${vcn.length - set.length}/${vcn.length} tài khoản chưa chốt số dư đầu kỳ</span>` : '<span class="tag g">Đủ số dư đầu kỳ</span>'}</div>
+      <p style="margin:8px 0 0;opacity:.9">Bấm vào một tài khoản để sửa tên, ngân hàng, số tài khoản, người giữ và số dư đầu kỳ (chưa có thì ghi 0, âm thì ghi số âm). Từ ngày đầu kỳ sổ tự cộng thu, trừ chi.</p></div>
+    <div class="box" style="margin-top:14px"><div class="sech"><h2>Tài khoản, quỹ của vườn <small>${vcn.length}</small></h2><div class="acts"><button class="btn sm" data-acced="">＋ Thêm tài khoản</button><a class="lnk" href="${FIN_URL}" target="_blank" rel="noopener">Mở 04_TaiKhoan ↗</a></div></div>
+      ${vcn.map(accCard).join('') || '<div class="empty">Chưa đọc được tab 04_TaiKhoan.</div>'}</div>
+    ${okU.length ? `<div class="box" style="margin-top:14px"><div class="sech"><h2>Đã duyệt, chờ báo đã trả <small>${okU.length} phiếu · ${vnd(sumV(okU))}</small></h2></div>
+      ${okU.map((r) => `<div class="row"><div class="ic">💸</div><div class="t"><b>${esc(short(r.text, 90))}</b><small>${esc(r.code)} · ${esc(r.who || '')}${r.decD ? ' · chị duyệt ' + esc(r.decD) : ''}</small></div><b class="money neg">${vnd(r.v)}</b>${can('thanhtoan') ? `<button class="btn sm" data-paid="${esc(r.code)}">Báo đã trả</button>` : ''}</div>`).join('')}</div>` : ''}
+    <div class="box" style="margin-top:14px"><div class="sech"><h2>Tài khoản của chị · để riêng <small>không cộng vào tiền của vườn</small></h2><a class="lnk" href="#congno">Vườn nợ chị</a></div>
+      ${mine.map(accCard).join('') || '<div class="empty">Chưa có.</div>'}
+      <p class="muted sm" style="margin:8px 0 0">Khoản chị trả từ các tài khoản này được ghi là vườn nợ chị (xem ở Công nợ). Quỹ thuế để riêng ở tab <a href="#thue">Thuế</a>.</p></div>`;
+}
+/** Sửa mọi thông tin một tài khoản, hoặc thêm tài khoản mới (id rỗng). */
+function accEdit(id) {
+  const a = ACC.find((x) => x.id === id), add = !a, x = a || { vcn: true, type: 'Ngân hàng' };
+  const types = [...new Set(['Ngân hàng', 'Tiền mặt', 'Quỹ quản lý', 'Chi hộ ngoài quỹ'].concat(ACC.map((q) => q.type).filter(Boolean)))];
+  modal(add ? 'Thêm tài khoản' : 'Tài khoản · ' + esc(x.name || x.id), `
+    <div class="two"><label>Tên gọi<input name="name" value="${esc(x.name || '')}" placeholder="Ví dụ: Techcombank vườn"></label><label>Ngân hàng<input name="bank" value="${esc(x.bank || '')}" placeholder="Để trống nếu tiền mặt"></label></div>
+    <div class="two"><label>Số tài khoản<input name="no" value="${esc(x.no || '')}" inputmode="numeric"></label><label>Người đứng tên / giữ<input name="holder" value="${esc(x.holder || '')}"></label></div>
+    <label>Mục đích<input name="purpose" value="${esc(x.purpose || '')}" placeholder="Ví dụ: khách chuyển khoản, chi vận hành"></label>
+    <div class="two"><label>Loại<select name="type">${types.map((t) => `<option ${t === x.type ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+      <label>Tiền này của ai<select name="vcn"><option value="1" ${x.vcn ? 'selected' : ''}>Của vườn (cộng vào quỹ)</option><option value="0" ${x.vcn ? '' : 'selected'}>Của chị (để riêng)</option></select></label></div>
+    <div class="two"><label>Số dư đầu kỳ (đồng, âm thì ghi dấu −)<input name="open" inputmode="numeric" value="${x.openD ? (x.open < 0 ? '-' : '') + Math.abs(x.open).toLocaleString('vi-VN') : '0'}"></label><label>Ngày đầu kỳ<input type="date" name="openDate" value="${isoOf(x.openD || TODAY)}"></label></div>
+    <label>Trạng thái<input name="st" value="${esc(x.st || '')}" placeholder="Đang dùng"></label>
+    <label>Ghi chú (không bắt buộc)<input name="note" placeholder="Ví dụ: theo sao kê VCB 17/12"></label>
+    <p class="muted sm" style="margin:0">Lưu trên web ngay, Financial OS · 04_TaiKhoan nhận ở đợt gửi tới. Số dư theo sổ do công thức Financial OS tự tính.</p>`, async (el) => {
+    const b = { name: fv(el, 'name'), bank: fv(el, 'bank'), no: fv(el, 'no'), holder: fv(el, 'holder'), purpose: fv(el, 'purpose'), type: fv(el, 'type'), st: fv(el, 'st'), vcn: fv(el, 'vcn') === '1' ? 1 : 0, note: fv(el, 'note') };
+    if (!b.name) throw new Error('Ghi tên tài khoản');
+    const ov = fv(el, 'open').replace('−', '-'), od = fv(el, 'openDate');
+    if (add || !a.openD || snum(ov) !== a.open || od !== isoOf(a.openD)) { b.open = ov === '' ? '0' : ov; b.openDate = od; }
+    if (add) b.add = 1; else b.code = id;
+    await api('acc', b); toast(add ? 'Đã thêm tài khoản' : 'Đã lưu tài khoản'); await load(false, false);
+  }, add ? 'Thêm' : 'Lưu');
 }
 function accForm(kind, id) {
   const a = ACC.find((x) => x.id === id); if (!a) return;
