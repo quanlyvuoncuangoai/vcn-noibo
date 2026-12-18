@@ -245,7 +245,8 @@ const barOf = (x) => x.bar || x.pcode || x.id;
 function prodBox() {
   const P = D.products || [], linked = new Set(MDRAFT.map((x) => x.pcode).filter(Boolean)), free = P.filter((p) => !linked.has(p.code) && p.price > 0);
   return `<div class="note"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1">Product OS · ${P.length} sản phẩm, dịch vụ${free.length ? ` · ${free.length} chưa có ở quầy` : ''}</b>
-    <button class="btn gh sm" data-prodref>Lấy mới từ Product OS</button><button class="btn gh sm" data-labels>🏷 In mã vạch các món đã chọn</button>${free.length ? `<button class="btn gh sm" data-open="pfree">${UI.pfree ? 'Ẩn' : 'Xem'} món chưa có</button>` : ''}</div>
+    <button class="btn gh sm" data-prodref>Lấy mới từ Product OS</button><button class="btn gh sm" data-autolink>Tự gắn mã theo tên</button><button class="btn gh sm" data-labels>🏷 In mã vạch các món đã chọn</button>${free.length ? `<button class="btn gh sm" data-open="pfree">${UI.pfree ? 'Ẩn' : 'Xem'} món chưa có</button>` : ''}</div>
+    ${UI.alink ? `<div style="margin-top:8px"><b>Đã gắn ${UI.alink.length} món theo tên (chưa lưu).</b> Giá đổi theo Product OS: ${UI.alink.filter((x) => x[1] !== x[2]).map((x) => `${esc(x[0])} ${vnd(x[1])} → <b>${vnd(x[2])}</b>`).join('; ') || 'không món nào đổi giá'}. Xem lại rồi bấm <b>Lưu thực đơn</b>.</div>` : ''}
     ${UI.pfree ? `<div style="max-height:260px;overflow:auto;margin-top:8px"><table>${free.map((p) => `<tr><td>${esc(p.code)}</td><td>${esc(p.name)}<div class="sm muted">${esc(p.group)}</div></td><td class="r">${vnd(p.price)}</td><td class="r"><button class="btn gh sm" data-padd="${esc(p.code)}">＋ Thêm vào quầy</button></td></tr>`).join('')}</table></div>` : ''}</div>`;
 }
 /* Mã vạch Code 128 (B): máy quét cắm USB gõ mã + Enter vào ô Tìm món là thêm món */
@@ -372,6 +373,11 @@ document.addEventListener('click', async (e) => {
     if (ds.uncust !== undefined) { c.cust = null; c.pre = ''; c.pts = ''; keep(); return render(); }
     if (ds.rr) return reportPreset(ds.rr);
     if (ds.labels !== undefined) return printLabels();
+    if (ds.autolink !== undefined) {
+      const k = (x) => fold(x).replace(/[^a-z0-9]/g, ''), P = D.products || [], done = [];
+      MDRAFT.forEach((x) => { if (x.pcode) return; const p = P.find((q) => k(q.name) === k(x.name)); if (!p) return; done.push([x.name, x.price, p.price > 0 ? p.price : x.price]); x.pcode = p.code; if (p.price > 0) { x.price = p.price; if (!x.on) x.on = true; } });
+      UI.alink = done; if (!done.length) toast('Không có món nào trùng tên với Product OS'); return render();
+    }
     if (ds.kact) return khoModal(ds.kact);
     if (ds.kref !== undefined) { t.disabled = true; return khoLoad(true); }
     if (ds.kf !== undefined) { UI.kf = ds.kf; return render(); }
@@ -392,7 +398,7 @@ document.addEventListener('click', async (e) => {
     if (ds.reopen) { t.disabled = true; await api('reopen', { day: ds.reopen }); toast('Đã mở lại ngày ' + dmy(ds.reopen)); return load(D.day); }
     if (ds.vuon !== undefined) return vuonModal();
     if (ds.madd !== undefined) { MDRAFT.push({ id: '', cat: UI.cat || 'Món ăn', name: '', price: 0, on: true }); return render(); }
-    if (ds.msave !== undefined) { t.disabled = true; const j = await api('menuSave', { items: MDRAFT.filter((x) => x.id || x.name.trim()) }); D.menu = j.menu; MDRAFT = null; toast('Đã lưu thực đơn'); return render(); }
+    if (ds.msave !== undefined) { UI.alink = null; t.disabled = true; const j = await api('menuSave', { items: MDRAFT.filter((x) => x.id || x.name.trim()) }); D.menu = j.menu; MDRAFT = null; toast('Đã lưu thực đơn'); return render(); }
   } catch (err) { toast(err.message, 1); t.disabled = false; }
 });
 function confirmBox() { return window.confirm('Xoá đơn đang bán này?'); }
