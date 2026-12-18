@@ -256,7 +256,11 @@ function updateArea_(b) {
     const today = stampOf_(b).slice(0, 10);
     const set = (k, v) => { if (idx[k] && v !== undefined && v !== null) sh.getRange(row, idx[k]).setValue(v); };
     set('Tình trạng', b.status || null);
-    set('Ưu tiên', b.pri || null);
+    // Dòng kho dùng bộ chữ khác (P0 · Khẩn cấp … P3 · Thấp): đổi theo danh sách cho phép của ô, tránh lỗi kiểm dữ liệu chặn cả hàng chờ
+    if (b.pri && idx['Ưu tiên']) { const c = sh.getRange(row, idx['Ưu tiên']), dv = c.getDataValidation();
+      const list = dv && dv.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST ? dv.getCriteriaValues()[0] : null;
+      const v = !list || list.indexOf(b.pri) >= 0 ? b.pri : (list.find((x) => String(x).split('·').pop().trim() === b.pri) || null);
+      if (v) c.setValue(v); }
     set('Vấn đề hiện tại', b.problem !== undefined ? String(b.problem).slice(0, 500) : null);
     set('Ghi chú', b.note !== undefined ? String(b.note).slice(0, 500) : null);
     set('Lần kiểm gần nhất', "'" + today + ' · ' + (b.by || 'noibo'));
