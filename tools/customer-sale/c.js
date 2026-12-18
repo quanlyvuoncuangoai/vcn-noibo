@@ -21,7 +21,7 @@ const ME = { founder: 'Founder', dieuhanh: 'Điều hành', sale: 'Ngọc', cs: 
 const ACC = () => (S.as && (S.cfg.access || []).find((a) => a.k === S.as)) || null;
 const me = () => ACC()?.who || (S.seg === 'le' ? 'CS Linh' : 'Ngọc');
 const isBoss = () => ACC() ? ACC().k === 'founder' : role().approve === 'Có';
-const seeCost = () => ACC() ? /có/i.test(ACC().cost || '') : role().cost === 'Có';
+let seeCost = () => ACC() ? /có/i.test(ACC().cost || '') : role().cost === 'Có';
 const seeAll = () => !ACC() || !ACC().who;
 const deep = () => !ACC() || /có/i.test(ACC().deep || '');
 const cust = (id) => S.data.customers.find((c) => c.id === id);

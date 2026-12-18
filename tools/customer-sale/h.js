@@ -38,7 +38,7 @@ function render(keepLayer) {
   $('#segs').innerHTML = SEGBAR.map(([k, l]) => `<button type="button" data-seg="${k}" class="${S.seg === k ? 'on' : ''}" aria-pressed="${S.seg === k}">${esc(l)}</button>`).join('');
   $('#tabs').innerHTML = VIEWS.map(([k, l]) => `<a href="#${k}" class="${S.view === k ? 'on' : ''}">${esc(l)}</a>`).join('');
   let h = '';
-  try { h = (V[S.view] || V.homnay)(); } catch (e) { h = `<div class="card">Lỗi vẽ: ${esc(e.message)}</div>`; }
+  try { h = (V[S.view] || V.homnay)(); } catch (e) { console.error('Lỗi vẽ', S.view, e); h = `<div class="card">Lỗi vẽ: ${esc(e.message)}<details class="sm muted"><summary>Chi tiết cho thợ sửa</summary><pre style="white-space:pre-wrap">${esc(S.view + '\n' + (e.stack || ''))}</pre></details></div>`; }
   $('#app').innerHTML = h + `<p class="sm muted" style="margin-top:24px">Bản thử: tên khách, số điện thoại, việc là dữ liệu mẫu. Giá gói, giá vốn, quy tắc lấy từ các file thật ngày ${dd(iso(T0))}. Chưa ghi gì vào hệ thống.</p>`;
   if (!keepLayer) {} save();
 }
