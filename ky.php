@@ -67,6 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $dl = ['k' => $k, 'ext' => 'png', 'cid' => $cid, 'type' => 'Biên bản nhận đoàn', 'name' => 'Biên bản nhận đoàn ' . (string) ($row['meta']['name'] ?? '') . ' · ' . substr($at, 0, 10),
                 'code' => $cid . '-BB', 'url' => $docUrl, 'at' => $at, 'by' => 'Cô ' . $name, 'st' => 'Đang dùng'];
             ob_locked(function () use ($dl) { $d = jload('doclinks', []); $d['rows'] = $d['rows'] ?? []; $d['rows'][] = $dl; if (count($d['rows']) > 5000) $d['rows'] = array_slice($d['rows'], -5000); jsave('doclinks', $d); });
+            cd_drive($cid, (string) ($row['meta']['name'] ?? ''), 'ngay', [['name' => 'Biên bản nhận đoàn cô ký · ' . $at . '.png', 'mime' => 'image/png', 'bin' => $docBin]], 'Cô ' . $name);
         }
         ob_locked(function () use ($cid, $name, $at, $want, $docUrl, $kidsOk) {
             $d = jload('close_flow', []); $r = $d['rows'][$cid];

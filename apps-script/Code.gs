@@ -124,6 +124,7 @@ function doPost(e) {
     if (body.action === 'nsSave') return nsSave_(body);
     if (body.action === 'cdBook') return cdBook_(body);
     if (body.action === 'hnvPlan') return hnvPlan_(body);
+    if (body.action === 'cdFile') return cdFile_(body);
     throw new Error('Thao tác không hợp lệ');
   });
 }
@@ -1938,6 +1939,40 @@ function khoUp_(b) {
   file.setDescription('Tải lên từ Phòng Chiến lược · ' + (b.by || 'noibo'));
   return { url: file.getUrl(), name: file.getName(), sub, kind: /^image\//.test(x.mime || '') ? 'Ảnh' : /^video\//.test(x.mime || '') ? 'Video' : 'File' };
 }
+/* Thư mục Drive cho từng trường (chị dặn 18/12 22:18): trường giữ chỗ là có thư mục; báo giá, hợp đồng, phiếu cọc,
+   file Vận hành chuẩn bị, ảnh, biên bản cô ký, phiếu thanh toán đều lưu vào đây. Không có file thì chỉ tạo thư mục. */
+const CD_SUBS = ['1. Báo giá, hợp đồng, cọc', '2. Vận hành chuẩn bị', '3. Ngày đón, biên bản cô ký', '4. Thanh toán, chăm sóc'];
+function cdFile_(b) {
+  const cid = String(b.cid || '').trim();
+  if (!/^[\w.-]{2,60}$/.test(cid)) throw new Error('Mã trường không hợp lệ');
+  const clean = (t) => String(t || '').replace(/[\\/:*?"<>|\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const props = PropertiesService.getScriptProperties();
+  const open = (id) => { try { const f = id && DriveApp.getFolderById(id); return f && !f.isTrashed() ? f : null; } catch (e) { return null; } };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    let root = open(props.getProperty('CD_FOLDER_ID'));
+    if (!root) { root = DriveApp.createFolder('VCN · Hồ sơ đoàn trường'); props.setProperty('CD_FOLDER_ID', root.getId()); }
+    let f = open(props.getProperty('CDF_' + cid));
+    if (!f) {
+      const it = root.getFolders();
+      while (it.hasNext()) { const x = it.next(); if (x.getName() === cid || x.getName().indexOf(cid + ' ') === 0) { f = x; break; } }
+      if (!f) f = root.createFolder(cid + ' · ' + (clean(b.name) || cid));
+      props.setProperty('CDF_' + cid, f.getId());
+      CD_SUBS.forEach((n) => childFolder_(f, n));
+    }
+    const files = Array.isArray(b.files) ? b.files.slice(0, 10) : [];
+    const sub = clean(b.sub);
+    const to = sub ? childFolder_(f, sub) : f;
+    const urls = files.map((x) => {
+      const bytes = Utilities.base64Decode(String(x.data || ''));
+      if (bytes.length > 10 * 1024 * 1024) throw new Error('File quá 10MB: ' + x.name);
+      return to.createFile(Utilities.newBlob(bytes, x.mime || 'application/octet-stream', clean(x.name) || 'file')).getUrl();
+    });
+    return { ok: true, folder: f.getUrl(), urls: urls };
+  } finally { lock.releaseLock(); }
+}
+
 function childFolder_(parent, name) {
   const it = parent.getFoldersByName(name);
   return it.hasNext() ? it.next() : parent.createFolder(name);

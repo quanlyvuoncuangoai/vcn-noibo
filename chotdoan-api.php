@@ -44,7 +44,7 @@ if ($op === 'list') {
     if ($chi || in_array('sale', $roles, true)) foreach ((jload('close_flow', [])['arch'] ?? []) as $acid => $list) if (is_array($list)) $arch[$acid] = array_map(fn($r) => cd_view($r, $roles), $list);
     cd_out(['ok' => true, 'rows' => $outRows ?: new stdClass(), 'arch' => $arch ?: new stdClass(), 'roles' => $roles, 'csrf' => $_SESSION['csrf'] ?? '',
         'hnv' => ($chi || in_array('vh', $roles, true)) ? cd_hnv_all() : [],
-        'vuon' => vuon_info(), 'rates' => CD_RATES]);
+        'vuon' => vuon_info(), 'rates' => CD_RATES, 'drive' => jload('cd_drive', []) ?: new stdClass()]);
 }
 if (!$post) cd_fail('Sai cách gọi');
 
@@ -75,10 +75,13 @@ try {
             $who = CD_STEPS[$k]['who'];
             // Bước thanh toán: Vận hành báo thu (part=vh), Tài chính tích đủ
             $need = $k === 'tt' ? ($part === 'vh' ? ['vh'] : ['tc']) : $who;
+            // Bước 8 kết ca: Sale và Vận hành cùng tích phần kết ca của mình; chỉ Sale (hoặc cô đánh giá) mới xong bước
+            if ($k === 'rv') $need = $op === 'done' ? ['sale'] : ['sale', 'vh'];
             if (!$chi && !array_intersect($need, $roles)) cd_fail('Bước này của bộ phận ' . implode(', ', $need) . ', bạn chỉ xem được', 403);
             $patch = cd_clean($b['d'] ?? []);
             if (!is_array($patch)) $patch = [];
             if (strlen(json_encode($patch)) > 20000) cd_fail('Dữ liệu quá dài');
+            if ($k === 'rv' && isset($patch['kc']) && !$chi) foreach (array_keys((array) $patch['kc']) as $dp) if (!in_array($dp, $roles, true)) cd_fail('Mỗi bộ phận tích phần kết ca của mình', 403);
             $at = ob_now()->format('Y-m-d H:i');
             $res = ob_locked(function () use ($cid, $k, $op, $patch, $by, $at, $chi, $part) {
                 $d = jload('close_flow', []); $d['rows'] = $d['rows'] ?? [];
@@ -86,7 +89,7 @@ try {
                 if (!is_array($r)) throw new RuntimeException('Đoàn chưa vào bước cọc');
                 $cur = cd_current($r);
                 $idx = array_search($k, array_keys(CD_STEPS), true);
-                $prevOk = $idx === 0 || cd_done($r, array_keys(CD_STEPS)[$idx - 1]);
+                $prevOk = $idx === 0 || cd_done($r, array_keys(CD_STEPS)[$idx - 1]) || ($k === 'rv' && cd_done($r, 'tt'));
                 if (!$prevOk) throw new RuntimeException('Bước trước chưa tích xong, bước này còn khoá');
                 if (cd_done($r, $k) && !$chi && $k !== 'csk') throw new RuntimeException('Bước này đã tích, nhờ chị mở lại nếu cần sửa');
                 $s = $r[$k] ?? [];
@@ -95,6 +98,8 @@ try {
                 if (array_key_exists('rateAdj', $patch)) { if (!$chi) throw new RuntimeException('Chỉ chị chỉnh % hoa hồng'); $r['com']['adj'] = $patch['rateAdj'] === null || $patch['rateAdj'] === '' ? null : max(0, min(20, (float) $patch['rateAdj'])); }
                 unset($patch['src'], $patch['rateAdj']);
                 $s['d'] = array_replace_recursive($s['d'] ?? [], $patch);
+                // Danh sách gửi nguyên cả bảng (lịch, hoạt náo viên, NVL): thay hẳn, không trộn, để bỏ dòng được
+                foreach (['sched', 'hnv', 'plan', 'mat'] as $wk) if (array_key_exists($wk, $patch)) $s['d'][$wk] = $patch[$wk];
                 if ($k === 'tt' && $part === 'vh') { $s['d']['rep'] = ['by' => 'Vận hành', 'u' => $by, 'at' => $at]; }
                 if ($op === 'done') {
                     if ($k === 'ky' || $k === 'rv') throw new RuntimeException('Bước này do cô bấm trên điện thoại');
@@ -129,7 +134,7 @@ try {
             }
             if ($op === 'done' && $k === 'tt' && $part === 'vh') { $m = $res['meta'] ?? []; cd_notify('Tài chính', 'Tài chính', 'Đối soát tiền thu tại vườn, thu nốt phần còn lại đoàn ' . ($m['name'] ?? $cid), $m, $by, $cid, ['Đối chiếu tiền Vận hành báo thu', 'Thu nốt phần còn lại nếu thiếu', 'Lập phiếu thu, tích "Thanh toán còn lại"'], 'tt'); }
             cd_sheet($cid, $res, $by);
-            if ($k === 'cb' && array_intersect(array_keys($patch), ['sched', 'hnv', 'planNote'])) cd_plan($cid, $res, $by);
+            if ($k === 'cb' && array_intersect(array_keys($patch), ['sched', 'hnv', 'planNote', 'plan'])) cd_plan($cid, $res, $by);
             cd_out(['ok' => true, 'row' => cd_view($res, $roles)]);
 
         // Vận hành gửi link cho cô ký (sau khi tích xong ngày đón) hoặc Sale gửi link review
@@ -230,7 +235,71 @@ try {
                 $dd = jload('doclinks', []); $dd['rows'] = $dd['rows'] ?? []; $dd['rows'][] = $dl; if (count($dd['rows']) > 5000) $dd['rows'] = array_slice($dd['rows'], -5000); jsave('doclinks', $dd);
                 $d['rows'][$cid] = $r; jsave('close_flow', $d); return $r;
             });
+            cd_drive($cid, '', 'ngay', [['name' => $label . ' · ' . $at . '.jpg', 'mime' => 'image/jpeg', 'bin' => $bin]], $by);
             cd_out(['ok' => true, 'row' => cd_view($row, $roles)]);
+
+        // Xuất file (chị dặn 22:18: không in, chỉ xuất file): ảnh PNG lưu tủ hồ sơ trường + thư mục Drive của trường
+        case 'file':
+            $step = (string) ($b['step'] ?? '');
+            if (!isset(CD_STEPS[$step])) cd_fail('Bước chưa đúng');
+            $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 120) ?: 'File đoàn';
+            if (!preg_match('#^data:image/png;base64,([A-Za-z0-9+/=]+)$#', (string) ($b['img'] ?? ''), $mm) || strlen($mm[1]) > 8_000_000) cd_fail('File chưa đúng hoặc quá lớn');
+            $bin = base64_decode($mm[1], true);
+            if ($bin === false || substr($bin, 0, 8) !== "\x89PNG\r\n\x1a\n") cd_fail('File chưa đúng');
+            $r0 = jload('close_flow', [])['rows'][$cid] ?? null;
+            if (!is_array($r0)) cd_fail('Không thấy đoàn');
+            $fk = date('Ymd') . '-' . bin2hex(random_bytes(8));
+            $dir = DATA . '/docs'; if (!is_dir($dir)) mkdir($dir, 0750, true);
+            file_put_contents("$dir/$fk.png", $bin);
+            $at = ob_now()->format('Y-m-d H:i');
+            $dl = ['k' => $fk, 'ext' => 'png', 'cid' => $cid, 'type' => $name, 'name' => $name . ' · ' . (string) ($r0['meta']['name'] ?? '') . ' · ' . substr($at, 0, 10),
+                'code' => $cid . '-' . strtoupper($step), 'url' => 'hoso.php?k=' . $fk, 'at' => $at, 'by' => $by, 'st' => 'Đang dùng'];
+            ob_locked(function () use ($dl) { $dd = jload('doclinks', []); $dd['rows'] = $dd['rows'] ?? [];
+                foreach ($dd['rows'] as &$x) if (($x['cid'] ?? '') === $dl['cid'] && ($x['type'] ?? '') === $dl['type'] && ($x['st'] ?? '') === 'Đang dùng') $x['st'] = 'Đã thay';
+                unset($x); $dd['rows'][] = $dl; if (count($dd['rows']) > 5000) $dd['rows'] = array_slice($dd['rows'], -5000); jsave('doclinks', $dd); });
+            $sub = in_array($step, ['hd', 'coc'], true) ? 'hd' : (in_array($step, ['cb'], true) ? 'cb' : (in_array($step, ['ngay', 'ky'], true) ? 'ngay' : 'tt'));
+            cd_drive($cid, (string) ($r0['meta']['name'] ?? ''), $sub, [['name' => $name . ' · ' . $at . '.png', 'mime' => 'image/png', 'bin' => $bin]], $by);
+            cd_out(['ok' => true, 'url' => 'hoso.php?k=' . $fk, 'drive' => (jload('cd_drive', [])[$cid] ?? '')]);
+
+        // Vận hành, Sale tự ghi việc cần nhớ vào Task OS (chị dặn 22:18: Task OS chỉ việc quan trọng hoặc phòng cần ghi)
+        case 'task':
+            $dept = (string) ($b['dept'] ?? '');
+            if (!in_array($dept, ['sale', 'vh', 'tc'], true) || (!$chi && !in_array($dept, $roles, true))) cd_fail('Chọn đúng bộ phận của bạn');
+            $t = trim(mb_substr((string) ($b['t'] ?? ''), 0, 300));
+            if (mb_strlen($t) < 4) cd_fail('Ghi rõ việc cần làm giúp nha');
+            $r0 = jload('close_flow', [])['rows'][$cid] ?? null;
+            if (!is_array($r0)) cd_fail('Không thấy đoàn');
+            $m = $r0['meta'] ?? [];
+            $dn = ['sale' => 'Sale', 'vh' => 'Điều hành', 'tc' => 'Tài chính'][$dept];
+            cd_notify($dn, $dept === 'sale' ? ((string) ($m['owner'] ?? '') ?: 'Sale') : $dn, $t . ' · đoàn ' . ($m['name'] ?? $cid), $m, $by, $cid);
+            cd_out(['ok' => true]);
+
+        // Huỷ phiếu cọc (trường chưa cọc, phiếu sai) hoặc huỷ đoàn và hoàn cọc (đã cọc): lượt này đóng lại, ghi lý do.
+        // Hoàn cọc là việc tiền: tạo việc cho Tài chính hoàn tiền.
+        case 'cancel':
+            if (!$chi && !in_array('sale', $roles, true)) cd_fail('Sale hoặc chị mới huỷ phiếu cọc', 403);
+            $kind = (string) ($b['kind'] ?? '');
+            if (!in_array($kind, ['huy', 'hoan'], true)) cd_fail('Chọn huỷ phiếu cọc hay hoàn cọc');
+            $why = trim(mb_substr((string) ($b['why'] ?? ''), 0, 500));
+            if (mb_strlen($why) < 3) cd_fail('Ghi lý do huỷ giúp nha');
+            $amt = max(0, (int) preg_replace('/\D/', '', (string) ($b['amt'] ?? '0')));
+            $at = ob_now()->format('Y-m-d H:i');
+            $by4 = $by;
+            [$row, $n] = ob_locked(function () use ($cid, $kind, $why, $amt, $at, $by4) {
+                $d = jload('close_flow', []); $r = $d['rows'][$cid] ?? null;
+                if (!is_array($r)) throw new RuntimeException('Không thấy đoàn');
+                if ($kind === 'huy' && cd_done($r, 'coc')) throw new RuntimeException('Tài chính đã nhận cọc, chọn "Huỷ đoàn, hoàn cọc"');
+                if ($kind === 'hoan' && !cd_done($r, 'coc')) throw new RuntimeException('Chưa nhận cọc thì chọn "Huỷ phiếu cọc"');
+                $r['cancel'] = ['kind' => $kind, 'why' => $why, 'amt' => $kind === 'hoan' ? $amt : 0, 'at' => $at, 'by' => $by4];
+                $d['rows'][$cid] = $r;
+                $n = cd_archive($d, $cid, $by4 . ($kind === 'huy' ? ' (huỷ phiếu cọc)' : ' (huỷ đoàn, hoàn cọc)'));
+                jsave('close_flow', $d); return [$r, $n];
+            });
+            $m = $row['meta'] ?? []; $nm = (string) ($m['name'] ?? $cid);
+            if ($kind === 'hoan') cd_notify('Tài chính', 'Tài chính', 'Hoàn cọc ' . number_format($amt, 0, ',', '.') . 'đ cho đoàn ' . $nm . ' (huỷ đoàn)', $m, $by, $cid,
+                ['Kiểm tra số cọc đã nhận và điều khoản hợp đồng', 'Chuyển hoàn cho trường, lưu ảnh giao dịch', 'Ghi sổ chi hoàn cọc, gắn mã đoàn']);
+            cd_sheet($cid, $row, $by);
+            cd_out(['ok' => true, 'round' => $n]);
 
         // Chị mở lại một bước đã tích (bỏ tích), các bước sau giữ nguyên dữ liệu
         case 'undo':
