@@ -47,6 +47,13 @@ app = rep(app, "k === 'viec' ? ` <small>${tasksOf(id).length}</small>`", "k === 
 app = rep(app, "\n  ${al.length ? `<button class=\"lnk warnlnk\" data-showal=\"${esc(id)}\">${al.length} điều cần để ý</button>` : ''}</div>", "</div>")
 app = rep(app, "return `<div class=\"crumb\"><a href=\"#tongquan\">‹ Tổng quan</a></div>", "return `<div class=\"crumb\"><a href=\"#chiendich\">‹ Chiến dịch</a></div>")
 app = rep(app, "v === 'camp' ? weekMatrix(mon, 'camp')", "v === 'camp' ? calCamp(mon)")
+# Vòng 7: ghi tên dự án, tên chiến dịch thay cho mã; chọn dự án/chiến dịch bằng ô sổ xuống
+app = rep(app, "${sel('proj', DB.projs.filter((p) => DB.camps.some((c) => c.proj === p.id)).map((p) => [p.id, p.id]), 'Dự án')}${sel('cd', DB.camps.map((c) => [c.id, c.id]), 'Chiến dịch')}", "${bcSelects()}")
+app = rep(app, '<td class="sm">${esc(c.cd)}</td>', '<td class="sm">${esc(cname(c.cd))}</td>')
+app = rep(app, '${esc(c.cd)} · ${esc(c.owner', '${esc(cname(c.cd))} · ${esc(c.owner')
+app = rep(app, 'sm mute">${esc(c.cd)}', 'sm mute">${esc(cname(c.cd))}')
+app = rep(app, '<div class="meta">${esc(c.id)} · ${esc(c.status)}', '<div class="meta">${esc(c.status)}')
+app = rep(app, "${c.proj ? ` · dự án ${esc(c.proj)}` : ' · chiến dịch Marketing riêng'}", "${c.proj ? ` · ${esc(pname(c.proj))}` : ' · chiến dịch Marketing riêng'}")
 app = rep(app, "return sec('bc', 'Bài & Clip', `${kinds}${filt}", "return sec('bc', 'Bài & Clip', `${bcScope()}${kinds}${filt}")
 # Cho live.js gọi lại app
 i = app.rstrip().rfind('render();')
