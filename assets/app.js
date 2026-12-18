@@ -904,7 +904,7 @@
     quantri() {
       return `${S.user.role === 'chi' ? `<div class="sec" style="margin-top:0">🔄 Lịch sử gửi về Google Sheets</div><div id="synclog" class="card" style="margin-bottom:18px"><div class="empty">Đang tải…</div></div><div class="sec">Người dùng</div>` : ''}<div class="filters"><span class="muted" style="flex:1">Ai được vào hệ thống, vai trò gì. Bấm vào một người để sửa, đặt lại PIN hoặc khoá.</span><button class="btn sun" id="add">＋ Thêm người</button></div>
         <div id="ul" class="users"><div class="card empty">Đang tải…</div></div>
-        <div class="sec">Ai vào được phòng nào</div>
+        <div class="sec">Ai thuộc bộ phận nào, vào được phòng nào</div>
         <div id="roommap" class="card" style="overflow-x:auto"><div class="empty">Đang tải…</div></div>
         <div class="sec">Quyền mặc định theo vai trò (tick riêng cho từng người khi bấm vào thẻ)</div>
         <div class="roles" id="roles"></div>
@@ -2405,10 +2405,14 @@
       Object.entries(ADMIN.perms).forEach(([k, v]) => { const [g, n] = v.split('|'); (groups[g] = groups[g] || []).push([k, n]); });
       return Object.entries(groups).map(([g, items]) => `<div class="pgroup"><div class="pg">${esc(g)}</div><div class="perms">${items.map(([k, n]) => `<label class="perm"><input type="checkbox" name="p_${k}" ${sel.includes(k) ? 'checked' : ''} ${role === 'chi' ? 'disabled' : ''}><span>${esc(n)}</span></label>`).join('')}</div></div>`).join('');
     };
+    const deptBoxes = (sel, role) => role === 'chi' ? '<span class="small muted">Chị thấy mọi bộ phận.</span>'
+      : [...new Set(DEPT_LIST().concat(sel))].map((d) => `<label class="perm"><input type="checkbox" value="${esc(d)}" data-dept ${sel.includes(d) ? 'checked' : ''}><span>${esc(d)}</span></label>`).join('');
     const el = sheet(`<form class="form" id="uf"><div class="row"><div class="av lg">${esc(initials(u.name || '+'))}</div><h2 style="margin:0">${isNew ? 'Thêm người dùng' : esc(u.name)}</h2></div>
       <label>Số điện thoại<input name="phone" inputmode="tel" value="${esc(u.phone)}" ${isNew ? '' : 'readonly'} required></label>
       <label>Tên<input name="name" value="${esc(u.name)}" required></label>
       <label>Vai trò<select name="role">${Object.entries(ADMIN.roles).filter(([k]) => k !== 'chi' || S.user.role === 'chi').map(([k, n]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <div><b class="small">Bộ phận</b><p class="small muted" style="margin:2px 0 6px">Người này nhận và giao việc của bộ phận nào. Chọn Sale thì nhớ tick thêm "Vào Phòng Sale" ở phần Quyền.</p>
+        <div class="perms" id="db">${deptBoxes(u.depts || ADMIN.roleDepts[u.role] || [], u.role)}</div></div>
       <div><div class="row"><b class="small">Quyền</b><button type="button" class="btn ghost" id="rp" style="min-height:0;padding:4px 10px;font-size:12px;margin-left:auto">Đặt lại theo vai trò</button></div>
         <div id="pb">${permBoxes(u.perms || [], u.role)}</div></div>
       <label>${isNew ? 'Mã PIN (4–8 số)' : 'Mã PIN mới (để trống nếu không đổi)'}<input name="pin" class="pin" inputmode="numeric" pattern="\\d{4,8}" ${isNew ? 'required' : ''}></label>
@@ -2424,13 +2428,15 @@
       catch (err) { el.querySelector('#umsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; del.disabled = false; }
     };
     const f = el.querySelector('#uf');
-    const reset = () => { el.querySelector('#pb').innerHTML = permBoxes(ADMIN.rolePerms[f.role.value] || [], f.role.value); };
+    const reset = () => { el.querySelector('#pb').innerHTML = permBoxes(ADMIN.rolePerms[f.role.value] || [], f.role.value); el.querySelector('#db').innerHTML = deptBoxes(ADMIN.roleDepts[f.role.value] || [], f.role.value); };
     f.role.onchange = reset;
     el.querySelector('#rp').onclick = reset;
     f.onsubmit = async (e) => {
       e.preventDefault();
       const perms = Object.keys(ADMIN.perms).filter((k) => f['p_' + k] && f['p_' + k].checked);
-      try { await api('saveUser', { phone: f.phone.value, name: f.name.value, role: f.role.value, pin: f.pin.value, active: f.active.checked, perms }); el.remove(); onSaved(); }
+      const depts = [...el.querySelectorAll('[data-dept]:checked')].map((x) => x.value);
+      if (f.role.value !== 'chi' && !depts.length) { el.querySelector('#umsg').innerHTML = '<div class="msg err">Chọn ít nhất một bộ phận cho người này</div>'; return; }
+      try { await api('saveUser', { phone: f.phone.value, name: f.name.value, role: f.role.value, pin: f.pin.value, active: f.active.checked, perms, depts }); el.remove(); onSaved(); }
       catch (err) { el.querySelector('#umsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
     };
   }
@@ -2549,9 +2555,9 @@
         const rm = document.getElementById('roommap');
         if (rm) {
           const act = j.users.map((u, i) => [u, i]).filter(([u]) => u.active);
-          rm.innerHTML = `<table class="ttable"><thead><tr><th>Người</th>${ROOMS.map((r) => `<th title="${esc(r.name)}">${r.ic} ${esc(r.name.replace('Phòng ', ''))}</th>`).join('')}</tr></thead>
-            <tbody>${act.map(([u, i]) => `<tr><td><a href="javascript:void 0" data-ri="${i}">${esc(u.name)}</a><div class="small muted">${esc(j.roles[u.role] || u.role)}</div></td>${ROOMS.map((r) => `<td style="text-align:center">${(u.perms || []).includes(r.perm) ? '<b style="color:var(--green)">✓</b>' : '<span class="muted">·</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table>
-            <p class="small muted" style="margin:8px 0 0">✓ là vào được. Muốn mở hay khoá phòng cho ai thì bấm tên người đó, tick ở nhóm "Các phòng" rồi lưu. Người đã khoá không hiện ở đây.</p>`;
+          rm.innerHTML = `<table class="ttable"><thead><tr><th>Người</th><th>Bộ phận</th>${ROOMS.map((r) => `<th title="${esc(r.name)}">${r.ic} ${esc(r.name.replace('Phòng ', ''))}</th>`).join('')}</tr></thead>
+            <tbody>${act.map(([u, i]) => `<tr><td><a href="javascript:void 0" data-ri="${i}">${esc(u.name)}</a><div class="small muted">${esc(j.roles[u.role] || u.role)}</div></td><td class="small">${u.role === 'chi' ? 'Tất cả' : esc((u.depts || []).join(', '))}</td>${ROOMS.map((r) => `<td style="text-align:center">${(u.perms || []).includes(r.perm) ? '<b style="color:var(--green)">✓</b>' : '<span class="muted">·</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table>
+            <p class="small muted" style="margin:8px 0 0">✓ là vào được. Muốn đổi bộ phận, mở hay khoá phòng cho ai thì bấm tên người đó, tick lại rồi lưu. Người đã khoá không hiện ở đây.</p>`;
           rm.querySelectorAll('[data-ri]').forEach((a) => (a.onclick = () => openUser(j.users[+a.dataset.ri], draw)));
         }
       };

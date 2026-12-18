@@ -105,6 +105,14 @@ function perms_of(array $u): array
     return array_values(array_intersect(array_keys(PERMS), array_unique($p)));
 }
 
+/** Bộ phận của một người: chị tick ở Quản trị; chưa tick thì theo vai trò. Chị (quản trị) = tất cả (rỗng). */
+function depts_of(array $u): array
+{
+    if (($u['role'] ?? '') === 'chi') return [];
+    $d = $u['depts'] ?? null;
+    return is_array($d) && $d ? array_values($d) : (ROLE_DEPTS[$u['role'] ?? ''] ?? []);
+}
+
 function can(array $u, string $perm): bool { return in_array($perm, perms_of($u), true); }
 
 /** Tên ghi vào cột Người giao. Chị (quản trị) ghi là Chị Thương. */
@@ -248,7 +256,7 @@ function csrf_ok(): bool
     return !empty($_SESSION['csrf']) && hash_equals($_SESSION['csrf'], $h);
 }
 
-function save_user(string $phone, string $name, string $role, ?string $pin, bool $active, ?array $perms = null): void
+function save_user(string $phone, string $name, string $role, ?string $pin, bool $active, ?array $perms = null, ?array $depts = null): void
 {
     $phone = norm_phone($phone);
     if (strlen($phone) < 9) throw new RuntimeException('Số điện thoại chưa đúng');
@@ -266,6 +274,7 @@ function save_user(string $phone, string $name, string $role, ?string $pin, bool
     $u['role'] = $role;
     $u['active'] = $active;
     if ($perms !== null) { $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms)); $u['permsVer'] = 8; }
+    if ($depts !== null) $u['depts'] = array_values(array_unique(array_filter(array_map(fn($x) => mb_substr(trim((string) $x), 0, 40), array_slice($depts, 0, 20)), 'strlen')));
     $all[$phone] = $u;
     jsave('users', $all);
 }
