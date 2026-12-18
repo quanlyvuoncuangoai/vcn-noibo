@@ -117,7 +117,7 @@ function pos_bill_save(array $in, string $by): array
         if ($q <= 0 || $q > 999) continue;
         $id = (string) ($it['id'] ?? '');
         $note = mb_substr(trim((string) ($it['note'] ?? '')), 0, 60);
-        if (isset($menu[$id])) { $items[] = ['id' => $id, 'name' => $menu[$id]['name'], 'price' => (int) $menu[$id]['price'], 'qty' => $q] + ($note !== '' ? ['note' => $note] : []); continue; }
+        if (isset($menu[$id])) { $items[] = ['id' => $id, 'name' => $menu[$id]['name'], 'price' => (int) $menu[$id]['price'], 'qty' => $q] + ($note !== '' ? ['note' => $note] : []) + (!empty($menu[$id]['pcode']) ? ['pc' => $menu[$id]['pcode']] : []); continue; }
         if ($id === 'X') {
             $n = mb_substr(trim((string) ($it['name'] ?? '')), 0, 80); $p = (int) preg_replace('/\D/', '', (string) ($it['price'] ?? '0'));
             if ($n !== '' && $p > 0 && $p <= 50000000) $items[] = ['id' => 'X', 'name' => $n, 'price' => $p, 'qty' => $q] + ($note !== '' ? ['note' => $note] : []);
@@ -166,6 +166,7 @@ function pos_bill_save(array $in, string $by): array
             $cs[$ph] = $c; jsave('pos_cust', $cs); $bill['ptsAfter'] = $c['pts'];
         }
         $d['bills'][] = $bill; jsave($k, $d);
+        pos_stock_move(array_map(fn($x) => [$x['pc'] ?? '', $x['qty']], $bill['items']), -1, 'Bán ' . $bill['no'], $bill['by']);
         if ($bill['key'] !== '') { $o = jload('pos_open', []); if (isset($o[$bill['key']])) { unset($o[$bill['key']]); jsave('pos_open', $o); } }
         return $bill;
     });
@@ -184,6 +185,8 @@ function pos_void(array $in, string $by, bool $chi): array
         foreach ($d['bills'] as &$b) if (($b['no'] ?? '') === $no) {
             if (($b['st'] ?? '') === 'void') throw new RuntimeException('Hoá đơn đã huỷ trước đó');
             $b['st'] = 'void'; $b['void'] = ['by' => $by, 'at' => pos_now()->format('d/m/Y H:i'), 'why' => $why];
+            $back = []; foreach (($b['ret'] ?? []) as $rr) foreach ($rr['items'] as $x) $back[$x['i']] = ($back[$x['i']] ?? 0) + $x['qty'];
+            pos_stock_move(array_map(fn($i, $x) => [$x['pc'] ?? '', $x['qty'] - ($back[$i] ?? 0)], array_keys($b['items']), $b['items']), 1, 'Huỷ ' . $no, $by);
             if (!empty($b['cust']['phone'])) {
                 $cs = jload('pos_cust', []); $ph = $b['cust']['phone'];
                 if (isset($cs[$ph])) { $cs[$ph]['pts'] += (int) ($b['ptsUse'] ?? 0) - (int) ($b['ptsEarn'] ?? 0); $cs[$ph]['spent'] -= (int) $b['total']; $cs[$ph]['visits'] = max(0, $cs[$ph]['visits'] - 1); jsave('pos_cust', $cs); }
@@ -312,7 +315,9 @@ function pos_return(array $in, string $by, bool $chi): array
             if (!$items) throw new RuntimeException('Chọn món khách trả');
             $amt = min($amt, pos_net($b));
             $r = ['items' => $items, 'amt' => $amt, 'why' => $why, 'by' => $by, 'at' => pos_now()->format('d/m/Y H:i'), 'pay' => ($b['pay'] ?? 'TM')];
-            $b['ret'][] = $r; jsave($k, $d); return $b;
+            $b['ret'][] = $r; jsave($k, $d);
+            pos_stock_move(array_map(fn($x) => [$b['items'][$x['i']]['pc'] ?? '', $x['qty']], $items), 1, 'Trả hàng ' . $no, $by);
+            return $b;
         }
         throw new RuntimeException('Không tìm thấy hoá đơn ' . $no);
     });
@@ -418,4 +423,82 @@ function pos_recent(int $days = 40): array
     $from = (clone $now)->modify("-$days days")->format('Y-m-d');
     $out = array_values(array_filter($out, fn($b) => ($b['day'] ?? '') >= $from));
     return ['bills' => $out, 'close' => pos_closes() ?: new stdClass()];
+}
+
+/* ---------- Kho nguyên liệu: tự trừ theo công thức món (Product OS · 22_DB_BOM) ----------
+ * data/pos_bom.json: công thức + nguyên vật liệu lấy từ Product OS (Apps Script ?what=bom), lấy lại khi bấm hoặc quá 12 tiếng.
+ * data/pos_stock.json: qty (tồn theo đơn vị gốc), min (mức báo sắp hết), log (nhập, bán, huỷ, kiểm, xuất huỷ; giữ 4000 dòng). Tồn âm vẫn cho bán, hiện đỏ.
+ */
+function pos_vn_num($v): float
+{
+    $t = trim((string) $v); if ($t === '') return 0.0;
+    $t = str_replace('.', '', $t); $t = str_replace(',', '.', $t); $t = rtrim($t, '.');
+    return is_numeric($t) ? (float) $t : 0.0;
+}
+function pos_bom(bool $force = false): array
+{
+    $c = jload('pos_bom', []);
+    if (!$force && !empty($c['at']) && time() - $c['at'] < 43200) return $c;
+    if (!cfg('api_url')) return $c + ['bom' => [], 'mats' => [], 'at' => 0];
+    try {
+        $r = api_call('GET', ['what' => 'bom'])['bom'] ?? null;
+        if (!is_array($r) || !empty($r['err'])) throw new RuntimeException((string) ($r['err'] ?? 'Không đọc được công thức'));
+    } catch (Throwable $e) { if ($c) return $c + ['err' => $e->getMessage()]; throw new RuntimeException('Chưa đọc được công thức Product OS: ' . $e->getMessage()); }
+    $mats = [];
+    foreach ($r['mats'] ?? [] as $m) $mats[$m['Material_ID']] = ['name' => (string) $m['Material_Name'], 'cat' => (string) ($m['Category'] ?? ''), 'u' => (string) ($m['Base_UOM'] ?? ''),
+        'pu' => (string) ($m['Purchase_UOM'] ?? ''), 'per' => pos_vn_num($m['Base_Units_Per_Purchase'] ?? '') ?: 1, 'cost' => pos_vn_num($m['Planned_Cost_Per_Base_Unit'] ?? '')];
+    // mỗi món lấy phiên bản công thức mới nhất
+    $ver = [];
+    foreach ($r['bom'] ?? [] as $l) { $p = (string) $l['Product_ID']; $v = (string) ($l['Version'] ?? ''); if (!isset($ver[$p]) || strcmp($v, $ver[$p]) > 0) $ver[$p] = $v; }
+    $bom = [];
+    foreach ($r['bom'] ?? [] as $l) {
+        $p = (string) $l['Product_ID']; if ((string) ($l['Version'] ?? '') !== $ver[$p]) continue;
+        $y = pos_vn_num($l['Yield_Qty'] ?? '') ?: 1; $q = pos_vn_num($l['Qty_Before_Loss'] ?? '') ?: pos_vn_num($l['Qty_Per_Yield'] ?? '');
+        if ($q <= 0) continue;
+        $mid = (string) $l['Material_ID'];
+        if (!isset($mats[$mid])) $mats[$mid] = ['name' => (string) $l['Material_Name'], 'cat' => '', 'u' => (string) ($l['UOM'] ?? ''), 'pu' => '', 'per' => 1, 'cost' => 0];
+        $bom[$p][] = ['m' => $mid, 'q' => $q / $y, 'u' => (string) ($l['UOM'] ?? '')];
+    }
+    $c = ['at' => time(), 'bom' => $bom ?: new stdClass(), 'mats' => $mats ?: new stdClass()];
+    jsave('pos_bom', $c);
+    return json_decode(json_encode($c), true);
+}
+function pos_stock(): array { return jload('pos_stock', []) + ['qty' => [], 'min' => [], 'log' => []]; }
+/** Cộng/trừ kho theo danh sách [mã Product OS, số phần]. sign -1 bán, +1 huỷ/trả. Không có công thức thì bỏ qua. */
+function pos_stock_move(array $lines, int $sign, string $ref, string $by): void
+{
+    $bom = jload('pos_bom', [])['bom'] ?? [];
+    $d = []; foreach ($lines as [$pc, $q]) { if ($pc === '' || $q <= 0 || empty($bom[$pc])) continue; foreach ($bom[$pc] as $l) $d[$l['m']] = ($d[$l['m']] ?? 0) + $l['q'] * $q; }
+    if (!$d) return;
+    $s = pos_stock(); $at = pos_now()->format('d/m/Y H:i');
+    foreach ($d as $m => $q) { $s['qty'][$m] = round(($s['qty'][$m] ?? 0) + $sign * $q, 3); }
+    $s['log'][] = ['at' => $at, 'by' => $by, 'k' => $sign < 0 ? 'ban' : 'hoan', 'ref' => $ref, 'd' => array_map(fn($q) => round($sign * $q, 3), $d)];
+    $s['log'] = array_slice($s['log'], -4000);
+    jsave('pos_stock', $s);
+}
+/** Nhập hàng (+), kiểm kho (đặt số thực tế), xuất huỷ (−), đặt mức tối thiểu. lines: [{m, qty}] theo đơn vị gốc. */
+function pos_stock_act(string $kind, array $in, string $by): array
+{
+    $mats = pos_bom()['mats'] ?? [];
+    $note = mb_substr(trim((string) ($in['note'] ?? '')), 0, 200);
+    if (in_array($kind, ['out', 'check'], true) && mb_strlen($note) < 3) throw new RuntimeException($kind === 'out' ? 'Ghi lý do xuất huỷ' : 'Ghi chú lần kiểm kho (ai kiểm, kiểm gì)');
+    return pos_lock(function () use ($kind, $in, $by, $mats, $note) {
+        $s = pos_stock(); $d = [];
+        foreach (array_slice((array) ($in['lines'] ?? []), 0, 300) as $l) {
+            $m = (string) ($l['m'] ?? ''); if (!isset($mats[$m])) continue;
+            $q = (float) str_replace(',', '.', (string) ($l['qty'] ?? '')); if (!is_finite($q) || $q < 0 || $q > 1e9) continue;
+            if ($kind === 'min') { $s['min'][$m] = $q; continue; }
+            if ($kind === 'check') { $diff = round($q - ($s['qty'][$m] ?? 0), 3); if ($diff != 0) $d[$m] = $diff; $s['qty'][$m] = $q; continue; }
+            if ($q <= 0) continue;
+            $diff = $kind === 'in' ? $q : -$q; $d[$m] = $diff; $s['qty'][$m] = round(($s['qty'][$m] ?? 0) + $diff, 3);
+        }
+        if ($kind !== 'min' && !$d && $kind !== 'check') throw new RuntimeException('Chưa có dòng nào');
+        if ($kind !== 'min') {
+            $row = ['at' => pos_now()->format('d/m/Y H:i'), 'by' => $by, 'k' => $kind, 'ref' => $note, 'd' => $d ?: new stdClass()];
+            if ($kind === 'in') { $row['sup'] = mb_substr(trim((string) ($in['sup'] ?? '')), 0, 80); $row['cost'] = (int) preg_replace('/\D/', '', (string) ($in['cost'] ?? '0')); }
+            $s['log'][] = $row; $s['log'] = array_slice($s['log'], -4000);
+        }
+        jsave('pos_stock', $s);
+        return $s;
+    });
 }

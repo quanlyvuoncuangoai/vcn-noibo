@@ -40,6 +40,7 @@ function doGet(e) {
     const want = (k) => what.includes('all') || what.includes(k);
     if (what.includes('market')) out.market = market_();
     if (what.includes('mkt')) out.mkt = mkt_();
+    if (what.includes('bom')) { try { out.bom = bom_(); } catch (err) { out.bom = { err: String(err.message || err) }; } }
     if (want('pipeline')) { out.pipeline = pipeline_(); try { out.offers = offers_(); } catch (err) { out.offers = []; } }
     if (want('bookings')) out.bookings = bookings_();
     if (want('walkins')) out.walkins = walkins_();
@@ -1560,6 +1561,15 @@ function permSave_(b) {
     sh.getRange(row, 6).setNumberFormat('dd/MM/yyyy');
     return { row, code };
   } finally { lock.releaseLock(); }
+}
+
+/* ---------- Công thức món (Product OS · 22_DB_BOM) và nguyên vật liệu (21_DB_Materials) cho kho quầy noibo ---------- */
+function bom_() {
+  const bom = table_(IDS.PRODUCT, '22_DB_BOM', 1).filter((o) => o['Product_ID'] && o['Material_ID'])
+    .map((o) => pick_(o, ['Product_ID', 'Product_Name', 'Version', 'Yield_Qty', 'Material_ID', 'Material_Name', 'Qty_Per_Yield', 'UOM', 'Measured_Loss_Rate', 'Qty_Before_Loss', 'Component_Type']));
+  const mats = table_(IDS.PRODUCT, '21_DB_Materials', 1).filter((o) => o['Material_ID'])
+    .map((o) => pick_(o, ['Material_ID', 'Material_Name', 'Category', 'Base_UOM', 'Purchase_UOM', 'Base_Units_Per_Purchase', 'Planned_Cost_Per_Base_Unit']));
+  return { bom: bom, mats: mats };
 }
 
 /* ---------- Mã ưu đãi (Marketing OS · tab "Mã ưu đãi", tiêu đề hàng 1) ---------- */
