@@ -2084,27 +2084,45 @@ function finAcc_(b) {
   try {
     const sh = SpreadsheetApp.openById(IDS.FIN).getSheetByName('04_TaiKhoan');
     const idx = headerIndex_(sh, 4);
-    const row = rowByCode_(sh, idx, b.row, String(b.code || ''), 'Mã tài khoản', 5);
-    if (!row) throw new Error('Không tìm thấy tài khoản ' + b.code);
+    const code = String(b.code || '');
+    let row = rowByCode_(sh, idx, b.row, code, 'Mã tài khoản', 5);
+    let added = false;
+    if (!row && b.add && /^[A-Z0-9_]{3,30}$/.test(code) && idx['Mã tài khoản']) {
+      // Thêm tài khoản: dòng trống đầu tiên dưới bảng, chép công thức của dòng trên.
+      const col = idx['Mã tài khoản'], last = Math.max(sh.getLastRow(), 5);
+      const vals = sh.getRange(5, col, last - 4, 1).getDisplayValues();
+      let lastData = 4; vals.forEach((v, i) => { if (String(v[0]).trim()) lastData = 5 + i; });
+      row = lastData + 1;
+      if (lastData >= 5) {
+        const fs = sh.getRange(lastData, 1, 1, sh.getLastColumn()).getFormulasR1C1()[0];
+        fs.forEach((f, i) => { if (f) sh.getRange(row, i + 1).setFormulaR1C1(f); });
+      }
+      sh.getRange(row, col).setValue(code);
+      added = true;
+    }
+    if (!row) throw new Error('Không tìm thấy tài khoản ' + code);
     const changed = [];
     const put = (h, v) => {
       if (v === undefined || !idx[h]) return;
       const cell = sh.getRange(row, idx[h]);
       if (cell.getFormula()) return;
+      if (h === 'Số tài khoản') cell.setNumberFormat('@');
       cell.setValue(v); changed.push(h);
     };
-    const n = (v) => v === '' || v === null ? '' : Number(String(v).replace(/[^\d-]/g, '')) || 0;
+    const n = (v) => v === '' || v === null ? '' : Number(String(v).replace(/−/g, '-').replace(/[^\d-]/g, '')) || 0;
     if (b.open !== undefined) put('Số dư đầu kỳ', n(b.open));
     if (b.openDate !== undefined) put('Ngày đầu kỳ', finDate_(b.openDate) || '');
     if (b.check !== undefined) put('Số dư đối chiếu', n(b.check));
     if (b.checkDate !== undefined) put('Ngày đối chiếu', finDate_(b.checkDate) || '');
-    if (b.holder !== undefined) put('Người đứng tên / giữ', String(b.holder).slice(0, 80));
-    if (changed.length && idx['Ghi chú']) {
+    [['name', 'Tên sử dụng'], ['bank', 'Ngân hàng'], ['no', 'Số tài khoản'], ['holder', 'Người đứng tên / giữ'], ['purpose', 'Mục đích'], ['st', 'Trạng thái'], ['type', 'Loại tài khoản']]
+      .forEach(([k, h]) => { if (b[k] !== undefined) put(h, String(b[k]).slice(0, 160)); });
+    if (b.vcn !== undefined) put('Tiền thuộc VCN?', !!b.vcn);
+    if ((changed.length || added) && idx['Ghi chú']) {
       const c = sh.getRange(row, idx['Ghi chú']);
-      const line = stampOf_(b) + ' web ' + (b.by || '') + ': ' + changed.join(', ') + (b.note ? ' · ' + String(b.note).slice(0, 200) : '');
+      const line = stampOf_(b) + ' web ' + (b.by || '') + ': ' + (added ? 'thêm tài khoản · ' : '') + changed.join(', ') + (b.note ? ' · ' + String(b.note).slice(0, 200) : '');
       c.setValue([String(c.getValue() || ''), line].filter(Boolean).join('\n'));
     }
-    return { code: b.code, changed };
+    return { code, changed, added };
   } finally { lock.releaseLock(); }
 }
 
