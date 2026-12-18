@@ -40,6 +40,7 @@ function doGet(e) {
     const want = (k) => what.includes('all') || what.includes(k);
     if (what.includes('market')) out.market = market_();
     if (what.includes('mkt')) out.mkt = mkt_();
+    if (what.includes('bom')) { try { out.bom = bom_(); } catch (err) { out.bom = { err: String(err.message || err) }; } }
     if (want('pipeline')) { out.pipeline = pipeline_(); try { out.offers = offers_(); } catch (err) { out.offers = []; } }
     if (want('bookings')) out.bookings = bookings_();
     if (want('walkins')) out.walkins = walkins_();
@@ -1564,6 +1565,15 @@ function permSave_(b) {
   } finally { lock.releaseLock(); }
 }
 
+/* ---------- Công thức món (Product OS · 22_DB_BOM) và nguyên vật liệu (21_DB_Materials) cho kho quầy noibo ---------- */
+function bom_() {
+  const bom = table_(IDS.PRODUCT, '22_DB_BOM', 1).filter((o) => o['Product_ID'] && o['Material_ID'])
+    .map((o) => pick_(o, ['Product_ID', 'Product_Name', 'Version', 'Yield_Qty', 'Material_ID', 'Material_Name', 'Qty_Per_Yield', 'UOM', 'Measured_Loss_Rate', 'Qty_Before_Loss', 'Component_Type']));
+  const mats = table_(IDS.PRODUCT, '21_DB_Materials', 1).filter((o) => o['Material_ID'])
+    .map((o) => pick_(o, ['Material_ID', 'Material_Name', 'Category', 'Base_UOM', 'Purchase_UOM', 'Base_Units_Per_Purchase', 'Planned_Cost_Per_Base_Unit']));
+  return { bom: bom, mats: mats };
+}
+
 /* ---------- Mã ưu đãi (Marketing OS · tab "Mã ưu đãi", tiêu đề hàng 1) ---------- */
 function offers_() {
   return table_(IDS.MKT, 'Mã ưu đãi', 1).filter((o) => String(o['Mã'] || '').trim()).map((o) => pick_(o, ['Mã', 'Tên ưu đãi', 'Loại giảm', 'Mức', 'Áp cho ai', 'Từ bao nhiêu khách', 'Gói áp dụng', 'Từ ngày', 'Đến ngày', 'Cộng dồn', 'Quyền áp', 'Tình trạng', 'Ghi chú']));
@@ -1950,6 +1960,22 @@ function mktDaily() {
   mktSave_({ items: [{ tab: 'Báo cáo Marketing', id: today, cols: { 'Chạy lúc': Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'HH:mm dd/MM/yyyy') + ' (tự chạy)', 'Phân tích': text } }] });
   return text;
 }
+/* ---------- Hẹn giờ gửi hàng chờ noibo (18/12/2026) ----------
+ * Web lưu trước, Sheets nhận theo đợt 30 phút. Ban ngày trang noibo tự gửi khi có người mở; hẹn giờ này gọi noibo mỗi 30 phút
+ * để ban đêm, không ai mở trang, hàng chờ vẫn được gửi. Khoá dùng chung API_KEY. */
+const NOIBO_URL = 'https://noibo.vuoncuangoai.com';
+function guiHangChoNoibo() {
+  const key = PropertiesService.getScriptProperties().getProperty('API_KEY');
+  if (!key) return;
+  const res = UrlFetchApp.fetch(NOIBO_URL + '/cron-web.php?key=' + encodeURIComponent(key), { muteHttpExceptions: true });
+  console.log(res.getResponseCode() + ' ' + res.getContentText().slice(0, 500));
+}
+/** Chạy tay 1 lần: cài lịch gọi noibo mỗi 30 phút. */
+function caiLichGuiNoibo() {
+  ScriptApp.getProjectTriggers().filter((x) => x.getHandlerFunction() === 'guiHangChoNoibo').forEach((x) => ScriptApp.deleteTrigger(x));
+  ScriptApp.newTrigger('guiHangChoNoibo').timeBased().everyMinutes(30).create();
+}
+
 /** Chạy tay 1 lần: cài lịch phân tích hằng ngày lúc 7 giờ sáng. */
 function caiLichMarketing() {
   ScriptApp.getProjectTriggers().filter((x) => x.getHandlerFunction() === 'mktDaily').forEach((x) => ScriptApp.deleteTrigger(x));

@@ -4,6 +4,7 @@ require __DIR__ . '/app/lib.php';
 require __DIR__ . '/app/viec.php';
 require __DIR__ . '/app/sale.php';
 require __DIR__ . '/app/phong-khac.php';
+require __DIR__ . '/app/chienluoc.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -80,7 +81,8 @@ try {
 
         case 'data':
             $force = !empty($_GET['refresh']);
-            out(['ok' => true, 'data' => data_for($u, sheet_data($force)), 'outbox' => ob_status($u['role'] === 'chi')]);
+            // Phòng Chiến lược, Định hướng: phần chờ gửi nằm ở hàng chờ riêng (data/chienluoc.json), ghép vào trước khi trả
+            out(['ok' => true, 'data' => data_for($u, cl_overlay(sheet_data($force))), 'outbox' => ob_status($u['role'] === 'chi')]);
 
         case 'task':
             if (!can($u, 'viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền cập nhật việc'], 403);
@@ -479,6 +481,19 @@ try {
             $args = ['action' => $action, 'by' => giver_name($u), 'row' => (int) ($body['row'] ?? 0), 'code' => (string) ($body['code'] ?? '')];
             foreach (['kind' => 30, 'text' => 1000, 'why' => 1000, 'link' => 200, 'next' => 500, 'status' => 40] as $k => $n)
                 if (isset($body[$k])) $args[$k] = mb_substr(trim((string) $body[$k]), 0, $n);
+            // Lưu trên web trước: vào hàng chờ Phòng Chiến lược, Strategy OS nhận ở đợt gửi 30 phút
+            if (cfg('api_url')) {
+                if ($action === 'idea') {
+                    if (mb_strlen($args['text'] ?? '') < 4) out(['ok' => false, 'error' => 'Ghi nội dung rõ hơn giúp chị nha'], 400);
+                    if (!in_array($args['kind'] ?? '', ['Ý tưởng', 'Emergent', 'Chiến lược mới', 'Quyết định'], true)) $args['kind'] = 'Ý tưởng';
+                    $it = cl_put('idea', array_intersect_key($args, array_flip(['kind', 'text', 'why', 'link', 'next'])), $args['by']);
+                    out(['ok' => true, 'result' => ['code' => $it['id'], 'queued' => true]]);
+                }
+                if (!preg_match('/^Y-\d{6}-\d{6}$/', $args['code'])) out(['ok' => false, 'error' => 'Ý tưởng này chưa gửi về Sheets, đợi đợt gửi tới rồi sửa giúp chị'], 400);
+                if (isset($args['status']) && !in_array($args['status'], ['Mới', 'Đang cân nhắc', 'Thử nghiệm', 'Đưa vào chiến lược', 'Đã chốt', 'Bỏ'], true)) out(['ok' => false, 'error' => 'Trạng thái không hợp lệ'], 400);
+                cl_put('ideaUpdate', array_intersect_key($args, array_flip(['code', 'status', 'next'])), $args['by']);
+                out(['ok' => true, 'result' => ['code' => $args['code'], 'queued' => true]]);
+            }
             $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => 'Y-DEMO', 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
@@ -489,6 +504,14 @@ try {
             $args = ['action' => $action, 'by' => giver_name($u), 'row' => (int) ($body['row'] ?? 0), 'code' => (string) ($body['code'] ?? '')];
             $keys = array_merge($action === 'stratEdit' ? ['name', 'goal', 'target', 'actual', 'owner', 'status', 'quarters'] : ['out', 'owner', 'start', 'end', 'budget', 'status', 'approve', 'actual'], ['aud', 'insight', 'msg', 'kw', 'cta']);
             foreach ($keys as $k) if (isset($body[$k])) $args[$k] = mb_substr(trim((string) $body[$k]), 0, 3000);
+            if (cfg('api_url')) {
+                $re = $action === 'stratEdit' ? '/^\d{4}-S\d{2,3}$/' : '/^\d{4}-C\d{2,3}$/';
+                if (!preg_match($re, $args['code'])) out(['ok' => false, 'error' => 'Mã không đúng, tải lại trang rồi thử lại'], 400);
+                if (($args['status'] ?? '') !== '' && $action === 'stratEdit' && !in_array($args['status'], ['Dự thảo', 'Chờ chị duyệt', 'Đã duyệt', 'Đang chạy', 'Tạm dừng', 'Hoàn thành'], true))
+                    out(['ok' => false, 'error' => 'Trạng thái không hợp lệ'], 400);
+                cl_put($action, array_diff_key($args, ['action' => 1, 'by' => 1, 'row' => 1]), $args['by']);
+                out(['ok' => true, 'result' => ['code' => $args['code'], 'queued' => true]]);
+            }
             $r = cfg('api_url') ? api_call('POST', [], $args) : ['demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
@@ -518,7 +541,13 @@ try {
             $rows = [];
             foreach (array_slice((array) ($body['rows'] ?? []), 0, 8) as $r)
                 $rows[] = array_map(fn($v) => mb_substr(trim((string) $v), 0, 500), array_intersect_key((array) $r, array_flip(['Tên', 'Mục tiêu', 'Đơn vị', 'Thực tế', 'Mốc', 'Mã dự án', 'Lọc', 'Ghi chú'])));
-            $r = cfg('api_url') ? api_call('POST', [], ['action' => 'dhSave', 'kind' => (string) ($body['kind'] ?? ''), 'rows' => $rows]) : ['demo' => true];
+            $kind = (string) ($body['kind'] ?? '');
+            if (cfg('api_url')) {
+                if (!in_array($kind, ['KPI', 'Trọng tâm', 'Định hướng'], true)) out(['ok' => false, 'error' => 'Loại không hợp lệ'], 400);
+                cl_put('dhSave', ['kind' => $kind, 'rows' => array_slice($rows, 0, $kind === 'Trọng tâm' ? 5 : 8)], giver_name($u));
+                out(['ok' => true, 'result' => ['kind' => $kind, 'queued' => true]]);
+            }
+            $r = cfg('api_url') ? api_call('POST', [], ['action' => 'dhSave', 'kind' => $kind, 'rows' => $rows]) : ['demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
 

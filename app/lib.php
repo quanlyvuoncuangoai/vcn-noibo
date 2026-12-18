@@ -8,6 +8,7 @@ const ROOT = __DIR__ . '/..';
 const DATA = ROOT . '/data';
 
 require_once __DIR__ . '/outbox.php';
+require_once __DIR__ . '/auto.php';
 
 const ROLES = [
     'chi'      => 'Chị (quản trị)',
@@ -66,13 +67,14 @@ const PERMS = [
     'quay_ban'      => 'Quầy bán hàng|Bán hàng ở quầy: lập hoá đơn, thu tiền mặt, QR chuyển khoản, in bill',
     'quay_huy'      => 'Quầy bán hàng|Huỷ hoá đơn (phải ghi lý do, ai huỷ lúc nào đều lưu)',
     'quay_chot'     => 'Quầy bán hàng|Chốt quầy cuối ngày: đếm tiền két, ghi lý do nếu lệch',
+    'quay_kho'      => 'Quầy bán hàng|Kho nguyên liệu: nhập hàng, kiểm kho, xuất huỷ',
     'quantri'       => 'Quản trị|Thêm, khoá người dùng, đặt PIN và quyền',
 ];
 
 const ROLE_PERMS = [
     'chi'      => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'quet_don', 'vuon', 'vuon_sua', 'viec', 'viec_all',
                    'viec_sua_khac', 'giao_viec', 'dinh_kem', 'thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan', 'suco', 'suco_all', 'suco_xuly',
-                   'gopy', 'gopy_all', 'phong_sale', 'phong_vanhanh', 'phongban', 'chienluoc', 'sanpham', 'marketing', 'taichinh', 'phong_nhansu', 'nhansu_luong', 'nhansu_hnv', 'quay_ban', 'quay_huy', 'quay_chot', 'quantri', 'dh_tao'],
+                   'gopy', 'gopy_all', 'phong_sale', 'phong_vanhanh', 'phongban', 'chienluoc', 'sanpham', 'marketing', 'taichinh', 'phong_nhansu', 'nhansu_luong', 'nhansu_hnv', 'quay_ban', 'quay_huy', 'quay_chot', 'quay_kho', 'quantri', 'dh_tao'],
     'sale'     => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'quet_don', 'vuon', 'viec',
                    'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all', 'suco_xuly', 'gopy', 'phong_sale'],
     'dieuhanh' => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'quet_don', 'vuon', 'viec', 'giao_viec', 'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all',
@@ -335,15 +337,20 @@ function sheet_fetch(?array $cache = null): array
 /** Sau khi đã gửi trả lời: lấy bản mới từ Sheets (một lúc chỉ một lần chạy). */
 function refresh_after_reply(): void
 {
-    if (empty($GLOBALS['need_refresh'])) return;
+    // Hàng chờ các phòng đến hạn gửi Sheets (30 phút) thì gửi luôn ở đây, không cần cron Hostinger
+    $sync = function_exists('auto_due') && (function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request')) && auto_due();
+    if (empty($GLOBALS['need_refresh']) && !$sync) return;
+    $need = !empty($GLOBALS['need_refresh']);
     $GLOBALS['need_refresh'] = false;
     // Nhả khoá phiên trước, để các yêu cầu khác của cùng người dùng không phải chờ lần lấy ngầm này
     if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
     if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
     elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
     ignore_user_abort(true);
-    @set_time_limit(90);
+    @set_time_limit($sync ? 300 : 90);
     if (!is_dir(DATA)) mkdir(DATA, 0750, true);
+    if ($sync) { try { auto_run(); } catch (Throwable $e) { /* lần sau thử lại */ } }
+    if (!$need) return;
     $lk = fopen(DATA . '/refresh.lock', 'c');
     if (!$lk || !flock($lk, LOCK_EX | LOCK_NB)) return;
     try {
