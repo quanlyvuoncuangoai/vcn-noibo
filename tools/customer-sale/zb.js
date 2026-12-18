@@ -9,28 +9,31 @@ function zbStep(cid) { const r = (S.cd.rows || {})[cid]; if (!r) return { n: -1,
   const i = zbCur(r); if (i >= 8) return { n: 8, t: 'Xong 8 bước', todo: 'Chị khoá hồ sơ', who: 'Chị', tone: 'green' };
   const [, t, who] = ZB_STEPS[i]; return { n: i, t: `Bước ${i + 1}/8 · ${t}`, todo: t, who, tone: i < 2 ? 'amber' : 'blue' }; }
 
-// ---- 1. Hôm nay: bảng đoàn sắp tới, số khách, bấm ngày xổ đoàn và việc cần làm ----
-function zbUpcoming() { const span = S.zbSpan || 7, rows = {};
-  S.data.bookings.filter((b) => b.st !== 'huy' && vis(b) && diff(b.date) !== null && diff(b.date) >= 0 && diff(b.date) < span).forEach((b) => {
-    const c = cust(b.cid); if (!c) return; const g = segOf(c); const d = rows[b.date] = rows[b.date] || { date: b.date, doan: [], le: 0, leN: 0 };
-    if (g === 'le') { d.le += 1; d.leN += (+b.kids || 0) + (+b.adults || 0); } else d.doan.push(b); });
-  const days = Object.values(rows).sort((a, b) => a.date < b.date ? -1 : 1);
+// ---- 1. Hôm nay: lịch tuần đoàn sắp tới (chị dặn 18/12 14:03: dạng lịch theo tuần). Bấm ngày xổ đoàn và việc cần làm ----
+function zbUpcoming() { const wk = S.zbWk || 0, mon = addD(-((T0.getDay() + 6) % 7) + 7 * wk), days = [];
+  for (let i = 0; i < 7; i++) { const d = new Date(mon); d.setDate(d.getDate() + i); days.push({ date: iso(d), doan: [], le: 0, leN: 0 }); }
+  const byDate = Object.fromEntries(days.map((d) => [d.date, d]));
+  S.data.bookings.filter((b) => b.st !== 'huy' && vis(b) && byDate[b.date]).forEach((b) => { const c = cust(b.cid); if (!c) return; const d = byDate[b.date];
+    if (segOf(c) === 'le') { d.le += 1; d.leN += (+b.kids || 0) + (+b.adults || 0); } else d.doan.push(b); });
   const tot = (d) => d.doan.reduce((a, b) => a + (+b.kids || 0) + (+b.adults || 0), 0);
-  const wd = (s) => ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][pd(s).getDay()];
+  const WD = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'], today = iso(T0);
   const nD = days.reduce((a, d) => a + d.doan.length, 0), nK = days.reduce((a, d) => a + tot(d), 0);
   const tasksOf = (cid) => S.data.tasks.filter((t) => t.cid === cid && !t.done).slice(0, 3);
-  const detail = (d) => `<tr class="zbx"><td colspan="5"><div class="zbl">${d.doan.length ? d.doan.map((b) => { const c = cust(b.cid), s = zbStep(b.cid), ts = tasksOf(b.cid);
+  const detail = (d) => `<div class="zbl"><div class="zbdh">${WD[days.indexOf(d)]} ${dd(d.date)} · ${d.doan.length} đoàn, ${tot(d)} khách</div>${d.doan.map((b) => { const c = cust(b.cid), s = zbStep(b.cid), ts = tasksOf(b.cid);
       return `<div class="zbi"><div class="zbh"><a href="#" data-c="${esc(b.cid)}"><b>${SEGICON[segOf(c)]} ${esc(c.name)}</b></a> <span class="chip ${s.tone}">${esc(s.t)}</span></div>
         <div class="sm muted">${b.kids} ${segOf(c) === 'truong' ? 'bé' : 'khách'} · ${b.adults} người lớn · ${esc(b.prog || '')}${b.slot ? ' · ' + esc(b.slot) : ''} · Sale: ${esc(c.owner === AIO ? 'AI chăm sóc' : c.owner || 'chưa giao')}</div>
         <div class="sm">👉 Cần làm: <b>${esc(s.todo)}</b> <span class="muted">(${esc(s.who)})</span>${ts.length ? ' · ' + ts.map((t) => esc(t.text)).join(' · ') : ''}</div>
-        ${b.special ? `<div class="yrq">📌 ${esc(b.special)}</div>` : ''}</div>`; }).join('') : ''}${d.le ? `<div class="sm muted">🏡 ${d.le} đơn khách lẻ, ${d.leN} khách. <a href="#lich" data-zbday="${d.date}">Xem lịch ngày này ›</a></div>` : ''}</div></td></tr>`;
-  return `<div class="card zbup"><h2>🗓️ Đoàn sắp tới · ${nD} đoàn, ${nK} khách<span class="r"><span class="filters" style="margin:0">${[[1, 'Hôm nay'], [7, '7 ngày'], [30, '30 ngày']].map(([n, l]) => `<button data-zbspan="${n}" class="${span === n ? 'on' : ''}">${l}</button>`).join('')}</span></span></h2>
-    ${days.length ? `<div class="scroll"><table class="stack zbt"><thead><tr><th>Ngày</th><th>Đoàn</th><th>Khách đoàn</th><th>Khách lẻ</th><th></th></tr></thead><tbody>${days.map((d) => { const open = S.zbOpen === d.date;
-      return `<tr class="click zbr ${open ? 'on' : ''}" data-zbopen="${d.date}"><td><b>${wd(d.date)} ${dd(d.date)}</b> <span class="sm muted">${esc(rel(d.date))}</span></td><td>${d.doan.length ? d.doan.map((b) => esc(cust(b.cid)?.name || '')).join(', ') : '—'}</td><td><b>${tot(d) || '—'}</b></td><td>${d.le ? d.leN + ' (' + d.le + ' đơn)' : '—'}</td><td>${open ? '▴' : '▾'}</td></tr>${open ? detail(d) : ''}`; }).join('')}</tbody></table></div>` : '<p class="muted">Chưa có đoàn nào trong khoảng này.</p>'}
-    <p class="sm muted" style="margin:6px 0 0">Bấm vào một ngày để xem từng đoàn đang ở bước nào và cần làm gì. Bấm tên đoàn để mở hồ sơ.</p></div>`; }
+        ${b.special ? `<div class="yrq">📌 ${esc(b.special)}</div>` : ''}</div>`; }).join('')}${d.le ? `<div class="sm muted">🏡 ${d.le} đơn khách lẻ, ${d.leN} khách. <a href="#lich" data-zbday="${d.date}">Xem lịch ngày này ›</a></div>` : ''}${!d.doan.length && !d.le ? '<p class="sm muted">Ngày này chưa có khách.</p>' : ''}</div>`;
+  const open = byDate[S.zbOpen];
+  const lbl = wk === 0 ? 'Tuần này' : wk === 1 ? 'Tuần sau' : wk === -1 ? 'Tuần trước' : `${dd(days[0].date)} – ${dd(days[6].date)}`;
+  return `<div class="card zbup"><h2>🗓️ Đoàn sắp tới · ${lbl}: ${nD} đoàn, ${nK} khách<span class="r"><span class="filters" style="margin:0"><button data-zbwk="-1" aria-label="Tuần trước">‹</button><button data-zbwk="0" class="${wk === 0 ? 'on' : ''}">Tuần này</button><button data-zbwk="1" aria-label="Tuần sau">›</button></span></span></h2>
+    <div class="zbcal">${days.map((d, i) => `<div class="zbd click ${d.date === today ? 'td' : ''} ${d.date < today ? 'past' : ''} ${S.zbOpen === d.date ? 'on' : ''}" data-zbopen="${d.date}"><div class="zbdn"><b>${WD[i]}</b> ${dd(d.date)}</div>
+      ${d.doan.map((b) => { const c = cust(b.cid), s = zbStep(b.cid); return `<div class="zbe ${s.tone}"><b>${esc(c.name)}</b><span>${(+b.kids || 0) + (+b.adults || 0)} khách${b.slot ? ' · ' + esc(b.slot) : ''}</span></div>`; }).join('')}
+      ${d.le ? `<div class="zbe le">🏡 ${d.le} đơn lẻ · ${d.leN} khách</div>` : ''}${tot(d) ? `<div class="zbsum">${tot(d)} khách đoàn</div>` : ''}</div>`).join('')}</div>
+    ${open ? detail(open) : '<p class="sm muted" style="margin:8px 0 0">Bấm vào một ngày để xem từng đoàn đang ở bước nào và cần làm gì. Bấm tên đoàn để mở hồ sơ.</p>'}</div>`; }
 { const _h = V.homnay; V.homnay = () => zbUpcoming() + _h(); }
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-zbspan],[data-zbopen],[data-zbday]'); if (!b || e.target.closest('[data-c]')) return; e.stopPropagation(); e.preventDefault(); const d = b.dataset;
-  if (d.zbspan) S.zbSpan = +d.zbspan; else if (d.zbopen) S.zbOpen = S.zbOpen === d.zbopen ? '' : d.zbopen; else if (d.zbday) { S.calDay = d.zbday; S.calM = d.zbday.slice(0, 7) + '-01'; S.view = 'lich'; history.replaceState(null, '', '#lich'); }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-zbwk],[data-zbopen],[data-zbday]'); if (!b || e.target.closest('[data-c]')) return; e.stopPropagation(); e.preventDefault(); const d = b.dataset;
+  if (d.zbwk !== undefined) { S.zbWk = +d.zbwk === 0 ? 0 : (S.zbWk || 0) + +d.zbwk; S.zbOpen = ''; } else if (d.zbopen) S.zbOpen = S.zbOpen === d.zbopen ? '' : d.zbopen; else if (d.zbday) { S.calDay = d.zbday; S.calM = d.zbday.slice(0, 7) + '-01'; S.view = 'lich'; history.replaceState(null, '', '#lich'); }
   render(); }, true);
 
 // ---- 2. Cô review xong là máy chủ tự khoá (ky.php, cd_archive); nút khoá tay chỉ còn cho chị khi lỡ chưa khoá; các lượt đã khoá xem lại được; trường quay lại thì tạo lượt mới ----
