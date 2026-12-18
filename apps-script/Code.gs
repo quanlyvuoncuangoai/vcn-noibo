@@ -2201,7 +2201,7 @@ function kiotRow_(inv) {
   const sub = items.reduce((s, x) => s + x.q * x.p, 0);
   return {
     id: String(inv.id || ''), code: String(inv.code || ''), sign, total: kiotNum_(inv.total), status, mon,
-    row: [inv.code, String(inv.id), kiotDay_(d), Utilities.formatDate(d, KIOT_TZ, 'HH:mm'), inv.branchName || '', inv.tableName || (inv.table && inv.table.name) || '',
+    row: [inv.code, String(inv.id || ''), kiotDay_(d), Utilities.formatDate(d, KIOT_TZ, 'HH:mm'), inv.branchName || '', inv.tableName || (inv.table && inv.table.name) || '',
       inv.customerName || '', inv.customerCode || '', inv.soldByName || '', sub, kiotNum_(inv.discount), kiotNum_(inv.total), kiotNum_(inv.totalPayment),
       pay.tm, pay.ck, pay.kh, status, items.reduce((s, x) => s + x.q, 0), mon,
       inv.modifiedDate ? Utilities.formatDate(new Date(inv.modifiedDate), KIOT_TZ, 'dd/MM/yyyy HH:mm') : '', sign,
