@@ -18,6 +18,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .tabs{display:flex;gap:4px;overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:14px;padding:4px;margin-left:auto;scrollbar-width:none}
 .tabs a{flex:none;padding:8px 14px;border-radius:10px;text-decoration:none;color:var(--muted);font-weight:600;white-space:nowrap}
 .tabs a.on{background:var(--brand);color:#fff}.tabs .n{background:var(--sun);color:var(--brand);border-radius:999px;padding:0 7px;font-size:12px;margin-left:6px}
+/* 18/12: dải nâu, tab trên dải nâu như Phòng Sale (assets/phong.css) */
+.wrap>.top.vp-band{margin-top:-14px}.top.vp-band{margin-bottom:14px!important;padding-bottom:0!important}.top.vp-band .vp-tabs{flex-basis:100%;margin:4px 0 0!important;padding-top:4px!important;box-shadow:none!important;clip-path:none}.top.vp-band small a{color:#fff}
 .btn{border:0;border-radius:12px;padding:10px 16px;background:var(--brand);color:#fff;font-weight:700;cursor:pointer;min-height:44px}
 .btn.sun{background:var(--sun);color:var(--brand)}.btn.gr{background:var(--green)}
 .btn.gh{background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:600}
@@ -174,8 +176,8 @@ function render() {
   S.tab = tabs.some((t) => t[0] === h) ? h : (S.tab && tabs.some((t) => t[0] === S.tab) ? S.tab : (!CAN.full && CAN.hnv ? 'hnv' : tabs[0][0]));
   if (!S.month) S.month = new Date(now.getFullYear(), now.getMonth(), 1);
   const at = AT ? new Date(AT * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
-  $('#app').innerHTML = `<div class="top"><div class="logo">👥</div><div><h1>${CAN.full || CAN.hnv ? 'Phòng Nhân sự' : 'Của tôi'}</h1><small>People OS · ${at ? 'đọc lúc ' + at : 'chưa đọc'}${PEND ? ` · ${PEND} thay đổi chờ gửi People OS` : ''} · <a href="javascript:void 0" id="rf">↻ Đọc lại</a></small></div>
-    <nav class="tabs">${tabs.map(([k, n]) => `<a href="#${k}" class="${k === S.tab ? 'on' : ''}">${esc(n)}${badge(k)}</a>`).join('')}</nav></div>
+  $('#app').innerHTML = `<div class="top vp-band"><div class="logo vp-name">👥</div><div class="vp-keep"><h1 class="vp-name">${CAN.full || CAN.hnv ? 'Phòng Nhân sự' : 'Của tôi'}</h1><small>People OS · ${at ? 'đọc lúc ' + at : 'chưa đọc'}${PEND ? ` · ${PEND} thay đổi chờ gửi People OS` : ''} · <a href="javascript:void 0" id="rf">↻ Đọc lại</a></small></div>
+    <nav class="tabs vp-tabs">${tabs.map(([k, n]) => `<a href="#${k}" class="${k === S.tab ? 'on' : ''}">${esc(n)}${badge(k)}</a>`).join('')}</nav></div>
     ${STALE ? `<div class="warn">Chưa đọc được People OS mới: ${esc(STALE)}. Đang dùng bản cũ.</div>` : ''}${!LIVE ? '<div class="note">Chưa nối Apps Script: chỉ xem, chưa lưu được.</div>' : ''}
     <div id="body">${(V[S.tab] || V.toi)()}</div>`;
   $('#rf').onclick = () => load(true);
@@ -234,7 +236,9 @@ V.tongquan = () => {
   const pm = prevMonth();
   const evp = act.filter((s) => s['Mã nhân sự'] !== 'NS-004' && !isHnv(s));
   const ev = evp.filter((s) => (rowOf('evals', pm, s['Mã nhân sự']) || {})['Phê duyệt'] === 'Đã duyệt').length;
-  const kc = (n, v, go, cls) => `<div class="kc" data-tab="${go}" style="cursor:pointer"><div class="n">${n}</div><div class="v ${cls || ''}">${v}</div></div>`;
+  // 18/12: ô màu như Phòng Sale (assets/phong.css)
+  const KC = { hoso: ['👥', 1], hnv: ['🎉', 7], danhgia: ['⭐', 8], nghi: ['🌴', 5], daotao: ['🎓', 3] };
+  const kc = (n, v, go, cls) => `<div class="vp-tile vc${cls === 'r' ? 9 : (KC[go] || ['', 1])[1]}" data-tab="${go}"><span class="ic">${(KC[go] || ['•'])[0]}</span><b>${v}</b><span class="tn">${n}</span></div>`;
   const grp = Object.keys(TNAME).filter((k) => (t[k] || []).length).map((k) => `<details class="grp"><summary><b>${TNAME[k]}</b><span class="n">${t[k].length}</span><span class="sp"></span><a href="#${k}" class="sm">Mở tab ›</a></summary>
     <div class="list">${t[k].map((x) => `<div class="li" data-i="${all.indexOf(x)}"><div class="b">${esc(x.t)}</div><span class="muted">Làm ›</span></div>`).join('')}</div></details>`).join('');
   const pos = D.pos || [];
@@ -245,7 +249,7 @@ V.tongquan = () => {
         <div style="margin-top:4px">${pp.length ? pp.map((s) => `<span class="pill chipp" data-person="${esc(s['Mã nhân sự'])}">${esc(s['Họ và tên'])}</span>`).join(' ') : '<span class="muted sm">Chưa có người</span>'}</div>
         ${p.scope ? `<details><summary>Phạm vi việc</summary><p>${esc(p.scope)}</p></details>` : ''}</div>`; }).join('')}</details>`;
   }).join('');
-  return `<div class="kpi">${kc('Đang làm', act.length, 'hoso')}${kc('Hoạt náo viên', act.filter(isHnv).length, 'hnv')}
+  return `<div class="vp-tiles">${kc('Đang làm', act.length, 'hoso')}${kc('Hoạt náo viên', act.filter(isHnv).length, 'hnv')}
     ${kc(`Đánh giá ${mlabel(pm)} đã duyệt`, `${ev}/${evp.length}`, 'danhgia', ev < evp.length ? 'r' : 'g')}${kc('Đơn nghỉ chờ duyệt', (t.nghi || []).length, 'nghi')}${kc('Đào tạo chờ xác nhận', (t.daotao || []).length, 'daotao')}</div>
     <div class="sec">Việc cần làm · ${all.length}<span class="sp"></span><span class="muted sm">Bấm từng mục để xổ, bấm việc là mở đúng chỗ cần làm</span></div>
     ${grp || '<div class="box empty">Không còn việc tồn. 👏</div>'}
