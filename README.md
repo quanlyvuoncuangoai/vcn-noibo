@@ -19,7 +19,7 @@ Trang nội bộ Vườn Của Ngoại: Hôm nay, Định hướng (dự án chi
 
 Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên thấy ngay), Google Sheets chỉ là bản lưu trữ, nhận theo đợt.
 - `app/outbox.php`: hàng chờ `data/outbox.json`. Bấm lưu thì thêm 1 dòng và ghép ngay vào `data/cache.json`; lấy bản mới từ Sheets thì các dòng còn chờ được ghép lại lên trên.
-- `cron.php` (mỗi 5 phút) gửi hàng chờ khi đã 30 phút từ đợt trước, theo đúng thứ tự. Chị bấm "Gửi ngay" trên trang.
+- Tự gửi mỗi 30 phút, không cần cron Hostinger (`app/auto.php`): trang nào đang mở cũng tự làm mới mỗi phút, đến hạn thì máy chủ gửi ngầm sau khi trả lời. Ban đêm: Apps Script `guiHangChoNoibo` (cài bằng `caiLichGuiNoibo`, mỗi 30 phút) gọi `cron-web.php?key=…`. `cron.php` vẫn dùng được nếu có cron. Chị bấm "Gửi ngay" trên trang.
 - Lỗi mạng: giữ nguyên, đợt sau gửi lại. Lỗi do dữ liệu: thử 3 đợt rồi để ở "chưa gửi được" cho chị xem, chị bấm Bỏ.
 - File đính kèm nằm tạm ở `data/outbox-files/`, lên Drive xong thì xoá. Trần 5 GB: chạm trần thì không nhận file mới, không bao giờ xoá file chưa lên Drive.
 - Phòng nào đã chuyển: `OB_ROOMS` trong `app/outbox.php`: `viec` (giao, sửa, cập nhật, duyệt việc, đơn nghỉ), `sale` (tình trạng, phụ trách, khách mới, khách cần chăm), `thuchi` (nhập nhanh, đề nghị chi, duyệt, đã trả), `suco`, `gopy`, `vuon` (tình trạng khu, vấn đề). Còn ghi thẳng: giao thị trường, dịch vụ mới, tạo chiến lược/dự án mới và phân quyền dự án trên trang Định hướng (cần mã, dòng ngay). Mã việc mới do web cấp; Apps Script trùng mã thì cấp số khác và web đổi theo.
