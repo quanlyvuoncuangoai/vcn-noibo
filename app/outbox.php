@@ -192,6 +192,8 @@ function ob_sync(string $by, int $maxSeconds = 240): array
             ob_locked(function () use ($it, $r) {
                 $d = ob_load();
                 if (($d['queue'][0]['id'] ?? '') === $it['id']) array_shift($d['queue']);
+                // Thư mục Drive của trường: nhớ link để hồ sơ đoàn có nút mở
+                if (($it['args']['action'] ?? '') === 'cdFile' && !empty($r['folder'])) { $dv = jload('cd_drive', []); $dv[(string) $it['args']['cid']] = (string) $r['folder']; jsave('cd_drive', $dv); }
                 // Apps Script cấp mã khác mã web đã cấp (mã trùng): đổi theo ở các dòng còn chờ và trên web
                 $old = (string) ($it['args']['code'] ?? ''); $new = (string) ($r['code'] ?? '');
                 if ($old !== '' && $new !== '' && $old !== $new && in_array($it['args']['action'] ?? '', ['addTask', 'leave', 'lead', 'quickEntry', 'request', 'incident', 'feedback'], true)) {

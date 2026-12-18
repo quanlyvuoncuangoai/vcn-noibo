@@ -270,6 +270,8 @@ try {
             $args['code'] = 'LS-' . ob_now()->format('ymdHis') . '-' . substr(bin2hex(random_bytes(2)), 0, 3);
             $row = ['Mã ghi' => $args['code'], 'Thời gian' => ob_now()->format('d/m/Y H:i'), 'Mã khách' => $args['cid'], 'Tên khách' => $args['name'], 'Loại khách' => $args['kind'],
                 'Việc đã làm' => $args['what'], 'Nội dung' => $args['text'], 'Link' => $args['link'], 'Người làm' => $args['by'], 'Nguồn' => 'noibo'];
+            // Trường giữ chỗ là tạo thư mục Drive của trường để bỏ hồ sơ vào (chị dặn 18/12 22:18)
+            if (preg_match('/^Giữ chỗ /u', $args['text']) && !preg_match('/lẻ/iu', $args['kind'])) { require_once __DIR__ . '/app/chotdoan.php'; cd_drive(trim(explode(' · ', $args['cid'])[0]), $args['name'], 'hd', [], $args['by']); }
             if (ob_on('sale')) { ob_push('sale', $args, [['op' => 'add', 'list' => 'custlog', 'key' => 'Mã ghi', 'id' => $args['code'], 'row' => $row, 'end' => 1]], $args['by']); $r = ['code' => $args['code'], 'queued' => true]; }
             else $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => $args['code'], 'demo' => true];
             out(['ok' => true, 'result' => $r]);
@@ -300,6 +302,9 @@ try {
                 if (count($d['rows']) > 5000) $d['rows'] = array_slice($d['rows'], -5000);
                 jsave('doclinks', $d);
             });
+            // Mọi hồ sơ của trường cũng lưu vào thư mục Drive của trường (chị dặn 18/12 22:18)
+            require_once __DIR__ . '/app/chotdoan.php';
+            cd_drive($cid, '', cd_drive_sub($type), [['name' => ($name ?: $type) . ($code !== '' ? ' · ' . $code : '') . '.' . $ext, 'mime' => $ext === 'png' ? 'image/png' : 'text/html', 'bin' => $png !== '' ? $bin : $html]], $row['by']);
             out(['ok' => true, 'row' => $row]);
         // Checklist chốt đoàn chạy qua các phòng: Sale → Tài chính → Sale → Điều hành. Lưu trên web, mọi người cùng thấy.
         case 'closeFlow':
@@ -322,7 +327,7 @@ try {
                     return $r;
                 });
                 // Khung chốt đoàn: Tài chính xác nhận cọc thì Vận hành nhận việc chuẩn bị ngay
-                if ($step === 'coc' && !empty($body['done'])) { require_once __DIR__ . '/app/chotdoan.php'; $m = $row['meta'] ?? []; cd_task_done($cid, 'coc', $by); cd_notify('Điều hành', 'Điều hành', 'Chuẩn bị đoàn ' . ($m['name'] ?? $cid) . ': checklist, hoạt náo viên, lịch hoạt động, nguyên vật liệu', $m, $by, $cid, [], 'cb'); }
+                if ($step === 'coc' && !empty($body['done'])) { require_once __DIR__ . '/app/chotdoan.php'; $m = $row['meta'] ?? []; cd_task_done($cid, 'coc', $by); }
                 require_once __DIR__ . '/app/chotdoan.php'; cd_sheet($cid, $row, $by);
                 out(['ok' => true, 'row' => $row]);
             }

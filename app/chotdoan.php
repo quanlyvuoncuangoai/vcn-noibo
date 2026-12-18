@@ -79,12 +79,13 @@ function cd_next_task(string $k, string $n, string $owner): ?array
 {
     return match ($k) {
         'hd' => ['Tài chính', 'Tài chính', "Xác nhận tiền cọc đoàn $n", ['Đối chiếu sao kê ngân hàng', 'Ghi sổ thu cọc, gắn mã đoàn', 'Tích "Tài chính nhận cọc" trong khung chốt đoàn']],
-        'coc' => ['Điều hành', 'Điều hành', "Chuẩn bị đoàn $n", ['Đặt đồ ăn với bếp (gửi phiếu bếp)', 'Book đủ hoạt náo viên', 'Tính và xuất kho nguyên vật liệu hoạt động', 'Gọi cô chốt sĩ số, giờ đến, dị ứng', 'Kiểm tra máy móc, dụng cụ', 'Báo bảo vệ bãi xe, lối vào', 'Phương án mưa']],
+        // 22:18 chị dặn: Task OS chỉ giữ việc quan trọng (tiền: Tài chính); việc Vận hành, Sale làm ngay trên khung, cần nhớ gì thì tự ghi
+        'coc_off' => ['Điều hành', 'Điều hành', "Chuẩn bị đoàn $n", ['Đặt đồ ăn với bếp (gửi phiếu bếp)', 'Book đủ hoạt náo viên', 'Tính và xuất kho nguyên vật liệu hoạt động', 'Gọi cô chốt sĩ số, giờ đến, dị ứng', 'Kiểm tra máy móc, dụng cụ', 'Báo bảo vệ bãi xe, lối vào', 'Phương án mưa']],
         // Chị dặn 18/12 21:58: chỉ tạo việc Task OS cho quy trình cần (cọc, chuẩn bị, chăm sóc sau đoàn); ngày đón, cô ký Vận hành làm ngay trên khung
         'cb_off' => ['Điều hành', 'Điều hành', "Đón đoàn $n", ['Đón đoàn, điểm danh, nhập số bé thực tế', 'Niêm phong mẫu thức ăn (lưu 24 giờ)', 'Chia suất ăn, đối chiếu suất riêng', 'Kết thúc, thu hồi vật tư, đếm bé lên xe']],
         'ngay_off' => ['Điều hành', 'Điều hành', "Mời cô ký biên bản đoàn $n", ['Bấm "Gửi link cho cô ký" trong khung chốt đoàn', 'Cô quét QR, đọc biên bản, nhập số điện thoại', 'Cô ký xong thì báo thu tiền còn lại']],
         'ky_off' => ['Điều hành', 'Điều hành', "Báo thu tiền còn lại đoàn $n", ['Cho cô quét mã QR thanh toán hoặc nhận tiền mặt', 'Ghi số tiền thu tại vườn trong khung chốt đoàn']],
-        'tt' => ['Sale', $owner, "Chăm sóc sau đoàn $n", ['D+1 cảm ơn, gửi album ảnh cho cô', 'D+2 gửi link review', 'D+7 hỏi cảm nhận phụ huynh, có vấn đề ghi Sổ sự cố', 'D+30 hỏi lịch năm sau, mời chương trình mới']],
+        'tt_off' => ['Sale', $owner, "Chăm sóc sau đoàn $n", ['D+1 cảm ơn, gửi album ảnh cho cô', 'D+2 gửi link review', 'D+7 hỏi cảm nhận phụ huynh, có vấn đề ghi Sổ sự cố', 'D+30 hỏi lịch năm sau, mời chương trình mới']],
         'csk_off' => ['Sale', $owner, "Nhận review đoàn $n và khoá hồ sơ", ['Gửi link review cho cô', 'Cô gửi review xong máy tự khoá hồ sơ; trường đi lại thì tạo phiếu cọc mới thành lượt mới']],
         default => null,
     };
@@ -169,20 +170,43 @@ function cd_plan(string $cid, array $r, string $by): void
 {
     if ($cid === '' || !function_exists('ob_on') || !ob_on('vuon')) return;
     try {
-        $d = $r['cb']['d'] ?? []; $m = $r['meta'] ?? []; $L = $d['sched'] ?? [];
-        if (!is_array($L) || !$L) return;
+        $d = $r['cb']['d'] ?? []; $m = $r['meta'] ?? []; $base = $d['sched'] ?? []; $plan = (array) ($d['plan'] ?? []); $ids = array_values(array_filter((array) ($d['hnv'] ?? []), 'is_string'));
+        if (!$ids) return;
+        if (!$base) foreach ((array) ($m['acts'] ?? []) as $a) $base[] = ['t' => preg_replace('/^\s*\d{1,2}:\d\d\s*[·\-–:]?\s*/u', '', (string) $a), 'm' => 30];
         $names = []; foreach (cd_hnv_all() as $h) $names[(string) $h['id']] = (string) ($h['name'] ?? '');
-        $t = preg_match('/(\d{1,2}):(\d\d)/', (string) ($m['from'] ?? ''), $mm) ? (int) $mm[1] * 60 + (int) $mm[2] : 480;
+        $t0 = preg_match('/(\d{1,2}):(\d\d)/', (string) ($m['from'] ?? ''), $mm) ? (int) $mm[1] * 60 + (int) $mm[2] : 480;
         $day = preg_match('/^(\d{4})-(\d\d)-(\d\d)/', (string) ($m['date'] ?? ''), $dm) ? "$dm[3]/$dm[2]/$dm[1]" : '';
         $rows = [];
-        foreach ($L as $s) {
-            $min = max(0, (int) ($s['m'] ?? 0)); $h = array_values(array_filter((array) ($s['h'] ?? []), 'is_string'));
-            $rows[] = ['date' => $day, 'time' => sprintf('%02d:%02d', intdiv($t, 60), $t % 60), 'act' => (string) ($s['t'] ?? ''), 'min' => $min,
-                'codes' => implode(', ', $h), 'names' => implode(', ', array_map(fn($x) => $names[$x] ?? $x, $h)), 'note' => (string) ($s['n'] ?? '')];
-            $t += $min;
+        foreach ($ids as $id) {
+            $t = $t0;
+            foreach ((array) ($plan[$id] ?? $base) as $s) {
+                $min = max(0, (int) ($s['m'] ?? 0));
+                $rows[] = ['date' => $day, 'time' => sprintf('%02d:%02d', intdiv($t, 60), $t % 60), 'act' => (string) ($s['t'] ?? ''), 'min' => $min, 'codes' => $id, 'names' => $names[$id] ?? $id, 'note' => (string) ($s['n'] ?? '')];
+                $t += $min;
+            }
         }
         ob_push('vuon', ['action' => 'hnvPlan', 'code' => $cid, 'by' => $by, 'name' => (string) ($m['name'] ?? ''), 'note' => (string) ($d['planNote'] ?? ''), 'rows' => $rows], [], $by);
     } catch (Throwable $e) { /* không chặn việc lưu trên web */ }
+}
+// Thư mục Drive của trường (chị dặn 18/12 22:18): giữ chỗ là tạo; mọi file của đoàn lưu vào đây qua hàng chờ 'sale'
+const CD_DRIVE_SUB = ['hd' => '1. Báo giá, hợp đồng, cọc', 'cb' => '2. Vận hành chuẩn bị', 'ngay' => '3. Ngày đón, biên bản cô ký', 'tt' => '4. Thanh toán, chăm sóc'];
+/** $files: [['name'=>…, 'mime'=>…, 'bin'=>nội dung]]; $sub: khoá CD_DRIVE_SUB. Không có file thì chỉ tạo thư mục. */
+function cd_drive(string $cid, string $name, string $sub, array $files, string $by): void
+{
+    if ($cid === '' || !function_exists('ob_on') || !ob_on('sale')) return;
+    try {
+        if ($name === '') $name = (string) (jload('close_flow', [])['rows'][$cid]['meta']['name'] ?? '');
+        $f = array_map(fn($x) => ['name' => (string) $x['name'], 'mime' => (string) $x['mime'], 'data' => base64_encode((string) $x['bin'])], $files);
+        ob_push('sale', ['action' => 'cdFile', 'code' => $cid, 'cid' => $cid, 'name' => $name, 'sub' => CD_DRIVE_SUB[$sub] ?? '', 'files' => $f], [], $by);
+    } catch (Throwable $e) { /* không chặn việc lưu trên web */ }
+}
+/** Loại hồ sơ (tủ hồ sơ khách) → thư mục con trên Drive */
+function cd_drive_sub(string $type): string
+{
+    if (preg_match('/biên bản|ảnh đoàn|ngày đón/iu', $type)) return 'ngay';
+    if (preg_match('/thanh toán|phiếu thu|review|chăm sóc/iu', $type)) return 'tt';
+    if (preg_match('/vận hành|hoạt náo|bếp|nguyên vật liệu|lịch hoạt động/iu', $type)) return 'cb';
+    return 'hd';
 }
 function cd_sheet(string $cid, array $r, string $by): void
 {
@@ -192,7 +216,8 @@ function cd_sheet(string $cid, array $r, string $by): void
         $cur = cd_current($r); $i = array_search($cur, array_keys(CD_STEPS), true);
         $m = $r['meta'] ?? [];
         $args = ['action' => 'cdBook', 'code' => $cid, 'by' => $by,
-            'step' => $cur === '' ? 'Xong 8 bước' : 'Bước ' . ($i + 1) . '/8 · ' . CD_STEPS[$cur]['t'],
+            'step' => !empty($r['cancel']) ? (($r['cancel']['kind'] ?? '') === 'hoan' ? 'Huỷ đoàn, hoàn cọc ' . number_format((int) ($r['cancel']['amt'] ?? 0), 0, ',', '.') . 'đ' : 'Đã huỷ phiếu cọc') . ' · ' . ($r['cancel']['why'] ?? '')
+                : ($cur === '' ? 'Xong 8 bước' : 'Bước ' . ($i + 1) . '/8 · ' . CD_STEPS[$cur]['t']),
             'sale' => cd_sheet_lines($r, 'sale'), 'tc' => cd_sheet_lines($r, 'tc'), 'vh' => cd_sheet_lines($r, 'vh'),
             'dep' => cd_done($r, 'coc') ? 'Đã cọc' : '',
             'meta' => ['name' => $m['name'] ?? '', 'date' => $m['date'] ?? '', 'from' => $m['from'] ?? '', 'to' => $m['to'] ?? '', 'prog' => $m['prog'] ?? '', 'kids' => $m['kids'] ?? '', 'owner' => $m['owner'] ?? '']];
