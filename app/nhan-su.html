@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phòng Nhân sự · Vườn Của Ngoại</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fbf8f3;--card:#fff;--ink:#2b1d1a;--muted:#7a6b63;--line:#efe7dc;--gy:#f3efe9;--brand:#6e2b2b;--brand-2:#8f3a36;--sun:#f4ab1f;--sun-2:#fff3d6;
+  --green:#3d7a4a;--green-2:#e6f2e7;--amber:#a86a00;--amber-2:#fff1d1;--red:#b23a35;--red-2:#fde7e5;--sh:0 1px 2px rgba(60,30,20,.05),0 4px 18px rgba(60,30,20,.06);
+  font-family:"Be Vietnam Pro",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1280px;margin:0 auto;padding:14px 14px 40px}
+.muted{color:var(--muted)}.sm{font-size:13px}.red{color:var(--red)}.green{color:var(--green)}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.top h1{margin:0;font-size:22px;font-weight:800;line-height:1.15}.top small{display:block;color:var(--muted);font-size:13px}
+.logo{width:44px;height:44px;border-radius:13px;background:var(--brand);display:grid;place-items:center;flex:none;color:#fff;font-size:22px}
+.tabs{display:flex;gap:4px;overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:14px;padding:4px;margin-left:auto;scrollbar-width:none}
+.tabs a{flex:none;padding:8px 14px;border-radius:10px;text-decoration:none;color:var(--muted);font-weight:600;white-space:nowrap}
+.tabs a.on{background:var(--brand);color:#fff}.tabs .n{background:var(--sun);color:var(--brand);border-radius:999px;padding:0 7px;font-size:12px;margin-left:6px}
+.btn{border:0;border-radius:12px;padding:10px 16px;background:var(--brand);color:#fff;font-weight:700;cursor:pointer;min-height:44px}
+.btn.sun{background:var(--sun);color:var(--brand)}.btn.gr{background:var(--green)}
+.btn.gh{background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:600}
+.btn.sm{min-height:34px;padding:6px 12px;font-size:14px;border-radius:10px}.btn:disabled{opacity:.45;cursor:default}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;box-shadow:var(--sh)}
+.sell{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:14px;align-items:start}
+@media (max-width:700px){.sell{grid-template-columns:1fr}.cart{position:static}}
+.srch{display:flex;gap:8px;margin-bottom:10px}.srch input{flex:1}
+input,select,textarea{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff;width:100%}
+.chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;scrollbar-width:none}
+.chips button{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 13px;cursor:pointer;font-weight:600;font-size:14px}
+.chips button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.it{border:1px solid var(--line);background:#fff;border-radius:14px;padding:11px 12px;text-align:left;cursor:pointer;min-height:78px;display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+.it:active{transform:scale(.98)}.it b{font-weight:600;font-size:14px;line-height:1.3}.it span{color:var(--brand);font-weight:800}
+.it .q{align-self:flex-end;background:var(--sun);color:var(--brand);border-radius:999px;padding:0 8px;font-size:12px;font-weight:800}
+.cart{position:sticky;top:10px}
+.orders{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;scrollbar-width:none}
+.orders button{flex:none;border:1px solid var(--line);background:#fff;border-radius:10px;padding:5px 11px;cursor:pointer;font-size:13px;font-weight:600}
+.orders button.on{background:var(--sun-2);border-color:var(--sun);color:var(--brand)}
+.ln{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
+.ln b{font-weight:600;font-size:14px}.ln small{display:block;color:var(--muted)}
+.qty{display:flex;align-items:center;gap:2px}.qty button{width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:800}
+.qty span{min-width:26px;text-align:center;font-weight:700}
+.tot{display:flex;justify-content:space-between;padding:3px 0}.tot.big{font-size:22px;font-weight:800;color:var(--brand);border-top:2px solid var(--line);margin-top:6px;padding-top:8px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+label{display:block;font-size:13px;color:var(--muted);margin:8px 0 0}label input,label select,label textarea{margin-top:3px;color:var(--ink)}
+.note{background:var(--sun-2);border-radius:12px;padding:10px 12px;font-size:14px;margin:8px 0}
+.warn{background:var(--red-2);color:var(--red);border-radius:12px;padding:10px 12px;font-size:14px;margin:8px 0}
+.ok{background:var(--green-2);color:var(--green);border-radius:12px;padding:10px 12px;font-size:14px;margin:8px 0}
+.empty{color:var(--muted);text-align:center;padding:22px 8px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--muted);font-weight:600;font-size:13px}
+td.r,th.r{text-align:right;white-space:nowrap}tr.void td{color:var(--muted);text-decoration:line-through}tr.void td.keep{text-decoration:none}
+.tag{display:inline-block;border-radius:999px;padding:0 8px;font-size:12px;font-weight:700;background:var(--gy)}.tag.r{background:var(--red-2);color:var(--red)}.tag.g{background:var(--green-2);color:var(--green)}.tag.b{background:#e6eef7;color:#2c5b86}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:10px 0}
+.kc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}.kc .n{color:var(--muted);font-size:13px}.kc .v{font-size:22px;font-weight:800}.kc .v.g{color:var(--green)}.kc .v.r{color:var(--red)}
+.ov{position:fixed;inset:0;background:rgba(43,29,26,.45);display:grid;place-items:center;z-index:50;padding:12px}
+.md{background:#fff;border-radius:20px;max-width:460px;width:100%;max-height:92vh;overflow:auto;padding:18px 18px 16px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.md h2{margin:0 0 8px;font-size:19px}.md .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.qr{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}.qr svg{width:250px;height:250px}
+.big{font-size:30px;font-weight:800;color:var(--brand)}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.quick button{border:1px solid var(--line);background:#fff;border-radius:9px;padding:5px 10px;cursor:pointer;font-weight:600}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;z-index:99;max-width:92vw}.toast.err{background:var(--red)}
+.off{opacity:.45}
+
+.sec{font-weight:800;font-size:16px;margin:18px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sec .sp{flex:1}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.pc{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:var(--sh)}
+.pc h3{margin:0;font-size:16px}.pc .sub{color:var(--muted);font-size:13px}
+.tc{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line)}
+.tc small{display:block;color:var(--muted);font-size:12px}
+.sc{display:flex;gap:3px}.sc button{width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:700}
+.sc button.on{background:var(--brand);color:#fff;border-color:var(--brand)}.sc.ro button{cursor:default}
+.score{font-size:26px;font-weight:800;color:var(--brand)}
+.ctx{background:var(--gy);border-radius:12px;padding:8px 10px;font-size:13px;margin:8px 0}.ctx b{font-weight:700}
+.att{overflow-x:auto}.att table{font-size:13px;min-width:900px}.att td,.att th{padding:4px 2px;text-align:center}.att td.nm,.att th.nm{text-align:left;min-width:130px;position:sticky;left:0;background:#fff;z-index:1}
+.d{width:26px;height:28px;border-radius:7px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:700;font-size:12px;padding:0}
+.d.L{background:var(--green-2);color:var(--green)}.d.N{background:#e6eef7;color:#2c5b86}.d.O{background:var(--gy)}.d.P{background:var(--sun-2);color:var(--amber)}.d.V{background:var(--red-2);color:var(--red)}
+.d.hint{border:2px dashed var(--sun)}.d.ch{outline:2px solid var(--brand)}th.we,td.we{background:#faf6ef}
+.bar{height:8px;border-radius:9px;background:var(--gy);overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--green)}
+.step{display:grid;grid-template-columns:34px 1fr auto;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:start}
+.step .no{width:30px;height:30px;border-radius:50%;background:var(--gy);display:grid;place-items:center;font-weight:800}
+.step.ok .no{background:var(--green);color:#fff}.step.wait .no{background:var(--sun);color:var(--brand)}
+details summary{cursor:pointer;color:var(--brand);font-size:13px;font-weight:600}details p{white-space:pre-wrap;font-size:13px;margin:4px 0}
+.mnav{display:flex;align-items:center;gap:6px}.mnav button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:800}
+.mnav b{min-width:90px;text-align:center}
+.list .li{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}.list .li .b{flex:1}.list .li small{display:block;color:var(--muted)}
+.tbl{overflow-x:auto}
+.md.w{max-width:640px}
+.pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;background:var(--gy);white-space:nowrap}.pill.g{background:var(--green-2);color:var(--green)}.pill.a{background:var(--amber-2);color:var(--amber)}.pill.r{background:var(--red-2);color:var(--red)}
+</style></head><body>
+<div class="wrap" id="app"><div class="empty">Đang mở Phòng Nhân sự…</div></div>
+<script>
+(() => {
+'use strict';
+const API = 'nhansu-api.php';
+let CSRF = '', ME = {}, CAN = {}, D = null, AT = 0, PEND = 0, STALE = '', LIVE = true;
+const S = { tab: '', month: null, who: '', att: {}, q: '' };
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = (v) => { if (typeof v === 'number') return v; const s = String(v ?? '').trim(); if (!s) return NaN; const t = s.replace(/[^\d,.\-]/g, ''); return /,\d{1,2}$/.test(t) ? Number(t.replace(/\./g, '').replace(',', '.')) : Number(t.replace(/[.,](?=\d{3}\b)/g, '').replace(',', '.')); };
+const nz = (v) => { const n = num(v); return isNaN(n) ? 0 : n; };
+const money = (v) => isNaN(num(v)) || String(v ?? '').trim() === '' ? '—' : Math.round(num(v)).toLocaleString('vi-VN') + ' đ';
+const pkey = (s) => String(s || '').trim().split(/\s+/).pop().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+const now = new Date();
+const mk = (m) => `${m.getMonth() + 1}/${m.getFullYear()}`; // khoá tháng "12/2026"
+const mlabel = (m) => `${String(m.getMonth() + 1).padStart(2, '0')}/${m.getFullYear()}`; // ghi Sheets "12/2026"
+const mnorm = (s) => String(s || '').trim().replace(/^0(\d\/)/, '$1');
+const ddmm = (d) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+const pdate = (s) => { const m = String(s || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; };
+function toast(m, err) { const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), err ? 6000 : 2800); }
+
+async function call(a, body, url) {
+  const r = await fetch((url || API) + '?a=' + a, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': CSRF }, body: JSON.stringify(body), credentials: 'same-origin' } : { credentials: 'same-origin' });
+  let j; try { j = await r.json(); } catch (e) { throw new Error('Máy chủ trả về lỗi (' + r.status + ')'); }
+  if (!j.ok) throw new Error(j.error || 'Lỗi');
+  return j;
+}
+async function load(refresh) {
+  try {
+    const j = await call('data' + (refresh ? '&refresh=1' : ''));
+    CSRF = j.csrf || CSRF; ME = { name: j.name, by: j.by, chi: j.chi }; CAN = j.can; D = j.data; AT = j.at; PEND = j.pend; STALE = j.stale; LIVE = j.live;
+    render();
+  } catch (e) { $('#app').innerHTML = `<div class="warn">${esc(e.message)}</div>`; }
+}
+async function save(kind, key, cols, msg) {
+  try { await call('save', { kind, key, cols }); toast(msg || 'Đã lưu trên web. People OS nhận trong đợt gửi tới.'); await load(); return true; }
+  catch (e) { toast(e.message, 1); return false; }
+}
+
+/* ---------- dữ liệu ---------- */
+const staff = () => (D.staff || []);
+const active = () => staff().filter((s) => !/nghỉ|thôi/i.test(s['Trạng thái'] || ''));
+const byId = (id) => staff().find((s) => s['Mã nhân sự'] === id) || (D.me && D.me['Mã nhân sự'] === id ? D.me : null);
+const posOf = (s) => (s && (s['Mã vị trí chính'] || '')) || '';
+const posName = (vt) => ((D.pos || []).find((p) => p.code === vt) || {}).name || vt || 'Chưa có vị trí';
+const rowOf = (list, m, id) => (D[list] || []).find((r) => mnorm(r['Tháng']) === mk(m) && r['Mã nhân sự'] === id);
+const tcOf = (vt) => (D.tc || {})[vt];
+const trainSteps = (vt) => (D.train || []).filter((t) => t.vt === vt);
+const trainLogOf = (id, log) => (log || D.trainLog || []).filter((t) => t['Mã nhân sự'] === id);
+const isHnv = (s) => s['Mã vị trí chính'] === 'VT05' || /^HNV-/.test(s['Mã nhân sự'] || '');
+function evalScore(vt, sc) {
+  const tc = tcOf(vt); if (!tc) return null;
+  if (sc.some((x) => !x)) return null;
+  return Math.round(sc.reduce((a, x, i) => a + x * (tc.w[i] || 0), 0) / 5 * 10) / 10;
+}
+function trainPct(s, log) {
+  const st = trainSteps(posOf(s)); if (!st.length) return null;
+  const l = trainLogOf(s['Mã nhân sự'], log);
+  const ok = st.filter((t) => l.some((x) => x['Mã'] === `${s['Mã nhân sự']}|${t.vt}-${t.step}` && x['Kết quả'] === 'Đạt')).length;
+  const wait = st.filter((t) => l.some((x) => x['Mã'] === `${s['Mã nhân sự']}|${t.vt}-${t.step}` && /chờ xác nhận/i.test(x['Kết quả'] || ''))).length;
+  return { ok, wait, n: st.length };
+}
+const sameName = (a, b) => pkey(a) && pkey(a) === pkey(b);
+const pill = (t) => { t = t || ''; const c = /Đã duyệt|Đạt|Đang làm|Đã nghỉ$/.test(t) ? 'g' : /Chờ|Nháp|chờ|Đã học/.test(t) ? 'a' : /Không|Chưa đạt|Trả lại|Vắng|Học lại/.test(t) ? 'r' : ''; return t ? `<span class="pill ${c}">${esc(t)}</span>` : ''; };
+
+/* ---------- khung ---------- */
+const TABS = () => [
+  CAN.full && ['tongquan', 'Tổng quan'], CAN.full && ['hoso', 'Hồ sơ'], CAN.full && ['danhgia', 'Đánh giá'], CAN.full && ['chamcong', 'Chấm công'],
+  CAN.luong && ['luong', 'Lương bổng'], (CAN.full || CAN.hnv) && ['daotao', 'Đào tạo'], CAN.full && ['nghi', 'Nghỉ phép, nghỉ việc'], CAN.hnv && ['hnv', 'Hoạt náo viên'], ['toi', 'Của tôi'],
+].filter(Boolean);
+function render() {
+  const tabs = TABS();
+  const h = location.hash.slice(1);
+  S.tab = tabs.some((t) => t[0] === h) ? h : (S.tab && tabs.some((t) => t[0] === S.tab) ? S.tab : (!CAN.full && CAN.hnv ? 'hnv' : tabs[0][0]));
+  if (!S.month) S.month = new Date(now.getFullYear(), now.getMonth(), 1);
+  const at = AT ? new Date(AT * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
+  $('#app').innerHTML = `<div class="top"><div class="logo">👥</div><div><h1>${CAN.full || CAN.hnv ? 'Phòng Nhân sự' : 'Của tôi'}</h1><small>People OS · ${at ? 'đọc lúc ' + at : 'chưa đọc'}${PEND ? ` · ${PEND} thay đổi chờ gửi People OS` : ''} · <a href="javascript:void 0" id="rf">↻ Đọc lại</a></small></div>
+    <nav class="tabs">${tabs.map(([k, n]) => `<a href="#${k}" class="${k === S.tab ? 'on' : ''}">${esc(n)}${badge(k)}</a>`).join('')}</nav></div>
+    ${STALE ? `<div class="warn">Chưa đọc được People OS mới: ${esc(STALE)}. Đang dùng bản cũ.</div>` : ''}${!LIVE ? '<div class="note">Chưa nối Apps Script: chỉ xem, chưa lưu được.</div>' : ''}
+    <div id="body">${(V[S.tab] || V.toi)()}</div>`;
+  $('#rf').onclick = () => load(true);
+  (B[S.tab] || (() => {}))();
+}
+window.addEventListener('hashchange', () => { if (D) render(); });
+function badge(k) {
+  try { const n = (TODO()[k] || []).length; return n ? `<span class="n">${n}</span>` : ''; } catch (e) { return ''; }
+}
+const monthNav = (id) => `<div class="mnav"><button data-m="-1">‹</button><b>Tháng ${mlabel(S.month)}</b><button data-m="1">›</button></div>`;
+function bindMonth() { $$('[data-m]').forEach((b) => (b.onclick = () => { S.month = new Date(S.month.getFullYear(), S.month.getMonth() + (+b.dataset.m), 1); S.att = {}; render(); })); }
+function modal(html, wide) {
+  const o = document.createElement('div'); o.className = 'ov'; o.innerHTML = `<div class="md ${wide ? 'w' : ''}">${html}</div>`;
+  o.onclick = (e) => { if (e.target === o) o.remove(); }; document.body.appendChild(o);
+  $$('[data-x]', o).forEach((b) => (b.onclick = () => o.remove()));
+  return o;
+}
+const prevMonth = () => new Date(now.getFullYear(), now.getMonth() - 1, 1);
+const thisMonth = () => new Date(now.getFullYear(), now.getMonth(), 1);
+
+/* Việc cần làm của phòng: dùng cho Tổng quan và số trên tab */
+function TODO() {
+  const t = {};
+  const add = (k, x) => (t[k] = t[k] || []).push(x);
+  if (CAN.full) {
+    const pm = prevMonth();
+    active().forEach((s) => {
+      const miss = [!s['Số điện thoại'] && 'SĐT', !s['Ngày bắt đầu'] && 'ngày bắt đầu', !s['Mã vị trí chính'] && 'vị trí', !s['Link hồ sơ / hợp đồng'] && 'hồ sơ / hợp đồng'].filter(Boolean);
+      if (miss.length) add('hoso', { t: `${s['Họ và tên']}: thiếu ${miss.join(', ')}`, go: 'hoso', id: s['Mã nhân sự'] });
+      if (s['Mã nhân sự'] === 'NS-004' || isHnv(s)) return; // chủ vườn; hoạt náo viên đánh giá, chấm công theo đoàn
+      const e = rowOf('evals', pm, s['Mã nhân sự']);
+      if (!e || e['Phê duyệt'] !== 'Đã duyệt') add('danhgia', { t: `${s['Họ và tên']}: đánh giá ${mlabel(pm)} ${e ? (e['Phê duyệt'] || 'nháp').toLowerCase() : 'chưa làm'}`, go: 'danhgia' });
+      const a = rowOf('att', pm, s['Mã nhân sự']);
+      if (!a || a['Duyệt tháng'] !== 'Đã duyệt') add('chamcong', { t: `${s['Họ và tên']}: chấm công ${mlabel(pm)} ${a ? (a['Duyệt tháng'] || 'chưa duyệt').toLowerCase() : 'chưa có'}`, go: 'chamcong' });
+      if (CAN.luong && s['Lương tháng / đơn giá (đ)'] !== undefined) {
+        const p = rowOf('pay', pm, s['Mã nhân sự']);
+        if (s['Lương tháng / đơn giá (đ)'] && (!p || p['Duyệt đầu vào lương'] !== 'Đã duyệt')) add('luong', { t: `${s['Họ và tên']}: lương ${mlabel(pm)} chưa duyệt`, go: 'luong' });
+        if (s['Lương tháng / đơn giá (đ)'] && !s['Công chuẩn tháng'] && /theo công/i.test(s['Cơ sở lương hiện hành'] || '')) add('luong', { t: `${s['Họ và tên']}: thiếu công chuẩn tháng (bảng lương không tính được)`, go: 'hoso', id: s['Mã nhân sự'] });
+      }
+    });
+    (D.trainLog || []).filter((x) => /chờ xác nhận/i.test(x['Kết quả'] || '')).forEach((x) => add('daotao', { t: `${x['Họ và tên']}: đã học chặng ${x['Chặng']} (${x['Năng lực']}), chờ xác nhận`, go: 'daotao' }));
+    (D.leaves || []).filter((l) => l['Trạng thái'] === 'Chờ duyệt').forEach((l) => add('nghi', { t: `${l['Người nghỉ']} xin nghỉ ${l['Từ ngày']}${l['Đến ngày'] && l['Đến ngày'] !== l['Từ ngày'] ? ' – ' + l['Đến ngày'] : ''}`, go: 'nghi' }));
+    (D.quit || []).filter((l) => l['Trạng thái'] === 'Chờ duyệt').forEach((l) => add('nghi', { t: `${l['Họ và tên']} xin nghỉ việc, làm tới ${l['Ngày làm cuối']}`, go: 'nghi' }));
+  }
+  return t;
+}
+
+const V = {}, B = {};
+
+/* ---------- Tổng quan ---------- */
+V.tongquan = () => {
+  const t = TODO(), all = Object.values(t).flat();
+  const act = active();
+  const pm = prevMonth();
+  const ev = act.filter((s) => (rowOf('evals', pm, s['Mã nhân sự']) || {})['Phê duyệt'] === 'Đã duyệt').length;
+  return `<div class="kpi"><div class="kc"><div class="n">Đang làm</div><div class="v">${act.length}</div></div>
+    <div class="kc"><div class="n">Hoạt náo viên</div><div class="v">${act.filter(isHnv).length}</div></div>
+    <div class="kc"><div class="n">Đánh giá ${mlabel(pm)} đã duyệt</div><div class="v ${ev < act.length - 1 ? 'r' : 'g'}">${ev}/${Math.max(act.length - 1, 0)}</div></div>
+    <div class="kc"><div class="n">Đơn nghỉ chờ duyệt</div><div class="v">${(t.nghi || []).length}</div></div>
+    <div class="kc"><div class="n">Đào tạo chờ xác nhận</div><div class="v">${(t.daotao || []).length}</div></div></div>
+    <div class="box"><div class="sec" style="margin-top:0">Việc cần làm · ${all.length}</div>
+    ${all.length ? `<div class="list">${all.map((x) => `<div class="li" data-go="${x.go}" data-id="${esc(x.id || '')}"><div class="b">${esc(x.t)}</div><span class="muted">›</span></div>`).join('')}</div>` : '<div class="empty">Không còn việc tồn. 👏</div>'}</div>
+    <div class="sec">Vị trí và người đang làm</div>
+    <div class="cards">${(D.pos || []).map((p) => { const ps = act.filter((s) => s['Mã vị trí chính'] === p.code); return `<div class="pc"><h3>${esc(p.code)} · ${esc(p.name)}</h3><div class="sub">Dự kiến ${esc(p.n || '?')} người · ${esc(p.st)}</div>
+      <div style="margin-top:6px">${ps.length ? ps.map((s) => `<span class="pill">${esc(s['Họ và tên'])}</span>`).join(' ') : '<span class="muted sm">Chưa có người</span>'}</div>
+      <details><summary>Phạm vi việc</summary><p>${esc(p.scope)}</p></details></div>`; }).join('')}</div>`;
+};
+B.tongquan = () => $$('[data-go]').forEach((el) => (el.onclick = () => { if (el.dataset.id) S.open = el.dataset.id; location.hash = el.dataset.go; }));
+
+/* ---------- Hồ sơ ---------- */
+V.hoso = () => {
+  const q = S.q.toLowerCase();
+  const rows = staff().filter((s) => !q || JSON.stringify(s).toLowerCase().includes(q));
+  return `<div class="sec" style="margin-top:4px"><input id="q" placeholder="Tìm tên, mã, vị trí…" value="${esc(S.q)}" style="max-width:280px"><span class="sp"></span>
+      <button class="btn sm" data-new="NS">＋ Nhân viên</button><button class="btn sm gh" data-new="TV">＋ Thời vụ</button><button class="btn sm gh" data-new="HNV">＋ Hoạt náo viên</button></div>
+    <div class="box tbl"><table><thead><tr><th>Mã</th><th>Họ và tên</th><th>Vị trí</th><th>SĐT</th><th>Bắt đầu</th><th>Trạng thái</th>${CAN.luong ? '<th class="r">Lương / đơn giá</th>' : ''}<th>Đào tạo</th></tr></thead>
+    <tbody>${rows.map((s) => { const tp = trainPct(s); return `<tr data-p="${esc(s['Mã nhân sự'])}" style="cursor:pointer"><td>${esc(s['Mã nhân sự'])}</td><td><b>${esc(s['Họ và tên'])}</b>${s['Ghi chú cần thiết'] ? `<div class="muted sm">${esc(String(s['Ghi chú cần thiết']).slice(0, 90))}</div>` : ''}</td>
+      <td>${esc(s['Tên vị trí'] || posName(s['Mã vị trí chính']))}</td><td>${esc(s['Số điện thoại'] || '—')}</td><td>${esc(s['Ngày bắt đầu'] || '—')}</td><td>${pill(s['Trạng thái'])}</td>
+      ${CAN.luong ? `<td class="r">${money(s['Lương tháng / đơn giá (đ)'])}<div class="muted sm">${esc(s['Cơ sở lương hiện hành'] || '')}</div></td>` : ''}
+      <td>${tp ? `${tp.ok}/${tp.n} chặng<div class="bar"><i style="width:${tp.ok / tp.n * 100}%"></i></div>` : '—'}</td></tr>`; }).join('')}</tbody></table></div>
+    <p class="muted sm">Mã cố định: NS- nhân viên, HNV- hoạt náo viên, TV- thời vụ / tăng cường. Không đổi mã khi chuyển vị trí. Lưu trên web ngay, People OS · Nhân sự nhận theo đợt 30 phút.</p>`;
+};
+B.hoso = () => {
+  const q = $('#q'); q.oninput = () => { S.q = q.value; const p = q.selectionStart; render(); const n = $('#q'); n.focus(); n.setSelectionRange(p, p); };
+  $$('[data-p]').forEach((r) => (r.onclick = () => personForm(byId(r.dataset.p))));
+  $$('[data-new]').forEach((b) => (b.onclick = () => personForm(null, b.dataset.new)));
+  if (S.open) { const p = byId(S.open); S.open = ''; if (p) personForm(p); }
+};
+function personForm(s, prefix) {
+  const isNew = !s, hnvOnly = !CAN.full;
+  const code = s ? s['Mã nhân sự'] : D.codes[prefix || 'NS'];
+  const v = (k) => esc(s ? s[k] || '' : '');
+  const posOpts = (D.pos || []).filter((p) => !hnvOnly || p.code === 'VT05').map((p) => `<option value="${p.code}" ${(s ? s['Mã vị trí chính'] : prefix === 'HNV' ? 'VT05' : prefix === 'TV' ? 'VT08' : '') === p.code ? 'selected' : ''}>${p.code} · ${esc(p.name)}</option>`).join('');
+  const st = ['Đang làm', 'Thử việc', 'Chờ bổ sung hồ sơ', 'Tạm nghỉ', 'Đã nghỉ'];
+  const o = modal(`<h2>${isNew ? 'Thêm người · ' : ''}${esc(code)}</h2>
+    <label>Họ và tên<input name="Họ và tên" value="${v('Họ và tên')}" required></label>
+    <div class="row2"><label>Vị trí chính<select name="Mã vị trí chính"><option value="">Chưa chọn</option>${posOpts}</select></label>
+    <label>Trạng thái<select name="Trạng thái">${st.map((x) => `<option ${(s ? s['Trạng thái'] : 'Đang làm') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
+    <div class="row2"><label>Số điện thoại<input name="Số điện thoại" value="${v('Số điện thoại')}" inputmode="tel"></label>
+    <label>Ngày bắt đầu<input name="Ngày bắt đầu" value="${v('Ngày bắt đầu')}" placeholder="dd/mm/yyyy"></label></div>
+    ${hnvOnly ? '' : `<div class="row2"><label>Loại hợp đồng<input name="Loại hợp đồng" value="${v('Loại hợp đồng')}" placeholder="Chính thức, thử việc, thời vụ…"></label>
+    <label>Ngày kết thúc<input name="Ngày kết thúc" value="${v('Ngày kết thúc')}" placeholder="dd/mm/yyyy"></label></div>
+    <label>Link hồ sơ / hợp đồng (thư mục Drive)<input name="Link hồ sơ / hợp đồng" value="${v('Link hồ sơ / hợp đồng')}"></label>
+    <label>Người phụ trách<input name="Người phụ trách" value="${v('Người phụ trách')}"></label>`}
+    <label>${hnvOnly ? 'Kỹ năng, ghi chú' : 'Ghi chú cần thiết'}<textarea name="Ghi chú cần thiết" rows="2">${v('Ghi chú cần thiết')}</textarea></label>
+    ${CAN.luong && !hnvOnly ? `<div class="sec">💰 Lương (chỉ người có quyền lương thấy)</div>
+    <div class="row2"><label>Cơ sở lương<select name="Cơ sở lương hiện hành">${['', 'Lương tháng theo công', 'Đơn giá ca/ngày'].map((x) => `<option ${(s ? s['Cơ sở lương hiện hành'] || '' : '') === x ? 'selected' : ''} value="${x}">${x || 'Chưa chọn'}</option>`).join('')}</select></label>
+    <label>Lương tháng / đơn giá (đ)<input name="Lương tháng / đơn giá (đ)" value="${v('Lương tháng / đơn giá (đ)')}" inputmode="numeric"></label></div>
+    <div class="row2"><label>Công chuẩn tháng<input name="Công chuẩn tháng" value="${v('Công chuẩn tháng')}" inputmode="decimal" placeholder="vd. 26"></label>
+    <label>Ngày hiệu lực lương<input name="Ngày hiệu lực lương" value="${v('Ngày hiệu lực lương')}" placeholder="dd/mm/yyyy"></label></div>
+    <label>Căn cứ / thỏa thuận lương<input name="Căn cứ / thỏa thuận lương" value="${v('Căn cứ / thỏa thuận lương')}"></label>
+    <label>Ghi chú lương<textarea name="Ghi chú lương" rows="2">${v('Ghi chú lương')}</textarea></label>` : ''}
+    <div class="acts"><button class="btn gh" data-x>Đóng</button><button class="btn" id="ok">Lưu</button></div>`, true);
+  $('#ok', o).onclick = async () => {
+    const cols = {}; $$('[name]', o).forEach((i) => { const was = s ? String(s[i.name] || '') : ''; if (i.value.trim() !== was || isNew) cols[i.name] = i.value.trim(); });
+    if (isNew && !cols['Họ và tên']) return toast('Ghi họ tên giúp nha', 1);
+    for (const k of ['Ngày bắt đầu', 'Ngày kết thúc', 'Ngày hiệu lực lương']) if (cols[k] && !pdate(cols[k])) return toast(k + ' dạng dd/mm/yyyy', 1);
+    if (!Object.keys(cols).length) return o.remove();
+    if (await save('person', { 'Mã nhân sự': code }, cols)) o.remove();
+  };
+}
+
+/* ---------- Đánh giá: mỗi người một bảng riêng theo 5 tiêu chí của vị trí ---------- */
+function ctxOf(s, m) {
+  const y = m.getFullYear(), mo = m.getMonth();
+  const inM = (v) => { const d = pdate(v); return d && d.getFullYear() === y && d.getMonth() === mo; };
+  const mine = (D.tasks || []).filter((t) => String(t['Người làm'] || '').split(/[,;\/+&]|\bvà\b/).some((w) => sameName(w, s['Họ và tên'])));
+  const done = mine.filter((t) => /Hoàn thành/.test(t['Trạng thái'] || '') && inM(t['Cập nhật lúc']));
+  const late = mine.filter((t) => !/Hoàn thành|Đã hủy|Tạm cất/.test(t['Trạng thái'] || '') && pdate(t['Hạn']) && pdate(t['Hạn']) < new Date());
+  const inc = (D.incidents || []).filter((x) => inM(x['Ngày']) && (sameName(x['Người ghi'], s['Họ và tên']) || String(x['Người liên quan'] || '').split(/[,;]/).some((w) => sameName(w, s['Họ và tên']))));
+  const a = rowOf('att', m, s['Mã nhân sự']); const tp = trainPct(s);
+  return `<div class="ctx">📋 Việc xong trong tháng: <b>${done.length}</b> · đang trễ hạn: <b class="${late.length ? 'red' : ''}">${late.length}</b> · sự cố liên quan: <b>${inc.length}</b><br>
+    🕒 Chấm công: ${a ? `<b>${esc(a['Ca quy đổi'] || '0')}</b> ca, nghỉ phép ${esc(a['Nghỉ phép'] || 0)}, vắng ${esc(a['Vắng xác nhận'] || 0)}` : 'chưa có'} · 🎓 Đào tạo: ${tp ? `${tp.ok}/${tp.n} chặng đạt` : '—'}
+    ${done.length ? `<details><summary>Xem việc đã xong</summary><p>${done.map((t) => '• ' + esc(t['Công việc'])).join('\n')}</p></details>` : ''}${late.length ? `<details><summary>Xem việc trễ</summary><p>${late.map((t) => '• ' + esc(t['Công việc']) + ' (hạn ' + esc(t['Hạn']) + ')').join('\n')}</p></details>` : ''}</div>`;
+}
+V.danhgia = () => {
+  const m = S.month, ppl = active().filter((s) => s['Mã nhân sự'] !== 'NS-004');
+  return `<div class="sec" style="margin-top:4px">${monthNav()}<span class="sp"></span><span class="muted sm">Thang 1–5: 1 chưa đạt, 3 đạt, 5 vượt yêu cầu. Đủ 5 điểm mới ra điểm /100. Điểm không tự quyết định lương hay nhân sự.</span></div>
+    <div class="cards">${ppl.map((s) => {
+      const id = s['Mã nhân sự'], e = rowOf('evals', m, id) || {}, vt = e['Mã vị trí kỳ đánh giá'] || posOf(s), tc = tcOf(vt);
+      const sc = [1, 2, 3, 4, 5].map((i) => Math.round(nz(e['Điểm TC' + i])) || 0);
+      const total = evalScore(vt, sc);
+      const lock = e['Phê duyệt'] === 'Đã duyệt' && !ME.chi;
+      return `<div class="pc" data-ev="${esc(id)}"><div style="display:flex;gap:8px;align-items:start"><div style="flex:1"><h3>${esc(s['Họ và tên'])}</h3><div class="sub">${esc(id)} · ${esc(vt)} ${esc(posName(vt))}</div></div>
+        <div style="text-align:right"><div class="score">${total ?? '—'}</div><div class="sm muted">/100</div>${pill(e['Phê duyệt'] || (e['Mã nhân sự'] ? 'Nháp' : 'Chưa đánh giá'))}</div></div>
+        ${ctxOf(s, m)}
+        ${tc ? tc.names.map((n, i) => `<div class="tc"><div>${esc(n)}<small>TC${i + 1} · tỷ trọng ${tc.w[i]}%</small></div><div class="sc ${lock ? 'ro' : ''}" data-i="${i + 1}">${[1, 2, 3, 4, 5].map((x) => `<button class="${sc[i] === x ? 'on' : ''}" data-v="${x}">${x}</button>`).join('')}</div></div>`).join('')
+          : `<div class="warn">Vị trí ${esc(vt || '(chưa chọn)')} chưa có 5 tiêu chí trong People OS · Vị trí. Chọn vị trí cho người này ở Hồ sơ.</div>`}
+        <label>Minh chứng, nhận xét<textarea data-f="Minh chứng / link" rows="2" ${lock ? 'disabled' : ''}>${esc(e['Minh chứng / link'] || '')}</textarea></label>
+        <label>Hành động tháng tới<textarea data-f="Hành động tháng tới" rows="2" ${lock ? 'disabled' : ''}>${esc(e['Hành động tháng tới'] || '')}</textarea></label>
+        <label>An toàn / sự cố cần rà soát (không bù bằng điểm)<input data-f="An toàn / sự cố cần rà soát" value="${esc(e['An toàn / sự cố cần rà soát'] || '')}" ${lock ? 'disabled' : ''}></label>
+        ${e['Ý kiến nhân sự'] ? `<div class="note">💬 ${esc(s['Họ và tên'])}: ${esc(e['Ý kiến nhân sự'])}</div>` : ''}
+        ${e['Kiểm tra'] ? `<div class="sm muted">People OS: ${esc(e['Kiểm tra'])}</div>` : ''}
+        ${lock ? '<div class="ok">Chị đã duyệt.</div>' : `<div class="acts" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn sm gh" data-st="Nháp">Lưu nháp</button><button class="btn sm sun" data-st="Chờ duyệt">Gửi chị duyệt</button>${ME.chi ? '<button class="btn sm gr" data-st="Đã duyệt">Duyệt</button><button class="btn sm gh" data-st="Trả lại">Trả lại</button>' : ''}</div>`}</div>`;
+    }).join('')}</div>`;
+};
+B.danhgia = () => {
+  bindMonth();
+  $$('[data-ev]').forEach((c) => {
+    $$('.sc:not(.ro) button', c).forEach((b) => (b.onclick = () => { $$('button', b.parentNode).forEach((x) => x.classList.toggle('on', x === b)); }));
+    $$('[data-st]', c).forEach((b) => (b.onclick = async () => {
+      const id = c.dataset.ev, s = byId(id), e = rowOf('evals', S.month, id) || {};
+      const cols = { 'Mã vị trí kỳ đánh giá': e['Mã vị trí kỳ đánh giá'] || posOf(s), 'Phê duyệt': b.dataset.st };
+      $$('.sc', c).forEach((g) => { const on = $('button.on', g); cols['Điểm TC' + g.dataset.i] = on ? +on.dataset.v : ''; });
+      $$('[data-f]', c).forEach((i) => (cols[i.dataset.f] = i.value.trim()));
+      if (!cols['Mã vị trí kỳ đánh giá']) return toast('Người này chưa có vị trí, chọn ở Hồ sơ trước', 1);
+      if (b.dataset.st !== 'Nháp' && [1, 2, 3, 4, 5].some((i) => !cols['Điểm TC' + i])) return toast('Chấm đủ 5 tiêu chí trước khi gửi duyệt', 1);
+      if (b.dataset.st !== 'Nháp' && !cols['Minh chứng / link']) return toast('Ghi minh chứng, nhận xét trước khi gửi duyệt', 1);
+      b.disabled = true;
+      await save('eval', { 'Tháng': mlabel(S.month), 'Mã nhân sự': id }, cols, b.dataset.st === 'Đã duyệt' ? 'Đã duyệt đánh giá' : 'Đã lưu đánh giá');
+    }));
+  });
+};
+
+/* ---------- Chấm công ---------- */
+const CODES = ['', 'L', 'N', 'O', 'P', 'V'];
+function leaveDays(s, m) {
+  const out = {};
+  (D.leaves || []).filter((l) => l['Trạng thái'] === 'Đã duyệt' && sameName(l['Người nghỉ'], s['Họ và tên'])).forEach((l) => {
+    const f = pdate(l['Từ ngày']), t = pdate(l['Đến ngày']) || f; if (!f) return;
+    for (let d = new Date(f); d <= t; d.setDate(d.getDate() + 1)) if (d.getMonth() === m.getMonth() && d.getFullYear() === m.getFullYear()) out[d.getDate()] = l['Buổi'] === 'Cả ngày' ? 'P' : 'N';
+  });
+  return out;
+}
+V.chamcong = () => {
+  const m = S.month, nd = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+  const ppl = active().filter((s) => s['Mã nhân sự'] !== 'NS-004' && !isHnv(s));
+  const days = Array.from({ length: nd }, (_, i) => i + 1);
+  const we = (d) => [0, 6].includes(new Date(m.getFullYear(), m.getMonth(), d).getDay());
+  const rows = ppl.map((s) => {
+    const id = s['Mã nhân sự'], a = rowOf('att', m, id) || {}, ch = S.att[id] || {}, lv = leaveDays(s, m);
+    const val = (d) => (ch[d] !== undefined ? ch[d] : a[String(d)] || '');
+    const v = days.map(val);
+    const ca = v.filter((x) => x === 'L').length + v.filter((x) => x === 'N').length * 0.5;
+    return `<tr data-row="${esc(id)}"><td class="nm"><b>${esc(s['Họ và tên'])}</b><div class="muted sm">${esc(id)}</div></td>
+      ${days.map((d) => { const x = val(d), hint = !x && lv[d]; return `<td class="${we(d) ? 'we' : ''}"><button class="d ${x} ${hint ? 'hint' : ''} ${ch[d] !== undefined ? 'ch' : ''}" data-d="${d}" title="${hint ? 'Có đơn nghỉ đã duyệt' : ''}">${x || (hint ? '·' : '')}</button></td>`; }).join('')}
+      <td><b>${ca}</b></td><td>${v.filter((x) => x === 'P').length}</td><td class="${v.includes('V') ? 'red' : ''}">${v.filter((x) => x === 'V').length}</td><td class="muted">${v.filter((x) => !x).length}</td>
+      <td>${pill(a['Duyệt tháng'] || (a['Mã nhân sự'] ? 'Chờ xác nhận' : ''))}</td></tr>`;
+  }).join('');
+  const dirty = Object.keys(S.att).length;
+  return `<div class="sec" style="margin-top:4px">${monthNav()}<span class="sp"></span><span class="muted sm">Bấm ô để đổi: L đủ ca · N nửa ca · O nghỉ lịch · P nghỉ có phép · V vắng không phép · trống = chưa ghi. Ô viền vàng: có đơn nghỉ đã duyệt.</span></div>
+    <div class="box att"><table><thead><tr><th class="nm">Người</th>${days.map((d) => `<th class="${we(d) ? 'we' : ''}">${d}</th>`).join('')}<th>Ca</th><th>P</th><th>V</th><th>Trống</th><th>Duyệt</th></tr></thead><tbody>${rows || `<tr><td colspan="${nd + 6}" class="empty">Chưa có nhân viên.</td></tr>`}</tbody></table></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="attSave" ${dirty ? '' : 'disabled'}>Lưu ${dirty ? dirty + ' người đã sửa' : ''}</button>
+      <button class="btn gh" id="attFill">Điền nghỉ phép đã duyệt</button><button class="btn gh" id="attL">Điền L cho ngày trống đã qua</button>
+      <button class="btn sun" id="attOk">Đã đối chiếu cả tháng</button>${ME.chi ? '<button class="btn gr" id="attApprove">Chị duyệt chấm công tháng</button>' : ''}</div>
+    <p class="muted sm">Hoạt náo viên chấm theo đoàn, không chấm ở đây. Lương theo công chỉ tính khi chấm công tháng đã duyệt.</p>`;
+};
+B.chamcong = () => {
+  bindMonth();
+  $$('[data-row]').forEach((r) => $$('.d', r).forEach((b) => (b.onclick = () => {
+    const id = r.dataset.row, d = +b.dataset.d, a = rowOf('att', S.month, id) || {};
+    const cur = (S.att[id] || {})[d] !== undefined ? S.att[id][d] : a[String(d)] || '';
+    const nx = CODES[(CODES.indexOf(cur) + 1) % CODES.length];
+    S.att[id] = S.att[id] || {}; S.att[id][d] = nx;
+    if ((a[String(d)] || '') === nx) delete S.att[id][d];
+    if (!Object.keys(S.att[id]).length) delete S.att[id];
+    render();
+  })));
+  const nd = new Date(S.month.getFullYear(), S.month.getMonth() + 1, 0).getDate();
+  const ppl = () => active().filter((s) => s['Mã nhân sự'] !== 'NS-004' && !isHnv(s));
+  $('#attFill').onclick = () => { ppl().forEach((s) => { const id = s['Mã nhân sự'], a = rowOf('att', S.month, id) || {}; Object.entries(leaveDays(s, S.month)).forEach(([d, v]) => { if (!a[d] && !(S.att[id] || {})[d]) { S.att[id] = S.att[id] || {}; S.att[id][d] = v; } }); }); render(); };
+  $('#attL').onclick = () => { const t0 = new Date(); t0.setHours(0, 0, 0, 0); ppl().forEach((s) => { const id = s['Mã nhân sự'], a = rowOf('att', S.month, id) || {}, st = pdate(s['Ngày bắt đầu']); for (let d = 1; d <= nd; d++) { const dt = new Date(S.month.getFullYear(), S.month.getMonth(), d); if (dt >= t0 || (st && dt < st)) continue; if (!a[String(d)] && (S.att[id] || {})[d] === undefined) { S.att[id] = S.att[id] || {}; S.att[id][d] = 'L'; } } }); render(); toast('Đã điền L. Kiểm lại rồi bấm Lưu.'); };
+  const saveAll = async (st) => {
+    const ids = st ? ppl().map((s) => s['Mã nhân sự']) : Object.keys(S.att);
+    let ok = 0;
+    for (const id of ids) {
+      const cols = Object.fromEntries(Object.entries(S.att[id] || {}).map(([d, v]) => [String(d), v]));
+      if (st) cols['Duyệt tháng'] = st;
+      if (!Object.keys(cols).length) continue;
+      try { await call('save', { kind: 'att', key: { 'Tháng': mlabel(S.month), 'Mã nhân sự': id }, cols }); ok++; } catch (e) { toast(byId(id)['Họ và tên'] + ': ' + e.message, 1); }
+    }
+    S.att = {}; toast(`Đã lưu ${ok} người. People OS nhận trong đợt gửi tới.`); load();
+  };
+  $('#attSave').onclick = () => saveAll('');
+  $('#attOk').onclick = () => saveAll('Đã đối chiếu');
+  if ($('#attApprove')) $('#attApprove').onclick = () => saveAll('Đã duyệt');
+};
+
+/* ---------- Lương bổng ---------- */
+function payCalc(s, m) {
+  const id = s['Mã nhân sự'], p = rowOf('pay', m, id) || {}, a = rowOf('att', m, id) || {};
+  const base = num(p['Mức áp dụng (đ) · tự lấy']) || num(s['Lương tháng / đơn giá (đ)']);
+  const std = num(p['Công chuẩn áp dụng']) || num(s['Công chuẩn tháng']);
+  const kind = p['Cơ sở áp dụng · tự lấy'] || s['Cơ sở lương hiện hành'] || '';
+  const ca = num(a['Ca quy đổi']), adj = nz(p['Điều chỉnh công trả lương']);
+  const cong = isNaN(ca) ? NaN : ca + adj;
+  let luong = NaN;
+  if (!isNaN(cong) && base) luong = /Đơn giá/i.test(kind) ? base * cong : std ? Math.round(base / std * cong) : NaN;
+  const bonus = p['Cách bonus cao điểm'] === 'Số tiền duyệt' ? nz(p['Tiền / đơn giá bonus (đ)']) : p['Cách bonus cao điểm'] === 'Đơn giá × đơn vị' ? nz(p['Tiền / đơn giá bonus (đ)']) * nz(p['Đơn vị bonus được duyệt']) : 0;
+  const plus = bonus + nz(p['Thưởng kết quả duyệt (đ)']) + nz(p['Phụ cấp / bổ sung duyệt (đ)']);
+  const minus = nz(p['Tạm ứng (đ)']) + nz(p['BH NLĐ đã xác minh (đ)']) + nz(p['TNCN đã xác minh (đ)']) + nz(p['Khoản trừ khác hợp lệ (đ)']);
+  const ky = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}`;
+  const ex = (D.extra || []).filter((x) => x['Mã nhân sự'] === id && x['Kỳ lương'] === ky && x['Trạng thái duyệt'] !== 'Hủy');
+  return { p, a, base, std, kind, ca, adj, cong, luong, bonus, plus, minus, net: isNaN(luong) ? NaN : luong + plus - minus, ex, ky };
+}
+V.luong = () => {
+  const m = S.month, ppl = active().filter((s) => s['Mã nhân sự'] !== 'NS-004' && s['Lương tháng / đơn giá (đ)'] !== undefined);
+  const rows = ppl.map((s) => { const c = payCalc(s, m); return `<tr data-pay="${esc(s['Mã nhân sự'])}" style="cursor:pointer"><td><b>${esc(s['Họ và tên'])}</b><div class="muted sm">${esc(c.kind || 'Chưa có cơ sở lương')}</div></td>
+    <td class="r">${money(c.base)}</td><td class="r">${isNaN(c.std) ? '<span class="red">thiếu</span>' : c.std}</td><td class="r">${isNaN(c.cong) ? '<span class="muted">chưa chấm</span>' : c.cong}</td>
+    <td class="r">${money(c.luong)}</td><td class="r">${c.plus ? money(c.plus) : '—'}</td><td class="r">${c.minus ? '−' + money(c.minus) : '—'}</td><td class="r"><b>${money(c.net)}</b>${c.p['Còn lại ước tính (đ)'] ? `<div class="muted sm">Sheets: ${money(c.p['Còn lại ước tính (đ)'])}</div>` : ''}</td>
+    <td>${pill(c.p['Duyệt đầu vào lương'] || (c.p['Mã nhân sự'] ? 'Nháp' : 'Chưa lập'))}${c.ex.length ? `<div class="sm muted">+${c.ex.length} khoản trả thêm</div>` : ''}</td></tr>`; }).join('');
+  const ky = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}`;
+  const ex = (D.extra || []).filter((x) => x['Mã nhân sự']);
+  return `<div class="sec" style="margin-top:4px">${monthNav()}<span class="sp"></span><span class="muted sm">Ước tính quản trị nội bộ, không thay bảng lương/thuế đã kiểm. Thưởng không tự trừ phạt lương.</span></div>
+    <div class="box tbl"><table><thead><tr><th>Người</th><th class="r">Mức lương</th><th class="r">Công chuẩn</th><th class="r">Công tính</th><th class="r">Lương theo công</th><th class="r">Thưởng, phụ cấp</th><th class="r">Khoản trừ</th><th class="r">Còn lại ước tính</th><th>Duyệt</th></tr></thead><tbody>${rows || '<tr><td colspan="9" class="empty">Chưa có ai có mức lương.</td></tr>'}</tbody></table></div>
+    <p class="muted sm">Bấm một người để nhập thưởng, phụ cấp, tạm ứng, khoản trừ và duyệt. Lương theo công = mức lương ÷ công chuẩn × công tính (ca quy đổi ở Chấm công + điều chỉnh). Mức lương, công chuẩn sửa ở Hồ sơ.</p>
+    <div class="sec">Khoản trả thêm (thưởng đoàn 1%, làm thêm, tháng 13…)<span class="sp"></span><button class="btn sm" id="exNew">＋ Khoản trả thêm</button></div>
+    <div class="box tbl"><table><thead><tr><th>Mã</th><th>Kỳ</th><th>Người</th><th>Loại</th><th>Nội dung</th><th class="r">Số tiền</th><th>Duyệt</th><th>Finance</th></tr></thead><tbody>
+    ${ex.length ? ex.map((x) => `<tr data-ex="${esc(x['Mã khoản'])}" style="cursor:pointer" class="${x['Kỳ lương'] === ky ? '' : 'off'}"><td>${esc(x['Mã khoản'])}</td><td>${esc(x['Kỳ lương'])}</td><td>${esc(x['Họ và tên'] || (byId(x['Mã nhân sự']) || {})['Họ và tên'] || x['Mã nhân sự'])}</td><td>${esc(x['Mục lớn'] || x['Loại khoản'])}</td><td>${esc(x['Mục chi tiết'])}</td><td class="r">${money(x['Số tiền (đ)'])}</td><td>${pill(x['Trạng thái duyệt'])}</td><td class="sm">${esc(x['Đối chiếu Finance'] || '')}</td></tr>`).join('') : '<tr><td colspan="8" class="empty">Chưa có.</td></tr>'}</tbody></table></div>
+    ${(D.policy || []).length ? `<div class="sec">Chính sách lương Sales (dự thảo trong People OS)</div><div class="box tbl"><table><thead><tr><th>Vị trí</th><th>Hạng mục</th><th>Mức</th><th>Điều kiện</th><th>Trạng thái</th></tr></thead><tbody>${D.policy.map((p) => `<tr><td>${esc(p['Vị trí'])}</td><td>${esc(p['Hạng mục'])}</td><td><b>${esc(p['Mức / chỉ tiêu'])}</b></td><td class="sm">${esc(p['Điều kiện / phạm vi'])}</td><td>${pill(p['Trạng thái'])}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+};
+B.luong = () => {
+  bindMonth();
+  $$('[data-pay]').forEach((r) => (r.onclick = () => payForm(byId(r.dataset.pay))));
+  $$('[data-ex]').forEach((r) => (r.onclick = () => extraForm((D.extra || []).find((x) => x['Mã khoản'] === r.dataset.ex))));
+  $('#exNew').onclick = () => extraForm(null);
+};
+function payForm(s) {
+  const c = payCalc(s, S.month), p = c.p, v = (k) => esc(p[k] ?? '');
+  const lock = p['Duyệt đầu vào lương'] === 'Đã duyệt' && !ME.chi;
+  const inp = (k, lbl, ph) => `<label>${lbl || k}<input name="${esc(k)}" value="${v(k)}" inputmode="numeric" placeholder="${ph || '0 nếu không có'}" ${lock ? 'disabled' : ''}></label>`;
+  const o = modal(`<h2>Lương ${mlabel(S.month)} · ${esc(s['Họ và tên'])}</h2>
+    <div class="ctx">Mức ${money(c.base)} · ${esc(c.kind || 'chưa có cơ sở')} · công chuẩn ${isNaN(c.std) ? '<b class="red">thiếu</b>' : c.std} · ca quy đổi ${isNaN(c.ca) ? '<b>chưa chấm</b>' : c.ca}${c.a['Duyệt tháng'] !== 'Đã duyệt' ? ' (chấm công chưa duyệt)' : ''}
+      <br>Lương theo công ước tính: <b>${money(c.luong)}</b>${c.ex.length ? `<br>Khoản trả thêm kỳ ${c.ky}: ${c.ex.map((x) => esc(x['Mục lớn']) + ' ' + money(x['Số tiền (đ)'])).join(', ')} (tính riêng, tránh trùng)` : ''}</div>
+    <div class="row2">${inp('Điều chỉnh công trả lương', 'Điều chỉnh công (phép, lễ…)')}<label>Vị trí đánh giá<select name="Mã vị trí đánh giá" ${lock ? 'disabled' : ''}>${(D.pos || []).map((x) => `<option ${(p['Mã vị trí đánh giá'] || posOf(s)) === x.code ? 'selected' : ''}>${x.code}</option>`).join('')}</select></label></div>
+    <div class="row3"><label>Bonus cao điểm<select name="Cách bonus cao điểm" ${lock ? 'disabled' : ''}>${['', 'Không có', 'Số tiền duyệt', 'Đơn giá × đơn vị'].map((x) => `<option ${(p['Cách bonus cao điểm'] || '') === x ? 'selected' : ''} value="${x}">${x || 'Chưa chốt'}</option>`).join('')}</select></label>${inp('Tiền / đơn giá bonus (đ)', 'Tiền / đơn giá')}${inp('Đơn vị bonus được duyệt', 'Số đơn vị')}</div>
+    <div class="row2">${inp('Thưởng kết quả duyệt (đ)', 'Thưởng kết quả')}${inp('Phụ cấp / bổ sung duyệt (đ)', 'Phụ cấp, bổ sung')}</div>
+    <div class="row2">${inp('Tạm ứng (đ)', 'Tạm ứng')}${inp('Khoản trừ khác hợp lệ (đ)', 'Khoản trừ khác')}</div>
+    <div class="row2">${inp('BH NLĐ đã xác minh (đ)', 'BH người lao động')}${inp('TNCN đã xác minh (đ)', 'Thuế TNCN')}</div>
+    <label>Căn cứ / chứng từ duyệt<input name="Căn cứ / chứng từ duyệt" value="${v('Căn cứ / chứng từ duyệt')}" ${lock ? 'disabled' : ''}></label>
+    ${p['Cảnh báo & trạng thái'] ? `<div class="note sm">People OS: ${esc(p['Cảnh báo & trạng thái'])}</div>` : ''}
+    <div class="acts"><button class="btn gh" data-x>Đóng</button>${lock ? '' : `<button class="btn gh" data-st="Nháp">Lưu nháp</button><button class="btn sun" data-st="Chờ duyệt">Gửi chị duyệt</button>${ME.chi ? '<button class="btn gr" data-st="Đã duyệt">Duyệt</button>' : ''}`}</div>`, true);
+  $$('[data-st]', o).forEach((b) => (b.onclick = async () => {
+    const cols = { 'Duyệt đầu vào lương': b.dataset.st };
+    $$('[name]', o).forEach((i) => (cols[i.name] = i.value.trim()));
+    if (b.dataset.st !== 'Nháp' && ['Điều chỉnh công trả lương', 'Thưởng kết quả duyệt (đ)', 'Phụ cấp / bổ sung duyệt (đ)', 'Tạm ứng (đ)', 'BH NLĐ đã xác minh (đ)', 'TNCN đã xác minh (đ)', 'Khoản trừ khác hợp lệ (đ)'].some((k) => cols[k] === ''))
+      return toast('Ô nào không có thì ghi 0 (People OS cần xác nhận đủ) rồi gửi duyệt', 1);
+    if (b.dataset.st !== 'Nháp' && !cols['Cách bonus cao điểm']) return toast('Chọn cách bonus cao điểm (Không có nếu không có)', 1);
+    if (await save('pay', { 'Tháng': mlabel(S.month), 'Mã nhân sự': s['Mã nhân sự'] }, cols)) o.remove();
+  }));
+}
+function extraForm(x) {
+  const free = (D.extra || []).filter((r) => !r['Mã nhân sự']).map((r) => r['Mã khoản']);
+  let code = x ? x['Mã khoản'] : free[0];
+  if (!code) { const n = Math.max(0, ...(D.extra || []).map((r) => +String(r['Mã khoản']).replace(/\D/g, '') || 0)); code = 'PT-' + String(n + 1).padStart(4, '0'); }
+  const v = (k) => esc(x ? x[k] || '' : '');
+  const ky = `${S.month.getFullYear()}-${String(S.month.getMonth() + 1).padStart(2, '0')}`;
+  const MUC = ['Thưởng đoàn 1%', 'Thưởng kết quả công việc', 'Thưởng lễ / Tết', 'Lương tháng 13', 'Làm thêm giờ / thêm ca', 'Hỗ trợ sự kiện / đoàn', 'Phụ cấp / bổ sung', 'Truy lĩnh / điều chỉnh'];
+  const o = modal(`<h2>Khoản trả thêm · ${esc(code)}</h2>
+    <div class="row2"><label>Người<select name="Mã nhân sự">${active().map((s) => `<option value="${esc(s['Mã nhân sự'])}" ${x && x['Mã nhân sự'] === s['Mã nhân sự'] ? 'selected' : ''}>${esc(s['Họ và tên'])}</option>`).join('')}</select></label>
+    <label>Kỳ lương<input name="Kỳ lương" value="${x ? v('Kỳ lương') : ky}" placeholder="2026-12"></label></div>
+    <div class="row2"><label>Loại<select name="Loại khoản">${['Thưởng', 'Trả thêm'].map((k) => `<option ${x && x['Loại khoản'] === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+    <label>Mục lớn<select name="Mục lớn">${MUC.map((k) => `<option ${x && x['Mục lớn'] === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label></div>
+    <label>Nội dung<input name="Mục chi tiết" value="${v('Mục chi tiết')}"></label>
+    <div class="row2"><label>Số tiền (đ)<input name="Số tiền (đ)" value="${v('Số tiền (đ)')}" inputmode="numeric"></label><label>Booking ID / Task ID<input name="Booking ID / Task ID" value="${v('Booking ID / Task ID')}"></label></div>
+    <label>Căn cứ / chứng từ<input name="Căn cứ / chứng từ" value="${v('Căn cứ / chứng từ')}"></label>
+    <label>Trạng thái<select name="Trạng thái duyệt">${['Nháp', 'Chờ duyệt'].concat(ME.chi ? ['Đã duyệt', 'Hủy'] : []).map((k) => `<option ${x && x['Trạng thái duyệt'] === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+    <p class="muted sm">Chỉ khoản đã duyệt mới chuyển Finance. Thưởng đoàn 1% ghi Booking ID, kiểm chưa nằm trong bảng lương.</p>
+    <div class="acts"><button class="btn gh" data-x>Đóng</button><button class="btn" id="ok">Lưu</button></div>`);
+  $('#ok', o).onclick = async () => {
+    const cols = {}; $$('[name]', o).forEach((i) => (cols[i.name] = i.value.trim()));
+    if (!(num(cols['Số tiền (đ)']) > 0)) return toast('Ghi số tiền', 1);
+    if (await save('extra', { 'Mã khoản': code }, cols)) o.remove();
+  };
+}
+
+/* ---------- Đào tạo ---------- */
+function trainList(s, log, opts) {
+  const vt = posOf(s), st = trainSteps(vt), id = s['Mã nhân sự'];
+  if (!vt) return '<div class="note">Chưa có vị trí, chưa có lộ trình đào tạo.</div>';
+  if (!st.length) return `<div class="note">Vị trí ${esc(vt)} chưa có lộ trình trong People OS · Đào tạo.</div>`;
+  const l = trainLogOf(id, log);
+  return st.map((t) => {
+    const r = l.find((x) => x['Mã'] === `${id}|${t.vt}-${t.step}`) || {};
+    const res = r['Kết quả'] || '', ok = res === 'Đạt', wait = /chờ xác nhận/i.test(res);
+    return `<div class="step ${ok ? 'ok' : wait ? 'wait' : ''}"><div class="no">${ok ? '✓' : esc(t.step)}</div><div><b>Chặng ${esc(t.step)} · ${esc(t.skill)}</b> ${pill(res)}
+      ${r['Nhân viên tích'] ? `<div class="muted sm">Đã học: ${esc(r['Nhân viên tích'])}</div>` : ''}${r['Người xác nhận'] ? `<div class="muted sm">Xác nhận: ${esc(r['Người xác nhận'])}</div>` : ''}
+      <details><summary>Nội dung cần nắm, bài thực hành, điều kiện đạt</summary><p><b>Cần nắm:</b> ${esc(t.learn)}</p><p><b>Thực hành:</b> ${esc(t.practice)}</p><p><b>Điều kiện chuyển chặng:</b> ${esc(t.pass)}</p><p><b>Người kèm:</b> ${esc(t.coach)}</p><p><b>Tài liệu:</b> ${esc(t.files)}</p></details></div>
+      <div style="display:flex;flex-direction:column;gap:4px">${opts.self && !ok ? `<button class="btn sm ${wait ? 'gh' : 'sun'}" data-tr="${esc(id)}|${esc(t.vt)}|${esc(t.step)}|${wait ? '' : 'Đã học'}">${wait ? 'Bỏ tích' : '☑ Em đã học'}</button>` : ''}
+      ${opts.coach ? `<button class="btn sm gr" data-tr="${esc(id)}|${esc(t.vt)}|${esc(t.step)}|Đạt" ${ok ? 'disabled' : ''}>Đạt</button><button class="btn sm gh" data-tr="${esc(id)}|${esc(t.vt)}|${esc(t.step)}|Học lại">Học lại</button>` : ''}</div></div>`;
+  }).join('');
+}
+function bindTrain() {
+  $$('[data-tr]').forEach((b) => (b.onclick = async () => {
+    const [ns, vt, step, result] = b.dataset.tr.split('|');
+    b.disabled = true;
+    try { await call('train', { ns, vt, step, result }); toast(result === 'Đạt' ? 'Đã xác nhận đạt' : result ? 'Đã tích, chờ người kèm xác nhận' : 'Đã bỏ tích'); load(); } catch (e) { toast(e.message, 1); b.disabled = false; }
+  }));
+}
+V.daotao = () => {
+  const ppl = (CAN.full ? active() : active().filter(isHnv)).filter((s) => s['Mã nhân sự'] !== 'NS-004');
+  if (!S.who || !ppl.some((s) => s['Mã nhân sự'] === S.who)) S.who = (ppl[0] || {})['Mã nhân sự'] || '';
+  const s = byId(S.who);
+  return `<div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${ppl.map((p) => { const tp = trainPct(p); return `<div class="pc" data-who="${esc(p['Mã nhân sự'])}" style="cursor:pointer;${p['Mã nhân sự'] === S.who ? 'border-color:var(--brand);border-width:2px' : ''}"><b>${esc(p['Họ và tên'])}</b><div class="sub">${esc(posOf(p))} ${esc(posName(posOf(p)))}</div>
+    ${tp ? `<div class="sm" style="margin-top:4px">${tp.ok}/${tp.n} chặng đạt${tp.wait ? ` · <span class="red">${tp.wait} chờ xác nhận</span>` : ''}</div><div class="bar"><i style="width:${tp.ok / tp.n * 100}%"></i></div>` : '<div class="sm muted">Chưa có lộ trình</div>'}</div>`; }).join('')}</div>
+    ${s ? `<div class="box" style="margin-top:12px"><div class="sec" style="margin-top:0">🎓 Lộ trình của ${esc(s['Họ và tên'])} · ${esc(posName(posOf(s)))}</div>${trainList(s, null, { self: CAN.full, coach: true })}</div>` : ''}
+    <p class="muted sm">Nhân viên tự tích "Em đã học" ở Của tôi; người kèm hoặc Phòng Nhân sự bấm Đạt sau khi quan sát thực hành. Đạt đào tạo không tự cấp quyền. Lưu ở People OS · tab Tiến độ đào tạo.</p>`;
+};
+B.daotao = () => { $$('[data-who]').forEach((c) => (c.onclick = () => { S.who = c.dataset.who; render(); })); bindTrain(); };
+
+/* ---------- Nghỉ phép, nghỉ việc ---------- */
+V.nghi = () => {
+  const ls = (D.leaves || []).slice().sort((a, b) => (pdate(b['Từ ngày']) || 0) - (pdate(a['Từ ngày']) || 0));
+  const wait = ls.filter((l) => l['Trạng thái'] === 'Chờ duyệt'), rest = ls.filter((l) => l['Trạng thái'] !== 'Chờ duyệt').slice(0, 30);
+  const q = (D.quit || []).slice().reverse();
+  const li = (l) => `<div class="li" ${ME.chi && l['Trạng thái'] === 'Chờ duyệt' ? `data-lv="${esc(l['Mã'])}"` : ''}><div class="b"><b>${esc(l['Người nghỉ'])}</b> · ${esc(l['Từ ngày'])}${l['Đến ngày'] && l['Đến ngày'] !== l['Từ ngày'] ? ' – ' + esc(l['Đến ngày']) : ''} · ${esc(l['Buổi'] || '')} · ${esc(l['Số ngày'] || '')} ngày<small>${esc(l['Lý do'])}${l['Ghi chú duyệt'] ? ' · ' + esc(l['Ghi chú duyệt']) : ''}</small></div>${pill(l['Trạng thái'])}</div>`;
+  return `<div class="sec" style="margin-top:4px">🗓️ Đơn nghỉ phép chờ duyệt · ${wait.length}<span class="sp"></span><a class="btn sm gh" href="./#nghi" target="_top">Mở Lịch nghỉ ↗</a></div>
+    <div class="box list">${wait.length ? wait.map(li).join('') : '<div class="empty">Không có đơn chờ.</div>'}</div>
+    <div class="sec">🚪 Đơn nghỉ việc<span class="sp"></span><button class="btn sm gh" id="qNew">＋ Ghi đơn thay nhân viên</button></div>
+    <div class="box list">${q.length ? q.map((x) => `<div class="li" ${ME.chi ? `data-q="${esc(x['Mã'])}"` : ''}><div class="b"><b>${esc(x['Họ và tên'])}</b> · làm tới ${esc(x['Ngày làm cuối'])}<small>${esc(x['Lý do'])}${x['Bàn giao'] ? ' · Bàn giao: ' + esc(x['Bàn giao']) : ''} · gửi ${esc(x['Gửi lúc'])}${x['Người duyệt'] ? ' · ' + esc(x['Người duyệt']) : ''}${x['Ghi chú duyệt'] ? ': ' + esc(x['Ghi chú duyệt']) : ''}</small></div>${pill(x['Trạng thái'])}</div>`).join('') : '<div class="empty">Chưa có đơn nghỉ việc.</div>'}</div>
+    <div class="sec">Đơn nghỉ phép gần đây</div><div class="box list">${rest.length ? rest.map(li).join('') : '<div class="empty">Chưa có.</div>'}</div>
+    <p class="muted sm">Nghỉ phép: nhân viên gửi ở Lịch nghỉ (báo trước 7 ngày), chị duyệt. Nghỉ việc: nhân viên gửi ở Của tôi; chị duyệt thì hồ sơ ghi ngày kết thúc, bấm "Đã nghỉ" khi bàn giao xong.</p>`;
+};
+B.nghi = () => {
+  $$('[data-lv]').forEach((el) => (el.onclick = () => {
+    const l = D.leaves.find((x) => x['Mã'] === el.dataset.lv);
+    const o = modal(`<h2>Đơn nghỉ · ${esc(l['Người nghỉ'])}</h2><p>${esc(l['Từ ngày'])} – ${esc(l['Đến ngày'])} · ${esc(l['Buổi'])}<br><span class="muted">${esc(l['Lý do'])}</span></p>
+      <label>Ghi chú<input id="nt"></label><div class="acts"><button class="btn gh" data-x>Đóng</button><button class="btn gh" data-s="Không duyệt">Không duyệt</button><button class="btn gr" data-s="Đã duyệt">Duyệt</button></div>`);
+    $$('[data-s]', o).forEach((b) => (b.onclick = async () => { try { await call('leaveDecide', { code: l['Mã'], status: b.dataset.s, note: $('#nt', o).value }, 'api.php'); o.remove(); toast('Đã lưu'); load(); } catch (e) { toast(e.message, 1); } }));
+  }));
+  $$('[data-q]').forEach((el) => (el.onclick = () => {
+    const x = D.quit.find((y) => y['Mã'] === el.dataset.q);
+    const o = modal(`<h2>Nghỉ việc · ${esc(x['Họ và tên'])}</h2><p>Làm tới ${esc(x['Ngày làm cuối'])}<br><span class="muted">${esc(x['Lý do'])}</span></p>
+      <label>Ghi chú<input id="nt" value="${esc(x['Ghi chú duyệt'] || '')}"></label><div class="acts"><button class="btn gh" data-x>Đóng</button><button class="btn gh" data-s="Không duyệt">Không duyệt</button><button class="btn gr" data-s="Đã duyệt">Duyệt</button><button class="btn" data-s="Đã nghỉ">Đã nghỉ, bàn giao xong</button></div>`);
+    $$('[data-s]', o).forEach((b) => (b.onclick = async () => { try { await call('quitDecide', { code: x['Mã'], status: b.dataset.s, note: $('#nt', o).value }); o.remove(); toast('Đã lưu'); load(); } catch (e) { toast(e.message, 1); } }));
+  }));
+  $('#qNew').onclick = () => quitForm(true);
+};
+function quitForm(forOther) {
+  const o = modal(`<h2>Đơn nghỉ việc</h2>${forOther ? `<label>Người<select id="qn">${active().map((s) => `<option value="${esc(s['Mã nhân sự'])}">${esc(s['Họ và tên'])}</option>`).join('')}</select></label>` : ''}
+    <label>Ngày làm cuối<input id="ql" type="date"></label><label>Lý do<textarea id="qr" rows="2"></textarea></label>
+    <label>Bàn giao (việc dở, đồ, tài khoản, người nhận)<textarea id="qh" rows="3"></textarea></label>
+    <div class="acts"><button class="btn gh" data-x>Đóng</button><button class="btn" id="ok">Gửi</button></div>`);
+  $('#ok', o).onclick = async () => {
+    const d = $('#ql', o).value; if (!d) return toast('Chọn ngày làm cuối', 1);
+    const [y, m, dd] = d.split('-');
+    try { await call('quit', { ns: forOther ? $('#qn', o).value : '', last: `${dd}/${m}/${y}`, reason: $('#qr', o).value, handover: $('#qh', o).value }); o.remove(); toast('Đã gửi đơn, chờ chị duyệt'); load(); } catch (e) { toast(e.message, 1); }
+  };
+}
+
+/* ---------- Hoạt náo viên ---------- */
+V.hnv = () => {
+  const ls = staff().filter(isHnv);
+  return `<div class="sec" style="margin-top:4px">🎈 Hoạt náo viên · ${ls.filter((s) => !/nghỉ/i.test(s['Trạng thái'] || '')).length} đang nhận việc<span class="sp"></span><button class="btn sm" id="hNew">＋ Thêm hoạt náo viên</button></div>
+    <div class="cards">${ls.length ? ls.map((s) => { const tp = trainPct(s); return `<div class="pc" data-h="${esc(s['Mã nhân sự'])}" style="cursor:pointer"><h3>${esc(s['Họ và tên'])}</h3><div class="sub">${esc(s['Mã nhân sự'])} · ${esc(s['Số điện thoại'] || 'chưa có SĐT')}</div>
+      <div style="margin-top:6px">${pill(s['Trạng thái'])}</div>${s['Ghi chú cần thiết'] ? `<div class="sm" style="margin-top:6px">${esc(s['Ghi chú cần thiết'])}</div>` : ''}
+      ${tp ? `<div class="sm" style="margin-top:6px">Đào tạo ${tp.ok}/${tp.n} chặng</div><div class="bar"><i style="width:${tp.ok / tp.n * 100}%"></i></div>` : ''}</div>`; }).join('') : '<div class="empty">Chưa có hoạt náo viên nào. Bấm Thêm để ghi người mới.</div>'}</div>
+    <p class="muted sm">Mã HNV- cố định. Vận hành thấy và thêm được hoạt náo viên, không thấy lương hay hồ sơ người khác. Điều phối hoạt náo viên cho từng đoàn làm trong khung chốt đoàn của Phòng Vận hành.</p>`;
+};
+B.hnv = () => {
+  $('#hNew').onclick = () => personForm(null, 'HNV');
+  $$('[data-h]').forEach((c) => (c.onclick = () => personForm(byId(c.dataset.h))));
+};
+
+/* ---------- Của tôi ---------- */
+V.toi = () => {
+  const me = D.me, my = D.my || {};
+  if (!me) return `<div class="box"><div class="empty">Chưa tìm thấy hồ sơ của ${esc(ME.name)} trong People OS · Nhân sự.<br>Nhờ chị kiểm tên trong hồ sơ trùng với tên đăng nhập.</div></div>`;
+  const a = (my.att || []).find((r) => mnorm(r['Tháng']) === mk(thisMonth()));
+  const ev = (my.evals || []).slice().reverse(), pay = (my.pay || []).slice().reverse();
+  const tc = (e) => { const t = tcOf(e['Mã vị trí kỳ đánh giá']); return t ? t.names.map((n, i) => `<div class="tc"><div>${esc(n)}</div><b>${esc(e['Điểm TC' + (i + 1)] || '—')}/5</b></div>`).join('') : ''; };
+  return `<div class="pc"><div style="display:flex;gap:12px;align-items:center"><div class="logo" style="background:var(--sun);color:var(--brand)">${esc((me['Họ và tên'] || '?').trim().split(/\s+/).pop()[0])}</div><div style="flex:1"><h3>${esc(me['Họ và tên'])}</h3>
+      <div class="sub">${esc(me['Mã nhân sự'])} · ${esc(me['Tên vị trí'] || posName(posOf(me)))} · từ ${esc(me['Ngày bắt đầu'] || '?')}</div></div>${pill(me['Trạng thái'])}</div>
+      ${a ? `<div class="ctx">🕒 Chấm công tháng này: <b>${esc(a['Ca quy đổi'] || 0)}</b> ca · nghỉ phép ${esc(a['Nghỉ phép'] || 0)} · ${pill(a['Duyệt tháng'] || 'Chờ xác nhận')}</div>` : ''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><a class="btn sm gh" href="./#nghi" target="_top">🗓️ Xin nghỉ phép</a><button class="btn sm gh" id="myQuit">🚪 Xin nghỉ việc</button></div></div>
+    <div class="sec">🎓 Đào tạo của em</div><div class="box">${trainList(me, my.trainLog, { self: true, coach: false })}</div>
+    <div class="sec">⭐ Đánh giá tháng (chị đã duyệt)</div>
+    ${ev.length ? `<div class="cards">${ev.map((e) => `<div class="pc"><div style="display:flex"><h3 style="flex:1">Tháng ${esc(e['Tháng'])}</h3><span class="score">${esc(e['Điểm /100'] || '—')}</span></div>${tc(e)}
+      ${e['Minh chứng / link'] ? `<div class="ctx">📝 ${esc(e['Minh chứng / link'])}</div>` : ''}${e['Hành động tháng tới'] ? `<div class="note">➡️ Tháng tới: ${esc(e['Hành động tháng tới'])}</div>` : ''}
+      <label>Ý kiến của em<textarea rows="2" data-note="${esc(e['Tháng'])}">${esc(e['Ý kiến nhân sự'] || '')}</textarea></label><button class="btn sm gh" style="margin-top:6px" data-notesave="${esc(e['Tháng'])}">Gửi ý kiến</button></div>`).join('')}</div>` : '<div class="box empty">Chưa có đánh giá nào được duyệt.</div>'}
+    <div class="sec">💰 Lương (chị đã duyệt)</div>
+    ${pay.length ? `<div class="box tbl"><table><thead><tr><th>Tháng</th><th class="r">Công</th><th class="r">Lương theo công</th><th class="r">Thưởng, phụ cấp</th><th class="r">Tạm ứng, trừ</th><th class="r">Còn lại</th></tr></thead><tbody>${pay.map((p) => `<tr><td>${esc(p['Tháng'])}</td><td class="r">${esc(p['Công tính lương'] || '')}</td><td class="r">${money(p['Lương theo công (đ)'])}</td><td class="r">${money(nz(p['Bonus cao điểm (đ)']) + nz(p['Thưởng kết quả duyệt (đ)']) + nz(p['Phụ cấp / bổ sung duyệt (đ)']))}</td><td class="r">${money(nz(p['Tạm ứng (đ)']) + nz(p['Khoản trừ khác hợp lệ (đ)']))}</td><td class="r"><b>${money(p['Còn lại ước tính (đ)'])}</b></td></tr>`).join('')}</tbody></table></div>` : '<div class="box empty">Chưa có kỳ lương nào được duyệt.</div>'}
+    ${(my.quit || []).length ? `<div class="sec">🚪 Đơn nghỉ việc của em</div><div class="box list">${my.quit.map((x) => `<div class="li"><div class="b">Làm tới ${esc(x['Ngày làm cuối'])}<small>${esc(x['Lý do'])}</small></div>${pill(x['Trạng thái'])}${x['Trạng thái'] === 'Chờ duyệt' ? `<button class="btn sm gh" data-unq="${esc(x['Mã'])}">Rút đơn</button>` : ''}</div>`).join('')}</div>` : ''}`;
+};
+B.toi = () => {
+  bindTrain();
+  if ($('#myQuit')) $('#myQuit').onclick = () => quitForm(false);
+  $$('[data-notesave]').forEach((b) => (b.onclick = async () => { try { await call('evalNote', { month: b.dataset.notesave, note: $(`[data-note="${b.dataset.notesave}"]`).value }); toast('Đã gửi ý kiến'); load(); } catch (e) { toast(e.message, 1); } }));
+  $$('[data-unq]').forEach((b) => (b.onclick = async () => { try { await call('quitDecide', { code: b.dataset.unq, status: 'Đã rút' }); toast('Đã rút đơn'); load(); } catch (e) { toast(e.message, 1); } }));
+};
+
+load();
+})();
+</script>
+</body></html>

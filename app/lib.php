@@ -60,6 +60,9 @@ const PERMS = [
     'sanpham'       => 'Các phòng|Vào Phòng Sản phẩm: giá vốn, biên, phát triển sản phẩm, bán hàng',
     'marketing'     => 'Các phòng|Vào Phòng Marketing: chiến dịch, nội dung, quảng cáo, ghi Marketing OS',
     'taichinh'      => 'Các phòng|Vào Phòng Tài chính: dự toán dự án, thực chi, lợi nhuận, sổ thu chi, công nợ',
+    'phong_nhansu'  => 'Các phòng|Vào Phòng Nhân sự: hồ sơ, đánh giá, chấm công, đào tạo, nghỉ phép, nghỉ việc',
+    'nhansu_luong'  => 'Nhân sự|Xem và nhập lương, thưởng, khoản trả thêm của cả nhà',
+    'nhansu_hnv'    => 'Nhân sự|Xem, thêm hoạt náo viên và xác nhận đào tạo hoạt náo (không thấy lương, hồ sơ người khác)',
     'quay_ban'      => 'Quầy bán hàng|Bán hàng ở quầy: lập hoá đơn, thu tiền mặt, QR chuyển khoản, in bill',
     'quay_huy'      => 'Quầy bán hàng|Huỷ hoá đơn (phải ghi lý do, ai huỷ lúc nào đều lưu)',
     'quay_chot'     => 'Quầy bán hàng|Chốt quầy cuối ngày: đếm tiền két, ghi lý do nếu lệch',
@@ -69,11 +72,11 @@ const PERMS = [
 const ROLE_PERMS = [
     'chi'      => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'quet_don', 'vuon', 'vuon_sua', 'viec', 'viec_all',
                    'viec_sua_khac', 'giao_viec', 'dinh_kem', 'thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan', 'suco', 'suco_all', 'suco_xuly',
-                   'gopy', 'gopy_all', 'phong_sale', 'phong_vanhanh', 'phongban', 'chienluoc', 'sanpham', 'marketing', 'taichinh', 'quay_ban', 'quay_huy', 'quay_chot', 'quantri', 'dh_tao'],
+                   'gopy', 'gopy_all', 'phong_sale', 'phong_vanhanh', 'phongban', 'chienluoc', 'sanpham', 'marketing', 'taichinh', 'phong_nhansu', 'nhansu_luong', 'nhansu_hnv', 'quay_ban', 'quay_huy', 'quay_chot', 'quantri', 'dh_tao'],
     'sale'     => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'quet_don', 'vuon', 'viec',
                    'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all', 'suco_xuly', 'gopy', 'phong_sale'],
     'dieuhanh' => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'quet_don', 'vuon', 'viec', 'giao_viec', 'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all',
-                   'suco_xuly', 'gopy', 'phong_vanhanh'],
+                   'suco_xuly', 'gopy', 'phong_vanhanh', 'nhansu_hnv'],
 ];
 
 /** Quyền cũ (bản đầu) đổi sang quyền mới. */
@@ -105,6 +108,8 @@ function perms_of(array $u): array
         if (($u['role'] ?? '') === 'sale') $p[] = 'phong_sale';
         if (($u['role'] ?? '') === 'dieuhanh') $p[] = 'phong_vanhanh';
     }
+    // Bản 9 (18/12): Phòng Nhân sự. Vận hành chỉ thấy, thêm hoạt náo viên (không thấy lương, hồ sơ người khác).
+    if ((int) ($u['permsVer'] ?? 0) < 9 && ($u['role'] ?? '') === 'dieuhanh') $p[] = 'nhansu_hnv';
     return array_values(array_intersect(array_keys(PERMS), array_unique($p)));
 }
 
@@ -276,7 +281,7 @@ function save_user(string $phone, string $name, string $role, ?string $pin, bool
     $u['name'] = trim($name) ?: $phone;
     $u['role'] = $role;
     $u['active'] = $active;
-    if ($perms !== null) { $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms)); $u['permsVer'] = 8; }
+    if ($perms !== null) { $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms)); $u['permsVer'] = 9; }
     if ($depts !== null) $u['depts'] = array_values(array_unique(array_filter(array_map(fn($x) => mb_substr(trim((string) $x), 0, 40), array_slice($depts, 0, 20)), 'strlen')));
     $all[$phone] = $u;
     jsave('users', $all);

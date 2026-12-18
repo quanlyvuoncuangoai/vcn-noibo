@@ -62,6 +62,7 @@ function doGet(e) {
       try { const pp = projPerms_(); out.projPerms = pp.rows; out.people = pp.people; } catch (err) { out.projPerms = []; out.people = []; }
     }
     if (want('fin')) { try { out.fin = fin_(); } catch (err) { out.fin = { err: String(err.message || err) }; } }
+    if (what.includes('ns')) out.ns = ns_(); // Phòng Nhân sự: chỉ đọc khi được hỏi riêng (lương không vào bộ đệm chung)
     if (want('fin') || what.includes('kiot')) { try { out.kiot = kiot_(); } catch (err) { out.kiot = { err: String(err.message || err) }; } }
     return out;
   });
@@ -118,6 +119,7 @@ function doPost(e) {
     if (body.action === 'mktSave') return mktSave_(body);
     if (body.action === 'mktFolder') return mktFolder_(body);
     if (body.action === 'mktAI') return mktAI_(body);
+    if (body.action === 'nsSave') return nsSave_(body);
     throw new Error('Thao tác không hợp lệ');
   });
 }
@@ -2529,4 +2531,128 @@ function kiotSeen_(b) {
   if (sh.getRange(row, 2).getDisplayValue() !== String(b.code || '')) throw new Error('Dòng đã đổi, tải lại trang');
   sh.getRange(row, KIOT_LOG_HEAD.indexOf('Tài chính xem') + 1).setValue(String(b.by || '').slice(0, 60) + ' · ' + stampOf_(b) + (b.note ? ' · ' + String(b.note).slice(0, 200) : ''));
   return { row };
+}
+
+/* ---------- Phòng Nhân sự (People OS): đọc hồ sơ, vị trí + 5 tiêu chí, đánh giá, chấm công, lương, khoản trả thêm, đào tạo, nghỉ việc ----------
+ * Ghi một lệnh chung nsSave {kind, key:{cột khoá: giá trị}, cols:{cột: giá trị}}: tìm dòng theo khoá (không có thì dòng trống đầu tiên),
+ * chỉ ghi ô không có công thức. Tháng "MM/yyyy" ghi thành ngày 01; ngày "dd/MM/yyyy" ghi thành ngày; số ghi thành số.
+ */
+const NS_QUIT_COLS = ['Mã', 'Mã nhân sự', 'Họ và tên', 'Ngày làm cuối', 'Lý do', 'Bàn giao', 'Trạng thái', 'Gửi lúc', 'Người duyệt', 'Ghi chú duyệt'];
+const NS_TRAIN_COLS = ['Mã', 'Mã nhân sự', 'Họ và tên', 'Mã vị trí', 'Chặng', 'Năng lực', 'Nhân viên tích', 'Kết quả', 'Người xác nhận', 'Ghi chú', 'Cập nhật lúc'];
+const NS_TABS = {
+  person: ['Nhân sự', 7, ['Mã nhân sự']],
+  eval: ['Đánh giá tháng', 7, ['Tháng', 'Mã nhân sự']],
+  att: ['Chấm công', 7, ['Tháng', 'Mã nhân sự']],
+  pay: ['Lương tháng', 11, ['Tháng', 'Mã nhân sự']],
+  extra: ['Khoản trả thêm', 6, ['Mã khoản']],
+  quit: ['Nghỉ việc', 1, ['Mã'], NS_QUIT_COLS],
+  train: ['Tiến độ đào tạo', 1, ['Mã'], NS_TRAIN_COLS],
+};
+const NS_TEXT = ['Số điện thoại', 'Mã nhân sự', 'Mã khoản', 'Kỳ lương', 'Mã', 'Chặng'];
+
+function nsSheet_(kind) {
+  const t = NS_TABS[kind];
+  if (!t) throw new Error('Loại dữ liệu nhân sự không đúng');
+  const ss = SpreadsheetApp.openById(IDS.PEOPLE);
+  let sh = ss.getSheetByName(t[0]);
+  if (!sh && t[3]) {
+    sh = ss.insertSheet(t[0]);
+    sh.getRange(1, 1, 1, t[3].length).setValues([t[3]]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  if (!sh) throw new Error('People OS chưa có tab ' + t[0]);
+  return { sh, head: t[1], keys: t[2] };
+}
+
+function ns_() {
+  const P = IDS.PEOPLE, ss = SpreadsheetApp.openById(P), out = {};
+  const code = (o) => /^(NS|HNV|TV)-/.test(String(o['Mã nhân sự'] || ''));
+  out.staff = table_(P, 'Nhân sự', 7).filter(code).map((o) => pick_(o, ['Mã nhân sự', 'Họ và tên', 'Mã vị trí chính', 'Tên vị trí', 'Số điện thoại', 'Ngày bắt đầu',
+    'Trạng thái', 'Loại hợp đồng', 'Link hồ sơ / hợp đồng', 'Người phụ trách', 'Ghi chú cần thiết', 'Ngày kết thúc', 'Tình trạng đào tạo', 'Cơ sở lương hiện hành',
+    'Lương tháng / đơn giá (đ)', 'Công chuẩn tháng', 'Ngày hiệu lực lương', 'Căn cứ / thỏa thuận lương', 'Ghi chú lương', 'Department ID (tự động)']));
+  // Vị trí: bảng vị trí (tiêu đề hàng 7) và bảng 5 tiêu chí + tỷ trọng (dòng tiêu đề có TC1)
+  const vs = ss.getSheetByName('Vị trí'), vv = vs.getRange(1, 1, vs.getLastRow(), 12).getDisplayValues();
+  out.pos = []; out.tc = {};
+  let mode = 0;
+  vv.forEach((r) => {
+    if (r[0] === 'Mã vị trí') { mode = r[1] === 'TC1' ? 2 : 1; return; }
+    if (!/^VT\d+/.test(r[0])) return;
+    if (mode === 1) out.pos.push({ code: r[0], name: r[1], n: r[2], st: r[3], scope: r[4], dept: r[7] });
+    if (mode === 2) out.tc[r[0]] = { names: r.slice(1, 6), w: r.slice(6, 11).map((x) => parseFloat(String(x).replace('%', '').replace(',', '.')) || 0) };
+  });
+  out.evals = table_(P, 'Đánh giá tháng', 7).filter((o) => o['Tháng'] && o['Mã nhân sự']).map((o) => pick_(o, ['Tháng', 'Mã nhân sự', 'Họ và tên', 'Mã vị trí kỳ đánh giá',
+    'Tên vị trí', 'Điểm TC1', 'Điểm TC2', 'Điểm TC3', 'Điểm TC4', 'Điểm TC5', 'Điểm /100', 'Minh chứng / link', 'Người đánh giá', 'Ý kiến nhân sự', 'Hành động tháng tới',
+    'Phê duyệt', 'Người duyệt', 'Ngày duyệt', 'Kiểm tra', 'An toàn / sự cố cần rà soát']));
+  const days = []; for (let i = 1; i <= 31; i++) days.push(String(i));
+  out.att = table_(P, 'Chấm công', 7).filter((o) => o['Tháng'] && o['Mã nhân sự']).map((o) => pick_(o, ['Tháng', 'Mã nhân sự', 'Họ và tên'].concat(days,
+    ['Ca quy đổi', 'Nghỉ lịch', 'Nghỉ phép', 'Vắng xác nhận', 'Chưa ghi (ngày)', 'Người xác nhận', 'Ghi chú / số giờ khác', 'Kiểm tra', 'Duyệt tháng', 'Ngày duyệt'])));
+  out.pay = table_(P, 'Lương tháng', 11).filter((o) => o['Tháng'] && o['Mã nhân sự']).map((o) => { const r = Object.assign({}, o); return r; });
+  out.extra = table_(P, 'Khoản trả thêm', 6, 1, 17).filter((o) => /^PT-\d+/.test(o['Mã khoản'] || '')).map((o) => pick_(o, ['Mã khoản', 'Kỳ lương', 'Mã nhân sự', 'Họ và tên',
+    'Loại khoản', 'Mục lớn', 'Mục chi tiết', 'Số tiền (đ)', 'Mã tài khoản chi', 'Ngân hàng / quỹ', 'Booking ID / Task ID', 'Căn cứ / chứng từ', 'Trạng thái duyệt', 'Mã dòng tiền Finance', 'Đối chiếu Finance']));
+  try { out.policy = table_(P, 'Chính sách lương Sales', 3).filter((o) => o['Vị trí']).map((o) => pick_(o, ['Vị trí', 'Hạng mục', 'Mức / chỉ tiêu', 'Điều kiện / phạm vi', 'Trạng thái'])); } catch (err) { out.policy = []; }
+  // Lộ trình đào tạo: mọi dòng có mã vị trí VTxx và số chặng
+  const ts = ss.getSheetByName('Đào tạo'), tv = ts.getRange(1, 1, ts.getLastRow(), 10).getDisplayValues();
+  out.train = tv.filter((r) => /^VT\d+$/.test(r[0]) && /^\d+$/.test(r[2])).map((r) => ({ vt: r[0], vtName: r[1], step: r[2], skill: r[3], learn: r[4], practice: r[5], pass: r[6], coach: r[7], files: r[8], kn: r[9] }));
+  out.trainLog = table_(P, nsSheet_('train').sh.getName(), 1).filter((o) => o['Mã']).map((o) => pick_(o, NS_TRAIN_COLS));
+  out.quit = table_(P, nsSheet_('quit').sh.getName(), 1).filter((o) => o['Mã']).map((o) => pick_(o, NS_QUIT_COLS));
+  return out;
+}
+
+function nsVal_(k, v) {
+  if (v === null || v === undefined || v === '') return '';
+  if (typeof v === 'number' || typeof v === 'boolean') return v;
+  const s = String(v);
+  if (NS_TEXT.indexOf(k) >= 0) return /^[0+]/.test(s) ? "'" + s : s;
+  let m = s.match(/^(\d{1,2})\/(\d{4})$/);
+  if (m && k === 'Tháng') return new Date(+m[2], +m[1] - 1, 1);
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+  return s;
+}
+
+function nsSave_(b) {
+  const { sh, head, keys } = nsSheet_(String(b.kind || ''));
+  const kv = b.key || {}, cols = b.cols || {};
+  keys.forEach((k) => { if (String(kv[k] || '').trim() === '') throw new Error('Thiếu ' + k); });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    let idx = headerIndex_(sh, head);
+    // Tab web tạo (Nghỉ việc, Tiến độ đào tạo) thiếu cột thì thêm cột cuối
+    if (NS_TABS[b.kind][3]) Object.keys(cols).forEach((k) => { if (!idx[k]) { const c = sh.getLastColumn() + 1; sh.getRange(head, c).setValue(k).setFontWeight('bold'); idx[k] = c; } });
+    const width = sh.getLastColumn(), last = sh.getLastRow();
+    const norm = (x) => String(x || '').trim().replace(/^0(\d\/)/, '$1');
+    let row = 0, empty = 0;
+    if (last > head) {
+      const vals = sh.getRange(head + 1, 1, last - head, width).getDisplayValues();
+      for (let i = 0; i < vals.length; i++) {
+        const r = vals[i];
+        if (keys.every((k) => idx[k] && norm(r[idx[k] - 1]) === norm(kv[k]))) { row = head + 1 + i; break; }
+        if (!empty && keys.every((k) => idx[k] && String(r[idx[k] - 1]).trim() === '') && (b.kind !== 'extra')) empty = head + 1 + i;
+      }
+    }
+    const isNew = !row;
+    if (isNew) {
+      if (b.mustExist) throw new Error('Không tìm thấy dòng ' + keys.map((k) => kv[k]).join(' · ') + ' trong ' + sh.getName());
+      row = empty || last + 1;
+    }
+    const f = sh.getRange(row, 1, 1, width).getFormulas()[0];
+    const put = (k, v) => {
+      const c = idx[k]; if (!c) return;
+      if (c <= f.length && f[c - 1] && !/^=DATE\(/i.test(f[c - 1])) return; // không đè công thức
+      sh.getRange(row, c).setValue(nsVal_(k, v));
+    };
+    if (isNew) keys.forEach((k) => put(k, kv[k]));
+    Object.keys(cols).forEach((k) => { if (keys.indexOf(k) < 0) put(k, cols[k]); });
+    // Lương tháng đã duyệt: chốt cơ sở, mức lương, công chuẩn kỳ bằng giá trị để giữ lịch sử (AN:AP)
+    if (b.kind === 'pay' && cols['Duyệt đầu vào lương'] === 'Đã duyệt') {
+      SpreadsheetApp.flush();
+      [['Cơ sở áp dụng · tự lấy', 'Chốt cơ sở kỳ'], ['Mức áp dụng (đ) · tự lấy', 'Chốt mức lương kỳ (đ)'], ['Công chuẩn áp dụng', 'Chốt công chuẩn kỳ']].forEach(([from, to]) => {
+        if (!idx[from] || !idx[to]) return;
+        const dst = sh.getRange(row, idx[to]);
+        if (String(dst.getDisplayValue()).trim() === '' && !dst.getFormula()) dst.setValue(sh.getRange(row, idx[from]).getValue());
+      });
+    }
+    return { row, code: keys.map((k) => kv[k]).join('|'), added: isNew };
+  } finally { lock.releaseLock(); }
 }

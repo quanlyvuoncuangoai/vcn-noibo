@@ -21,6 +21,7 @@
     gopy: svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>'),
     phong: svg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
     quet: svg('<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><path d="M13 7h4v4M7 13h4v4M13 13h4v4h-4z"/>'),
+    toi: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 14 0v1"/>'),
     quantri: svg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'),
   };
   const PAGES = [
@@ -35,7 +36,8 @@
     { id: 'thuchi', name: 'Thu chi', perm: ['thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan'] },
     { id: 'suco', name: 'Sự cố', perm: ['suco', 'suco_all'] },
     { id: 'gopy', name: 'Góp ý', perm: ['gopy', 'gopy_all'] },
-    { id: 'phong', name: 'Các phòng', perm: ['phong_sale', 'phong_vanhanh', 'phongban', 'chienluoc', 'sanpham', 'marketing', 'taichinh'] },
+    { id: 'toi', name: 'Của tôi' }, // hồ sơ, đánh giá, lương đã duyệt, đào tạo, xin nghỉ việc (Phòng Nhân sự, phần của mình)
+    { id: 'phong', name: 'Các phòng', perm: ['phong_sale', 'phong_vanhanh', 'phongban', 'chienluoc', 'sanpham', 'marketing', 'taichinh', 'phong_nhansu', 'nhansu_hnv'] },
     { id: 'quantri', name: 'Quản trị', perm: 'quantri' },
   ];
   let ADMIN = null; // danh mục quyền, vai trò: lấy từ máy chủ khi mở Quản trị
@@ -135,7 +137,7 @@
       if (p.id !== 'phong') return `<a href="#${p.id}" class="${p.id === cur ? 'on' : ''}"><span class="ic">${IC[p.id]}</span>${p.name}</a>`;
       const open = S.navPhong !== undefined ? S.navPhong : cur === 'phong';
       const sub = location.hash.slice(1).split('-')[1] || '';
-      const rs = ROOMS.filter((r) => can(r.perm));
+      const rs = ROOMS.filter((r) => can(r.perm) || (r.alt && can(r.alt)));
       return `<a href="#phong" class="${cur === 'phong' && !sub ? 'on' : ''}" data-navphong="1"><span class="ic">${IC.phong}</span>${p.name}<span class="navcar">${open ? '▾' : '▸'}</span></a>
         ${open ? `<div class="navsub">${rs.map((r) => { const n = roomBadge(r); return `<a href="#phong-${r.key}" class="${cur === 'phong' && sub === r.key ? 'on' : ''}"><span class="ic">${r.ic}</span>${esc(r.name.replace('Phòng ', ''))}${n ? `<span class="navn">${n}</span>` : ''}</a>`; }).join('')}</div>` : ''}`;
     }).join('');
@@ -926,6 +928,11 @@
       return `<div class="crumb csbar"><span class="muted small">Chờ quyết nhanh, tiền, lời lỗ, dự án, phiếu chi, sổ thu chi, công nợ</span><a href="taichinh.php${x ? '#' + esc(x) : ''}" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="taichinh.php${x ? '#' + esc(x) : ''}" data-hash="${esc(location.hash)}" title="Phòng Tài chính"></iframe>`;
     },
 
+    // Của tôi: phần của mình trong Phòng Nhân sự (hồ sơ, đánh giá, lương đã duyệt, chấm công, đào tạo, đơn nghỉ việc)
+    toi() {
+      return `<div class="crumb csbar"><span class="muted small">Hồ sơ, đánh giá, lương đã duyệt, chấm công, đào tạo, xin nghỉ việc</span><a href="nhansu.php#toi" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="nhansu.php#toi" data-hash="${esc(location.hash)}" title="Của tôi"></iframe>`;
+    },
+
     // Quầy bán hàng (thay KiotViet, chị chốt 18/12): bán món, QR chuyển khoản, in bill 80mm, chốt quầy
     quay() {
       const x = location.hash.slice(1).split('-')[1];
@@ -934,7 +941,7 @@
 
     phong() {
       const sub = (location.hash.slice(1).split('-')[1] || '');
-      const rooms = ROOMS.filter((r) => can(r.perm));
+      const rooms = ROOMS.filter((r) => can(r.perm) || (r.alt && can(r.alt)));
       const r = rooms.find((x) => x.key === sub);
       if (r && r.key === 'chienluoc') return strategyRoom();
       if (r) return roomPage(r);
@@ -1020,6 +1027,8 @@
     { key: 'marketing', perm: 'marketing', ic: '📣', name: 'Phòng Marketing', desc: 'Nội dung, live, quảng cáo', depts: ['Marketing'] },
     { key: 'sale', perm: 'phong_sale', ic: '🤝', name: 'Phòng Sale', desc: 'Khách đang theo đuổi, khách cần chăm, booking', depts: ['Sale'] },
     { key: 'vanhanh', perm: 'phong_vanhanh', ic: '🌿', name: 'Phòng Vận hành', desc: 'Ngày đón, khu vườn, sự cố, kho', depts: ['Điều hành', 'Chăm vườn', 'Kho & mua hàng'] },
+    // Phòng Nhân sự (18/12): Vận hành vào được phần hoạt náo viên (nhansu_hnv), không thấy lương, hồ sơ người khác
+    { key: 'nhansu', perm: 'phong_nhansu', alt: 'nhansu_hnv', ic: '👥', name: 'Phòng Nhân sự', desc: 'Hồ sơ, đánh giá, chấm công, lương, đào tạo, nghỉ phép, nghỉ việc', depts: ['Nhân sự'] },
   ];
   const roomTasks = (r) => D.openTasks().filter((t) => !r.depts.length || r.depts.includes(t['Bộ phận']));
   const lateOf = (a) => a.filter((t) => t._d && days(t._d) < 0);
@@ -1105,6 +1114,10 @@
     if (r.key === 'sanpham' && can('sanpham')) {
       // Phòng Sản phẩm: một khung trang đầy đủ, giống Phòng Sale
       return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><a href="sanpham.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="sanpham.php${subHash()}" data-hash="${esc(location.hash)}" title="Phòng Sản phẩm"></iframe>`;
+    }
+    if (r.key === 'nhansu') {
+      // Phòng Nhân sự: một khung trang đầy đủ, đọc ghi People OS
+      return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><a href="nhansu.php${subHash()}" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="nhansu.php${subHash()}" data-hash="${esc(location.hash)}" title="Phòng Nhân sự"></iframe>`;
     }
     if (r.key === 'sale') {
       // Phòng Sale: chỉ một khung Customer Sale, không thêm tab hay tiêu đề trùng
