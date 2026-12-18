@@ -219,7 +219,8 @@ function qf_voucher_new(array $in, string $by): array
     $code = ob_time_code('NN-', 'ymd-His', 'quick', 'Mã nhập');
     $content = $reason . ' · ' . ($kind === 'PT' ? 'Người nộp: ' : 'Người nhận: ') . $person . ($debt ? ' · Mã khoản nợ: ' . $debt : '');
     $v = qf_voucher_save($kind, substr($date, -4), 'quick|' . $code, ['kind' => $kind, 'src' => 'quick', 'code' => $code, 'person' => $person,
-        'addr' => qf_vtext($in, 'addr', 160), 'reason' => $reason, 'attach' => qf_vtext($in, 'attach', 100), 'debt' => $debt, 'by' => $by]);
+        'addr' => qf_vtext($in, 'addr', 160), 'reason' => $reason, 'attach' => qf_vtext($in, 'attach', 100), 'debt' => $debt, 'by' => $by,
+        'proj' => $proj, 'amount' => $amount, 'date' => $date]);
     $content .= ' · ' . $v['no'];
     $row = ['Mã nhập' => $code, 'Thời điểm nhập' => ob_stamp(), 'Ngày giao dịch' => $date, 'Thu / Chi' => $kind === 'PT' ? 'Thu' : 'Chi',
         'Số tiền' => qf_money($amount), 'Nội dung' => $content, 'Mã dự án' => $proj, 'Danh mục' => $cat, 'Hình thức / tài khoản' => $acc, 'Người nhập' => $by, 'Trạng thái' => 'Chờ đối soát'];
