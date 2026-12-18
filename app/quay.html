@@ -78,7 +78,8 @@ const vnd = (n) => Math.round(+n || 0).toLocaleString('vi-VN') + 'đ';
 const vndS = (n) => (n < 0 ? '−' : n > 0 ? '+' : '') + Math.abs(Math.round(n)).toLocaleString('vi-VN') + 'đ';
 const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 const dmy = (iso) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(iso || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : iso; };
-const BANKS = [['970436', 'Vietcombank'], ['970407', 'Techcombank'], ['970422', 'MB Bank'], ['970418', 'BIDV'], ['970415', 'VietinBank'], ['970405', 'Agribank'], ['970416', 'ACB'], ['970423', 'TPBank'], ['970432', 'VPBank'], ['970403', 'Sacombank']];
+const BANKS = [['970436', 'Vietcombank'], ['970407', 'Techcombank'], ['970422', 'MB Bank'], ['970418', 'BIDV'], ['970415', 'VietinBank'], ['970405', 'Agribank'], ['970416', 'ACB'], ['970423', 'TPBank'], ['970432', 'VPBank'], ['970403', 'Sacombank'],
+  ['970441', 'VIB'], ['970443', 'SHB'], ['970437', 'HDBank'], ['970448', 'OCB'], ['970426', 'MSB'], ['970454', 'Bản Việt'], ['970431', 'Eximbank'], ['970440', 'SeABank'], ['970429', 'SCB'], ['970449', 'LPBank'], ['970425', 'ABBANK'], ['970428', 'Nam A Bank'], ['970412', 'PVcomBank'], ['970427', 'VietABank'], ['970409', 'Bắc Á'], ['970400', 'Saigonbank'], ['970419', 'NCB'], ['970430', 'PG Bank'], ['970406', 'DongA Bank'], ['970433', 'VietBank'], ['970452', 'KienlongBank'], ['970438', 'BaoViet Bank'], ['970414', 'OceanBank'], ['970434', 'Indovina'], ['970458', 'UOB'], ['970424', 'Shinhan']];
 let D = null, CSRF = '', BUSY = false;
 const UI = { cat: '', q: '', day: '' };
 let CARTS = [], CUR = 0;
@@ -140,10 +141,11 @@ function vSell() {
   if (!D.may.ban) return '<div class="box"><div class="note">Bạn xem được quầy (Phòng Tài chính) nhưng chưa có quyền bán. Chị tick “Bán hàng ở quầy” trong Quản trị nếu cần.</div></div>';
   if (D.day !== D.today) return `<div class="box"><div class="note">Đang xem ngày ${dmy(D.day)}. <button class="btn sm" data-today>Về hôm nay</button></div></div>`;
   if (D.close && D.close.at) return `<div class="box"><div class="ok">Hôm nay đã chốt quầy lúc ${esc(D.close.at)} (${esc(D.close.by)}). Muốn bán tiếp phải nhờ chị mở lại chốt ngày ở tab Chốt quầy.</div></div>`;
+  const noAcc = !accOf() ? `<div class="warn" style="margin:0 0 10px">Chưa có số tài khoản của vườn nên chưa hiện được mã QR chuyển khoản.${D.may.chi ? ' <button class="btn sm" data-vuon>Điền thông tin vườn</button>' : ' Nhờ chị điền.'}</div>` : '';
   const f = fold(UI.q), cnt = {}; cart().lines.forEach((l) => (cnt[l.id] = (cnt[l.id] || 0) + l.qty));
   const items = (D.menu || []).filter((x) => x.on && x.price > 0).filter((x) => f ? fold(x.name).includes(f) : !UI.cat || x.cat === UI.cat);
   const cats = D.cats.filter((c) => (D.menu || []).some((x) => x.on && x.price > 0 && x.cat === c));
-  return `<div class="sell"><div class="box">
+  return `${noAcc}<div class="sell"><div class="box">
       <div class="srch"><input id="q" placeholder="Tìm món…" value="${esc(UI.q)}" autocomplete="off"><button class="btn gh" data-custom>＋ Món khác</button></div>
       <div class="chips"><button data-cat="" class="${!UI.cat ? 'on' : ''}">Tất cả</button>${cats.map((c) => `<button data-cat="${esc(c)}" class="${UI.cat === c ? 'on' : ''}">${esc(c)}</button>`).join('')}</div>
       <div class="grid">${items.map((x) => `<button class="it" data-add="${esc(x.id)}"><b>${esc(x.name)}</b><span>${vnd(x.price)}</span>${cnt[x.id] ? `<i class="q">× ${cnt[x.id]}</i>` : ''}</button>`).join('') || '<div class="empty">Không có món khớp.</div>'}</div>
@@ -199,7 +201,7 @@ function lechNow() { const el = $('#lech'); if (!el) return; const cnt = $('#cco
 let MDRAFT = null;
 function vMenu() {
   if (!MDRAFT) MDRAFT = (D.menu || []).map((x) => Object.assign({}, x));
-  return `<div class="box"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;font-size:18px;flex:1">Thực đơn, giá bán ở quầy</h2><button class="btn gh sm" data-madd>＋ Thêm món</button><button class="btn sm" data-msave>Lưu thực đơn</button></div>
+  return `<div class="box"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;font-size:18px;flex:1">Thực đơn, giá bán ở quầy</h2>${D.may.chi ? '<button class="btn gh sm" data-vuon>Thông tin vườn, tài khoản</button>' : ''}<button class="btn gh sm" data-madd>＋ Thêm món</button><button class="btn sm" data-msave>Lưu thực đơn</button></div>
     <p class="muted sm">Giá theo bảng giá Product OS (17/12). Món giá 0 thì chưa bán được, điền giá rồi bật “Bán”. Không xoá món để hoá đơn cũ vẫn đọc được; ngưng bán thì bỏ tick.</p>
     <table><thead><tr><th>Nhóm</th><th>Tên món</th><th class="r">Giá (đ)</th><th>Bán</th></tr></thead><tbody>${MDRAFT.map((x, i) => `<tr class="${x.on ? '' : 'off'}"><td><select data-mf="cat" data-i="${i}">${D.cats.map((c) => `<option ${c === x.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></td>
       <td><input data-mf="name" data-i="${i}" value="${esc(x.name)}"></td><td class="r"><input data-mf="price" data-i="${i}" inputmode="numeric" value="${x.price || ''}" style="width:110px;text-align:right"></td><td><input type="checkbox" data-mf="on" data-i="${i}" style="width:auto" ${x.on ? 'checked' : ''}></td></tr>`).join('')}</tbody></table></div>`;
@@ -302,6 +304,7 @@ document.addEventListener('click', async (e) => {
     if (ds.void) return voidModal(ds.void);
     if (ds.close !== undefined) return closeDay(t);
     if (ds.reopen) { t.disabled = true; await api('reopen', { day: ds.reopen }); toast('Đã mở lại ngày ' + dmy(ds.reopen)); return load(D.day); }
+    if (ds.vuon !== undefined) return vuonModal();
     if (ds.madd !== undefined) { MDRAFT.push({ id: '', cat: UI.cat || 'Món ăn', name: '', price: 0, on: true }); return render(); }
     if (ds.msave !== undefined) { t.disabled = true; const j = await api('menuSave', { items: MDRAFT.filter((x) => x.id || x.name.trim()) }); D.menu = j.menu; MDRAFT = null; toast('Đã lưu thực đơn'); return render(); }
   } catch (err) { toast(err.message, 1); t.disabled = false; }
@@ -329,6 +332,19 @@ function custModal() {
       const c = cart(), code = ($('#wk', ov) || {}).value, w = D.walkins.find((x) => x.code === code);
       if (w) { c.cust = w; if (w.paid) c.pre = String(w.paid); if (!c.label) c.label = w.name; } else if ($('#cn', ov).value.trim()) c.cust = { code: '', name: $('#cn', ov).value.trim() };
       keep(); ov.remove(); render();
+    };
+  });
+}
+function vuonModal() {
+  const v = D.vuon || {};
+  modal(`<h2>Thông tin vườn</h2><p class="muted sm" style="margin:0">In trên bill, phiếu và dùng cho mã QR chuyển khoản. Dùng chung với nút Thông tin vườn ở Chốt đoàn.</p>
+    <label>Ngân hàng nhận tiền<select id="vb">${BANKS.map(([c, n]) => `<option value="${c}" ${c === (v.bank || '970436') ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label>Số tài khoản<input id="va" inputmode="numeric" value="${esc(v.acc || '')}"></label><label>Tên chủ tài khoản (không dấu, như trên app ngân hàng)<input id="vo" value="${esc(v.own || '')}"></label>
+    <label>Địa chỉ vườn<input id="vd" value="${esc(v.addr || '')}"></label><div class="row2"><label>Hotline<input id="vh" value="${esc(v.hot || '')}"></label><label>Website<input id="vw" value="${esc(v.web || '')}"></label></div>
+    <div class="acts"><button class="btn gh" data-x>Huỷ</button><button class="btn" id="ok">Lưu</button></div>`, (ov) => {
+    $('#ok', ov).onclick = async () => {
+      try { $('#ok', ov).disabled = true; const j = await api('vuon', { bank: $('#vb', ov).value, acc: $('#va', ov).value, own: $('#vo', ov).value, addr: $('#vd', ov).value, hot: $('#vh', ov).value, web: $('#vw', ov).value }); D.vuon = j.vuon; ov.remove(); toast('Đã lưu thông tin vườn'); render(); }
+      catch (err) { $('#ok', ov).disabled = false; toast(err.message, 1); }
     };
   });
 }
