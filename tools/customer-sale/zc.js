@@ -103,7 +103,7 @@ const ZC_DONE = ['Đã tạo báo giá', 'Đã gửi khách', 'Đã duyệt'];
     ${ok ? (yel.length && q.state !== 'Đã duyệt' && !made ? `<div class="sm" style="margin-top:4px;color:var(--amber)">Có ${yel.length} mục Vàng: vẫn tạo được, máy tự gửi chị duyệt kèm.</div>` : '') : `<div class="sm" style="margin-top:4px;color:var(--red)"><b>Cần sửa trước khi tạo:</b> ${red.map((x) => esc(x.l + ': ' + x.t)).join(' · ')}${red.some((x) => /đầu mối|số điện thoại/.test(x.t)) ? ` <button class="btn sm ghost" data-editc="${esc(q.cid)}">✎ Điền đầu mối, SĐT</button>` : ''}</div>`}
     <div class="zcsteps"><div class="sm" style="font-weight:700;margin:12px 0 6px">Bước tiếp theo</div>
       ${step(1, made && !q.locked, q.locked, `Đã gửi cho ${TR ? 'trường' : 'khách'}`, 'data-qdo="sent"')}
-      <div class="row" style="gap:6px;flex-wrap:nowrap">${step(2, made, !!bk, 'Giữ chỗ (chờ cọc)', `data-act="booking" data-cid="${esc(q.cid)}"`)}${step('2b', made, !!q.inv, q.inv ? 'Hoá đơn ' + esc(q.inv.code) : 'Tạo hoá đơn', 'data-zdinv="1"').replace('2b.', '🧾')}</div>
+      <div class="row" style="gap:6px;flex-wrap:nowrap">${step(2, made, !!bk, 'Giữ chỗ (chờ cọc)', `data-act="booking" data-cid="${esc(q.cid)}"`)}${step('2b', made && !!bk, !!q.inv, q.inv ? 'Hoá đơn ' + esc(q.inv.code) : bk ? 'Hoá đơn theo booking' : 'Hoá đơn (sau giữ chỗ)', 'data-zdinv="1"').replace('2b.', '🧾')}</div>
       ${step(3, made, dep, 'Phiếu đặt cọc', `data-act="deposit" data-cid="${esc(q.cid)}"`)}
       ${step(4, made, hasK, 'Hồ sơ hợp đồng', `data-act="contract" data-cid="${esc(q.cid)}"`)}</div></div>`;
   // bỏ hàng nút cũ (Lưu bản nháp, Xem trước, Google Doc, link xem…) và khung "Chuyển giữ chỗ"
