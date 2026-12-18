@@ -1,0 +1,53 @@
+
+// ===== Đoàn sắp tới (Hôm nay) và khoá hồ sơ chốt đoàn (chị dặn 18/12) =====
+const ZB_STEPS = [['hd', 'Sale tạo cọc', 'Sale'], ['coc', 'Tài chính nhận cọc', 'Tài chính'], ['cb', 'Vận hành chuẩn bị', 'Vận hành'], ['ngay', 'Ngày đón', 'Vận hành'],
+  ['ky', 'Cô ký biên bản', 'Cô'], ['tt', 'Thanh toán còn lại', 'Vận hành, Tài chính'], ['csk', 'Sale chăm sóc', 'Sale'], ['rv', 'Review khách', 'Cô, Sale']];
+S.cd = S.cd || { rows: {}, arch: {}, csrf: '' };
+async function zbLoad() { if (!yLive()) return; try { const r = await fetch('chotdoan-api.php?op=list', { credentials: 'same-origin' }); const j = await r.json(); if (j.ok) S.cd = { rows: j.rows || {}, arch: j.arch || {}, csrf: j.csrf || '' }; } catch (e) { /* khung chưa chạy */ } }
+const zbCur = (r) => { if (!r) return -1; const i = ZB_STEPS.findIndex(([k]) => !(r[k] && r[k].done)); return i < 0 ? 8 : i; };
+function zbStep(cid) { const r = (S.cd.rows || {})[cid]; if (!r) return { n: -1, t: 'Chưa có phiếu cọc', todo: 'Sale tạo phiếu cọc', who: 'Sale', tone: 'red' };
+  const i = zbCur(r); if (i >= 8) return { n: 8, t: 'Xong 8 bước', todo: 'Chị khoá hồ sơ', who: 'Chị', tone: 'green' };
+  const [, t, who] = ZB_STEPS[i]; return { n: i, t: `Bước ${i + 1}/8 · ${t}`, todo: t, who, tone: i < 2 ? 'amber' : 'blue' }; }
+
+// ---- 1. Hôm nay: bảng đoàn sắp tới, số khách, bấm ngày xổ đoàn và việc cần làm ----
+function zbUpcoming() { const span = S.zbSpan || 7, rows = {};
+  S.data.bookings.filter((b) => b.st !== 'huy' && vis(b) && diff(b.date) !== null && diff(b.date) >= 0 && diff(b.date) < span).forEach((b) => {
+    const c = cust(b.cid); if (!c) return; const g = segOf(c); const d = rows[b.date] = rows[b.date] || { date: b.date, doan: [], le: 0, leN: 0 };
+    if (g === 'le') { d.le += 1; d.leN += (+b.kids || 0) + (+b.adults || 0); } else d.doan.push(b); });
+  const days = Object.values(rows).sort((a, b) => a.date < b.date ? -1 : 1);
+  const tot = (d) => d.doan.reduce((a, b) => a + (+b.kids || 0) + (+b.adults || 0), 0);
+  const wd = (s) => ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][pd(s).getDay()];
+  const nD = days.reduce((a, d) => a + d.doan.length, 0), nK = days.reduce((a, d) => a + tot(d), 0);
+  const tasksOf = (cid) => S.data.tasks.filter((t) => t.cid === cid && !t.done).slice(0, 3);
+  const detail = (d) => `<tr class="zbx"><td colspan="5"><div class="zbl">${d.doan.length ? d.doan.map((b) => { const c = cust(b.cid), s = zbStep(b.cid), ts = tasksOf(b.cid);
+      return `<div class="zbi"><div class="zbh"><a href="#" data-c="${esc(b.cid)}"><b>${SEGICON[segOf(c)]} ${esc(c.name)}</b></a> <span class="chip ${s.tone}">${esc(s.t)}</span></div>
+        <div class="sm muted">${b.kids} ${segOf(c) === 'truong' ? 'bé' : 'khách'} · ${b.adults} người lớn · ${esc(b.prog || '')}${b.slot ? ' · ' + esc(b.slot) : ''} · Sale: ${esc(c.owner === AIO ? 'AI chăm sóc' : c.owner || 'chưa giao')}</div>
+        <div class="sm">👉 Cần làm: <b>${esc(s.todo)}</b> <span class="muted">(${esc(s.who)})</span>${ts.length ? ' · ' + ts.map((t) => esc(t.text)).join(' · ') : ''}</div>
+        ${b.special ? `<div class="yrq">📌 ${esc(b.special)}</div>` : ''}</div>`; }).join('') : ''}${d.le ? `<div class="sm muted">🏡 ${d.le} đơn khách lẻ, ${d.leN} khách. <a href="#lich" data-zbday="${d.date}">Xem lịch ngày này ›</a></div>` : ''}</div></td></tr>`;
+  return `<div class="card zbup"><h2>🗓️ Đoàn sắp tới · ${nD} đoàn, ${nK} khách<span class="r"><span class="filters" style="margin:0">${[[1, 'Hôm nay'], [7, '7 ngày'], [30, '30 ngày']].map(([n, l]) => `<button data-zbspan="${n}" class="${span === n ? 'on' : ''}">${l}</button>`).join('')}</span></span></h2>
+    ${days.length ? `<div class="scroll"><table class="stack zbt"><thead><tr><th>Ngày</th><th>Đoàn</th><th>Khách đoàn</th><th>Khách lẻ</th><th></th></tr></thead><tbody>${days.map((d) => { const open = S.zbOpen === d.date;
+      return `<tr class="click zbr ${open ? 'on' : ''}" data-zbopen="${d.date}"><td><b>${wd(d.date)} ${dd(d.date)}</b> <span class="sm muted">${esc(rel(d.date))}</span></td><td>${d.doan.length ? d.doan.map((b) => esc(cust(b.cid)?.name || '')).join(', ') : '—'}</td><td><b>${tot(d) || '—'}</b></td><td>${d.le ? d.leN + ' (' + d.le + ' đơn)' : '—'}</td><td>${open ? '▴' : '▾'}</td></tr>${open ? detail(d) : ''}`; }).join('')}</tbody></table></div>` : '<p class="muted">Chưa có đoàn nào trong khoảng này.</p>'}
+    <p class="sm muted" style="margin:6px 0 0">Bấm vào một ngày để xem từng đoàn đang ở bước nào và cần làm gì. Bấm tên đoàn để mở hồ sơ.</p></div>`; }
+{ const _h = V.homnay; V.homnay = () => zbUpcoming() + _h(); }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-zbspan],[data-zbopen],[data-zbday]'); if (!b || e.target.closest('[data-c]')) return; e.stopPropagation(); e.preventDefault(); const d = b.dataset;
+  if (d.zbspan) S.zbSpan = +d.zbspan; else if (d.zbopen) S.zbOpen = S.zbOpen === d.zbopen ? '' : d.zbopen; else if (d.zbday) { S.calDay = d.zbday; S.calM = d.zbday.slice(0, 7) + '-01'; S.view = 'lich'; history.replaceState(null, '', '#lich'); }
+  render(); }, true);
+
+// ---- 2. Khoá hồ sơ khi xong 8 bước; các lượt đã khoá xem lại được; trường quay lại thì tạo lượt mới ----
+function zbArchive(cid) { const r = (S.cd.rows || {})[cid], arch = (S.cd.arch || {})[cid] || [], boss = isBoss(); let h = '';
+  if (r && zbCur(r) >= 8) h += `<div class="zblock">✅ Đoàn đã xong đủ 8 bước. ${boss ? `<button class="btn sun" data-zblock="${esc(cid)}">🔒 Khoá hồ sơ lượt này</button><div class="sm muted">Khoá xong, lượt này thành bản lưu, không ai sửa được. Trường đi lại thì tạo phiếu cọc mới là thành lượt chốt đoàn mới.</div>` : '<span class="sm">Chờ chị bấm khoá hồ sơ.</span>'}</div>`;
+  if (arch.length) h += `<details class="zbarch"><summary>📁 Các lượt chốt đoàn đã khoá · ${arch.length}</summary>${arch.slice().reverse().map((a) => { const m = a.meta || {}, L = a.lock || {};
+    return `<div class="zbar1"><div><b>Lượt ${L.round || ''}</b> · ${m.date ? dd(m.date) + '/' + String(m.date).slice(0, 4) : ''} · ${esc(m.prog || '')} · ${+m.kids || 0} bé${m.total ? ' · ' + vnd(+m.total) : ''}${a.com && a.com.rev ? ' · thu thực ' + vnd(+a.com.rev) : ''}</div>
+      <div class="sm muted">Khoá ${esc(L.at || '')} · ${esc(L.by || '')}</div><ol class="sm">${ZB_STEPS.map(([k, t]) => `<li>${esc(t)}: ${a[k] && a[k].done ? '✓ ' + esc(a[k].by || '') + ' ' + esc(a[k].at || '') : '—'}</li>`).join('')}</ol></div>`; }).join('')}</details>`;
+  if (!r && arch.length) h += `<p class="sm">Trường quay lại? <button class="btn sm sun" data-act="deposit" data-cid="${esc(cid)}">＋ Tạo phiếu cọc cho lượt mới</button></p>`;
+  return h; }
+{ const _c = c360; c360 = function (id) { _c(id); const h = zbArchive(id); if (!h) return; const z = document.querySelector('.drawer .zflow');
+  if (z) z.insertAdjacentHTML('beforeend', `<div class="zbwrap">${h}</div>`); else { const a = document.querySelector('.drawer .acts'); if (a) a.insertAdjacentHTML('afterend', `<div class="card zbwrap"><h2>✅ Chốt đoàn</h2>${h}</div>`); } }; }
+document.addEventListener('click', async (e) => { const b = e.target.closest('[data-zblock]'); if (!b) return; e.stopPropagation(); e.preventDefault(); const cid = b.dataset.zblock;
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Bấm lần nữa để khoá (không sửa lại được)'; return; }
+  b.disabled = true;
+  try { const r = await fetch('chotdoan-api.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': S.cd.csrf || LIVE.csrf }, body: JSON.stringify({ op: 'lock', cid }) });
+    const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Lỗi');
+    tl(cid, 'Khoá hồ sơ chốt đoàn lượt ' + j.round); await zbLoad(); if (window.ChotDoan && window.ChotDoan.reload) window.ChotDoan.reload(); c360(cid); toast('Đã khoá hồ sơ lượt ' + j.round); }
+  catch (err) { b.disabled = false; toast('Chưa khoá được: ' + err.message); } }, true);
+{ const _b = boot; boot = async (x) => { await _b(x); await zbLoad(); render(); }; }
