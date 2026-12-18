@@ -2942,7 +2942,7 @@
     const food=[m.kidMeal&&['Món của bé: '+m.kidMeal,kids],m.adultMeal&&['Suất thầy cô: '+m.adultMeal,adults],+m.parents&&['Suất phụ huynh',+m.parents]].filter(Boolean);
     const boss=S.user.role==='chi'&&vh.doc&&key(vh.day)===key(e.d);
     vh.pick=e.id;
-    return '<div class="vh-row"><button class="btn ghost" data-vbback="1">‹ Về lịch ngày '+esc(ddmm(e.d))+'</button>'+(cid?'<a class="btn ghost" href="chotdoan.php?cid='+encodeURIComponent(cid)+'" target="_blank" rel="noopener">Mở hồ sơ chốt đoàn ↗</a>':'')+'</div>'+
+    return '<div class="vh-row"><button class="btn ghost" data-vbback="1">‹ Về lịch ngày '+esc(ddmm(e.d))+'</button>'+'</div>'+
       '<div class="card vb-head '+(vbIsKid(e)?'doan':'nl')+'">'+vbTag(e)+'<h2 style="font-size:24px;margin:6px 0 2px">'+esc(m.name||e.name)+'</h2><div class="small muted">'+esc(bid)+' · '+esc(fdate(e.d))+(m.from?' · '+esc(m.from)+(m.to?'–'+m.to:''):r['Giờ đến']?' · đến '+esc(r['Giờ đến']):'')+'</div>'+
       (vbStage(e)?'<p style="margin:8px 0 0">Đang ở bước <b>'+esc(vbStage(e))+'</b></p>':'<p class="muted" style="margin:8px 0 0">Đoàn chưa vào bước cọc: Sale tạo phiếu cọc trong hồ sơ khách thì khung 8 bước hiện ra.</p>')+
       (cid?'<div class="vh-row"><span class="small muted">Vận hành làm (Sale không có các nút này):</span>'+[['lich','Chỉnh hoạt động'],['hnv','Xếp hoạt náo viên'],['bep','Phiếu gửi bếp'],['nvl','Lên nguyên vật liệu'],['in','Bản in có logo']].map(([t,n])=>'<button type="button" class="btn sun" data-vbtool="'+t+'|'+esc(cid)+'">'+n+'</button>').join('')+'</div>':'')+'<div class="vh-row"><span class="small muted">Điều phối:</span><button type="button" class="btn" data-vbgiao="1">Giao việc cho đoàn</button><button type="button" class="btn ghost" data-vbtab="Điều phối nhân sự">Xếp người</button><button type="button" class="btn ghost" data-vbsupday="'+vhIso(e.d)+'">Nguyên vật liệu, kho</button><button type="button" class="btn ghost" data-vbinc="1">Báo sự cố</button></div></div>'+
@@ -3181,7 +3181,7 @@
     const badge=t=>{const day=vb.data?.day;if(!day)return 0;if(t==='Hôm nay')return VB_DAILY.filter(x=>!day.daily[x[2]]).length;if(t==='Khu & sự cố')return D.incOpen().length;return 0;};
     return '<div id="vh"><div class="crumb"><a href="#phong">‹ Các phòng</a></div><div class="vh-band"><p>Trưởng vận hành điều phối nhân sự vườn · '+esc(fdate(d))+'</p>'+
       '<div class="vb-tabs">'+VB_TABS.map(t=>{const n=badge(t);return '<button type="button" class="'+(t===vb.tab?'on':'')+'" data-vbtab="'+esc(t)+'">'+esc(t)+(n?' <i>'+n+'</i>':'')+'</button>';}).join('')+'</div></div>'+
-      '<div class="vh-row"><input type="date" aria-label="Ngày" id="vhDate" value="'+vbIso()+'">'+vhBtn('Làm mới','sync')+(S.user.role==='chi'?'<a class="btn ghost" href="#phong-vanhanh-mau">Thử đoàn trường (giả lập)</a>':'')+'</div>'+
+      (vb.tab==='Lịch & chốt đoàn'&&vb.open?'':'<div class="vh-row"><input type="date" aria-label="Ngày" id="vhDate" value="'+vbIso()+'"><button type="button" class="btn ghost" data-vh="sync" title="Lấy lại dữ liệu" aria-label="Làm mới">↻</button></div>')+
       body+'</div>';
   }
   const vhStyle=`<style>
