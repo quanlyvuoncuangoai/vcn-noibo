@@ -2986,7 +2986,15 @@
     return vbWeek('Lịch & chốt đoàn')+
       '<div class="vb-g2"><div class="card vb-band doan"><h2>🚌 Đoàn ngày '+esc(ddmm(d))+' · '+doan.length+'</h2>'+(doan.length?doan.map(vbGroupBtn).join(''):'<div class="empty">Ngày này chưa có đoàn.</div>')+'</div>'+
       '<div class="card vb-band le"><h2>👨‍👩‍👧 Khách lẻ ngày '+esc(ddmm(d))+' · '+peopleTxt(people(le))+'</h2>'+vbWalk(le)+'</div></div>'+
-      '<div class="card"><h2>Đoàn 30 ngày tới · '+next.length+'</h2><p class="small muted">Để biết sắp tới cần chuẩn bị gì. Bấm vào đoàn để mở hồ sơ.</p>'+(next.length?next.map(vbGroupBtn).join(''):'<div class="empty">Chưa có đoàn.</div>')+'</div>';
+      '<div class="card"><h2>Đoàn 30 ngày tới · '+next.length+'</h2><p class="small muted">Để biết sắp tới cần chuẩn bị gì. Bấm vào đoàn để mở hồ sơ.</p>'+(next.length?next.map(vbGroupBtn).join(''):'<div class="empty">Chưa có đoàn.</div>')+'</div>'+vbSigned();
+  }
+  // Bảng biên bản cô ký (chị dặn 18/12): số bé đã xác nhận, cô ký chưa, link ảnh biên bản
+  function vbSigned(){
+    const CD=window.ChotDoan?.state;if(!CD?.loaded){if(!vb.sgTry){vb.sgTry=1;window.ChotDoan?.reload?.().then(()=>{if(vb.tab==='Lịch & chốt đoàn')render();}).catch(()=>{});}return '';}
+    const L=Object.entries(CD.rows||{}).filter(([,r])=>r.coc&&r.coc.done).map(([cid,r])=>({cid,r,m:r.meta||{}})).sort((a,b)=>String(b.m.date||'').localeCompare(String(a.m.date||'')));
+    if(!L.length)return '';
+    return '<div class="card"><h2>Biên bản cô ký · '+L.filter(x=>x.r.ky&&x.r.ky.done).length+'/'+L.length+'</h2><p class="small muted">Ký xong, ảnh biên bản tự vào tủ hồ sơ của trường và ghi Lịch sử tư vấn ở Customer OS.</p><div class="scroll"><table class="vbt"><thead><tr><th>Đoàn</th><th>Ngày</th><th>Bé dự kiến</th><th>Bé đã xác nhận</th><th>Cô ký</th><th>Ảnh biên bản</th></tr></thead><tbody>'+
+      L.map(({cid,r,m})=>{const k=r.ky||{},dn=r.ngay&&r.ngay.done;return '<tr><td><b>'+esc(m.name||cid)+'</b></td><td>'+esc(m.date?ddmm(new Date(m.date)):'')+'</td><td class="num">'+esc(m.kids||'')+'</td><td class="num">'+(k.done?'<b>'+esc(k.kids??'')+'</b>':'')+'</td><td>'+(k.done?'<span class="chip green">✓ '+esc(k.by||'Đã ký')+' · '+esc(k.at||'')+'</span>':dn?'<span class="chip red">Chờ cô ký</span>':'<span class="muted small">Chưa tới ngày đón</span>')+'</td><td>'+(k.doc?'<a href="'+esc(k.doc)+'" target="_blank" rel="noopener">Xem ảnh ↗</a>':'')+'</td></tr>';}).join('')+'</tbody></table></div></div>';
   }
   function vbStaff(){
     const iso=vbIso(),day=vb.data?.day||{slot:{}},st=vb.data?.staff||[],hnv=vbHnv();
