@@ -100,6 +100,7 @@ function doPost(e) {
     if (body.action === 'fbUpdate') return fbUpdate_(body);
     if (body.action === 'finPlan') return finPlan_(body);
     if (body.action === 'finTag') return finTag_(body);
+    if (body.action === 'finAcc') return finAcc_(body);
     // Tạo chiến lược, dự án xong thì tạo luôn thư mục kho tư liệu trên Drive (ghi vào tab Kho tư liệu)
     if (body.action === 'stratAdd' || body.action === 'projAdd') {
       const r = body.action === 'stratAdd' ? stratAdd_(body) : projAdd_(body);
@@ -683,6 +684,7 @@ function quickEntry_(b) {
     set('Số tiền', amount);
     set('Nội dung', String(b.content).slice(0, 500));
     set('Mã dự án', b.project || '');
+    set('Danh mục', String(b.cat || '').slice(0, 60));
     set('Hình thức / tài khoản', b.method || '');
     set('Người nhập', b.by || '');
     set('Câu gốc', 'noibo.vuoncuangoai.com');
@@ -1963,12 +1965,12 @@ function fin_() {
   out.plan = table_(IDS.FIN, FIN_PLAN_TAB, 4).filter((o) => o['Mã kế hoạch']).map((o) => pick_(o, ['Mã kế hoạch', 'Ngày dự kiến', 'Thu / Chi', 'Danh mục', 'Nội dung', 'Ngân sách / dự kiến', 'Tài khoản',
     'Mã booking / dự án', 'Độ chắc chắn', 'Mã thực chi/thu', 'Thực tế theo mã', 'Chênh lệch', 'Kiểm tra dự báo (tự)', 'Tình trạng web', 'Cần chuẩn bị']));
   out.ledger = table_(IDS.FIN, '06_DongTien', 4).filter((o) => o['Mã dòng tiền'] && o['Số tiền']).map((o) => pick_(o, ['Mã dòng tiền', 'Ngày', 'Nội dung', 'Thu / Chi', 'Số tiền', 'Mã tài khoản',
-    'Loại nghiệp vụ', 'Đối tác / người', 'Mã booking', 'Link chứng từ', 'Trạng thái', 'Kiểm tra tự động', 'Danh mục', 'Trung tâm chi phí', 'Mã dự án']));
+    'Loại nghiệp vụ', 'Đối tác / người', 'Mã khoản nợ', 'Mã booking', 'Link chứng từ', 'Trạng thái', 'Kiểm tra tự động', 'Danh mục', 'Trung tâm chi phí', 'Mã dự án']));
   out.quick = table_(IDS.FIN, 'Nhập nhanh', 4).filter((o) => o['Mã nhập']).map((o) => pick_(o, ['Mã nhập', 'Thời điểm nhập', 'Ngày giao dịch', 'Thu / Chi', 'Số tiền', 'Nội dung',
     'Mã dự án', 'Danh mục', 'Hình thức / tài khoản', 'Người nhập', 'Trạng thái', 'Mã dòng tiền 06']));
   out.ap = debt('AP_PhaiTra'); out.ar = debt('AR_PhaiThu'); out.tu = debt('TamUng');
   out.acc = table_(IDS.FIN, '04_TaiKhoan', 4).filter((o) => o['Mã tài khoản']).map((o) => pick_(o, ['Mã tài khoản', 'Tên sử dụng', 'Ngân hàng', 'Người đứng tên / giữ', 'Trạng thái',
-    'Số dư theo sổ', 'Tiền thuộc VCN?', 'Loại tài khoản']));
+    'Số dư theo sổ', 'Tiền thuộc VCN?', 'Loại tài khoản', 'Mục đích', 'Số dư đầu kỳ', 'Ngày đầu kỳ', 'Tổng thu', 'Tổng chi', 'Số dư đối chiếu', 'Ngày đối chiếu', 'Chênh lệch so sổ']));
   // Giá và vốn từng gói (Product OS · Gói & Combo, tiêu đề hàng 7): để tạm tính lời lỗ từng đoàn
   try {
     out.pkg = table_(IDS.PRODUCT, 'Gói & Combo', 7).filter((o) => o['Mã gói'] && o['Gói / combo']).map((o) => pick_(o, ['Mã gói', 'Gói / combo', 'ĐVT bán',
@@ -2037,6 +2039,40 @@ function finPlan_(b) {
     const changed = setCells(row, b.f || {});
     if (b.f && b.f.restore) sh.getRange(row, idx['Tình trạng web']).setValue('Đang dùng');
     if (changed.length) logTo(row, 'sửa trên web: ' + changed.join(', '));
+    return { code: b.code, changed };
+  } finally { lock.releaseLock(); }
+}
+
+/**
+ * Quỹ, tài khoản (04_TaiKhoan): chỉ ghi Số dư đầu kỳ, Ngày đầu kỳ (chốt số đầu), Số dư đối chiếu, Ngày đối chiếu (kiểm quỹ),
+ * Người đứng tên / giữ; ghi thêm một dòng vào Ghi chú. Không đụng ô công thức (Tổng thu, Tổng chi, Số dư theo sổ, Chênh lệch).
+ */
+function finAcc_(b) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.FIN).getSheetByName('04_TaiKhoan');
+    const idx = headerIndex_(sh, 4);
+    const row = rowByCode_(sh, idx, b.row, String(b.code || ''), 'Mã tài khoản', 5);
+    if (!row) throw new Error('Không tìm thấy tài khoản ' + b.code);
+    const changed = [];
+    const put = (h, v) => {
+      if (v === undefined || !idx[h]) return;
+      const cell = sh.getRange(row, idx[h]);
+      if (cell.getFormula()) return;
+      cell.setValue(v); changed.push(h);
+    };
+    const n = (v) => v === '' || v === null ? '' : Number(String(v).replace(/[^\d-]/g, '')) || 0;
+    if (b.open !== undefined) put('Số dư đầu kỳ', n(b.open));
+    if (b.openDate !== undefined) put('Ngày đầu kỳ', finDate_(b.openDate) || '');
+    if (b.check !== undefined) put('Số dư đối chiếu', n(b.check));
+    if (b.checkDate !== undefined) put('Ngày đối chiếu', finDate_(b.checkDate) || '');
+    if (b.holder !== undefined) put('Người đứng tên / giữ', String(b.holder).slice(0, 80));
+    if (changed.length && idx['Ghi chú']) {
+      const c = sh.getRange(row, idx['Ghi chú']);
+      const line = stampOf_(b) + ' web ' + (b.by || '') + ': ' + changed.join(', ') + (b.note ? ' · ' + String(b.note).slice(0, 200) : '');
+      c.setValue([String(c.getValue() || ''), line].filter(Boolean).join('\n'));
+    }
     return { code: b.code, changed };
   } finally { lock.releaseLock(); }
 }

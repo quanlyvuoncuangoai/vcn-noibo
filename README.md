@@ -48,6 +48,11 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 - Apps Script phải có `fin_`, `finPlan_`, `finTag_` trước khi lên web.
 - Tab "Tiền của chị" (`tools/tai-chinh/src/money.js`): số dư tài khoản VCN (04_TaiKhoan), VCN nợ chị (AP_PhaiTra loại "VCN nợ chị"), dòng tiền 30 ngày theo tuần (lịch đoàn × giá gói, vé khách lẻ còn lại, KeHoach, phiếu đã duyệt, AP/AR có hạn). Tab "Lời lỗ": theo tháng/quý/năm, từng đoàn tạm tính bằng số bé × giá trường và vốn cao của gói (Product OS · Gói & Combo, `fin.pkg`); đoàn [THỬ]/[TEST] không cộng.
 - Tab "Chờ quyết nhanh" (mặc định): phiếu chi chờ duyệt, cọc đoàn chờ xác nhận (đọc data/close_flow.json: bước hd xong, coc chưa xong; bấm xác nhận gọi api.php closeFlow step coc), đề xuất ngân sách, phiếu đã duyệt chờ trả, việc Tài chính trong Task OS. Menu trái có mục Phòng Tài chính (#taichinh, #taichinh-loilo mở thẳng tab).
+- Phần sổ sách (tools/tai-chinh/src/books.js, 18/12):
+  - Phiếu thu chi: số phiếu PT-/PC-năm-0001 do web cấp, lưu data/vouchers.json, in khổ A5. Lập phiếu cho khoản đã có chỉ cấp số; lập phiếu mới ghi Nhập nhanh (taichinh-api a=voucherNew → quickEntry, có Danh mục).
+  - Công nợ: Trả / Hoàn chị / Thu / Thu hoàn ứng lập phiếu gắn mã khoản nợ; dòng hiện "đang trả" tới khi Nhập nhanh vào sổ 06.
+  - Quỹ: chốt số dư đầu kỳ, kiểm quỹ (a=acc → Apps Script finAcc_ ghi 04_TaiKhoan: Số dư đầu kỳ, Ngày đầu kỳ, Số dư đối chiếu, Ngày đối chiếu, Người đứng tên / giữ; ghi thêm Ghi chú).
+  - Thuế: tạm tính thuế hộ kinh doanh 2026 (ngưỡng 1 tỷ/năm; GTGT % trên toàn bộ doanh thu khi vượt; TNCN % trên phần vượt hoặc 15% thu nhập), theo quý, hạn khai, quỹ thuế nên để riêng. Cài đặt (đơn vị, MST, tỷ lệ, nhóm ngành từng cấu phần, từng khoản) lưu data/tax.json, chỉ chị sửa (a=taxSave).
 - Dự án chưa có dòng dự toán chi thì lấy ngân sách đã duyệt (Strategy OS) làm dự toán chi. Sổ thu chi có "Gắn hàng loạt" (`a=tagMany`, mỗi khoản một dòng finTag), gợi ý dự án theo chữ trùng tên dự án và khoản đã gắn, cấu phần theo từ khoá.
 
 ## Không làm
