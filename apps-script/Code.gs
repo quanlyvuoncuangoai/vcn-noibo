@@ -2611,6 +2611,8 @@ function kiotSeen_(b) {
  */
 const NS_QUIT_COLS = ['Mã', 'Mã nhân sự', 'Họ và tên', 'Ngày làm cuối', 'Lý do', 'Bàn giao', 'Trạng thái', 'Gửi lúc', 'Người duyệt', 'Ghi chú duyệt'];
 const NS_TRAIN_COLS = ['Mã', 'Mã nhân sự', 'Họ và tên', 'Mã vị trí', 'Chặng', 'Năng lực', 'Nhân viên tích', 'Kết quả', 'Người xác nhận', 'Ghi chú', 'Cập nhật lúc'];
+const NS_HNV_COLS = ['Mã nhân sự', 'Họ và tên', 'Số điện thoại', 'Ngày bắt đầu', 'Trạng thái', 'Ghi chú cần thiết', 'Người phụ trách', 'Lộ trình đào tạo thêm', 'Cập nhật lúc'];
+const NS_BONUS_COLS = ['Mã', 'Bộ phận', 'Loại', 'Nội dung', 'Mức', 'Cách tính', 'Điều kiện', 'Trạng thái', 'Người cập nhật', 'Cập nhật lúc'];
 const NS_TABS = {
   person: ['Nhân sự', 7, ['Mã nhân sự']],
   eval: ['Đánh giá tháng', 7, ['Tháng', 'Mã nhân sự']],
@@ -2619,7 +2621,11 @@ const NS_TABS = {
   extra: ['Khoản trả thêm', 6, ['Mã khoản']],
   quit: ['Nghỉ việc', 1, ['Mã'], NS_QUIT_COLS],
   train: ['Tiến độ đào tạo', 1, ['Mã'], NS_TRAIN_COLS],
+  hnv: ['Hoạt náo viên', 1, ['Mã nhân sự'], NS_HNV_COLS],
+  bonus: ['Thưởng theo bộ phận', 1, ['Mã'], NS_BONUS_COLS],
 };
+// Cột web được tự thêm vào cuối tab có sẵn (Nhân sự): ngày nghỉ cố định, lộ trình đào tạo gán thêm
+NS_TABS.person.push(null, ['Ngày nghỉ cố định', 'Lộ trình đào tạo thêm']);
 const NS_TEXT = ['Số điện thoại', 'Mã nhân sự', 'Mã khoản', 'Kỳ lương', 'Mã', 'Chặng'];
 
 function nsSheet_(kind) {
@@ -2640,7 +2646,7 @@ function ns_() {
   const P = IDS.PEOPLE, ss = SpreadsheetApp.openById(P), out = {};
   const code = (o) => /^(NS|HNV|TV)-/.test(String(o['Mã nhân sự'] || ''));
   out.staff = table_(P, 'Nhân sự', 7).filter(code).map((o) => pick_(o, ['Mã nhân sự', 'Họ và tên', 'Mã vị trí chính', 'Tên vị trí', 'Số điện thoại', 'Ngày bắt đầu',
-    'Trạng thái', 'Loại hợp đồng', 'Link hồ sơ / hợp đồng', 'Người phụ trách', 'Ghi chú cần thiết', 'Ngày kết thúc', 'Tình trạng đào tạo', 'Cơ sở lương hiện hành',
+    'Trạng thái', 'Loại hợp đồng', 'Link hồ sơ / hợp đồng', 'Người phụ trách', 'Ghi chú cần thiết', 'Ngày kết thúc', 'Tình trạng đào tạo', 'Ngày nghỉ cố định', 'Lộ trình đào tạo thêm', 'Cơ sở lương hiện hành',
     'Lương tháng / đơn giá (đ)', 'Công chuẩn tháng', 'Ngày hiệu lực lương', 'Căn cứ / thỏa thuận lương', 'Ghi chú lương', 'Department ID (tự động)']));
   // Vị trí: bảng vị trí (tiêu đề hàng 7) và bảng 5 tiêu chí + tỷ trọng (dòng tiêu đề có TC1)
   const vs = ss.getSheetByName('Vị trí'), vv = vs.getRange(1, 1, vs.getLastRow(), 12).getDisplayValues();
@@ -2667,6 +2673,9 @@ function ns_() {
   out.train = tv.filter((r) => /^VT\d+$/.test(r[0]) && /^\d+$/.test(r[2])).map((r) => ({ vt: r[0], vtName: r[1], step: r[2], skill: r[3], learn: r[4], practice: r[5], pass: r[6], coach: r[7], files: r[8], kn: r[9] }));
   out.trainLog = table_(P, nsSheet_('train').sh.getName(), 1).filter((o) => o['Mã']).map((o) => pick_(o, NS_TRAIN_COLS));
   out.quit = table_(P, nsSheet_('quit').sh.getName(), 1).filter((o) => o['Mã']).map((o) => pick_(o, NS_QUIT_COLS));
+  // Hoạt náo viên: tab riêng trong People OS (mã HNV-)
+  out.hnv = table_(P, nsSheet_('hnv').sh.getName(), 1).filter((o) => /^HNV-/.test(String(o['Mã nhân sự'] || ''))).map((o) => pick_(o, NS_HNV_COLS));
+  out.bonus = table_(P, nsSheet_('bonus').sh.getName(), 1).filter((o) => o['Mã']).map((o) => pick_(o, NS_BONUS_COLS));
   return out;
 }
 
@@ -2691,7 +2700,8 @@ function nsSave_(b) {
   try {
     let idx = headerIndex_(sh, head);
     // Tab web tạo (Nghỉ việc, Tiến độ đào tạo) thiếu cột thì thêm cột cuối
-    if (NS_TABS[b.kind][3]) Object.keys(cols).forEach((k) => { if (!idx[k]) { const c = sh.getLastColumn() + 1; sh.getRange(head, c).setValue(k).setFontWeight('bold'); idx[k] = c; } });
+    const addOk = (k) => !!NS_TABS[b.kind][3] || (NS_TABS[b.kind][4] || []).indexOf(k) >= 0;
+    Object.keys(cols).forEach((k) => { if (!idx[k] && addOk(k)) { const c = sh.getLastColumn() + 1; sh.getRange(head, c).setValue(k).setFontWeight('bold'); idx[k] = c; } });
     const width = sh.getLastColumn(), last = sh.getLastRow();
     const norm = (x) => String(x || '').trim().replace(/^0(\d\/)/, '$1');
     let row = 0, empty = 0;

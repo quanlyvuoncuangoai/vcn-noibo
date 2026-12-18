@@ -13,7 +13,9 @@ const NS_TTL = 600;
 /** Cột được ghi theo từng loại (khớp tiêu đề People OS). Ô công thức Apps Script tự bỏ qua. */
 const NS_COLS = [
     'person' => ['Họ và tên', 'Mã vị trí chính', 'Số điện thoại', 'Ngày bắt đầu', 'Trạng thái', 'Loại hợp đồng', 'Link hồ sơ / hợp đồng', 'Người phụ trách',
-        'Ghi chú cần thiết', 'Ngày kết thúc', 'Tình trạng đào tạo'],
+        'Ghi chú cần thiết', 'Ngày kết thúc', 'Tình trạng đào tạo', 'Ngày nghỉ cố định', 'Lộ trình đào tạo thêm'],
+    'hnv' => ['Họ và tên', 'Số điện thoại', 'Ngày bắt đầu', 'Trạng thái', 'Ghi chú cần thiết', 'Người phụ trách', 'Lộ trình đào tạo thêm', 'Cập nhật lúc'],
+    'bonus' => ['Bộ phận', 'Loại', 'Nội dung', 'Mức', 'Cách tính', 'Điều kiện', 'Trạng thái', 'Người cập nhật', 'Cập nhật lúc'],
     'personPay' => ['Cơ sở lương hiện hành', 'Lương tháng / đơn giá (đ)', 'Công chuẩn tháng', 'Ngày hiệu lực lương', 'Căn cứ / thỏa thuận lương', 'Ghi chú lương'],
     'eval' => ['Mã vị trí kỳ đánh giá', 'Điểm TC1', 'Điểm TC2', 'Điểm TC3', 'Điểm TC4', 'Điểm TC5', 'Minh chứng / link', 'Người đánh giá', 'Ý kiến nhân sự',
         'Hành động tháng tới', 'Phê duyệt', 'Người duyệt', 'Ngày duyệt', 'An toàn / sự cố cần rà soát'],
@@ -29,9 +31,12 @@ const NS_NUM = ['Điểm TC1', 'Điểm TC2', 'Điểm TC3', 'Điểm TC4', 'Đi
     'Tiền / đơn giá bonus (đ)', 'Đơn vị bonus được duyệt', 'Thưởng kết quả duyệt (đ)', 'Phụ cấp / bổ sung duyệt (đ)', 'Tạm ứng (đ)', 'BH NLĐ đã xác minh (đ)',
     'TNCN đã xác minh (đ)', 'Khoản trừ khác hợp lệ (đ)', 'Số tiền (đ)'];
 /** Danh sách trong bản đọc ứng với từng loại, và cột khoá. */
-const NS_LIST = ['person' => 'staff', 'eval' => 'evals', 'att' => 'att', 'pay' => 'pay', 'extra' => 'extra', 'quit' => 'quit', 'train' => 'trainLog'];
-const NS_KEYS = ['person' => ['Mã nhân sự'], 'eval' => ['Tháng', 'Mã nhân sự'], 'att' => ['Tháng', 'Mã nhân sự'], 'pay' => ['Tháng', 'Mã nhân sự'],
-    'extra' => ['Mã khoản'], 'quit' => ['Mã'], 'train' => ['Mã']];
+const NS_LIST = ['person' => 'staff', 'hnv' => 'staff', 'eval' => 'evals', 'att' => 'att', 'pay' => 'pay', 'extra' => 'extra', 'quit' => 'quit', 'train' => 'trainLog', 'bonus' => 'bonus'];
+const NS_KEYS = ['person' => ['Mã nhân sự'], 'hnv' => ['Mã nhân sự'], 'eval' => ['Tháng', 'Mã nhân sự'], 'att' => ['Tháng', 'Mã nhân sự'], 'pay' => ['Tháng', 'Mã nhân sự'],
+    'extra' => ['Mã khoản'], 'quit' => ['Mã'], 'train' => ['Mã'], 'bonus' => ['Mã']];
+
+/** Hoạt náo viên (HNV-) lưu ở tab riêng "Hoạt náo viên" trong People OS; còn lại ở tab Nhân sự. */
+function ns_pkind(string $sid): string { return str_starts_with($sid, 'HNV-') ? 'hnv' : 'person'; }
 const NS_ATT_CODES = ['', 'L', 'N', 'O', 'P', 'V'];
 
 /** Ghép khoá dòng: "11/2026|NS-001". Tháng "1/2026" và "01/2026" như nhau. */
@@ -57,7 +62,12 @@ function ns_data(bool $force = false): array
     $d = $c['d'] ?? [];
     // Tab Vị trí có nhiều bảng cùng tiêu đề "Mã vị trí": chỉ giữ dòng đầu của mỗi mã (bảng vị trí chính)
     if (!empty($d['pos'])) { $seen = []; $d['pos'] = array_values(array_filter($d['pos'], function ($x) use (&$seen) { $k = $x['code'] ?? ''; if (isset($seen[$k])) return false; $seen[$k] = 1; return true; })); }
+    // Hoạt náo viên ở tab riêng: ghép vào danh sách người (bỏ trùng nếu tab Nhân sự còn dòng HNV- cũ)
+    $have = []; foreach (($d['staff'] ?? []) as $x) $have[(string) ($x['Mã nhân sự'] ?? '')] = 1;
+    foreach (($d['hnv'] ?? []) as $x) if (!isset($have[(string) ($x['Mã nhân sự'] ?? '')])) $d['staff'][] = $x + ['_hnvTab' => 1];
+    unset($d['hnv']);
     foreach (NS_LIST as $kind => $list) {
+        if ($kind === 'hnv') continue;
         $rows = [];
         foreach (($d[$list] ?? []) as $r) { $r['_k'] = ns_k($kind, $r); $rows[] = $r; }
         $d[$list] = $rows;
@@ -65,6 +75,8 @@ function ns_data(bool $force = false): array
     // Ghép thay đổi còn chờ (hoặc đã gửi nhưng bản đọc chưa có)
     $pend = ns_pend_live((int) ($c['at'] ?? 0));
     foreach ($pend as $p) foreach ($p['patch'] as $x) ns_apply($d, $x);
+    foreach (($d['staff'] ?? []) as $i => $x)
+        if (str_starts_with((string) ($x['Mã nhân sự'] ?? ''), 'HNV-') && empty($x['Mã vị trí chính'])) { $d['staff'][$i]['Mã vị trí chính'] = 'VT05'; $d['staff'][$i]['Tên vị trí'] = 'Hoạt náo viên'; }
     $d['_at'] = (int) ($c['at'] ?? 0);
     if (!empty($c['stale'])) $d['_stale'] = $c['stale'];
     $q = ob_load(); $wait = [];

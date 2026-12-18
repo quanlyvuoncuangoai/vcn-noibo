@@ -88,6 +88,9 @@ details summary{cursor:pointer;color:var(--brand);font-size:13px;font-weight:600
 .tbl{overflow-x:auto}
 .md.w{max-width:640px}
 .pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;background:var(--gy);white-space:nowrap}.pill.g{background:var(--green-2);color:var(--green)}.pill.a{background:var(--amber-2);color:var(--amber)}.pill.r{background:var(--red-2);color:var(--red)}
+.d.auto{opacity:.5}.d.late{box-shadow:inset 0 -4px 0 var(--red)}.ck{display:inline-flex;gap:4px;align-items:center;margin:4px 12px 4px 0;font-size:14px;font-weight:400}.ck input{width:auto}
+details.grp{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:8px}details.grp>summary{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink,#222)}details.grp>summary a{color:var(--brand);font-weight:600}details.grp>summary .n{background:var(--red-2);color:var(--red);border-radius:99px;padding:0 8px;font-size:12px}
+.menu button{display:block;width:100%;margin:5px 0;text-align:left}.chipp{cursor:pointer}.mx td,.mx th{text-align:center}.mx td.nm{text-align:left}
 </style></head><body>
 <div class="wrap" id="app"><div class="empty">Đang mở Phòng Nhân sự…</div></div>
 <script>
@@ -144,15 +147,21 @@ function evalScore(vt, sc) {
   if (sc.some((x) => !x)) return null;
   return Math.round(sc.reduce((a, x, i) => a + x * (tc.w[i] || 0), 0) / 5 * 10) / 10;
 }
+const extraPaths = (s) => String((s && s['Lộ trình đào tạo thêm']) || '').split(/[,;\s]+/).map((v) => v.trim()).filter((v) => /^VT\d+$/.test(v));
+const pathsOf = (s) => { const out = []; [posOf(s)].concat(extraPaths(s)).forEach((v) => { if (v && !out.includes(v)) out.push(v); }); return out; };
+const deptOf = (vt) => { const p = (D.pos || []).find((x) => x.code === vt) || {}; return p.dept || p.name || ''; };
+const depts = () => { const out = []; (D.pos || []).forEach((p) => { const k = p.dept || p.name; if (k && !out.includes(k)) out.push(k); }); return out; };
+const DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const fixedOff = (s) => String((s && s['Ngày nghỉ cố định']) || '').split(/[,;\s]+/).map((x) => x.trim().toUpperCase()).filter((x) => DOW.includes(x));
 function trainPct(s, log) {
-  const st = trainSteps(posOf(s)); if (!st.length) return null;
+  const st = pathsOf(s).flatMap(trainSteps); if (!st.length) return null;
   const l = trainLogOf(s['Mã nhân sự'], log);
   const ok = st.filter((t) => l.some((x) => x['Mã'] === `${s['Mã nhân sự']}|${t.vt}-${t.step}` && x['Kết quả'] === 'Đạt')).length;
   const wait = st.filter((t) => l.some((x) => x['Mã'] === `${s['Mã nhân sự']}|${t.vt}-${t.step}` && /chờ xác nhận/i.test(x['Kết quả'] || ''))).length;
   return { ok, wait, n: st.length };
 }
 const sameName = (a, b) => pkey(a) && pkey(a) === pkey(b);
-const pill = (t) => { t = t || ''; const c = /Đã duyệt|Đạt|Đang làm|Đã nghỉ$/.test(t) ? 'g' : /Chờ|Nháp|chờ|Đã học/.test(t) ? 'a' : /Không|Chưa đạt|Trả lại|Vắng|Học lại/.test(t) ? 'r' : ''; return t ? `<span class="pill ${c}">${esc(t)}</span>` : ''; };
+const pill = (t) => { t = t || ''; const c = /Đã duyệt|Đạt|Đang làm|Đang áp dụng|Đã nghỉ$/.test(t) ? 'g' : /Chờ|Nháp|chờ|Đã học/.test(t) ? 'a' : /Không|Chưa đạt|Trả lại|Vắng|Học lại/.test(t) ? 'r' : ''; return t ? `<span class="pill ${c}">${esc(t)}</span>` : ''; };
 
 /* ---------- khung ---------- */
 const TABS = () => [
@@ -194,20 +203,20 @@ function TODO() {
   if (CAN.full) {
     const pm = prevMonth();
     active().forEach((s) => {
-      const miss = [!s['Số điện thoại'] && 'SĐT', !s['Ngày bắt đầu'] && 'ngày bắt đầu', !s['Mã vị trí chính'] && 'vị trí', !s['Link hồ sơ / hợp đồng'] && 'hồ sơ / hợp đồng'].filter(Boolean);
+      const miss = (isHnv(s) ? [!s['Số điện thoại'] && 'SĐT'] : [!s['Số điện thoại'] && 'SĐT', !s['Ngày bắt đầu'] && 'ngày bắt đầu', !s['Mã vị trí chính'] && 'vị trí', !s['Link hồ sơ / hợp đồng'] && 'hồ sơ / hợp đồng']).filter(Boolean);
       if (miss.length) add('hoso', { t: `${s['Họ và tên']}: thiếu ${miss.join(', ')}`, go: 'hoso', id: s['Mã nhân sự'] });
       if (s['Mã nhân sự'] === 'NS-004' || isHnv(s)) return; // chủ vườn; hoạt náo viên đánh giá, chấm công theo đoàn
       const e = rowOf('evals', pm, s['Mã nhân sự']);
-      if (!e || e['Phê duyệt'] !== 'Đã duyệt') add('danhgia', { t: `${s['Họ và tên']}: đánh giá ${mlabel(pm)} ${e ? (e['Phê duyệt'] || 'nháp').toLowerCase() : 'chưa làm'}`, go: 'danhgia' });
+      if (!e || e['Phê duyệt'] !== 'Đã duyệt') add('danhgia', { t: `${s['Họ và tên']}: đánh giá ${mlabel(pm)} ${e ? (e['Phê duyệt'] || 'nháp').toLowerCase() : 'chưa làm'}`, go: 'danhgia', id: s['Mã nhân sự'], m: 1 });
       const a = rowOf('att', pm, s['Mã nhân sự']);
-      if (!a || a['Duyệt tháng'] !== 'Đã duyệt') add('chamcong', { t: `${s['Họ và tên']}: chấm công ${mlabel(pm)} ${a ? (a['Duyệt tháng'] || 'chưa duyệt').toLowerCase() : 'chưa có'}`, go: 'chamcong' });
+      if (!a || a['Duyệt tháng'] !== 'Đã duyệt') add('chamcong', { t: `${s['Họ và tên']}: chấm công ${mlabel(pm)} ${a ? (a['Duyệt tháng'] || 'chưa duyệt').toLowerCase() : 'chưa có'}`, go: 'chamcong', m: 1 });
       if (CAN.luong && s['Lương tháng / đơn giá (đ)'] !== undefined) {
         const p = rowOf('pay', pm, s['Mã nhân sự']);
-        if (s['Lương tháng / đơn giá (đ)'] && (!p || p['Duyệt đầu vào lương'] !== 'Đã duyệt')) add('luong', { t: `${s['Họ và tên']}: lương ${mlabel(pm)} chưa duyệt`, go: 'luong' });
+        if (s['Lương tháng / đơn giá (đ)'] && (!p || p['Duyệt đầu vào lương'] !== 'Đã duyệt')) add('luong', { t: `${s['Họ và tên']}: lương ${mlabel(pm)} chưa duyệt`, go: 'luong', id: s['Mã nhân sự'], m: 1, pay: 1 });
         if (s['Lương tháng / đơn giá (đ)'] && !s['Công chuẩn tháng'] && /theo công/i.test(s['Cơ sở lương hiện hành'] || '')) add('luong', { t: `${s['Họ và tên']}: thiếu công chuẩn tháng (bảng lương không tính được)`, go: 'hoso', id: s['Mã nhân sự'] });
       }
     });
-    (D.trainLog || []).filter((x) => /chờ xác nhận/i.test(x['Kết quả'] || '')).forEach((x) => add('daotao', { t: `${x['Họ và tên']}: đã học chặng ${x['Chặng']} (${x['Năng lực']}), chờ xác nhận`, go: 'daotao' }));
+    (D.trainLog || []).filter((x) => /chờ xác nhận/i.test(x['Kết quả'] || '')).forEach((x) => add('daotao', { t: `${x['Họ và tên']}: đã học chặng ${x['Chặng']} (${x['Năng lực']}), chờ xác nhận`, go: 'daotao', id: x['Mã nhân sự'] }));
     (D.leaves || []).filter((l) => l['Trạng thái'] === 'Chờ duyệt').forEach((l) => add('nghi', { t: `${l['Người nghỉ']} xin nghỉ ${l['Từ ngày']}${l['Đến ngày'] && l['Đến ngày'] !== l['Từ ngày'] ? ' – ' + l['Đến ngày'] : ''}`, go: 'nghi' }));
     (D.quit || []).filter((l) => l['Trạng thái'] === 'Chờ duyệt').forEach((l) => add('nghi', { t: `${l['Họ và tên']} xin nghỉ việc, làm tới ${l['Ngày làm cuối']}`, go: 'nghi' }));
   }
@@ -217,24 +226,44 @@ function TODO() {
 const V = {}, B = {};
 
 /* ---------- Tổng quan ---------- */
+const TNAME = { hoso: 'Hồ sơ', danhgia: 'Đánh giá', chamcong: 'Chấm công', luong: 'Lương bổng', daotao: 'Đào tạo', nghi: 'Nghỉ phép, nghỉ việc' };
 V.tongquan = () => {
-  const t = TODO(), all = Object.values(t).flat();
+  const t = TODO(), all = []; Object.keys(TNAME).forEach((k) => (t[k] || []).forEach((x) => all.push(x)));
+  S._todo = all;
   const act = active();
   const pm = prevMonth();
-  const ev = act.filter((s) => (rowOf('evals', pm, s['Mã nhân sự']) || {})['Phê duyệt'] === 'Đã duyệt').length;
-  return `<div class="kpi"><div class="kc"><div class="n">Đang làm</div><div class="v">${act.length}</div></div>
-    <div class="kc"><div class="n">Hoạt náo viên</div><div class="v">${act.filter(isHnv).length}</div></div>
-    <div class="kc"><div class="n">Đánh giá ${mlabel(pm)} đã duyệt</div><div class="v ${ev < act.length - 1 ? 'r' : 'g'}">${ev}/${Math.max(act.length - 1, 0)}</div></div>
-    <div class="kc"><div class="n">Đơn nghỉ chờ duyệt</div><div class="v">${(t.nghi || []).length}</div></div>
-    <div class="kc"><div class="n">Đào tạo chờ xác nhận</div><div class="v">${(t.daotao || []).length}</div></div></div>
-    <div class="box"><div class="sec" style="margin-top:0">Việc cần làm · ${all.length}</div>
-    ${all.length ? `<div class="list">${all.map((x) => `<div class="li" data-go="${x.go}" data-id="${esc(x.id || '')}"><div class="b">${esc(x.t)}</div><span class="muted">›</span></div>`).join('')}</div>` : '<div class="empty">Không còn việc tồn. 👏</div>'}</div>
-    <div class="sec">Vị trí và người đang làm</div>
-    <div class="cards">${(D.pos || []).map((p) => { const ps = act.filter((s) => s['Mã vị trí chính'] === p.code); return `<div class="pc"><h3>${esc(p.code)} · ${esc(p.name)}</h3><div class="sub">Dự kiến ${esc(p.n || '?')} người · ${esc(p.st)}</div>
-      <div style="margin-top:6px">${ps.length ? ps.map((s) => `<span class="pill">${esc(s['Họ và tên'])}</span>`).join(' ') : '<span class="muted sm">Chưa có người</span>'}</div>
-      <details><summary>Phạm vi việc</summary><p>${esc(p.scope)}</p></details></div>`; }).join('')}</div>`;
+  const evp = act.filter((s) => s['Mã nhân sự'] !== 'NS-004' && !isHnv(s));
+  const ev = evp.filter((s) => (rowOf('evals', pm, s['Mã nhân sự']) || {})['Phê duyệt'] === 'Đã duyệt').length;
+  const kc = (n, v, go, cls) => `<div class="kc" data-tab="${go}" style="cursor:pointer"><div class="n">${n}</div><div class="v ${cls || ''}">${v}</div></div>`;
+  const grp = Object.keys(TNAME).filter((k) => (t[k] || []).length).map((k) => `<details class="grp"><summary><b>${TNAME[k]}</b><span class="n">${t[k].length}</span><span class="sp"></span><a href="#${k}" class="sm">Mở tab ›</a></summary>
+    <div class="list">${t[k].map((x) => `<div class="li" data-i="${all.indexOf(x)}"><div class="b">${esc(x.t)}</div><span class="muted">Làm ›</span></div>`).join('')}</div></details>`).join('');
+  const pos = D.pos || [];
+  const dep = depts().map((dp) => {
+    const ps = pos.filter((p) => (p.dept || p.name) === dp), ppl = act.filter((s) => ps.some((p) => p.code === posOf(s)));
+    return `<details class="grp"><summary><b>${esc(dp)}</b><span class="muted sm">${ppl.length} người</span></summary>
+      ${ps.map((p) => { const pp = act.filter((s) => posOf(s) === p.code); return `<div style="margin:8px 0"><b>${esc(p.code)} · ${esc(p.name)}</b> <span class="muted sm">${pp.length}/${esc(p.n || '?')} người · ${esc(p.st || '')}</span>
+        <div style="margin-top:4px">${pp.length ? pp.map((s) => `<span class="pill chipp" data-person="${esc(s['Mã nhân sự'])}">${esc(s['Họ và tên'])}</span>`).join(' ') : '<span class="muted sm">Chưa có người</span>'}</div>
+        ${p.scope ? `<details><summary>Phạm vi việc</summary><p>${esc(p.scope)}</p></details>` : ''}</div>`; }).join('')}</details>`;
+  }).join('');
+  return `<div class="kpi">${kc('Đang làm', act.length, 'hoso')}${kc('Hoạt náo viên', act.filter(isHnv).length, 'hnv')}
+    ${kc(`Đánh giá ${mlabel(pm)} đã duyệt`, `${ev}/${evp.length}`, 'danhgia', ev < evp.length ? 'r' : 'g')}${kc('Đơn nghỉ chờ duyệt', (t.nghi || []).length, 'nghi')}${kc('Đào tạo chờ xác nhận', (t.daotao || []).length, 'daotao')}</div>
+    <div class="sec">Việc cần làm · ${all.length}<span class="sp"></span><span class="muted sm">Bấm từng mục để xổ, bấm việc là mở đúng chỗ cần làm</span></div>
+    ${grp || '<div class="box empty">Không còn việc tồn. 👏</div>'}
+    <div class="sec">Bộ phận, vị trí và người đang làm<span class="sp"></span><span class="muted sm">Bấm bộ phận để xem danh sách, bấm tên để mở hồ sơ</span></div>${dep}`;
 };
-B.tongquan = () => $$('[data-go]').forEach((el) => (el.onclick = () => { if (el.dataset.id) S.open = el.dataset.id; location.hash = el.dataset.go; }));
+B.tongquan = () => {
+  $$('[data-i]').forEach((el) => (el.onclick = () => {
+    const x = S._todo[+el.dataset.i]; if (!x) return;
+    if (x.m) S.month = prevMonth();
+    if (x.go === 'danhgia') S.ev = x.id || '';
+    if (x.go === 'hoso' && x.id) S.open = x.id;
+    if (x.go === 'luong' && x.pay) S.openPay = x.id;
+    if (x.go === 'daotao' && x.id) { S.tv = 'nguoi'; S.who = x.id; }
+    location.hash = x.go;
+  }));
+  $$('[data-tab]').forEach((el) => (el.onclick = () => (location.hash = el.dataset.tab)));
+  $$('[data-person]').forEach((el) => (el.onclick = () => personForm(byId(el.dataset.person))));
+};
 
 /* ---------- Hồ sơ ---------- */
 V.hoso = () => {
@@ -258,21 +287,23 @@ B.hoso = () => {
 function personForm(s, prefix) {
   const isNew = !s, hnvOnly = !CAN.full;
   const code = s ? s['Mã nhân sự'] : D.codes[prefix || 'NS'];
+  const isHnvP = /^HNV-/.test(code);
   const v = (k) => esc(s ? s[k] || '' : '');
   const posOpts = (D.pos || []).filter((p) => !hnvOnly || p.code === 'VT05').map((p) => `<option value="${p.code}" ${(s ? s['Mã vị trí chính'] : prefix === 'HNV' ? 'VT05' : prefix === 'TV' ? 'VT08' : '') === p.code ? 'selected' : ''}>${p.code} · ${esc(p.name)}</option>`).join('');
   const st = ['Đang làm', 'Thử việc', 'Chờ bổ sung hồ sơ', 'Tạm nghỉ', 'Đã nghỉ'];
   const o = modal(`<h2>${isNew ? 'Thêm người · ' : ''}${esc(code)}</h2>
     <label>Họ và tên<input name="Họ và tên" value="${v('Họ và tên')}" required></label>
-    <div class="row2"><label>Vị trí chính<select name="Mã vị trí chính"><option value="">Chưa chọn</option>${posOpts}</select></label>
+    <div class="row2">${isHnvP ? '<label>Vị trí<input value="VT05 · Hoạt náo viên" disabled></label>' : `<label>Vị trí chính<select name="Mã vị trí chính"><option value="">Chưa chọn</option>${posOpts}</select></label>`}
     <label>Trạng thái<select name="Trạng thái">${st.map((x) => `<option ${(s ? s['Trạng thái'] : 'Đang làm') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
     <div class="row2"><label>Số điện thoại<input name="Số điện thoại" value="${v('Số điện thoại')}" inputmode="tel"></label>
     <label>Ngày bắt đầu<input name="Ngày bắt đầu" value="${v('Ngày bắt đầu')}" placeholder="dd/mm/yyyy"></label></div>
-    ${hnvOnly ? '' : `<div class="row2"><label>Loại hợp đồng<input name="Loại hợp đồng" value="${v('Loại hợp đồng')}" placeholder="Chính thức, thử việc, thời vụ…"></label>
+    ${hnvOnly || isHnvP ? '' : `<div class="row2"><label>Loại hợp đồng<input name="Loại hợp đồng" value="${v('Loại hợp đồng')}" placeholder="Chính thức, thử việc, thời vụ…"></label>
     <label>Ngày kết thúc<input name="Ngày kết thúc" value="${v('Ngày kết thúc')}" placeholder="dd/mm/yyyy"></label></div>
     <label>Link hồ sơ / hợp đồng (thư mục Drive)<input name="Link hồ sơ / hợp đồng" value="${v('Link hồ sơ / hợp đồng')}"></label>
     <label>Người phụ trách<input name="Người phụ trách" value="${v('Người phụ trách')}"></label>`}
-    <label>${hnvOnly ? 'Kỹ năng, ghi chú' : 'Ghi chú cần thiết'}<textarea name="Ghi chú cần thiết" rows="2">${v('Ghi chú cần thiết')}</textarea></label>
-    ${CAN.luong && !hnvOnly ? `<div class="sec">💰 Lương (chỉ người có quyền lương thấy)</div>
+    ${hnvOnly || isHnvP ? '' : `<label>Ngày nghỉ cố định trong tuần (chấm công tự điền nghỉ lịch)</label><div>${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((d) => `<label class="ck"><input type="checkbox" data-off value="${d}" ${fixedOff(s).includes(d) ? 'checked' : ''}>${d}</label>`).join('')}</div>`}
+    <label>${hnvOnly || isHnvP ? 'Kỹ năng, ghi chú' : 'Ghi chú cần thiết'}<textarea name="Ghi chú cần thiết" rows="2">${v('Ghi chú cần thiết')}</textarea></label>
+    ${CAN.luong && !hnvOnly && !isHnvP ? `<div class="sec">💰 Lương (chỉ người có quyền lương thấy)</div>
     <div class="row2"><label>Cơ sở lương<select name="Cơ sở lương hiện hành">${['', 'Lương tháng theo công', 'Đơn giá ca/ngày'].map((x) => `<option ${(s ? s['Cơ sở lương hiện hành'] || '' : '') === x ? 'selected' : ''} value="${x}">${x || 'Chưa chọn'}</option>`).join('')}</select></label>
     <label>Lương tháng / đơn giá (đ)<input name="Lương tháng / đơn giá (đ)" value="${v('Lương tháng / đơn giá (đ)')}" inputmode="numeric"></label></div>
     <div class="row2"><label>Công chuẩn tháng<input name="Công chuẩn tháng" value="${v('Công chuẩn tháng')}" inputmode="decimal" placeholder="vd. 26"></label>
@@ -282,6 +313,8 @@ function personForm(s, prefix) {
     <div class="acts"><button class="btn gh" data-x>Đóng</button><button class="btn" id="ok">Lưu</button></div>`, true);
   $('#ok', o).onclick = async () => {
     const cols = {}; $$('[name]', o).forEach((i) => { const was = s ? String(s[i.name] || '') : ''; if (i.value.trim() !== was || isNew) cols[i.name] = i.value.trim(); });
+    if ($('[data-off]', o)) { const off = $$('[data-off]', o).filter((c) => c.checked).map((c) => c.value).join(', '); if (off !== fixedOff(s).join(', ')) cols['Ngày nghỉ cố định'] = off; }
+    if (isHnvP) { delete cols['Mã vị trí chính']; }
     if (isNew && !cols['Họ và tên']) return toast('Ghi họ tên giúp nha', 1);
     for (const k of ['Ngày bắt đầu', 'Ngày kết thúc', 'Ngày hiệu lực lương']) if (cols[k] && !pdate(cols[k])) return toast(k + ' dạng dd/mm/yyyy', 1);
     if (!Object.keys(cols).length) return o.remove();
@@ -302,10 +335,7 @@ function ctxOf(s, m) {
     🕒 Chấm công: ${a ? `<b>${esc(a['Ca quy đổi'] || '0')}</b> ca, nghỉ phép ${esc(a['Nghỉ phép'] || 0)}, vắng ${esc(a['Vắng xác nhận'] || 0)}` : 'chưa có'} · 🎓 Đào tạo: ${tp ? `${tp.ok}/${tp.n} chặng đạt` : '—'}
     ${done.length ? `<details><summary>Xem việc đã xong</summary><p>${done.map((t) => '• ' + esc(t['Công việc'])).join('\n')}</p></details>` : ''}${late.length ? `<details><summary>Xem việc trễ</summary><p>${late.map((t) => '• ' + esc(t['Công việc']) + ' (hạn ' + esc(t['Hạn']) + ')').join('\n')}</p></details>` : ''}</div>`;
 }
-V.danhgia = () => {
-  const m = S.month, ppl = active().filter((s) => s['Mã nhân sự'] !== 'NS-004');
-  return `<div class="sec" style="margin-top:4px">${monthNav()}<span class="sp"></span><span class="muted sm">Thang 1–5: 1 chưa đạt, 3 đạt, 5 vượt yêu cầu. Đủ 5 điểm mới ra điểm /100. Điểm không tự quyết định lương hay nhân sự.</span></div>
-    <div class="cards">${ppl.map((s) => {
+function evCard(s, m) {
       const id = s['Mã nhân sự'], e = rowOf('evals', m, id) || {}, vt = e['Mã vị trí kỳ đánh giá'] || posOf(s), tc = tcOf(vt);
       const sc = [1, 2, 3, 4, 5].map((i) => Math.round(nz(e['Điểm TC' + i])) || 0);
       const total = evalScore(vt, sc);
@@ -321,10 +351,25 @@ V.danhgia = () => {
         ${e['Ý kiến nhân sự'] ? `<div class="note">💬 ${esc(s['Họ và tên'])}: ${esc(e['Ý kiến nhân sự'])}</div>` : ''}
         ${e['Kiểm tra'] ? `<div class="sm muted">People OS: ${esc(e['Kiểm tra'])}</div>` : ''}
         ${lock ? '<div class="ok">Chị đã duyệt.</div>' : `<div class="acts" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn sm gh" data-st="Nháp">Lưu nháp</button><button class="btn sm sun" data-st="Chờ duyệt">Gửi chị duyệt</button>${ME.chi ? '<button class="btn sm gr" data-st="Đã duyệt">Duyệt</button><button class="btn sm gh" data-st="Trả lại">Trả lại</button>' : ''}</div>`}</div>`;
-    }).join('')}</div>`;
+    }
+V.danhgia = () => {
+  const m = S.month, ppl = active().filter((s) => s['Mã nhân sự'] !== 'NS-004');
+  const s = S.ev && byId(S.ev);
+  const head = `<div class="sec" style="margin-top:4px">${monthNav()}<span class="sp"></span><label style="display:flex;gap:6px;align-items:center;margin:0">Nhân viên<select id="evWho" style="min-width:220px"><option value="">Chọn nhân viên…</option>${ppl.map((p) => `<option value="${esc(p['Mã nhân sự'])}" ${s && p['Mã nhân sự'] === s['Mã nhân sự'] ? 'selected' : ''}>${esc(p['Họ và tên'])} · ${esc(posName(posOf(p)))}</option>`).join('')}</select></label></div>`;
+  if (s) return head + `<button class="btn sm gh" id="evBack" style="margin-bottom:8px">‹ Danh sách tháng ${mlabel(m)}</button><div class="cards" style="grid-template-columns:1fr">${evCard(s, m)}</div>`;
+  return head + `<div class="box tbl"><table><thead><tr><th>Nhân viên</th><th>Vị trí</th><th class="r">Điểm /100</th><th>Trạng thái</th><th></th></tr></thead><tbody>${ppl.map((p) => {
+      const id = p['Mã nhân sự'], e = rowOf('evals', m, id) || {}, vt = e['Mã vị trí kỳ đánh giá'] || posOf(p);
+      const sc = [1, 2, 3, 4, 5].map((i) => Math.round(nz(e['Điểm TC' + i])) || 0), total = evalScore(vt, sc);
+      return `<tr data-evp="${esc(id)}" style="cursor:pointer"><td><b>${esc(p['Họ và tên'])}</b><div class="muted sm">${esc(id)}</div></td><td>${esc(vt)} ${esc(posName(vt))}</td><td class="r"><b>${total ?? '—'}</b></td>
+        <td>${pill(e['Phê duyệt'] || (e['Mã nhân sự'] ? 'Nháp' : 'Chưa đánh giá'))}</td><td class="r"><span class="btn sm ${e['Mã nhân sự'] ? 'gh' : ''}">${e['Mã nhân sự'] ? 'Mở' : '＋ Tạo đánh giá'}</span></td></tr>`;
+    }).join('')}</tbody></table></div>
+    <p class="muted sm">Chọn nhân viên để mở bảng đánh giá tháng ${mlabel(m)}. Mỗi vị trí có 5 tiêu chí riêng (People OS · Vị trí). Thang 1–5: 1 chưa đạt, 3 đạt, 5 vượt yêu cầu. Điểm không tự quyết định lương hay nhân sự.</p>`;
 };
 B.danhgia = () => {
   bindMonth();
+  $('#evWho').onchange = (e) => { S.ev = e.target.value; render(); };
+  $$('[data-evp]').forEach((r) => (r.onclick = () => { S.ev = r.dataset.evp; render(); }));
+  if ($('#evBack')) $('#evBack').onclick = () => { S.ev = ''; render(); };
   $$('[data-ev]').forEach((c) => {
     $$('.sc:not(.ro) button', c).forEach((b) => (b.onclick = () => { $$('button', b.parentNode).forEach((x) => x.classList.toggle('on', x === b)); }));
     $$('[data-st]', c).forEach((b) => (b.onclick = async () => {
@@ -351,54 +396,93 @@ function leaveDays(s, m) {
   });
   return out;
 }
+// Đi trễ ghi ở cột "Ghi chú / số giờ khác": "Trễ: 3(15p), 7(30p) | ghi chú khác"
+function lateOf(a) { const out = {}; const m = String((a && a['Ghi chú / số giờ khác']) || '').match(/Trễ:\s*([^|]*)/); if (m) m[1].replace(/(\d{1,2})\((\d*)p?\)/g, (_, d, mi) => { out[+d] = +mi || 0; }); return out; }
+function lateStr(a, late) {
+  const rest = String((a && a['Ghi chú / số giờ khác']) || '').replace(/Trễ:[^|]*\|?\s*/, '').trim();
+  const ks = Object.keys(late).map(Number).sort((x, y) => x - y);
+  return [ks.length ? 'Trễ: ' + ks.map((d) => `${d}(${late[d]}p)`).join(', ') : '', rest].filter(Boolean).join(' | ');
+}
+// Ngày chưa ghi: nghỉ phép đã duyệt → P/N, ngày nghỉ cố định → O, ngày đã qua → L (đi làm bình thường)
+function autoDay(s, m, d, lv) {
+  const dt = new Date(m.getFullYear(), m.getMonth(), d), t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const st = pdate(s['Ngày bắt đầu']); if (st && dt < st) return '';
+  if (lv[d]) return lv[d];
+  if (fixedOff(s).includes(DOW[dt.getDay()])) return 'O';
+  return dt <= t0 ? 'L' : '';
+}
+const attPeople = () => active().filter((s) => s['Mã nhân sự'] !== 'NS-004' && !isHnv(s));
+function attState(s, m) {
+  const id = s['Mã nhân sự'], a = rowOf('att', m, id) || {}, ch = S.att[id] || {}, lv = leaveDays(s, m);
+  const nd = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+  const late = Object.assign(lateOf(a), (S.late || {})[id] || {}); Object.keys(late).forEach((k) => { if (late[k] === null) delete late[k]; });
+  const days = [];
+  for (let d = 1; d <= nd; d++) {
+    const saved = a[String(d)] || '', auto = autoDay(s, m, d, lv);
+    const v = ch[d] !== undefined ? ch[d] : saved || auto;
+    days.push({ d, v, saved, auto: ch[d] === undefined && !saved && !!auto, ch: ch[d] !== undefined, late: late[d] !== undefined ? late[d] : null, lv: lv[d] });
+  }
+  return { id, a, days, late };
+}
 V.chamcong = () => {
   const m = S.month, nd = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
-  const ppl = active().filter((s) => s['Mã nhân sự'] !== 'NS-004' && !isHnv(s));
-  const days = Array.from({ length: nd }, (_, i) => i + 1);
+  const ppl = attPeople();
+  const dn = Array.from({ length: nd }, (_, i) => i + 1);
   const we = (d) => [0, 6].includes(new Date(m.getFullYear(), m.getMonth(), d).getDay());
+  let unsaved = 0;
   const rows = ppl.map((s) => {
-    const id = s['Mã nhân sự'], a = rowOf('att', m, id) || {}, ch = S.att[id] || {}, lv = leaveDays(s, m);
-    const val = (d) => (ch[d] !== undefined ? ch[d] : a[String(d)] || '');
-    const v = days.map(val);
-    const ca = v.filter((x) => x === 'L').length + v.filter((x) => x === 'N').length * 0.5;
-    return `<tr data-row="${esc(id)}"><td class="nm"><b>${esc(s['Họ và tên'])}</b><div class="muted sm">${esc(id)}</div></td>
-      ${days.map((d) => { const x = val(d), hint = !x && lv[d]; return `<td class="${we(d) ? 'we' : ''}"><button class="d ${x} ${hint ? 'hint' : ''} ${ch[d] !== undefined ? 'ch' : ''}" data-d="${d}" title="${hint ? 'Có đơn nghỉ đã duyệt' : ''}">${x || (hint ? '·' : '')}</button></td>`; }).join('')}
-      <td><b>${ca}</b></td><td>${v.filter((x) => x === 'P').length}</td><td class="${v.includes('V') ? 'red' : ''}">${v.filter((x) => x === 'V').length}</td><td class="muted">${v.filter((x) => !x).length}</td>
-      <td>${pill(a['Duyệt tháng'] || (a['Mã nhân sự'] ? 'Chờ xác nhận' : ''))}</td></tr>`;
+    const st = attState(s, m), v = st.days.map((x) => x.v);
+    const dirty = st.days.some((x) => x.v !== x.saved) || lateStr(st.a, st.late) !== String(st.a['Ghi chú / số giờ khác'] || '');
+    if (dirty) unsaved++;
+    const ca = v.filter((x) => x === 'L').length + v.filter((x) => x === 'N').length * 0.5, nl = Object.keys(st.late).length;
+    const off = fixedOff(s);
+    return `<tr data-row="${esc(st.id)}"><td class="nm" data-off="${esc(st.id)}" style="cursor:pointer" title="Bấm để cài ngày nghỉ cố định"><b>${esc(s['Họ và tên'])}</b><div class="muted sm">${off.length ? 'Nghỉ cố định ' + esc(off.join(', ')) : '＋ ngày nghỉ cố định'}</div></td>
+      ${st.days.map((x) => `<td class="${we(x.d) ? 'we' : ''}"><button class="d ${x.v} ${x.auto ? 'auto' : ''} ${x.ch ? 'ch' : ''} ${x.late !== null ? 'late' : ''}" data-d="${x.d}" title="${x.late !== null ? 'Trễ ' + x.late + ' phút' : x.lv ? 'Có đơn nghỉ đã duyệt' : x.auto ? 'Tự điền, chưa lưu' : ''}">${x.v}</button></td>`).join('')}
+      <td><b>${ca}</b></td><td class="${nl ? 'red' : ''}"><b>${nl}</b>${nl ? `<div class="sm">${Object.values(st.late).reduce((a, b) => a + b, 0)}p</div>` : ''}</td><td>${v.filter((x) => x === 'P').length}</td><td class="${v.includes('V') ? 'red' : ''}">${v.filter((x) => x === 'V').length}</td>
+      <td>${pill(st.a['Duyệt tháng'] || (st.a['Mã nhân sự'] ? 'Chờ xác nhận' : ''))}</td></tr>`;
   }).join('');
-  const dirty = Object.keys(S.att).length;
-  return `<div class="sec" style="margin-top:4px">${monthNav()}<span class="sp"></span><span class="muted sm">Bấm ô để đổi: L đủ ca · N nửa ca · O nghỉ lịch · P nghỉ có phép · V vắng không phép · trống = chưa ghi. Ô viền vàng: có đơn nghỉ đã duyệt.</span></div>
-    <div class="box att"><table><thead><tr><th class="nm">Người</th>${days.map((d) => `<th class="${we(d) ? 'we' : ''}">${d}</th>`).join('')}<th>Ca</th><th>P</th><th>V</th><th>Trống</th><th>Duyệt</th></tr></thead><tbody>${rows || `<tr><td colspan="${nd + 6}" class="empty">Chưa có nhân viên.</td></tr>`}</tbody></table></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="attSave" ${dirty ? '' : 'disabled'}>Lưu ${dirty ? dirty + ' người đã sửa' : ''}</button>
-      <button class="btn gh" id="attFill">Điền nghỉ phép đã duyệt</button><button class="btn gh" id="attL">Điền L cho ngày trống đã qua</button>
-      <button class="btn sun" id="attOk">Đã đối chiếu cả tháng</button>${ME.chi ? '<button class="btn gr" id="attApprove">Chị duyệt chấm công tháng</button>' : ''}</div>
+  return `<div class="sec" style="margin-top:4px">${monthNav()}<span class="sp"></span><span class="muted sm">Mặc định ai cũng đi làm đủ (L). Ngày nghỉ phép đã duyệt ở Lịch nghỉ và ngày nghỉ cố định tự điền. Chị chỉ bấm ô của ngày có chuyện: đi trễ, nửa ca, vắng.</span></div>
+    <div class="box att"><table><thead><tr><th class="nm">Người</th>${dn.map((d) => `<th class="${we(d) ? 'we' : ''}">${d}</th>`).join('')}<th>Ca</th><th>Trễ</th><th>P</th><th>V</th><th>Duyệt</th></tr></thead><tbody>${rows || `<tr><td colspan="${nd + 6}" class="empty">Chưa có nhân viên.</td></tr>`}</tbody></table></div>
+    <p class="muted sm">L đủ ca · N nửa ca · O nghỉ lịch / nghỉ cố định · P nghỉ có phép · V vắng không phép · gạch đỏ dưới ô: đi trễ. Ô mờ là tự điền, chưa lưu.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn" id="attSave" ${unsaved ? '' : 'disabled'}>Lưu ${unsaved ? unsaved + ' người' : '(đã lưu hết)'}</button>
+      <button class="btn sun" id="attOk">Lưu và gửi chị duyệt tháng</button>${ME.chi ? '<button class="btn gr" id="attApprove">Chị duyệt chấm công tháng</button>' : ''}</div>
     <p class="muted sm">Hoạt náo viên chấm theo đoàn, không chấm ở đây. Lương theo công chỉ tính khi chấm công tháng đã duyệt.</p>`;
 };
 B.chamcong = () => {
   bindMonth();
+  S.late = S.late || {};
   $$('[data-row]').forEach((r) => $$('.d', r).forEach((b) => (b.onclick = () => {
-    const id = r.dataset.row, d = +b.dataset.d, a = rowOf('att', S.month, id) || {};
-    const cur = (S.att[id] || {})[d] !== undefined ? S.att[id][d] : a[String(d)] || '';
-    const nx = CODES[(CODES.indexOf(cur) + 1) % CODES.length];
-    S.att[id] = S.att[id] || {}; S.att[id][d] = nx;
-    if ((a[String(d)] || '') === nx) delete S.att[id][d];
-    if (!Object.keys(S.att[id]).length) delete S.att[id];
-    render();
+    const id = r.dataset.row, d = +b.dataset.d, s = byId(id), st = attState(s, S.month), x = st.days[d - 1];
+    const o = modal(`<h2>${esc(s['Họ và tên'])} · ngày ${d}/${S.month.getMonth() + 1}</h2>
+      <div class="menu"><button class="btn gh" data-c="L">✅ Đi làm đủ ca (L)</button>
+      <div style="display:flex;gap:6px;align-items:center"><button class="btn sun" data-c="LATE" style="flex:1">⏰ Đi trễ</button><input id="lm" inputmode="numeric" placeholder="số phút" style="max-width:110px" value="${x.late ?? ''}"></div>
+      <button class="btn gh" data-c="N">🌓 Nửa ca (N)</button><button class="btn gh" data-c="O">🛌 Nghỉ lịch / nghỉ cố định (O)</button><button class="btn gh" data-c="P">📄 Nghỉ có phép (P)</button><button class="btn gh" data-c="V">❌ Vắng không phép (V)</button>
+      <button class="btn gh" data-c="">Bỏ trống</button></div><div class="acts"><button class="btn gh" data-x>Đóng</button></div>`);
+    $$('[data-c]', o).forEach((c) => (c.onclick = () => {
+      let code = c.dataset.c; S.att[id] = S.att[id] || {}; S.late[id] = S.late[id] || {};
+      if (code === 'LATE') { const mi = parseInt($('#lm', o).value, 10); if (!(mi > 0)) return toast('Ghi số phút trễ', 1); S.late[id][d] = mi; code = 'L'; }
+      else S.late[id][d] = null;
+      S.att[id][d] = code; o.remove(); render();
+    }));
   })));
-  const nd = new Date(S.month.getFullYear(), S.month.getMonth() + 1, 0).getDate();
-  const ppl = () => active().filter((s) => s['Mã nhân sự'] !== 'NS-004' && !isHnv(s));
-  $('#attFill').onclick = () => { ppl().forEach((s) => { const id = s['Mã nhân sự'], a = rowOf('att', S.month, id) || {}; Object.entries(leaveDays(s, S.month)).forEach(([d, v]) => { if (!a[d] && !(S.att[id] || {})[d]) { S.att[id] = S.att[id] || {}; S.att[id][d] = v; } }); }); render(); };
-  $('#attL').onclick = () => { const t0 = new Date(); t0.setHours(0, 0, 0, 0); ppl().forEach((s) => { const id = s['Mã nhân sự'], a = rowOf('att', S.month, id) || {}, st = pdate(s['Ngày bắt đầu']); for (let d = 1; d <= nd; d++) { const dt = new Date(S.month.getFullYear(), S.month.getMonth(), d); if (dt >= t0 || (st && dt < st)) continue; if (!a[String(d)] && (S.att[id] || {})[d] === undefined) { S.att[id] = S.att[id] || {}; S.att[id][d] = 'L'; } } }); render(); toast('Đã điền L. Kiểm lại rồi bấm Lưu.'); };
-  const saveAll = async (st) => {
-    const ids = st ? ppl().map((s) => s['Mã nhân sự']) : Object.keys(S.att);
+  $$('[data-off]').forEach((c) => (c.onclick = () => {
+    const s = byId(c.dataset.off), cur = fixedOff(s);
+    const o = modal(`<h2>Ngày nghỉ cố định · ${esc(s['Họ và tên'])}</h2><p class="muted sm">Tuần nào cũng nghỉ ngày này thì chấm công tự điền O, khỏi bấm từng tháng.</p>
+      <div>${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((d) => `<label class="ck"><input type="checkbox" value="${d}" ${cur.includes(d) ? 'checked' : ''}>${d}</label>`).join('')}</div>
+      <div class="acts"><button class="btn gh" data-x>Đóng</button><button class="btn" id="ok">Lưu</button></div>`);
+    $('#ok', o).onclick = async () => { const v = $$('input[type=checkbox]', o).filter((x) => x.checked).map((x) => x.value).join(', '); if (await save('person', { 'Mã nhân sự': s['Mã nhân sự'] }, { 'Ngày nghỉ cố định': v }, 'Đã lưu ngày nghỉ cố định')) o.remove(); };
+  }));
+  const saveAll = async (stt) => {
     let ok = 0;
-    for (const id of ids) {
-      const cols = Object.fromEntries(Object.entries(S.att[id] || {}).map(([d, v]) => [String(d), v]));
-      if (st) cols['Duyệt tháng'] = st;
+    for (const s of attPeople()) {
+      const st = attState(s, S.month), cols = {};
+      st.days.forEach((x) => { if (x.v !== x.saved) cols[String(x.d)] = x.v; });
+      const ls = lateStr(st.a, st.late); if (ls !== String(st.a['Ghi chú / số giờ khác'] || '')) cols['Ghi chú / số giờ khác'] = ls;
+      if (stt) cols['Duyệt tháng'] = stt;
       if (!Object.keys(cols).length) continue;
-      try { await call('save', { kind: 'att', key: { 'Tháng': mlabel(S.month), 'Mã nhân sự': id }, cols }); ok++; } catch (e) { toast(byId(id)['Họ và tên'] + ': ' + e.message, 1); }
+      try { await call('save', { kind: 'att', key: { 'Tháng': mlabel(S.month), 'Mã nhân sự': st.id }, cols }); ok++; } catch (e) { toast(s['Họ và tên'] + ': ' + e.message, 1); }
     }
-    S.att = {}; toast(`Đã lưu ${ok} người. People OS nhận trong đợt gửi tới.`); load();
+    S.att = {}; S.late = {}; toast(`Đã lưu ${ok} người. People OS nhận trong đợt gửi tới.`); load();
   };
   $('#attSave').onclick = () => saveAll('');
   $('#attOk').onclick = () => saveAll('Đã đối chiếu');
@@ -436,10 +520,48 @@ V.luong = () => {
     <div class="sec">Khoản trả thêm (thưởng đoàn 1%, làm thêm, tháng 13…)<span class="sp"></span><button class="btn sm" id="exNew">＋ Khoản trả thêm</button></div>
     <div class="box tbl"><table><thead><tr><th>Mã</th><th>Kỳ</th><th>Người</th><th>Loại</th><th>Nội dung</th><th class="r">Số tiền</th><th>Duyệt</th><th>Finance</th></tr></thead><tbody>
     ${ex.length ? ex.map((x) => `<tr data-ex="${esc(x['Mã khoản'])}" style="cursor:pointer" class="${x['Kỳ lương'] === ky ? '' : 'off'}"><td>${esc(x['Mã khoản'])}</td><td>${esc(x['Kỳ lương'])}</td><td>${esc(x['Họ và tên'] || (byId(x['Mã nhân sự']) || {})['Họ và tên'] || x['Mã nhân sự'])}</td><td>${esc(x['Mục lớn'] || x['Loại khoản'])}</td><td>${esc(x['Mục chi tiết'])}</td><td class="r">${money(x['Số tiền (đ)'])}</td><td>${pill(x['Trạng thái duyệt'])}</td><td class="sm">${esc(x['Đối chiếu Finance'] || '')}</td></tr>`).join('') : '<tr><td colspan="8" class="empty">Chưa có.</td></tr>'}</tbody></table></div>
-    ${(D.policy || []).length ? `<div class="sec">Chính sách lương Sales (dự thảo trong People OS)</div><div class="box tbl"><table><thead><tr><th>Vị trí</th><th>Hạng mục</th><th>Mức</th><th>Điều kiện</th><th>Trạng thái</th></tr></thead><tbody>${D.policy.map((p) => `<tr><td>${esc(p['Vị trí'])}</td><td>${esc(p['Hạng mục'])}</td><td><b>${esc(p['Mức / chỉ tiêu'])}</b></td><td class="sm">${esc(p['Điều kiện / phạm vi'])}</td><td>${pill(p['Trạng thái'])}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+    ${bonusSec()}`;
 };
+function bonusGroups() { const g = depts(); (D.bonus || []).forEach((b) => { if (b['Bộ phận'] && !g.includes(b['Bộ phận'])) g.push(b['Bộ phận']); }); return g; }
+const isSaleDept = (g) => /sale|kinh doanh|booking/i.test(g);
+function bonusSec() {
+  const bs = D.bonus || [];
+  return `<div class="sec">🎁 Thưởng, phụ cấp riêng theo bộ phận<span class="sp"></span><button class="btn sm" id="bnNew">＋ Thêm chính sách</button></div>
+    <p class="muted sm" style="margin-top:-4px">Lương cố định ghi ở Hồ sơ từng người. Ở đây ghi phần mỗi bộ phận được thêm: thưởng đoàn, hoa hồng, phụ cấp… Chị chốt "Đang áp dụng" thì khi lập lương tháng sẽ hiện ra để tính.</p>
+    ${bonusGroups().map((g) => {
+      const rows = bs.filter((b) => b['Bộ phận'] === g), sales = isSaleDept(g) ? D.policy || [] : [];
+      const n = rows.filter((b) => b['Trạng thái'] !== 'Ngưng').length + sales.length;
+      return `<details class="grp" ${n ? 'open' : ''}><summary><b>${esc(g)}</b><span class="muted sm">${n} mục</span><span class="sp"></span><a class="sm" data-bnadd="${esc(g)}">＋ thêm</a></summary><div class="list">
+        ${rows.map((b) => `<div class="li" data-bn="${esc(b['Mã'])}" style="cursor:pointer"><div class="b"><b>${esc(b['Loại'])} · ${esc(b['Nội dung'])}</b><small>${[b['Mức'] && 'Mức: ' + b['Mức'], b['Cách tính'], b['Điều kiện'] && 'Điều kiện: ' + b['Điều kiện']].filter(Boolean).map(esc).join(' · ')}</small></div>${pill(b['Trạng thái'])}</div>`).join('')}
+        ${sales.map((p) => `<div class="li"><div class="b"><b>${esc(p['Hạng mục'])}</b> · ${esc(p['Mức / chỉ tiêu'])}<small>${esc(p['Vị trí'])} · ${esc(p['Điều kiện / phạm vi'])} · People OS · Chính sách lương Sales</small></div>${pill(p['Trạng thái'])}</div>`).join('')}
+        ${n || rows.length ? '' : '<div class="muted sm">Chưa có thưởng, phụ cấp riêng.</div>'}</div></details>`;
+    }).join('')}`;
+}
+function bonusForm(b, dept) {
+  let code = b ? b['Mã'] : '';
+  if (!code) { const n = Math.max(0, ...(D.bonus || []).map((r) => +String(r['Mã']).replace(/\D/g, '') || 0)); code = 'TB-' + String(n + 1).padStart(3, '0'); }
+  const v = (k) => esc(b ? b[k] || '' : '');
+  const o = modal(`<h2>Chính sách bộ phận · ${esc(code)}</h2>
+    <div class="row2"><label>Bộ phận<select name="Bộ phận">${bonusGroups().map((g) => `<option ${(b ? b['Bộ phận'] : dept) === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></label>
+    <label>Loại<select name="Loại">${['Thưởng', 'Phụ cấp', 'Hoa hồng', 'Thưởng đoàn', 'Khác'].map((k) => `<option ${b && b['Loại'] === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label></div>
+    <label>Nội dung<input name="Nội dung" value="${v('Nội dung')}" placeholder="vd. Thưởng mùa cao điểm, phụ cấp chăm vườn cuối tuần"></label>
+    <div class="row2"><label>Mức<input name="Mức" value="${v('Mức')}" placeholder="vd. 500.000 đ/tháng, 1% doanh thu đoàn"></label><label>Cách tính<input name="Cách tính" value="${v('Cách tính')}" placeholder="theo tháng, theo đoàn, theo ca…"></label></div>
+    <label>Điều kiện<textarea name="Điều kiện" rows="2">${v('Điều kiện')}</textarea></label>
+    <label>Trạng thái<select name="Trạng thái">${['Nháp', 'Ngưng'].concat(ME.chi ? ['Đang áp dụng'] : []).concat(b && b['Trạng thái'] === 'Đang áp dụng' && !ME.chi ? ['Đang áp dụng'] : []).map((k) => `<option ${b && b['Trạng thái'] === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+    ${b ? `<p class="muted sm">Cập nhật: ${esc(b['Người cập nhật'] || '')} ${esc(b['Cập nhật lúc'] || '')}</p>` : ''}
+    <div class="acts"><button class="btn gh" data-x>Đóng</button><button class="btn" id="ok">Lưu</button></div>`);
+  $('#ok', o).onclick = async () => {
+    const cols = {}; $$('[name]', o).forEach((i) => (cols[i.name] = i.value.trim()));
+    if (!cols['Nội dung']) return toast('Ghi nội dung', 1);
+    if (await save('bonus', { 'Mã': code }, cols)) o.remove();
+  };
+}
 B.luong = () => {
   bindMonth();
+  $('#bnNew').onclick = () => bonusForm(null, bonusGroups()[0]);
+  $$('[data-bnadd]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); e.stopPropagation(); bonusForm(null, a.dataset.bnadd); }));
+  $$('[data-bn]').forEach((r) => (r.onclick = () => bonusForm((D.bonus || []).find((x) => x['Mã'] === r.dataset.bn))));
+  if (S.openPay) { const p = byId(S.openPay); S.openPay = ''; if (p) payForm(p); }
   $$('[data-pay]').forEach((r) => (r.onclick = () => payForm(byId(r.dataset.pay))));
   $$('[data-ex]').forEach((r) => (r.onclick = () => extraForm((D.extra || []).find((x) => x['Mã khoản'] === r.dataset.ex))));
   $('#exNew').onclick = () => extraForm(null);
@@ -450,7 +572,7 @@ function payForm(s) {
   const inp = (k, lbl, ph) => `<label>${lbl || k}<input name="${esc(k)}" value="${v(k)}" inputmode="numeric" placeholder="${ph || '0 nếu không có'}" ${lock ? 'disabled' : ''}></label>`;
   const o = modal(`<h2>Lương ${mlabel(S.month)} · ${esc(s['Họ và tên'])}</h2>
     <div class="ctx">Mức ${money(c.base)} · ${esc(c.kind || 'chưa có cơ sở')} · công chuẩn ${isNaN(c.std) ? '<b class="red">thiếu</b>' : c.std} · ca quy đổi ${isNaN(c.ca) ? '<b>chưa chấm</b>' : c.ca}${c.a['Duyệt tháng'] !== 'Đã duyệt' ? ' (chấm công chưa duyệt)' : ''}
-      <br>Lương theo công ước tính: <b>${money(c.luong)}</b>${c.ex.length ? `<br>Khoản trả thêm kỳ ${c.ky}: ${c.ex.map((x) => esc(x['Mục lớn']) + ' ' + money(x['Số tiền (đ)'])).join(', ')} (tính riêng, tránh trùng)` : ''}</div>
+      <br>Lương theo công ước tính: <b>${money(c.luong)}</b>${(() => { const g = deptOf(posOf(s)), bs = (D.bonus || []).filter((b) => b['Bộ phận'] === g && b['Trạng thái'] === 'Đang áp dụng'); return bs.length ? `<br>🎁 Bộ phận ${esc(g)} được thêm: ${bs.map((b) => esc(b['Loại'] + ' ' + b['Nội dung'] + (b['Mức'] ? ' (' + b['Mức'] + ')' : ''))).join('; ')}` : ''; })()}${c.ex.length ? `<br>Khoản trả thêm kỳ ${c.ky}: ${c.ex.map((x) => esc(x['Mục lớn']) + ' ' + money(x['Số tiền (đ)'])).join(', ')} (tính riêng, tránh trùng)` : ''}</div>
     <div class="row2">${inp('Điều chỉnh công trả lương', 'Điều chỉnh công (phép, lễ…)')}<label>Vị trí đánh giá<select name="Mã vị trí đánh giá" ${lock ? 'disabled' : ''}>${(D.pos || []).map((x) => `<option ${(p['Mã vị trí đánh giá'] || posOf(s)) === x.code ? 'selected' : ''}>${x.code}</option>`).join('')}</select></label></div>
     <div class="row3"><label>Bonus cao điểm<select name="Cách bonus cao điểm" ${lock ? 'disabled' : ''}>${['', 'Không có', 'Số tiền duyệt', 'Đơn giá × đơn vị'].map((x) => `<option ${(p['Cách bonus cao điểm'] || '') === x ? 'selected' : ''} value="${x}">${x || 'Chưa chốt'}</option>`).join('')}</select></label>${inp('Tiền / đơn giá bonus (đ)', 'Tiền / đơn giá')}${inp('Đơn vị bonus được duyệt', 'Số đơn vị')}</div>
     <div class="row2">${inp('Thưởng kết quả duyệt (đ)', 'Thưởng kết quả')}${inp('Phụ cấp / bổ sung duyệt (đ)', 'Phụ cấp, bổ sung')}</div>
@@ -495,8 +617,12 @@ function extraForm(x) {
 
 /* ---------- Đào tạo ---------- */
 function trainList(s, log, opts) {
-  const vt = posOf(s), st = trainSteps(vt), id = s['Mã nhân sự'];
-  if (!vt) return '<div class="note">Chưa có vị trí, chưa có lộ trình đào tạo.</div>';
+  const ps = pathsOf(s);
+  if (!ps.length) return '<div class="note">Chưa có vị trí, chưa có lộ trình đào tạo.</div>';
+  return ps.map((vt) => `${ps.length > 1 ? `<div class="sec">${esc(vt)} · ${esc(posName(vt))}${vt === posOf(s) ? '' : ' (gán thêm)'}</div>` : ''}${trainPath(s, vt, log, opts)}`).join('');
+}
+function trainPath(s, vt, log, opts) {
+  const st = trainSteps(vt), id = s['Mã nhân sự'];
   if (!st.length) return `<div class="note">Vị trí ${esc(vt)} chưa có lộ trình trong People OS · Đào tạo.</div>`;
   const l = trainLogOf(id, log);
   return st.map((t) => {
@@ -516,16 +642,62 @@ function bindTrain() {
     try { await call('train', { ns, vt, step, result }); toast(result === 'Đạt' ? 'Đã xác nhận đạt' : result ? 'Đã tích, chờ người kèm xác nhận' : 'Đã bỏ tích'); load(); } catch (e) { toast(e.message, 1); b.disabled = false; }
   }));
 }
+const stepRes = (id, t) => ((D.trainLog || []).find((x) => x['Mã'] === `${id}|${t.vt}-${t.step}`) || {})['Kết quả'] || '';
 V.daotao = () => {
   const ppl = (CAN.full ? active() : active().filter(isHnv)).filter((s) => s['Mã nhân sự'] !== 'NS-004');
+  const sw = `<div style="display:flex;gap:6px;margin:4px 0 12px"><button class="btn sm ${S.tv === 'nguoi' ? 'gh' : ''}" data-tv="lotrinh">Theo lộ trình bộ phận</button><button class="btn sm ${S.tv === 'nguoi' ? '' : 'gh'}" data-tv="nguoi">Theo từng người</button></div>`;
+  if (S.tv !== 'nguoi') {
+    const vts = [...new Set((D.train || []).map((t) => t.vt))].filter((v) => CAN.full || v === 'VT05');
+    if (S.path && !vts.includes(S.path)) S.path = '';
+    if (!S.path) {
+      const card = (vt) => { const st = trainSteps(vt), inP = ppl.filter((s) => pathsOf(s).includes(vt)), done = inP.filter((s) => st.every((t) => stepRes(s['Mã nhân sự'], t) === 'Đạt')).length;
+        return `<div class="pc" data-path="${esc(vt)}" style="cursor:pointer"><h3>${esc(vt)} · ${esc(posName(vt))}</h3><div class="sub">${st.length} chặng · ${inP.length} người đang học · ${done} người xong</div>
+          <div style="margin-top:6px">${inP.map((s) => `<span class="pill">${esc(s['Họ và tên'])}</span>`).join(' ') || '<span class="muted sm">Chưa có ai</span>'}</div></div>`; };
+      const groups = depts().filter((g) => vts.some((v) => deptOf(v) === g));
+      const rest = vts.filter((v) => !groups.includes(deptOf(v)));
+      return sw + groups.map((g) => `<div class="sec">${esc(g)}</div><div class="cards">${vts.filter((v) => deptOf(v) === g).map(card).join('')}</div>`).join('') + (rest.length ? `<div class="cards">${rest.map(card).join('')}</div>` : '')
+        + `<p class="muted sm">Người mới tự vào lộ trình của vị trí chính. Muốn học thêm lộ trình bộ phận khác (vd. Trang học thêm Sale) thì bấm vào lộ trình → "＋ Thêm người", một lần là có đủ các chặng.</p>`;
+    }
+    const st = trainSteps(S.path), inP = ppl.filter((s) => pathsOf(s).includes(S.path));
+    const cell = (r) => r === 'Đạt' ? '<span class="pill g">✓</span>' : /chờ xác nhận/i.test(r) ? '<span class="pill a">chờ</span>' : /Học lại|Chưa đạt/.test(r) ? '<span class="pill r">lại</span>' : '<span class="muted">·</span>';
+    return sw + `<button class="btn sm gh" id="pBack" style="margin-bottom:8px">‹ Các lộ trình</button>
+      <div class="box"><div class="sec" style="margin-top:0">🎓 Lộ trình ${esc(S.path)} · ${esc(posName(S.path))} · ${st.length} chặng<span class="sp"></span>${CAN.full || S.path === 'VT05' ? '<button class="btn sm" id="pAdd">＋ Thêm người vào lộ trình</button>' : ''}</div>
+      <div class="tbl"><table class="mx"><thead><tr><th class="nm">Người</th>${st.map((t) => `<th title="${esc(t.skill)}">${esc(t.step)}</th>`).join('')}<th>Xong</th><th></th></tr></thead><tbody>
+      ${inP.map((s) => { const id = s['Mã nhân sự'], ok = st.filter((t) => stepRes(id, t) === 'Đạt').length, extra = posOf(s) !== S.path;
+        return `<tr><td class="nm"><a href="javascript:void 0" data-pw="${esc(id)}"><b>${esc(s['Họ và tên'])}</b></a><div class="muted sm">${extra ? 'gán thêm' : 'vị trí chính'}</div></td>${st.map((t) => `<td>${cell(stepRes(id, t))}</td>`).join('')}<td>${ok}/${st.length}</td>
+          <td>${extra ? `<button class="btn sm gh" data-prm="${esc(id)}">Bỏ</button>` : ''}</td></tr>`; }).join('') || `<tr><td colspan="${st.length + 3}" class="empty">Chưa có ai trong lộ trình này.</td></tr>`}</tbody></table></div></div>
+      <div class="sec">Các chặng</div><div class="box">${st.map((t) => `<div class="step"><div class="no">${esc(t.step)}</div><div><b>${esc(t.skill)}</b><details><summary>Nội dung cần nắm, bài thực hành, điều kiện đạt</summary><p><b>Cần nắm:</b> ${esc(t.learn)}</p><p><b>Thực hành:</b> ${esc(t.practice)}</p><p><b>Điều kiện chuyển chặng:</b> ${esc(t.pass)}</p><p><b>Người kèm:</b> ${esc(t.coach)}</p><p><b>Tài liệu:</b> ${esc(t.files)}</p></details></div><div></div></div>`).join('')}</div>
+      <p class="muted sm">Bấm tên một người để tích từng chặng (Đạt / Học lại).</p>`;
+  }
   if (!S.who || !ppl.some((s) => s['Mã nhân sự'] === S.who)) S.who = (ppl[0] || {})['Mã nhân sự'] || '';
   const s = byId(S.who);
-  return `<div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${ppl.map((p) => { const tp = trainPct(p); return `<div class="pc" data-who="${esc(p['Mã nhân sự'])}" style="cursor:pointer;${p['Mã nhân sự'] === S.who ? 'border-color:var(--brand);border-width:2px' : ''}"><b>${esc(p['Họ và tên'])}</b><div class="sub">${esc(posOf(p))} ${esc(posName(posOf(p)))}</div>
+  return sw + `<div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${ppl.map((p) => { const tp = trainPct(p); return `<div class="pc" data-who="${esc(p['Mã nhân sự'])}" style="cursor:pointer;${p['Mã nhân sự'] === S.who ? 'border-color:var(--brand);border-width:2px' : ''}"><b>${esc(p['Họ và tên'])}</b><div class="sub">${esc(posOf(p))} ${esc(posName(posOf(p)))}</div>
     ${tp ? `<div class="sm" style="margin-top:4px">${tp.ok}/${tp.n} chặng đạt${tp.wait ? ` · <span class="red">${tp.wait} chờ xác nhận</span>` : ''}</div><div class="bar"><i style="width:${tp.ok / tp.n * 100}%"></i></div>` : '<div class="sm muted">Chưa có lộ trình</div>'}</div>`; }).join('')}</div>
     ${s ? `<div class="box" style="margin-top:12px"><div class="sec" style="margin-top:0">🎓 Lộ trình của ${esc(s['Họ và tên'])} · ${esc(posName(posOf(s)))}</div>${trainList(s, null, { self: CAN.full, coach: true })}</div>` : ''}
     <p class="muted sm">Nhân viên tự tích "Em đã học" ở Của tôi; người kèm hoặc Phòng Nhân sự bấm Đạt sau khi quan sát thực hành. Đạt đào tạo không tự cấp quyền. Lưu ở People OS · tab Tiến độ đào tạo.</p>`;
 };
-B.daotao = () => { $$('[data-who]').forEach((c) => (c.onclick = () => { S.who = c.dataset.who; render(); })); bindTrain(); };
+B.daotao = () => {
+  $$('[data-who]').forEach((c) => (c.onclick = () => { S.who = c.dataset.who; render(); }));
+  $$('[data-tv]').forEach((b) => (b.onclick = () => { S.tv = b.dataset.tv; render(); }));
+  $$('[data-path]').forEach((c) => (c.onclick = () => { S.path = c.dataset.path; render(); }));
+  $$('[data-pw]').forEach((c) => (c.onclick = () => { S.tv = 'nguoi'; S.who = c.dataset.pw; render(); }));
+  if ($('#pBack')) $('#pBack').onclick = () => { S.path = ''; render(); };
+  const setExtra = (s, list) => save('person', { 'Mã nhân sự': s['Mã nhân sự'] }, { 'Lộ trình đào tạo thêm': list.join(', ') }, 'Đã cập nhật lộ trình');
+  $$('[data-prm]').forEach((b) => (b.onclick = async () => { const s = byId(b.dataset.prm); b.disabled = true; await setExtra(s, extraPaths(s).filter((v) => v !== S.path)); }));
+  if ($('#pAdd')) $('#pAdd').onclick = () => {
+    const ppl = (CAN.full ? active() : active().filter(isHnv)).filter((s) => s['Mã nhân sự'] !== 'NS-004' && !pathsOf(s).includes(S.path));
+    const o = modal(`<h2>Thêm người vào lộ trình ${esc(S.path)} · ${esc(posName(S.path))}</h2><p class="muted sm">Chọn một lần, người đó có đủ ${trainSteps(S.path).length} chặng để học và tích.</p>
+      <div>${ppl.map((s) => `<label class="ck" style="display:flex"><input type="checkbox" value="${esc(s['Mã nhân sự'])}">${esc(s['Họ và tên'])} <span class="muted sm">· ${esc(posName(posOf(s)))}</span></label>`).join('') || '<div class="empty">Ai cũng đã ở trong lộ trình này.</div>'}</div>
+      <div class="acts"><button class="btn gh" data-x>Đóng</button><button class="btn" id="ok">Thêm</button></div>`);
+    $('#ok', o).onclick = async () => {
+      const ids = $$('input[type=checkbox]', o).filter((x) => x.checked).map((x) => x.value);
+      if (!ids.length) return toast('Chọn ít nhất một người', 1);
+      for (const id of ids) { const s = byId(id); try { await call('save', { kind: 'person', key: { 'Mã nhân sự': id }, cols: { 'Lộ trình đào tạo thêm': extraPaths(s).concat(S.path).join(', ') } }); } catch (e) { toast(s['Họ và tên'] + ': ' + e.message, 1); } }
+      o.remove(); toast(`Đã thêm ${ids.length} người vào lộ trình`); load();
+    };
+  };
+  bindTrain();
+};
 
 /* ---------- Nghỉ phép, nghỉ việc ---------- */
 V.nghi = () => {
@@ -574,7 +746,7 @@ V.hnv = () => {
     <div class="cards">${ls.length ? ls.map((s) => { const tp = trainPct(s); return `<div class="pc" data-h="${esc(s['Mã nhân sự'])}" style="cursor:pointer"><h3>${esc(s['Họ và tên'])}</h3><div class="sub">${esc(s['Mã nhân sự'])} · ${esc(s['Số điện thoại'] || 'chưa có SĐT')}</div>
       <div style="margin-top:6px">${pill(s['Trạng thái'])}</div>${s['Ghi chú cần thiết'] ? `<div class="sm" style="margin-top:6px">${esc(s['Ghi chú cần thiết'])}</div>` : ''}
       ${tp ? `<div class="sm" style="margin-top:6px">Đào tạo ${tp.ok}/${tp.n} chặng</div><div class="bar"><i style="width:${tp.ok / tp.n * 100}%"></i></div>` : ''}</div>`; }).join('') : '<div class="empty">Chưa có hoạt náo viên nào. Bấm Thêm để ghi người mới.</div>'}</div>
-    <p class="muted sm">Mã HNV- cố định. Vận hành thấy và thêm được hoạt náo viên, không thấy lương hay hồ sơ người khác. Điều phối hoạt náo viên cho từng đoàn làm trong khung chốt đoàn của Phòng Vận hành.</p>`;
+    <p class="muted sm">Mã HNV- cố định, lưu ở People OS · tab Hoạt náo viên. Vận hành thấy và thêm được hoạt náo viên, không thấy lương hay hồ sơ người khác. Điều phối hoạt náo viên cho từng đoàn làm trong khung chốt đoàn của Phòng Vận hành.</p>`;
 };
 B.hnv = () => {
   $('#hNew').onclick = () => personForm(null, 'HNV');
