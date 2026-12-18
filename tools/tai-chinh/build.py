@@ -14,6 +14,7 @@ html = f'''<!DOCTYPE html>
 {src('app.js')}
 {src('money.js')}
 {src('books.js')}
+{src('kiot.js')}
 </script></body></html>'''
 out = os.path.join(here, '..', '..', 'app', 'tai-chinh.html')
 open(out, 'w', encoding='utf-8').write(html)

@@ -101,3 +101,18 @@ table.ft{width:100%;border-collapse:collapse;font-size:14px}
 /* 10 tab: gọn lại để máy tính thấy đủ */
 @media (min-width:900px){.tabs a{padding:9px 11px;font-size:14.5px}}
 .warn.blk{display:block;background:var(--amber-2);color:var(--ink)}
+/* khối bấm xổ xuống (18/12 trưa) */
+.acc{border:1px solid var(--line);border-radius:16px;background:#fff;margin-top:10px;overflow:hidden}
+.acc.on{border-color:var(--brand)}
+.acch{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:34px 1fr auto auto 22px;gap:12px;align-items:center;padding:13px 16px;cursor:pointer}
+.acch:disabled{cursor:default}
+.acch .ic{font-size:20px;text-align:center}.acch .t small{display:block;color:var(--muted);font-size:13px;font-weight:500}
+.acch .n{background:var(--sun);color:var(--brand);border-radius:999px;padding:1px 10px;font-weight:700;font-size:14px}
+.acc.zero{opacity:.55}.acc.zero .n{background:var(--gy);color:var(--muted)}
+.acch .chev{color:var(--muted)}
+.accb{padding:4px 16px 16px;border-top:1px solid var(--line);background:#fdfbf7}
+.accb .req{margin-top:10px}
+.kc.sel{border-color:var(--brand);box-shadow:0 0 0 2px var(--brs)}
+.net .row b.money{min-width:120px;text-align:right}
+.net .row.tot{border-top:2px solid var(--ink)}
+@media (max-width:640px){.acch{grid-template-columns:28px 1fr auto 18px}.acch>b.money{grid-column:2;grid-row:2;font-size:14px}}

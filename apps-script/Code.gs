@@ -62,6 +62,7 @@ function doGet(e) {
       try { const pp = projPerms_(); out.projPerms = pp.rows; out.people = pp.people; } catch (err) { out.projPerms = []; out.people = []; }
     }
     if (want('fin')) { try { out.fin = fin_(); } catch (err) { out.fin = { err: String(err.message || err) }; } }
+    if (want('fin') || what.includes('kiot')) { try { out.kiot = kiot_(); } catch (err) { out.kiot = { err: String(err.message || err) }; } }
     return out;
   });
 }
@@ -101,6 +102,10 @@ function doPost(e) {
     if (body.action === 'finPlan') return finPlan_(body);
     if (body.action === 'finTag') return finTag_(body);
     if (body.action === 'finAcc') return finAcc_(body);
+    if (body.action === 'kiotCount') return kiotCount_(body);
+    if (body.action === 'kiotSeen') return kiotSeen_(body);
+    if (body.action === 'kiotFile') return kiotFile_(body);
+    if (body.action === 'kiotSync') return kiotSyncInvoices_(kiotIsoOf_(body.from) || kiotDay_(new Date()), kiotIsoOf_(body.to) || kiotDay_(new Date()));
     // Tạo chiến lược, dự án xong thì tạo luôn thư mục kho tư liệu trên Drive (ghi vào tab Kho tư liệu)
     if (body.action === 'stratAdd' || body.action === 'projAdd') {
       const r = body.action === 'stratAdd' ? stratAdd_(body) : projAdd_(body);
@@ -2098,4 +2103,430 @@ function finTag_(b) {
     });
     return { code: b.code, changed };
   } finally { lock.releaseLock(); }
+}
+
+
+/* ---------- KiotViet (bản nhà hàng FnB) ⇄ Google Sheets (12/2026) ----------
+ * Khoá: Script properties KIOT_CLIENT_ID, KIOT_SECRET, KIOT_RETAILER (chị tự dán; web không bao giờ thấy).
+ * 1) Hoá đơn Kiot → Financial OS · Kiot_HoaDon (mỗi hoá đơn 1 dòng, có danh sách món, tiền mặt / chuyển khoản).
+ * 2) Mọi thay đổi sau khi đã lấy về (sửa món, xoá món, đổi tiền, huỷ, xoá hoá đơn, thêm hoá đơn vào ngày đã chốt)
+ *    → Kiot_NhatKy: trước / sau / chênh tiền. Tài chính đối chiếu ở đây, không cần tin lời ai.
+ * 3) Tổng mỗi ngày → 13_ChotNgay (số HĐ, doanh thu thuần, Kiot thu TM / CK); TM kiểm đếm do quầy nhập trên noibo.
+ * 4) Khách: khách đặt vé web + Customer Success (Customer ID) → tạo khách trên Kiot (tra SĐT trước, không tạo trùng);
+ *    khách thu ngân tạo trên Kiot → ghi về Sales OS · Kiot_KhachHang. Hai bên nối nhau qua bảng này.
+ * Chạy tay 1 lần: kiotThu() kiểm kết nối, rồi caiLichKiot() cài lịch mỗi đêm 23:30 và mỗi 2 tiếng trong ngày.
+ */
+const KIOT_INV_TAB = 'Kiot_HoaDon';
+const KIOT_LOG_TAB = 'Kiot_NhatKy';
+const KIOT_CUS_TAB = 'Kiot_KhachHang';
+const KIOT_INV_HEAD = ['Mã hoá đơn', 'Kiot ID', 'Ngày bán', 'Giờ bán', 'Chi nhánh', 'Bàn / phòng', 'Khách', 'Mã khách Kiot', 'Thu ngân',
+  'Tổng tiền hàng', 'Giảm giá', 'Khách cần trả', 'Khách đã trả', 'Tiền mặt', 'Chuyển khoản', 'Thẻ / khác', 'Trạng thái', 'Số món', 'Món',
+  'Sửa lần cuối trên Kiot', 'Dấu kiểm', 'Lấy về lúc', 'Ghi chú đối soát'];
+const KIOT_LOG_HEAD = ['Lúc phát hiện', 'Mã hoá đơn', 'Ngày bán', 'Loại', 'Trước', 'Sau', 'Chênh tiền', 'Thu ngân', 'Sửa lúc trên Kiot', 'Tài chính xem'];
+const KIOT_CUS_HEAD = ['Mã khách VCN', 'Nguồn', 'Tên', 'SĐT', 'Mã khách Kiot', 'Kiot ID', 'Đồng bộ lúc', 'Ghi chú'];
+const KIOT_TZ = 'Asia/Ho_Chi_Minh';
+
+function kiotProps_() {
+  const p = PropertiesService.getScriptProperties();
+  const id = p.getProperty('KIOT_CLIENT_ID'), secret = p.getProperty('KIOT_SECRET'), retailer = p.getProperty('KIOT_RETAILER');
+  if (!id || !secret || !retailer) throw new Error('Chưa có khoá KiotViet (KIOT_CLIENT_ID, KIOT_SECRET, KIOT_RETAILER trong Script properties)');
+  return { p, id, secret, retailer };
+}
+
+function kiotToken_() {
+  const cache = CacheService.getScriptCache();
+  const t = cache.get('kiotToken');
+  if (t) return t;
+  const k = kiotProps_();
+  const res = UrlFetchApp.fetch('https://id.kiotviet.vn/connect/token', {
+    method: 'post', muteHttpExceptions: true,
+    payload: { scopes: 'PublicApi.Access', grant_type: 'client_credentials', client_id: k.id, client_secret: k.secret },
+  });
+  if (res.getResponseCode() !== 200) throw new Error('KiotViet không cấp quyền (' + res.getResponseCode() + '): kiểm lại Client ID / Mã bảo mật');
+  const j = JSON.parse(res.getContentText());
+  cache.put('kiotToken', j.access_token, Math.max(60, Math.min(21000, (j.expires_in || 3600) - 300)));
+  return j.access_token;
+}
+
+/** Gọi API Kiot. Bản FnB dùng publicfnb.kiotapi.com; tự thử public.kiotapi.com nếu không được, nhớ lại trong KIOT_API. */
+function kiotCall_(method, path, params, body) {
+  const k = kiotProps_();
+  const qs = params ? '?' + Object.keys(params).filter((x) => params[x] !== undefined && params[x] !== '')
+    .map((x) => x + '=' + encodeURIComponent(params[x])).join('&') : '';
+  const bases = k.p.getProperty('KIOT_API') ? [k.p.getProperty('KIOT_API')] : ['https://publicfnb.kiotapi.com', 'https://public.kiotapi.com'];
+  let last = '';
+  for (let i = 0; i < bases.length; i++) {
+    const opt = { method, muteHttpExceptions: true, headers: { Retailer: k.retailer, Authorization: 'Bearer ' + kiotToken_() } };
+    if (body) { opt.contentType = 'application/json'; opt.payload = JSON.stringify(body); }
+    const res = UrlFetchApp.fetch(bases[i] + path + qs, opt);
+    const code = res.getResponseCode();
+    if (code >= 200 && code < 300) {
+      if (!k.p.getProperty('KIOT_API')) k.p.setProperty('KIOT_API', bases[i]);
+      const txt = res.getContentText();
+      return txt ? JSON.parse(txt) : {};
+    }
+    last = code + ' ' + res.getContentText().slice(0, 200);
+    if (code !== 404 && code !== 401 && code !== 403) break;
+  }
+  throw new Error('KiotViet trả lỗi ' + last);
+}
+
+const kiotDay_ = (d) => Utilities.formatDate(d, KIOT_TZ, 'yyyy-MM-dd');
+const kiotNum_ = (v) => Math.round(Number(v) || 0);
+
+function kiotSheet_(id, tab, head) {
+  const ss = SpreadsheetApp.openById(id);
+  let sh = ss.getSheetByName(tab);
+  if (!sh) {
+    sh = ss.insertSheet(tab);
+    sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+/** Một hoá đơn Kiot → dòng bảng + dấu kiểm (đổi món, số lượng, giá, tiền, trạng thái là đổi dấu). */
+function kiotRow_(inv) {
+  const d = new Date(inv.purchaseDate || inv.createdDate);
+  const items = (inv.invoiceDetails || []).map((x) => ({ c: x.productCode || '', n: x.productName || '', q: Number(x.quantity) || 0, p: kiotNum_(x.price), dc: kiotNum_(x.discount) }));
+  const pay = { tm: 0, ck: 0, kh: 0 };
+  (inv.payments || []).forEach((x) => {
+    const m = String(x.method || '').toLowerCase();
+    if (m === 'cash') pay.tm += kiotNum_(x.amount); else if (m === 'transfer') pay.ck += kiotNum_(x.amount); else pay.kh += kiotNum_(x.amount);
+  });
+  const status = inv.statusValue || ({ 1: 'Hoàn thành', 2: 'Đã huỷ', 3: 'Đang xử lý', 5: 'Không giao được' })[inv.status] || String(inv.status || '');
+  const mon = items.map((x) => x.n + ' × ' + x.q + (x.dc ? ' (giảm ' + x.dc + ')' : '')).join('; ');
+  const sign = [status, kiotNum_(inv.total), kiotNum_(inv.discount), kiotNum_(inv.totalPayment), pay.tm, pay.ck, pay.kh,
+    items.map((x) => x.c + '×' + x.q + '@' + x.p + '-' + x.dc).sort().join(',')].join('|');
+  const sub = items.reduce((s, x) => s + x.q * x.p, 0);
+  return {
+    id: String(inv.id || ''), code: String(inv.code || ''), sign, total: kiotNum_(inv.total), status, mon,
+    row: [inv.code, String(inv.id), kiotDay_(d), Utilities.formatDate(d, KIOT_TZ, 'HH:mm'), inv.branchName || '', inv.tableName || (inv.table && inv.table.name) || '',
+      inv.customerName || '', inv.customerCode || '', inv.soldByName || '', sub, kiotNum_(inv.discount), kiotNum_(inv.total), kiotNum_(inv.totalPayment),
+      pay.tm, pay.ck, pay.kh, status, items.reduce((s, x) => s + x.q, 0), mon,
+      inv.modifiedDate ? Utilities.formatDate(new Date(inv.modifiedDate), KIOT_TZ, 'dd/MM/yyyy HH:mm') : '', sign,
+      Utilities.formatDate(new Date(), KIOT_TZ, 'dd/MM/yyyy HH:mm'), ''],
+  };
+}
+
+/** Lấy hoá đơn theo khoảng: params của /invoices. Trả { list, removed }. */
+function kiotInvoices_(params) {
+  const list = []; let removed = [];
+  for (let cur = 0; cur < 20000; cur += 100) {
+    const r = kiotCall_('get', '/invoices', Object.assign({ pageSize: 100, currentItem: cur, includePayment: true, includeRemoveIds: true, orderBy: 'id' }, params));
+    (r.data || []).forEach((x) => list.push(x));
+    if (r.removeId || r.removedIds) removed = removed.concat(r.removeId || r.removedIds);
+    if (!r.data || r.data.length < 100) break;
+  }
+  return { list, removed: removed.map(String) };
+}
+
+/** Các ngày đã chốt quỹ ở 13_ChotNgay (Trạng thái có chữ "chốt"): hoá đơn mới hoặc sửa vào ngày này là đáng ngờ. */
+function kiotClosedDays_() {
+  const out = {};
+  try {
+    table_(IDS.FIN, '13_ChotNgay', 6).forEach((o) => {
+      if (/chốt|khoá|khóa/i.test(o['Trạng thái'] || '')) { const d = kiotIsoOf_(o['Ngày thu/chốt']); if (d) out[d] = 1; }
+    });
+  } catch (err) { /* chưa có tab */ }
+  return out;
+}
+
+function kiotIsoOf_(s) {
+  s = String(s || '').trim();
+  let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? m[0] : '';
+}
+
+/**
+ * Đồng bộ hoá đơn: lấy theo ngày bán [from, to] và mọi hoá đơn sửa từ lần trước (kể cả ngày cũ), so dấu kiểm,
+ * ghi nhật ký mọi thay đổi, rồi cộng lại 13_ChotNgay cho các ngày bị ảnh hưởng.
+ */
+function kiotSyncInvoices_(from, to) {
+  const k = kiotProps_();
+  const since = k.p.getProperty('KIOT_LAST_MOD');
+  const startedAt = new Date();
+  const got = kiotInvoices_({ fromPurchaseDate: from, toPurchaseDate: to + 'T23:59:59' });
+  if (since) {
+    const mod = kiotInvoices_({ lastModifiedFrom: since });
+    const seen = {}; got.list.forEach((x) => (seen[x.id] = 1));
+    mod.list.forEach((x) => { if (!seen[x.id]) got.list.push(x); });
+    got.removed = got.removed.concat(mod.removed);
+  }
+  const r = kiotIngest_(got.list, { removedIds: got.removed, src: 'API' });
+  k.p.setProperty('KIOT_LAST_MOD', new Date(startedAt.getTime() - 10 * 60000).toISOString());
+  return r;
+}
+
+/**
+ * Ghi hoá đơn vào Kiot_HoaDon (khoá theo Mã hoá đơn), so dấu kiểm với lần trước, ghi nhật ký mọi thay đổi.
+ * opt.removedIds: Kiot ID bị xoá (API). opt.fileDays: các ngày có trong file Excel: hoá đơn đã có của ngày đó mà file không còn → nghi bị xoá.
+ */
+function kiotIngest_(list, opt) {
+  opt = opt || {};
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const sh = kiotSheet_(IDS.FIN, KIOT_INV_TAB, KIOT_INV_HEAD);
+    const lg = kiotSheet_(IDS.FIN, KIOT_LOG_TAB, KIOT_LOG_HEAD);
+    const last = sh.getLastRow();
+    const old = last > 1 ? sh.getRange(2, 1, last - 1, KIOT_INV_HEAD.length).getValues() : [];
+    const byCode = {}, idToCode = {};
+    old.forEach((r, i) => { byCode[String(r[0])] = i; if (r[1]) idToCode[String(r[1])] = String(r[0]); });
+    const closed = kiotClosedDays_();
+    const now = Utilities.formatDate(new Date(), KIOT_TZ, 'dd/MM/yyyy HH:mm');
+    const logs = [], adds = [], days = {}, inFile = {};
+    const C = (h) => KIOT_INV_HEAD.indexOf(h);
+    const dead = (st) => /huỷ|hủy|xoá|xóa/i.test(String(st || ''));
+    list.forEach((inv) => {
+      const n = kiotRow_(inv);
+      if (!n.code) return;
+      inFile[n.code] = 1;
+      days[n.row[2]] = 1;
+      const i = byCode[n.code];
+      if (i === undefined) {
+        adds.push(n.row); byCode[n.code] = -1;
+        if (closed[n.row[2]]) logs.push([now, n.code, n.row[2], 'Thêm sau khi đã chốt ngày', '', n.mon, n.total, n.row[8], n.row[19], '']);
+        return;
+      }
+      if (i < 0) return;
+      const r = old[i];
+      if (String(r[C('Dấu kiểm')]) === n.sign) return;
+      const before = r[C('Món')] + ' · ' + r[C('Khách cần trả')] + 'đ · ' + r[C('Trạng thái')];
+      const after = n.mon + ' · ' + n.total + 'đ · ' + n.status;
+      const kind = dead(n.status) && !dead(r[C('Trạng thái')]) ? 'Huỷ hoá đơn'
+        : (r[C('Món')] !== n.mon ? 'Sửa món / số lượng' : 'Sửa tiền / thanh toán');
+      logs.push([now, n.code, n.row[2], kind + (closed[n.row[2]] ? ' (ngày đã chốt)' : ''), before, after,
+        (dead(n.status) ? 0 : n.total) - (dead(r[C('Trạng thái')]) ? 0 : kiotNum_(r[C('Khách cần trả')])), n.row[8], n.row[19], '']);
+      n.row[C('Ghi chú đối soát')] = r[C('Ghi chú đối soát')];
+      if (!/^\d+$/.test(n.id) && r[1]) n.row[1] = r[1];
+      old[i] = n.row; old[i]._dirty = true;
+    });
+    const gone = (i, why) => {
+      const r = old[i];
+      if (!r || dead(r[C('Trạng thái')])) return;
+      logs.push([now, r[0], r[2], why, r[C('Món')] + ' · ' + r[C('Khách cần trả')] + 'đ', '', -kiotNum_(r[C('Khách cần trả')]), r[C('Thu ngân')], '', '']);
+      r[C('Trạng thái')] = 'Đã xoá trên Kiot'; r._dirty = true; days[r[2]] = 1;
+    };
+    (opt.removedIds || []).forEach((id) => { const c = idToCode[String(id)]; if (c !== undefined && byCode[c] >= 0) gone(byCode[c], 'Xoá hoá đơn trên Kiot'); });
+    if (opt.fileDays && opt.fileDays.length) {
+      const fd = {}; opt.fileDays.forEach((d) => (fd[d] = 1));
+      old.forEach((r, i) => { if (fd[r[2]] && !inFile[String(r[0])]) gone(i, 'Không còn trong file Kiot (nghi bị xoá)'); });
+    }
+    old.forEach((r, i) => { if (r._dirty) { delete r._dirty; sh.getRange(i + 2, 1, 1, KIOT_INV_HEAD.length).setValues([r]); } });
+    if (adds.length) sh.getRange(sh.getLastRow() + 1, 1, adds.length, KIOT_INV_HEAD.length).setValues(adds);
+    if (logs.length) lg.getRange(lg.getLastRow() + 1, 1, logs.length, KIOT_LOG_HEAD.length).setValues(logs);
+    const p = PropertiesService.getScriptProperties();
+    p.setProperty('KIOT_LAST_SYNC', now + ' · ' + (opt.src || 'API'));
+    const touched = Object.keys(days).filter((d) => d);
+    kiotDaySummary_(touched);
+    return { invoices: list.length, added: adds.length, changes: logs.length, days: touched.sort(), at: now };
+  } finally { lock.releaseLock(); }
+}
+
+/** noibo gửi hoá đơn đọc từ file Excel KiotViet (đã gom theo mã hoá đơn). */
+function kiotFile_(b) {
+  const list = Array.isArray(b.invoices) ? b.invoices.slice(0, 3000) : [];
+  if (!list.length) throw new Error('File không có hoá đơn');
+  const days = (Array.isArray(b.days) ? b.days : []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
+  return kiotIngest_(list, { fileDays: b.full ? days : [], src: 'file ' + String(b.by || '').slice(0, 40) });
+}
+
+/** Cộng Kiot_HoaDon theo ngày rồi ghi 13_ChotNgay (dòng KIOT-yyyymmdd, chỉ ô không phải công thức). */
+function kiotDaySummary_(days) {
+  if (!days.length) return;
+  const inv = table_(IDS.FIN, KIOT_INV_TAB, 1);
+  const sum = {};
+  days.forEach((d) => (sum[d] = { n: 0, gross: 0, ret: 0, net: 0, tm: 0, ck: 0 }));
+  inv.forEach((o) => {
+    const s = sum[o['Ngày bán']]; if (!s) return;
+    if (/huỷ|hủy|xoá|xóa/i.test(o['Trạng thái'] || '')) return;
+    const v = (h) => Number(String(o[h] || '0').replace(/[^\d-]/g, '')) || 0;
+    s.n++; s.gross += v('Tổng tiền hàng'); s.net += v('Khách cần trả'); s.tm += v('Tiền mặt'); s.ck += v('Chuyển khoản') + v('Thẻ / khác');
+  });
+  const sh = SpreadsheetApp.openById(IDS.FIN).getSheetByName('13_ChotNgay');
+  if (!sh) return;
+  const idx = headerIndex_(sh, 6);
+  if (!idx['Mã chốt ngày']) return;
+  days.forEach((d) => {
+    const code = 'KIOT-' + d.replace(/-/g, '');
+    let row = rowByCode_(sh, idx, 0, code, 'Mã chốt ngày', 7);
+    if (!row) { row = Math.max(lastFilled_(sh, idx['Mã chốt ngày'], 7), 6) + 1; sh.getRange(row, idx['Mã chốt ngày']).setValue(code); }
+    const s = sum[d];
+    const put = (h, v) => {
+      if (!idx[h]) return;
+      const c = sh.getRange(row, idx[h]);
+      if (c.getFormula()) return;
+      c.setValue(v);
+    };
+    put('Ngày thu/chốt', d.split('-').reverse().join('/'));
+    put('Phạm vi', 'Quầy KiotViet');
+    put('Báo cáo bán Kiot', s.n);
+    put('Bán trước trả hàng', s.gross);
+    put('Doanh thu thuần', s.net);
+    put('Báo cáo thu Kiot', s.tm + s.ck);
+    put('Kiot thu khách TM', s.tm);
+    put('Kiot thu khách CK', s.ck);
+    put('Kiot thu khách ròng', s.tm + s.ck);
+  });
+}
+
+/** Quầy đếm tiền cuối ngày (từ noibo): ghi TM kiểm đếm, Người chốt vào dòng KIOT-ngày của 13_ChotNgay. */
+function kiotCount_(b) {
+  const d = kiotIsoOf_(b.day);
+  if (!d) throw new Error('Ngày không đúng');
+  const amt = Number(b.amount);
+  if (!(amt >= 0)) throw new Error('Số tiền không đúng');
+  const sh = SpreadsheetApp.openById(IDS.FIN).getSheetByName('13_ChotNgay');
+  if (!sh) throw new Error('Financial OS chưa có tab 13_ChotNgay');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const idx = headerIndex_(sh, 6);
+    const code = 'KIOT-' + d.replace(/-/g, '');
+    let row = rowByCode_(sh, idx, 0, code, 'Mã chốt ngày', 7);
+    if (!row) {
+      row = Math.max(lastFilled_(sh, idx['Mã chốt ngày'], 7), 6) + 1;
+      sh.getRange(row, idx['Mã chốt ngày']).setValue(code);
+      if (idx['Ngày thu/chốt']) sh.getRange(row, idx['Ngày thu/chốt']).setValue(d.split('-').reverse().join('/'));
+      if (idx['Phạm vi']) sh.getRange(row, idx['Phạm vi']).setValue('Quầy KiotViet');
+    }
+    const put = (h, v) => { if (idx[h] && !sh.getRange(row, idx[h]).getFormula()) sh.getRange(row, idx[h]).setValue(v); };
+    put('TM kiểm đếm', amt);
+    if (b.start !== undefined && b.start !== '') put('Tiền mặt đầu ngày', Number(b.start) || 0);
+    put('Người chốt', String(b.by || '').slice(0, 60) + ' · ' + stampOf_(b) + (b.note ? ' · ' + String(b.note).slice(0, 200) : ''));
+    return { code, row };
+  } finally { lock.releaseLock(); }
+}
+
+/* Khách hai chiều. Sales OS · Kiot_KhachHang là bảng nối: mỗi khách một dòng, có cả mã VCN và mã Kiot. */
+function kiotPhone_(s) {
+  let p = String(s || '').split(/[|,;/]/)[0].replace(/\D/g, '');
+  if (p.indexOf('84') === 0 && p.length === 11) p = '0' + p.slice(2);
+  return p.length >= 9 ? p : '';
+}
+
+function kiotSyncCustomers_() {
+  const sh = kiotSheet_(IDS.SALES, KIOT_CUS_TAB, KIOT_CUS_HEAD);
+  const last = sh.getLastRow();
+  const rows = last > 1 ? sh.getRange(2, 1, last - 1, KIOT_CUS_HEAD.length).getValues() : [];
+  const byVcn = {}, byPhone = {}, byKiot = {};
+  rows.forEach((r) => { if (r[0]) byVcn[r[0]] = 1; if (r[3]) byPhone[kiotPhone_(r[3])] = 1; if (r[5]) byKiot[String(r[5])] = 1; });
+  const now = Utilities.formatDate(new Date(), KIOT_TZ, 'dd/MM/yyyy HH:mm');
+  const want = [];
+  // khách đặt vé web (mã theo SĐT) và khách trường (Customer ID)
+  try {
+    table_(IDS.SALES, 'Đặt vé Web', 1).forEach((o) => {
+      const ph = kiotPhone_(o['SĐT']); if (!ph || /\[TEST\]|\[THỬ\]/i.test((o['Họ tên'] || '') + (o['Ghi chú khách'] || ''))) return;
+      want.push({ vcn: 'SĐT-' + ph, src: 'Đặt vé web ' + (o['Mã đặt chỗ'] || ''), name: o['Họ tên'] || ph, phone: ph });
+    });
+  } catch (err) { /* chưa có tab */ }
+  try {
+    const ss = SpreadsheetApp.openById(IDS.SALES).getSheetByName('Customer Success');
+    if (ss && ss.getLastRow() > 5) ss.getRange(6, 1, ss.getLastRow() - 5, 5).getDisplayValues().forEach((r) => {
+      const ph = kiotPhone_(r[4]); if (!r[0] || !r[1]) return;
+      want.push({ vcn: r[0], src: 'Customer Success', name: r[1], phone: ph });
+    });
+  } catch (err) { /* bỏ qua */ }
+  const branch = (kiotCall_('get', '/branches', { pageSize: 20 }).data || [])[0];
+  const out = { pushed: 0, linked: 0, pulled: 0, err: [] };
+  const seen = {};
+  want.forEach((w) => {
+    if (byVcn[w.vcn] || seen[w.vcn] || (w.phone && byPhone[w.phone])) return;
+    seen[w.vcn] = 1;
+    if (out.pushed + out.linked >= 80) return; // mỗi lượt tối đa 80 khách, lượt sau làm tiếp
+    try {
+      let c = null;
+      if (w.phone) c = ((kiotCall_('get', '/customers', { contactNumber: w.phone, pageSize: 5 }).data) || [])[0] || null;
+      if (c) out.linked++;
+      else {
+        const body = { name: String(w.name).slice(0, 100), contactNumber: w.phone || undefined, comments: 'Từ noibo · ' + w.src + ' · ' + w.vcn };
+        if (/^[A-Za-z0-9_-]{2,40}$/.test(w.vcn)) body.code = w.vcn;
+        if (branch) body.branchId = branch.id;
+        c = kiotCall_('post', '/customers', null, body);
+        c = c.data || c;
+        out.pushed++;
+      }
+      rows.push([w.vcn, w.src, w.name, w.phone, c.code || '', String(c.id || ''), now, c ? '' : 'Lỗi']);
+      if (w.phone) byPhone[w.phone] = 1; if (c.id) byKiot[String(c.id)] = 1;
+      sh.getRange(rows.length + 1, 1, 1, KIOT_CUS_HEAD.length).setValues([rows[rows.length - 1]]);
+    } catch (err) { out.err.push(w.vcn + ': ' + String(err.message || err).slice(0, 120)); }
+  });
+  // chiều ngược: khách thu ngân tạo trên Kiot (7 ngày gần đây) chưa có trong bảng nối
+  try {
+    const from = new Date(Date.now() - 7 * 86400000).toISOString();
+    for (let cur = 0; cur < 2000; cur += 100) {
+      const r = kiotCall_('get', '/customers', { pageSize: 100, currentItem: cur, lastModifiedFrom: from });
+      (r.data || []).forEach((c) => {
+        if (byKiot[String(c.id)]) return;
+        const ph = kiotPhone_(c.contactNumber);
+        if (ph && byPhone[ph]) return;
+        rows.push(['SĐT-' + (ph || c.code), 'Thu ngân tạo trên KiotViet', c.name || '', ph, c.code || '', String(c.id), now, '']);
+        sh.getRange(rows.length + 1, 1, 1, KIOT_CUS_HEAD.length).setValues([rows[rows.length - 1]]);
+        byKiot[String(c.id)] = 1; if (ph) byPhone[ph] = 1; out.pulled++;
+      });
+      if (!r.data || r.data.length < 100) break;
+    }
+  } catch (err) { out.err.push('Lấy khách Kiot: ' + String(err.message || err).slice(0, 120)); }
+  return out;
+}
+
+/** Lịch: mỗi 2 tiếng lấy hoá đơn hôm nay + mọi hoá đơn vừa sửa; 23:30 thêm đồng bộ khách và quét lại 3 ngày. */
+function kiotTick() {
+  const p = PropertiesService.getScriptProperties();
+  try {
+    const today = kiotDay_(new Date());
+    const h = Number(Utilities.formatDate(new Date(), KIOT_TZ, 'H'));
+    const from = h >= 23 ? kiotDay_(new Date(Date.now() - 2 * 86400000)) : today;
+    const r = kiotSyncInvoices_(from, today);
+    let c = null;
+    if (h >= 23 || h < 1) c = kiotSyncCustomers_();
+    p.setProperty('KIOT_LAST_RESULT', JSON.stringify({ ok: true, inv: r, cus: c }));
+  } catch (err) {
+    p.setProperty('KIOT_LAST_RESULT', JSON.stringify({ ok: false, error: String(err.message || err), at: Utilities.formatDate(new Date(), KIOT_TZ, 'dd/MM/yyyy HH:mm') }));
+  }
+}
+
+/** Chạy tay 1 lần sau khi dán khoá: kiểm kết nối, xem Execution log. */
+function kiotThu() {
+  const b = kiotCall_('get', '/branches', { pageSize: 20 });
+  Logger.log('Kết nối được ' + PropertiesService.getScriptProperties().getProperty('KIOT_API') + ' · chi nhánh: ' + (b.data || []).map((x) => x.branchName).join(', '));
+  const r = kiotSyncInvoices_(kiotDay_(new Date(Date.now() - 30 * 86400000)), kiotDay_(new Date()));
+  Logger.log('Hoá đơn 30 ngày: ' + JSON.stringify(r));
+}
+
+/** Chạy tay 1 lần: cài lịch kiotTick mỗi 2 tiếng (gồm lượt 23 giờ). */
+function caiLichKiot() {
+  ScriptApp.getProjectTriggers().filter((x) => x.getHandlerFunction() === 'kiotTick').forEach((x) => ScriptApp.deleteTrigger(x));
+  ScriptApp.newTrigger('kiotTick').timeBased().everyHours(2).inTimezone(KIOT_TZ).create();
+}
+
+/** Cho noibo đọc: 400 hoá đơn gần nhất (không có SĐT khách), 200 dòng nhật ký sửa/xoá, trạng thái lần đồng bộ. */
+function kiot_() {
+  const p = PropertiesService.getScriptProperties();
+  const has = !!(p.getProperty('KIOT_CLIENT_ID') && p.getProperty('KIOT_SECRET') && p.getProperty('KIOT_RETAILER'));
+  const out = { connected: has, last: p.getProperty('KIOT_LAST_SYNC') || '', result: null, inv: [], log: [] };
+  try { out.result = JSON.parse(p.getProperty('KIOT_LAST_RESULT') || 'null'); } catch (err) { /* bỏ */ }
+  const ss = SpreadsheetApp.openById(IDS.FIN);
+  if (ss.getSheetByName(KIOT_INV_TAB)) out.inv = table_(IDS.FIN, KIOT_INV_TAB, 1).slice(-400).map((o) => pick_(o, ['Mã hoá đơn', 'Ngày bán', 'Giờ bán', 'Bàn / phòng', 'Khách',
+    'Thu ngân', 'Tổng tiền hàng', 'Giảm giá', 'Khách cần trả', 'Tiền mặt', 'Chuyển khoản', 'Thẻ / khác', 'Trạng thái', 'Số món', 'Món', 'Ghi chú đối soát']));
+  if (ss.getSheetByName(KIOT_LOG_TAB)) out.log = table_(IDS.FIN, KIOT_LOG_TAB, 1).slice(-200).map((o) => pick_(o, KIOT_LOG_HEAD));
+  try {
+    out.days = table_(IDS.FIN, '13_ChotNgay', 6).filter((o) => /^KIOT-/.test(o['Mã chốt ngày'] || '')).slice(-62).map((o) => pick_(o, ['Mã chốt ngày', 'Ngày thu/chốt',
+      'Báo cáo bán Kiot', 'Doanh thu thuần', 'Kiot thu khách TM', 'Kiot thu khách CK', 'Tiền mặt đầu ngày', 'TM cuối dự kiến', 'TM kiểm đếm', 'Lệch quỹ', 'Người chốt', 'Trạng thái']));
+  } catch (err) { out.days = []; }
+  return out;
+}
+
+/** Tài chính đánh dấu đã xem một dòng nhật ký (cột Tài chính xem). */
+function kiotSeen_(b) {
+  const sh = SpreadsheetApp.openById(IDS.FIN).getSheetByName(KIOT_LOG_TAB);
+  if (!sh) throw new Error('Chưa có nhật ký Kiot');
+  const row = Number(b.row);
+  if (!(row >= 2 && row <= sh.getLastRow())) throw new Error('Dòng không đúng');
+  if (sh.getRange(row, 2).getDisplayValue() !== String(b.code || '')) throw new Error('Dòng đã đổi, tải lại trang');
+  sh.getRange(row, KIOT_LOG_HEAD.indexOf('Tài chính xem') + 1).setValue(String(b.by || '').slice(0, 60) + ' · ' + stampOf_(b) + (b.note ? ' · ' + String(b.note).slice(0, 200) : ''));
+  return { row };
 }

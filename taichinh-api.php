@@ -3,6 +3,7 @@ declare(strict_types=1);
 // Phòng Tài chính: đọc Financial OS (qua bộ đệm chung), lưu dự toán và gắn dự án trên web trước, Sheets nhận theo đợt.
 require __DIR__ . '/app/lib.php';
 require __DIR__ . '/app/taichinh.php';
+require __DIR__ . '/app/kiot.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
@@ -29,7 +30,7 @@ try {
             start_session();
             $sd = sheet_data(!empty($_GET['refresh']));
             $d = [];
-            foreach (['fin', 'requests', 'projects', 'tasks', 'depts', 'bookings', 'walkins'] as $k) $d[$k] = $sd[$k] ?? null;
+            foreach (['fin', 'kiot', 'requests', 'projects', 'tasks', 'depts', 'bookings', 'walkins'] as $k) $d[$k] = $sd[$k] ?? null;
             // Luồng chốt đoàn (Sale): bước cọc chờ Tài chính xác nhận. Tên khách theo mã Opportunity / CS-Customer ID.
             $d['flow'] = jload('close_flow', [])['rows'] ?? new stdClass();
             $names = [];
@@ -51,6 +52,40 @@ try {
             tc_out(['ok' => true, 'data' => $d, 'at' => (int) ($sd['_at'] ?? 0), 'stale' => $sd['_stale'] ?? '', 'demo' => !empty($sd['_demo']),
                 'pend' => array_values(array_filter(array_unique($pend))), 'outbox' => ob_status(($u['role'] ?? '') === 'chi'),
                 'csrf' => $_SESSION['csrf'] ?? '', 'name' => $u['name'], 'by' => $by, 'perms' => perms_of($u), 'chi' => ($u['role'] ?? '') === 'chi']);
+
+        case 'sum':
+            // Tóm tắt cho Các phòng và ô Chờ chị duyệt (Hôm nay): cọc chờ xác nhận, đề nghị chi, ngân sách, việc Tài chính, quầy
+            $sd = sheet_data(false);
+            $flow = jload('close_flow', [])['rows'] ?? [];
+            $names = [];
+            foreach (($sd['pipeline'] ?? []) as $p) if (!empty($p['Opportunity ID'])) $names[$p['Opportunity ID']] = $p['Khách hàng'] ?? '';
+            foreach (($sd['care'] ?? []) as $p) if (!empty($p['Customer ID'])) $names['CS-' . $p['Customer ID']] = $p['Tên đơn vị'] ?? '';
+            foreach (($sd['bookings'] ?? []) as $p) if (!empty($p['Booking ID'])) $names['BKC-' . $p['Booking ID']] = $p['Khách / đoàn'] ?? '';
+            $coc = [];
+            foreach ($flow as $cid => $r) {
+                if (!is_array($r) || !empty($r['coc']['done'])) continue;
+                if (empty($r['hd']['done']) && empty($r['coc']['info'])) continue;
+                $i = $r['coc']['info'] ?? ($r['hd']['info'] ?? []);
+                $coc[] = ['id' => (string) $cid, 'name' => $names[$cid] ?? (string) $cid, 'amt' => (int) preg_replace('/\D/', '', (string) ($i['amt'] ?? '0'))];
+            }
+            $req = ['wait' => [0, 0], 'ok' => [0, 0]];
+            foreach (($sd['requests'] ?? []) as $x) {
+                $q = (string) ($x['Quyết định'] ?? ''); $paid = preg_match('/đã thanh toán/iu', (string) ($x['Thanh toán'] ?? ''));
+                $v = (int) preg_replace('/\D/', '', (string) ($x['Số tiền đề nghị'] ?? '0'));
+                if (preg_match('/từ chối|không/iu', $q)) continue;
+                if ($q === 'Đồng ý') { if (!$paid) { $req['ok'][0]++; $req['ok'][1] += $v; } }
+                else { $req['wait'][0]++; $req['wait'][1] += $v; }
+            }
+            $bud = 0; $ft = 0;
+            foreach (($sd['tasks'] ?? []) as $t) {
+                $open = !preg_match('/hoàn thành|đã hủy/iu', (string) ($t['Trạng thái'] ?? ''));
+                if (!$open) continue;
+                if (preg_match('/^Đề xuất ngân sách/iu', (string) ($t['Công việc'] ?? ''))) $bud++;
+                elseif (($t['Bộ phận'] ?? '') === 'Tài chính') $ft++;
+            }
+            $ku = 0;
+            foreach (($sd['kiot']['log'] ?? []) as $l) if (trim((string) ($l['Tài chính xem'] ?? '')) === '') $ku++;
+            tc_out(['ok' => true, 'data' => ['coc' => $coc, 'req' => $req, 'bud' => $bud, 'tasks' => $ft, 'kiot' => $ku]]);
 
         case 'plan':
             if (!$post) break;
@@ -80,6 +115,32 @@ try {
             if (!$post) break;
             if (($u['role'] ?? '') !== 'chi') tc_out(['ok' => false, 'error' => 'Chỉ chị sửa cài đặt thuế'], 403);
             tc_out(['ok' => true, 'result' => qf_tax_save($b)]);
+
+        case 'kiotFile':
+            // File Excel "Danh sách hoá đơn" xuất từ KiotViet → Apps Script so với lần trước, ghi nhật ký sửa/xoá
+            if (!$post) break;
+            if (!cfg('api_url')) tc_out(['ok' => false, 'error' => 'Chưa nối Apps Script'], 400);
+            if (empty($_FILES['file'])) tc_out(['ok' => false, 'error' => 'Chưa chọn file'], 400);
+            $r = kiot_file_import($_FILES['file'], $by);
+            sheet_fetch(); // lấy số mới ngay để quầy thấy
+            tc_out(['ok' => true, 'result' => $r]);
+
+        case 'kiotSync':
+            if (!$post) break;
+            if (!cfg('api_url')) tc_out(['ok' => false, 'error' => 'Chưa nối Apps Script'], 400);
+            $r = api_call('POST', [], ['action' => 'kiotSync', 'from' => (string) ($b['from'] ?? ''), 'to' => (string) ($b['to'] ?? ''), 'by' => $by]);
+            sheet_fetch();
+            tc_out(['ok' => true, 'result' => $r]);
+
+        case 'kiotCount':
+            if (!$post) break;
+            if (!ob_on('taichinh')) tc_out(['ok' => false, 'error' => 'Chưa nối Apps Script'], 400);
+            tc_out(['ok' => true, 'result' => kiot_count($b, $by)]);
+
+        case 'kiotSeen':
+            if (!$post) break;
+            if (!ob_on('taichinh')) tc_out(['ok' => false, 'error' => 'Chưa nối Apps Script'], 400);
+            tc_out(['ok' => true, 'result' => kiot_seen($b, $by)]);
 
         case 'tagMany':
             // Gắn hàng loạt: mỗi khoản một dòng hàng chờ như gắn từng khoản
