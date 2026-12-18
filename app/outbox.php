@@ -280,7 +280,7 @@ function ob_cleanup(): array
 }
 
 /* ---------- Lịch sử gửi về Google Sheets (chị dặn 18/12: xem ở Quản trị, giữ 30 ngày) ---------- */
-const OB_LOG_DAYS = 30;
+const OB_LOG_DAYS = 1; // chị dặn 18/12 18:34: dòng đã gửi chỉ giữ 1 ngày rồi xoá
 
 /** Một dòng tóm tắt: việc gì, mã gì, để chị đọc được trong Quản trị. */
 function ob_what(array $a): string
@@ -305,7 +305,7 @@ function ob_log_set(string $id, array $f): void
     $l[$id] = array_merge($l[$id] ?? ['id' => $id], $f);
     $cut = time() - OB_LOG_DAYS * 86400;
     foreach ($l as $k => $e) {
-        if (($e['st'] ?? '') !== 'Chờ gửi' && ($e['sentAt'] ?? $e['t'] ?? 0) < $cut) unset($l[$k]);
+        if (in_array($e['st'] ?? '', ['Đã gửi', 'Chị đã bỏ'], true) && ($e['sentAt'] ?? $e['t'] ?? 0) < $cut) unset($l[$k]);
     }
     if (count($l) > 5000) $l = array_slice($l, -5000, null, true);
     jsave('outbox-log', $l);
@@ -319,7 +319,8 @@ function ob_history(): array
     foreach (array_merge($q0['queue'], $q0['failed']) as $it) {
         if (!isset($lg[$it['id']])) $lg[$it['id']] = ['id' => $it['id'], 't' => $it['t'] ?? 0, 'by' => $it['by'] ?? '', 'room' => $it['room'] ?? '', 'action' => (string) ($it['args']['action'] ?? ''), 'code' => (string) ($it['args']['code'] ?? ''), 'what' => ob_what($it['args'] ?? []), 'st' => isset($it['failedAt']) ? 'Chưa gửi được' : 'Chờ gửi', 'err' => $it['err'] ?? ''];
     }
-    $l = array_values($lg);
+    $cut = time() - OB_LOG_DAYS * 86400;
+    $l = array_values(array_filter($lg, fn($e) => !(in_array($e['st'] ?? '', ['Đã gửi', 'Chị đã bỏ'], true) && ($e['sentAt'] ?? $e['t'] ?? 0) < $cut)));
     usort($l, fn($a, $b) => ($b['t'] ?? 0) <=> ($a['t'] ?? 0));
     $q = ob_load();
     $rooms = [['name' => 'Hàng chờ chung (Việc, Sale, Thu chi, Tài chính, Nhân sự, Sự cố, Góp ý, Khu vườn)', 'pending' => count($q['queue']), 'failed' => count($q['failed']), 'last' => $q['last']['at'] ?? null, 'err' => $q['last']['err'] ?? '']];
