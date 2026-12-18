@@ -20,7 +20,7 @@ html.vp-embed .vp-band .vp-name{display:none!important}
 html.vp-embed .vp-band:not(:has(.vp-keep)){display:none!important}
 
 /* ô chỉ số màu */
-.vp-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:10px;margin:0 0 16px}
+.vp-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;margin:0 0 16px}
 .vp-tile{position:relative;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;text-align:left;border:0;border-radius:16px;padding:14px 16px;min-height:84px;color:var(--vp-ink);text-decoration:none;font:inherit;cursor:pointer;transition:transform .12s;background:#f3e3d3}
 .vp-tile:hover{transform:translateY(-2px)}
 .vp-tile .ic{grid-row:1/3;font-size:24px;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.65)}
