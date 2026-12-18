@@ -86,6 +86,8 @@ try {
             $res = ob_locked(function () use ($cid, $k, $op, $patch, $by, $at, $chi, $part) {
                 $d = jload('close_flow', []); $d['rows'] = $d['rows'] ?? [];
                 $r = $d['rows'][$cid] ?? null;
+                // Trường mới chưa có khung (chưa lập phiếu cọc): Sale tích mục đầu tiên của bước 1 là mở khung luôn (lỗi chị chỉ 18/12 22:49)
+                if (!is_array($r) && $k === 'hd' && $cid !== '') $r = [];
                 if (!is_array($r)) throw new RuntimeException('Đoàn chưa vào bước cọc');
                 $cur = cd_current($r);
                 $idx = array_search($k, array_keys(CD_STEPS), true);
