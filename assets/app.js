@@ -31,7 +31,7 @@
     { id: 'thuchi', name: 'Thu chi', perm: ['thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan'] },
     { id: 'suco', name: 'Sự cố', perm: ['suco', 'suco_all'] },
     { id: 'gopy', name: 'Góp ý', perm: ['gopy', 'gopy_all'] },
-    { id: 'phong', name: 'Các phòng', perm: ['phongban', 'chienluoc'] },
+    { id: 'phong', name: 'Các phòng', perm: ['phong_sale', 'phong_vanhanh', 'phongban', 'chienluoc', 'sanpham', 'marketing', 'taichinh'] },
     { id: 'quantri', name: 'Quản trị', perm: 'quantri' },
   ];
   let ADMIN = null; // danh mục quyền, vai trò: lấy từ máy chủ khi mở Quản trị
@@ -891,7 +891,7 @@
 
     phong() {
       const sub = (location.hash.slice(1).split('-')[1] || '');
-      const rooms = ROOMS.filter((r) => r.key === 'chienluoc' ? can('chienluoc') : can('phongban'));
+      const rooms = ROOMS.filter((r) => can(r.perm));
       const r = rooms.find((x) => x.key === sub);
       if (r && r.key === 'chienluoc') return strategyRoom();
       if (r) return roomPage(r);
@@ -904,6 +904,8 @@
     quantri() {
       return `${S.user.role === 'chi' ? `<div class="sec" style="margin-top:0">🔄 Lịch sử gửi về Google Sheets</div><div id="synclog" class="card" style="margin-bottom:18px"><div class="empty">Đang tải…</div></div><div class="sec">Người dùng</div>` : ''}<div class="filters"><span class="muted" style="flex:1">Ai được vào hệ thống, vai trò gì. Bấm vào một người để sửa, đặt lại PIN hoặc khoá.</span><button class="btn sun" id="add">＋ Thêm người</button></div>
         <div id="ul" class="users"><div class="card empty">Đang tải…</div></div>
+        <div class="sec">Ai vào được phòng nào</div>
+        <div id="roommap" class="card" style="overflow-x:auto"><div class="empty">Đang tải…</div></div>
         <div class="sec">Quyền mặc định theo vai trò (tick riêng cho từng người khi bấm vào thẻ)</div>
         <div class="roles" id="roles"></div>
         ${S.user.role === 'chi' ? `<div class="sec">Kết nối Google</div><form class="card form" id="cf" style="max-width:560px">
@@ -968,13 +970,13 @@
 
   /* ---------- Các phòng ---------- */
   const ROOMS = [
-    { key: 'chienluoc', ic: '🧭', name: 'Phòng Chiến lược', desc: 'Ý tưởng, emergent, chiến lược và dự án chờ chị chốt', depts: ['Quản lý'] },
-    { key: 'kehoach', ic: '🗂️', name: 'Phòng Kế hoạch', desc: 'Tải việc từng bộ phận, việc trễ, lịch nghỉ', depts: [] },
-    { key: 'taichinh', ic: '💰', name: 'Phòng Tài chính', desc: 'Dự toán từng dự án, thực chi, duyệt chi, lợi nhuận', depts: [] },
-    { key: 'sanpham', ic: '🎁', name: 'Phòng Sản phẩm', desc: 'Sản phẩm, kit, combo, shop online', depts: ['Sản phẩm'] },
-    { key: 'marketing', ic: '📣', name: 'Phòng Marketing', desc: 'Nội dung, live, quảng cáo', depts: ['Marketing'] },
-    { key: 'sale', ic: '🤝', name: 'Phòng Sale', desc: 'Khách đang theo đuổi, khách cần chăm, booking', depts: ['Sale'] },
-    { key: 'vanhanh', ic: '🌿', name: 'Phòng Vận hành', desc: 'Ngày đón, khu vườn, sự cố, kho', depts: ['Điều hành', 'Chăm vườn', 'Kho & mua hàng'] },
+    { key: 'chienluoc', perm: 'chienluoc', ic: '🧭', name: 'Phòng Chiến lược', desc: 'Ý tưởng, emergent, chiến lược và dự án chờ chị chốt', depts: ['Quản lý'] },
+    { key: 'kehoach', perm: 'phongban', ic: '🗂️', name: 'Phòng Kế hoạch', desc: 'Tải việc từng bộ phận, việc trễ, lịch nghỉ', depts: [] },
+    { key: 'taichinh', perm: 'taichinh', ic: '💰', name: 'Phòng Tài chính', desc: 'Dự toán từng dự án, thực chi, duyệt chi, lợi nhuận', depts: [] },
+    { key: 'sanpham', perm: 'sanpham', ic: '🎁', name: 'Phòng Sản phẩm', desc: 'Sản phẩm, kit, combo, shop online', depts: ['Sản phẩm'] },
+    { key: 'marketing', perm: 'marketing', ic: '📣', name: 'Phòng Marketing', desc: 'Nội dung, live, quảng cáo', depts: ['Marketing'] },
+    { key: 'sale', perm: 'phong_sale', ic: '🤝', name: 'Phòng Sale', desc: 'Khách đang theo đuổi, khách cần chăm, booking', depts: ['Sale'] },
+    { key: 'vanhanh', perm: 'phong_vanhanh', ic: '🌿', name: 'Phòng Vận hành', desc: 'Ngày đón, khu vườn, sự cố, kho', depts: ['Điều hành', 'Chăm vườn', 'Kho & mua hàng'] },
   ];
   const roomTasks = (r) => D.openTasks().filter((t) => !r.depts.length || r.depts.includes(t['Bộ phận']));
   const lateOf = (a) => a.filter((t) => t._d && days(t._d) < 0);
@@ -1044,7 +1046,7 @@
       // Phòng Sản phẩm: một khung trang đầy đủ, giống Phòng Sale
       return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><a href="sanpham.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="sanpham.php${subHash()}" data-hash="${esc(location.hash)}" title="Phòng Sản phẩm"></iframe>`;
     }
-    if (r.key === 'sale' && can('khach')) {
+    if (r.key === 'sale') {
       // Phòng Sale: chỉ một khung Customer Sale, không thêm tab hay tiêu đề trùng
       return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><a href="customer-sale.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="customer-sale.php${subHash()}" title="Customer Sale" data-hash="${esc(location.hash)}"></iframe>`;
     }
@@ -2543,6 +2545,15 @@
         box.innerHTML = j.users.length ? j.users.map((u, i) => `<div class="card ucard ${u.active ? '' : 'off'}" data-i="${i}"><div class="av lg">${esc(initials(u.name))}</div>
           <div class="body"><div class="t">${esc(u.name)}</div><div class="s">${esc(u.phone)}</div><div class="row" style="margin-top:4px"><span class="chip ${u.role === 'chi' ? 'brand' : 'sun'}">${esc(j.roles[u.role])}</span><span class="chip">${u.perms.length} quyền</span>${u.active ? '' : '<span class="chip red">Đã khoá</span>'}</div></div></div>`).join('') : '<div class="card empty">Chưa có ai.</div>';
         box.querySelectorAll('[data-i]').forEach((c) => (c.onclick = () => openUser(j.users[+c.dataset.i], draw)));
+        // Bảng phòng: mỗi người một dòng, mỗi phòng một cột. Bấm tên để tick lại quyền.
+        const rm = document.getElementById('roommap');
+        if (rm) {
+          const act = j.users.map((u, i) => [u, i]).filter(([u]) => u.active);
+          rm.innerHTML = `<table class="ttable"><thead><tr><th>Người</th>${ROOMS.map((r) => `<th title="${esc(r.name)}">${r.ic} ${esc(r.name.replace('Phòng ', ''))}</th>`).join('')}</tr></thead>
+            <tbody>${act.map(([u, i]) => `<tr><td><a href="javascript:void 0" data-ri="${i}">${esc(u.name)}</a><div class="small muted">${esc(j.roles[u.role] || u.role)}</div></td>${ROOMS.map((r) => `<td style="text-align:center">${(u.perms || []).includes(r.perm) ? '<b style="color:var(--green)">✓</b>' : '<span class="muted">·</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table>
+            <p class="small muted" style="margin:8px 0 0">✓ là vào được. Muốn mở hay khoá phòng cho ai thì bấm tên người đó, tick ở nhóm "Các phòng" rồi lưu. Người đã khoá không hiện ở đây.</p>`;
+          rm.querySelectorAll('[data-ri]').forEach((a) => (a.onclick = () => openUser(j.users[+a.dataset.ri], draw)));
+        }
       };
       draw().catch((e) => (box.innerHTML = `<div class="msg err">${esc(e.message)}</div>`));
       document.getElementById('add').onclick = () => ADMIN && openUser(null, draw);
