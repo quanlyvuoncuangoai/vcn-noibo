@@ -17,6 +17,10 @@ if (is_file("$dir/$k.png")) {
     if (isset($_GET['tai'])) header('Content-Disposition: attachment; filename="bao-gia-' . $k . '.png"');
     readfile("$dir/$k.png"); exit;
 }
+if (is_file("$dir/$k.jpg")) { // ảnh chụp ngày đón, ảnh cô ký biên bản
+    header('Content-Type: image/jpeg');
+    readfile("$dir/$k.jpg"); exit;
+}
 if (is_file("$dir/$k.html")) {
     header('Content-Type: text/html; charset=utf-8');
     header("Content-Security-Policy: sandbox allow-scripts allow-modals; default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'");
