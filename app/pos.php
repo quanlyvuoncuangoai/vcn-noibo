@@ -92,10 +92,11 @@ function pos_bill_save(array $in, string $by): array
         $q = (float) str_replace(',', '.', (string) ($it['qty'] ?? 1));
         if ($q <= 0 || $q > 999) continue;
         $id = (string) ($it['id'] ?? '');
-        if (isset($menu[$id])) { $items[] = ['id' => $id, 'name' => $menu[$id]['name'], 'price' => (int) $menu[$id]['price'], 'qty' => $q]; continue; }
+        $note = mb_substr(trim((string) ($it['note'] ?? '')), 0, 60);
+        if (isset($menu[$id])) { $items[] = ['id' => $id, 'name' => $menu[$id]['name'], 'price' => (int) $menu[$id]['price'], 'qty' => $q] + ($note !== '' ? ['note' => $note] : []); continue; }
         if ($id === 'X') {
             $n = mb_substr(trim((string) ($it['name'] ?? '')), 0, 80); $p = (int) preg_replace('/\D/', '', (string) ($it['price'] ?? '0'));
-            if ($n !== '' && $p > 0 && $p <= 50000000) $items[] = ['id' => 'X', 'name' => $n, 'price' => $p, 'qty' => $q];
+            if ($n !== '' && $p > 0 && $p <= 50000000) $items[] = ['id' => 'X', 'name' => $n, 'price' => $p, 'qty' => $q] + ($note !== '' ? ['note' => $note] : []);
         }
     }
     if (!$items) throw new RuntimeException('Chưa có món nào');
@@ -118,6 +119,7 @@ function pos_bill_save(array $in, string $by): array
         $n = (int) ($d['seq'][$day] ?? 0) + 1; $d['seq'][$day] = $n;
         $bill['no'] = 'HD-' . substr($day, 8, 2) . substr($day, 5, 2) . substr($day, 2, 2) . '-' . str_pad((string) $n, 3, '0', STR_PAD_LEFT);
         $d['bills'][] = $bill; jsave($k, $d);
+        if ($bill['key'] !== '') { $o = jload('pos_open', []); if (isset($o[$bill['key']])) { unset($o[$bill['key']]); jsave('pos_open', $o); } }
         return $bill;
     });
 }
@@ -148,8 +150,75 @@ function pos_sum(array $bills): array
         if (($b['st'] ?? '') === 'void') { $s['void']++; $s['voidV'] += (int) $b['total']; continue; }
         $s['n']++; $s['total'] += (int) $b['total']; $s['disc'] += (int) $b['disc'];
         if (($b['pay'] ?? '') === 'CK') $s['ck'] += (int) $b['total']; else $s['tm'] += (int) $b['total'];
+        foreach (($b['ret'] ?? []) as $r) {
+            $s['ret'] = ($s['ret'] ?? 0) + (int) $r['amt']; $s['total'] -= (int) $r['amt'];
+            if (($r['pay'] ?? '') === 'CK') $s['ck'] -= (int) $r['amt']; else $s['tm'] -= (int) $r['amt'];
+        }
     }
+    $s['ret'] = $s['ret'] ?? 0;
     return $s;
+}
+
+/** Tiền còn lại của hoá đơn sau khi trả hàng. */
+function pos_net(array $b): int { return (int) $b['total'] - array_sum(array_map(fn($r) => (int) $r['amt'], $b['ret'] ?? [])); }
+
+/**
+ * Trả hàng (khách trả lại món sau khi đã thanh toán): không sửa hoá đơn gốc, thêm một lần trả kèm món, số tiền hoàn, lý do, ai làm.
+ * Hoàn tiền mặt thì trừ tiền mặt của ngày bán; ngày đã chốt thì chỉ chị làm.
+ */
+function pos_return(array $in, string $by, bool $chi): array
+{
+    $no = (string) ($in['no'] ?? ''); $why = mb_substr(trim((string) ($in['why'] ?? '')), 0, 200);
+    if (!preg_match('/^HD-(\d{2})(\d{2})(\d{2})-\d{3}$/', $no, $m)) throw new RuntimeException('Số hoá đơn không đúng');
+    if (mb_strlen($why) < 4) throw new RuntimeException('Ghi rõ lý do trả hàng');
+    $day = '20' . $m[3] . '-' . $m[2] . '-' . $m[1];
+    if (pos_closed($day) && !$chi) throw new RuntimeException('Ngày này đã chốt quầy, chỉ chị làm trả hàng được');
+    return pos_lock(function () use ($no, $why, $by, $day, $in) {
+        $k = pos_month_key($day); $d = jload($k, ['bills' => []]);
+        foreach ($d['bills'] as &$b) if (($b['no'] ?? '') === $no) {
+            if (($b['st'] ?? '') === 'void') throw new RuntimeException('Hoá đơn đã huỷ');
+            $done = []; foreach (($b['ret'] ?? []) as $r) foreach ($r['items'] as $x) $done[$x['i']] = ($done[$x['i']] ?? 0) + $x['qty'];
+            $items = []; $amt = 0;
+            foreach ((array) ($in['items'] ?? []) as $x) {
+                $i = (int) ($x['i'] ?? -1); $q = (float) ($x['qty'] ?? 0);
+                if (!isset($b['items'][$i]) || $q <= 0) continue;
+                $left = $b['items'][$i]['qty'] - ($done[$i] ?? 0);
+                if ($q > $left) throw new RuntimeException($b['items'][$i]['name'] . ': chỉ còn ' . $left . ' để trả');
+                $items[] = ['i' => $i, 'name' => $b['items'][$i]['name'], 'qty' => $q]; $amt += (int) round($b['items'][$i]['price'] * $q);
+            }
+            if (!$items) throw new RuntimeException('Chọn món khách trả');
+            $amt = min($amt, pos_net($b));
+            $r = ['items' => $items, 'amt' => $amt, 'why' => $why, 'by' => $by, 'at' => pos_now()->format('d/m/Y H:i'), 'pay' => ($b['pay'] ?? 'TM')];
+            $b['ret'][] = $r; jsave($k, $d); return $b;
+        }
+        throw new RuntimeException('Không tìm thấy hoá đơn ' . $no);
+    });
+}
+
+/** Đơn đang phục vụ (chưa thu tiền) lưu trên máy chủ để máy quầy, điện thoại phục vụ cùng thấy bàn nào đang có khách. */
+function pos_open_list(): array { return jload('pos_open', []); }
+function pos_open_save(array $o, string $by): array
+{
+    $key = preg_replace('/[^a-z0-9]/', '', (string) ($o['key'] ?? ''));
+    if ($key === '' || strlen($key) > 30) throw new RuntimeException('Mã đơn không đúng');
+    $lines = [];
+    foreach (array_slice((array) ($o['lines'] ?? []), 0, 80) as $l) {
+        $q = (float) ($l['qty'] ?? 0); if ($q <= 0 || $q > 999) continue;
+        $lines[] = ['id' => mb_substr((string) ($l['id'] ?? ''), 0, 10), 'qty' => $q, 'note' => mb_substr(trim((string) ($l['note'] ?? '')), 0, 60), 'sent' => (float) ($l['sent'] ?? 0),
+            'name' => mb_substr((string) ($l['name'] ?? ''), 0, 80), 'price' => (int) ($l['price'] ?? 0)];
+    }
+    $row = ['key' => $key, 'label' => mb_substr(trim((string) ($o['label'] ?? '')), 0, 40), 'lines' => $lines, 'disc' => mb_substr((string) ($o['disc'] ?? ''), 0, 12),
+        'discWhy' => mb_substr((string) ($o['discWhy'] ?? ''), 0, 120), 'pre' => mb_substr((string) ($o['pre'] ?? ''), 0, 12), 'cust' => is_array($o['cust'] ?? null) ? array_slice($o['cust'], 0, 8) : null,
+        'by' => $by, 'at' => pos_now()->format('H:i'), 'v' => (int) ($o['v'] ?? 0)];
+    return pos_lock(function () use ($row, $key) {
+        $all = pos_open_list();
+        if (!$row['lines'] && !$row['cust']) unset($all[$key]); else $all[$key] = $row;
+        jsave('pos_open', $all); return $all;
+    });
+}
+function pos_open_drop(string $key): array
+{
+    return pos_lock(function () use ($key) { $all = pos_open_list(); unset($all[$key]); jsave('pos_open', $all); return $all; });
 }
 
 /** Hoá đơn web → dạng hoá đơn Kiot để Apps Script (kiotFile) ghi Kiot_HoaDon, cộng 13_ChotNgay, ghi nhật ký huỷ. */
@@ -157,9 +226,10 @@ function pos_as_kiot(array $b): array
 {
     return ['code' => $b['no'], 'purchaseDate' => $b['day'] . 'T' . $b['at'] . ':00+07:00', 'statusValue' => ($b['st'] ?? '') === 'void' ? 'Đã huỷ · ' . ($b['void']['why'] ?? '') : 'Hoàn thành',
         'customerName' => $b['cust']['name'] ?? '', 'customerCode' => $b['cust']['code'] ?? '', 'tableName' => $b['table'] ?? '', 'soldByName' => $b['by'] ?? '', 'branchName' => 'Quầy noibo',
-        'total' => (int) $b['total'], 'discount' => (int) $b['disc'] + (int) $b['pre'], 'totalPayment' => (int) $b['total'],
-        'payments' => [['method' => ($b['pay'] ?? '') === 'CK' ? 'Transfer' : 'Cash', 'amount' => (int) $b['total']]],
-        'invoiceDetails' => array_map(fn($x) => ['productCode' => $x['id'], 'productName' => $x['name'], 'quantity' => $x['qty'], 'price' => $x['price'], 'discount' => 0], $b['items'])];
+        'total' => pos_net($b), 'discount' => (int) $b['disc'] + (int) $b['pre'], 'totalPayment' => pos_net($b),
+        'payments' => [['method' => ($b['pay'] ?? '') === 'CK' ? 'Transfer' : 'Cash', 'amount' => pos_net($b)]],
+        'invoiceDetails' => array_merge(array_map(fn($x) => ['productCode' => $x['id'], 'productName' => $x['name'] . (!empty($x['note']) ? ' (' . $x['note'] . ')' : ''), 'quantity' => $x['qty'], 'price' => $x['price'], 'discount' => 0], $b['items']),
+            empty($b['ret']) ? [] : [['productCode' => 'TRA', 'productName' => 'Trả hàng: ' . implode('; ', array_map(fn($r) => $r['why'], $b['ret'])), 'quantity' => 1, 'price' => -array_sum(array_column($b['ret'], 'amt')), 'discount' => 0]])];
 }
 
 /**
