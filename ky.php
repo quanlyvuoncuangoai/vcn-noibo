@@ -57,6 +57,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $r['ky'] = ['done' => true, 'at' => $at, 'by' => 'Cô ' . $name, 'd' => ['name' => $name, 'phone' => '•••' . substr($want, -3), 'ver' => 'Đã đối chiếu số điện thoại trong hồ sơ', 'ip' => substr(hash('sha256', $_SERVER['REMOTE_ADDR'] ?? ''), 0, 10)]];
             $d['rows'][$cid] = $r; jsave('close_flow', $d);
         });
+        $m0 = (jload('close_flow', [])['rows'][$cid]['meta'] ?? []);
+        $nt = cd_next_task('ky', (string) ($m0['name'] ?? $cid), (string) ($m0['owner'] ?? 'Sale'));
+        if ($nt) cd_notify($nt[0], $nt[1], $nt[2], $m0, 'Cô ' . $name, $cid, $nt[3]);
     } else {
         $s = (int) ($b['s'] ?? 0);
         if ($s < 1 || $s > 5) $fail('Cô chọn số sao giúp em.');

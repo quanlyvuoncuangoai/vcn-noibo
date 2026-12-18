@@ -71,14 +71,33 @@ function cd_archive(array &$d, string $cid, string $by): int
     return $r['lock']['round'];
 }
 
-/** Báo bộ phận sau bằng một việc trong Task OS (hàng chờ chung). Lỗi thì bỏ qua, khung vẫn lưu. */
-function cd_notify(string $dept, string $who, string $text, array $meta, string $by, string $cid): void
+/** Tên bộ phận ghi ở dấu tích (chị dặn 18/12: không ghi tên người, chỉ ghi bộ phận). */
+const CD_DEPT = ['hd' => 'Sale', 'coc' => 'Tài chính', 'cb' => 'Vận hành', 'ngay' => 'Vận hành', 'ky' => 'Cô', 'tt' => 'Tài chính', 'csk' => 'Sale', 'rv' => 'Sale'];
+
+/** Việc và checklist giao cho bộ phận kế tiếp khi một bước tích xong: [bộ phận Task OS, người làm, việc, checklist]. */
+function cd_next_task(string $k, string $n, string $owner): ?array
+{
+    return match ($k) {
+        'hd' => ['Tài chính', 'Tài chính', "Xác nhận tiền cọc đoàn $n", ['Đối chiếu sao kê ngân hàng', 'Ghi sổ thu cọc, gắn mã đoàn', 'Tích "Tài chính nhận cọc" trong khung chốt đoàn']],
+        'coc' => ['Điều hành', 'Điều hành', "Chuẩn bị đoàn $n", ['Đặt đồ ăn với bếp (gửi phiếu bếp)', 'Book đủ hoạt náo viên', 'Tính và xuất kho nguyên vật liệu hoạt động', 'Gọi cô chốt sĩ số, giờ đến, dị ứng', 'Kiểm tra máy móc, dụng cụ', 'Báo bảo vệ bãi xe, lối vào', 'Phương án mưa']],
+        'cb' => ['Điều hành', 'Điều hành', "Đón đoàn $n", ['Đón đoàn, điểm danh, nhập số bé thực tế', 'Niêm phong mẫu thức ăn (lưu 24 giờ)', 'Chia suất ăn, đối chiếu suất riêng', 'Kết thúc, thu hồi vật tư, đếm bé lên xe']],
+        'ngay' => ['Điều hành', 'Điều hành', "Mời cô ký biên bản đoàn $n", ['Bấm "Gửi link cho cô ký" trong khung chốt đoàn', 'Cô quét QR, đọc biên bản, nhập số điện thoại', 'Cô ký xong thì báo thu tiền còn lại']],
+        'ky' => ['Điều hành', 'Điều hành', "Báo thu tiền còn lại đoàn $n", ['Cho cô quét mã QR thanh toán hoặc nhận tiền mặt', 'Ghi số tiền thu tại vườn trong khung chốt đoàn']],
+        'tt' => ['Sale', $owner, "Chăm sóc sau đoàn $n", ['D+1 cảm ơn, gửi album ảnh cho cô', 'D+2 gửi link review', 'D+7 hỏi cảm nhận phụ huynh, có vấn đề ghi Sổ sự cố', 'D+30 hỏi lịch năm sau, mời chương trình mới']],
+        'csk' => ['Sale', $owner, "Nhận review đoàn $n và khoá hồ sơ", ['Gửi link review cho cô', 'Cô gửi review xong máy tự khoá hồ sơ; trường đi lại thì tạo phiếu cọc mới thành lượt mới']],
+        default => null,
+    };
+}
+
+/** Báo bộ phận sau bằng một việc trong Task OS (hàng chờ chung), kèm checklist. Lỗi thì bỏ qua, khung vẫn lưu. */
+function cd_notify(string $dept, string $who, string $text, array $meta, string $by, string $cid, array $check = []): void
 {
     if (!ob_on('viec')) return;
     try {
         $date = (string) ($meta['date'] ?? '');
         $due = preg_match('/^(\d{4})-(\d\d)-(\d\d)$/', $date, $m) ? "$m[3]/$m[2]/$m[1]" : ob_now()->format('d/m/Y');
         qv_add(['Bộ phận' => $dept, 'Người làm' => $who, 'Công việc' => $text, 'Hạn' => $due, 'Loại khách' => 'Đoàn trường',
+            'Kết quả cần đạt' => implode("\n", array_map(fn($x) => '☐ ' . $x, $check)),
             'Mã khách' => $cid, 'Ghi chú' => 'Khung chốt đoàn: ' . (cfg('base_url') ?: '') . 'chotdoan.php?cid=' . rawurlencode($cid)], $by);
     } catch (Throwable $e) { /* việc báo là phụ */ }
 }
