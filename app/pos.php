@@ -226,7 +226,10 @@ function pos_offers(): array
     $out = [];
     foreach ($rows as $r) {
         $code = strtoupper(trim((string) ($r['Mã'] ?? ''))); if ($code === '') continue;
-        if (preg_match('/ngưng|ngừng|hết|huỷ|hủy|nháp|dừng|tắt/iu', (string) ($r['Tình trạng'] ?? ''))) continue;
+        // chỉ ưu đãi đã duyệt, đang chạy, dành cho khách lẻ, giảm bằng tiền hoặc %. Tặng suất, quà, ưu đãi đoàn trường làm ở báo giá Sale.
+        if (preg_match('/ngưng|ngừng|hết|huỷ|hủy|nháp|dừng|tắt|chưa duyệt|chờ/iu', (string) ($r['Tình trạng'] ?? ''))) continue;
+        if (preg_match('/đoàn|trường/iu', (string) ($r['Áp cho ai'] ?? ''))) continue;
+        if (preg_match('/tặng|quà/iu', (string) ($r['Loại giảm'] ?? ''))) continue;
         $a = $iso($r['Từ ngày'] ?? ''); $z = $iso($r['Đến ngày'] ?? '');
         if (($a !== '' && $a > $today) || ($z !== '' && $z < $today)) continue;
         $lv = (string) ($r['Mức'] ?? ''); $kind = (string) ($r['Loại giảm'] ?? '');
