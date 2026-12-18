@@ -77,7 +77,7 @@ function build() {
   REQ.filter((r) => r.st === 'paid' && !(r.cf && ledgerCodes.has(r.cf))).forEach((r) => ACT.push({ src: 'req', pending: true, code: r.code, d: pdv(r.payD) || r.d, text: r.text, k: 'Chi', v: r.v, cat: '', proj: r.proj, st: 'Đã trả · chờ vào sổ', who: r.who }));
   PLAN = (F.plan || []).map((o) => ({ code: o['Mã kế hoạch'], d: pdv(o['Ngày dự kiến']), k: o['Thu / Chi'] === 'Thu' ? 'Thu' : 'Chi', cat: o['Danh mục'] || NOCAT, text: o['Nội dung'], v: num(o['Ngân sách / dự kiến']), acc: o['Tài khoản'] || '', proj: o['Mã booking / dự án'] || '', sure: o['Độ chắc chắn'] || 'Dự kiến', cf: o['Mã thực chi/thu'] || '', need: o['Cần chuẩn bị'] || '', drop: o['Tình trạng web'] === 'Đã bỏ', check: o['Kiểm tra dự báo (tự)'] || '' })).filter((p) => p.code);
   TASKS = (RAW.tasks || []).filter((t) => /^Đề xuất ngân sách/i.test(t['Công việc'] || '')).map((t) => ({ id: t['Mã'], row: t._row, title: t['Công việc'], out: t['Kết quả cần đạt'] || '', st: t['Trạng thái'] || '', pj: t['Mã dự án'] || '', due: pdv(t['Hạn']), who: t['Người làm'] || '' }));
-  ACC = (F.acc || []).map((a) => ({ id: a['Mã tài khoản'], name: a['Tên sử dụng'], bank: a['Ngân hàng'], holder: a['Người đứng tên / giữ'], st: a['Trạng thái'], bal: a['Số dư theo sổ'], vcn: String(a['Tiền thuộc VCN?']).toUpperCase() === 'TRUE', type: a['Loại tài khoản'],
+  ACC = (F.acc || []).map((a) => ({ id: a['Mã tài khoản'], name: a['Tên sử dụng'], bank: a['Ngân hàng'], no: a['Số tài khoản'] || '', web: !!a._web, holder: a['Người đứng tên / giữ'], st: a['Trạng thái'], bal: a['Số dư theo sổ'], vcn: String(a['Tiền thuộc VCN?']).toUpperCase() === 'TRUE', type: a['Loại tài khoản'],
     purpose: a['Mục đích'] || '', open: snum(a['Số dư đầu kỳ']), openD: pdv(a['Ngày đầu kỳ']), check: snum(a['Số dư đối chiếu']), checkD: pdv(a['Ngày đối chiếu']) }));
   // Mã có số liệu nhưng không phải dự án chiến lược (mã booking, mã cũ): vẫn hiện để không mất tiền
   PLAN.concat(ACT, REQ).forEach((x) => { if (x.proj && !PROJ[x.proj]) PROJ[x.proj] = { id: x.proj, name: x.proj, status: '', budget: 0, real: false, other: true }; });
@@ -110,7 +110,7 @@ function month(off) { const a = new Date(TODAY.getFullYear(), TODAY.getMonth() +
 const inR = (d, r) => d && d >= r.a && d <= r.b;
 
 /* ---------- khung trang ---------- */
-const TABS = [['cho', 'Chờ quyết nhanh'], ['tien', 'Tiền của chị'], ['loilo', 'Lời lỗ'], ['duan', 'Chi phí dự án'], ['duyet', 'Duyệt chi'], ['so', 'Thu chi · phiếu'], ['kiot', 'Quầy bán hàng'], ['congno', 'Công nợ'], ['quy', 'Quỹ'], ['thue', 'Thuế']];
+const TABS = [['cho', 'Tổng quan'], ['tien', 'Tiền của vườn'], ['loilo', 'Lời lỗ'], ['duan', 'Chi phí dự án'], ['duyet', 'Duyệt chi'], ['so', 'Thu chi · phiếu'], ['kiot', 'Quầy bán hàng'], ['congno', 'Công nợ'], ['quy', 'Quỹ & tài khoản'], ['thue', 'Thuế']];
 const route = () => { let [v, id] = (location.hash.slice(1) || 'cho').split('/'); if (v === 'phieu') v = 'so'; return { v: TABS.some((t) => t[0] === v) ? v : 'cho', id: id ? decodeURIComponent(id) : '' }; };
 function shell() {
   const r = route(), waitN = REQ.filter((x) => x.st === 'wait').length + TASKS.filter(budWait).length, quickN = quickCount();
@@ -391,9 +391,14 @@ async function decide(code, decision, btn) {
 }
 function paidForm(code) {
   const r = REQ.find((x) => x.code === code); if (!r) return;
-  modal('Báo đã trả', `<div class="note"><b>${esc(r.text)}</b><br>${vnd(r.v)} · ${esc(r.code)}</div><label>Trả bằng<select name="method"><option>Chuyển khoản</option><option>Tiền mặt</option><option>Chị chi hộ</option></select></label><p class="muted sm" style="margin:0">Tài chính ghi giao dịch vào sổ 06 khi đối soát.</p>`, async (el) => {
-    await papi('paid', { code, method: fv(el, 'method') }); toast('Đã báo đã trả'); await load(false, false);
-  }, 'Đã trả');
+  const accs = ACC.filter((a) => a.id && !/ngừng|đóng/i.test(a.st || '')).sort((a, b) => b.vcn - a.vcn);
+  modal('Báo đã trả', `<div class="note"><b>${esc(r.text)}</b><br>${vnd(r.v)} · ${esc(r.code)}</div>
+    <label>Trả từ tài khoản nào<select name="acc">${accs.map((a) => `<option value="${esc(a.id)}">${esc(a.name)}${a.bank ? ' · ' + esc(a.bank) : ''}${a.vcn ? '' : ' (tiền của chị, vườn ghi nợ lại chị)'}</option>`).join('')}<option value="">Khác, chưa rõ</option></select></label>
+    <p class="muted sm" style="margin:0">Tài chính ghi giao dịch vào sổ 06 khi đối soát.</p>`, async (el) => {
+    const a = ACC.find((x) => x.id === fv(el, 'acc'));
+    const method = !a ? 'Chưa rõ tài khoản' : (/tiền mặt/i.test(a.type + ' ' + a.name) ? 'Tiền mặt' : 'Chuyển khoản') + ' · ' + a.name + ' (' + a.id + ')';
+    await papi('paid', { code, method }); toast('Đã báo đã trả'); await load(false, false);
+  }, 'Báo đã trả');
 }
 /** Chị duyệt / không duyệt đề xuất ngân sách (giống Phòng Chiến lược): việc → Hoàn thành / Đã hủy; duyệt thì cộng vào Ngân sách được duyệt. */
 async function budDecide(id, ok, btn) {
@@ -410,7 +415,7 @@ async function budDecide(id, ok, btn) {
 
 /* ---------- sự kiện ---------- */
 document.addEventListener('click', async (e) => {
-  const t = e.target.closest('button,[data-go],[data-open],[data-jump],[data-tf],[data-qo],[data-mo],[data-rv],[data-pjo],[data-kd],a'); if (!t) return;
+  const t = e.target.closest('button,[data-go],[data-open],[data-jump],[data-tf],[data-qo],[data-mo],[data-dk],[data-acced],[data-rv],[data-pjo],[data-kd],a'); if (!t) return;
   const d = t.dataset;
   try {
     if (t.id === 'reloadBtn') { t.disabled = true; await load(true, false); return toast('Đã lấy số mới từ Financial OS'); }
@@ -427,6 +432,7 @@ document.addEventListener('click', async (e) => {
     if (d.vnew) return voucherNew(d.vnew, {});
     if (d.vnewp) { const [k, pj] = d.vnewp.split('|'); return voucherNew(k, { proj: pj }); }
     if (d.qo) { UI.qo = UI.qo || {}; UI.qo[d.qo] = !UI.qo[d.qo]; return render(); }
+    if (d.dk !== undefined) { UI.dk = UI.dk === d.dk ? '' : d.dk; return render(); }
     if (d.mo !== undefined) { UI.mo = UI.mo === d.mo ? '' : d.mo; return render(); }
     if (d.rv !== undefined) { UI.rv = UI.rv === d.rv ? '' : d.rv; return render(); }
     if (d.pjo) { UI.pjo = UI.pjo === d.pjo ? '' : d.pjo; return render(); }
@@ -441,6 +447,7 @@ document.addEventListener('click', async (e) => {
     if (d.vprint) { const [src, code] = d.vprint.split('|'); return voucherIssue(src, code); }
     if (d.debt) { const [id, code] = d.debt.split('|'); return debtAct(id, code); }
     if (d.acc) { const [k, id] = d.acc.split('|'); return accForm(k, id); }
+    if (d.acced !== undefined) return accEdit(d.acced);
     if (d.ty) { UI.ty = (UI.ty || TODAY.getFullYear()) + +d.ty; UI.tf = 'all'; return render(); }
     if (d.taxset) return taxSettings();
     if (d.tf) { UI.tf = d.tf; render(); const x = document.getElementById('taxrows'); if (x && d.tf !== 'all') x.scrollIntoView({ behavior: 'smooth' }); return; }
