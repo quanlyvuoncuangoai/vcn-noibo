@@ -43,7 +43,7 @@ if ($op === 'list') {
     if ($chi || in_array('sale', $roles, true)) foreach ((jload('close_flow', [])['arch'] ?? []) as $acid => $list) if (is_array($list)) $arch[$acid] = array_map(fn($r) => cd_view($r, $roles), $list);
     cd_out(['ok' => true, 'rows' => $outRows ?: new stdClass(), 'arch' => $arch ?: new stdClass(), 'roles' => $roles, 'csrf' => $_SESSION['csrf'] ?? '',
         'hnv' => in_array('vh', $roles, true) ? (jload('hnv', [])['rows'] ?? []) : [],
-        'vuon' => jload('vuon_info', []) ?: new stdClass(), 'rates' => CD_RATES]);
+        'vuon' => vuon_info(), 'rates' => CD_RATES]);
 }
 if (!$post) cd_fail('Sai cách gọi');
 
