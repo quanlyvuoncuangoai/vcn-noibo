@@ -30,7 +30,8 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-qnew],[d
 let zdVuon = null;
 async function zdLoadVuon() { if (zdVuon || typeof LIVE === 'undefined' || !LIVE.csrf) return zdVuon || {};
   try { const r = await fetch('chotdoan-api.php?op=list', { credentials: 'same-origin' }); const j = await r.json(); zdVuon = j.vuon || {}; } catch (err) { zdVuon = {}; } return zdVuon; }
-function zdInvCode(q) { const pre = 'HD-' + ((q.tpl || 'Trường') === 'Trường' ? 'T' : 'K') + '-' + iso(T0).slice(2).replace(/-/g, '') + '-';
+function zdInvCode(q) { const bk0 = S.data.bookings.find((b) => b.cid === q.cid && b.st !== 'huy'); if (bk0 && bk0.id) return 'HD-' + bk0.id; // hoá đơn đi cùng mã booking (chị dặn 21:52)
+  const pre = 'HD-' + ((q.tpl || 'Trường') === 'Trường' ? 'T' : 'K') + '-' + iso(T0).slice(2).replace(/-/g, '') + '-';
   const used = S.data.quotes.map((r) => (r.snap && r.snap.inv && r.snap.inv.code) || '').filter((c) => c.startsWith(pre));
   return pre + String(used.length + 1).padStart(2, '0'); }
 function zdQrSvg(amt, memo, v) { if (!window.qrcode || !v.bank || !v.acc || !(amt > 0)) return '';
@@ -85,8 +86,8 @@ const ZD_CLOSED = /Đồng ý đặt đoàn|Đã đến|đã chốt/i;
   const steps = [
     { n: 'Liên hệ', done: !/Chưa liên hệ/.test(c.stage || ''), st: c.stage, b: btn('contact') + btn('meet') },
     { n: 'Báo giá', done: !!made, st: lq ? `${lq.id} v${lq.v} · ${lq.state}` : 'Chưa có', b: qBtn + (lq ? btn('quote').replace('>Tạo báo giá<', '>＋ Báo giá mới<') : '') },
-    { n: 'Giữ chỗ, hoá đơn', done: !!bk && !!inv, st: [bk ? 'Giữ chỗ ' + dd(bk.date) : 'Chưa giữ chỗ', inv ? 'Hoá đơn ' + inv.code : 'Chưa có hoá đơn'].join(' · '),
-      b: btn('booking') + (lq ? `<button class="btn sm ghost" data-zdinvopen='${esc(JSON.stringify({ q: lq.id, v: lq.v }))}'>🧾 ${inv ? 'Xem hoá đơn' : 'Tạo hoá đơn'}</button>` : '<span class="sm muted">Có báo giá mới tạo hoá đơn</span>') },
+    { n: 'Giữ chỗ (booking)', done: !!bk && !!inv, st: bk ? `Booking ${bk.id || ''} · ngày ${dd(bk.date)} · ${inv ? 'hoá đơn ' + inv.code + (bk.id && inv.code.includes(bk.id) ? ' (cùng mã booking)' : '') : 'chưa lập hoá đơn'}` : 'Chưa giữ chỗ. Giữ chỗ là có mã booking, hoá đơn lập theo đúng mã đó.',
+      b: (bk ? '' : btn('booking').replace(/>([^<]*)<\/button>$/, '>1. Giữ chỗ, lấy mã booking</button>')) + (bk && lq ? `<button class="btn sm ${inv ? 'ghost' : 'sun'}" data-zdinvopen='${esc(JSON.stringify({ q: lq.id, v: lq.v }))}'>🧾 ${inv ? 'Xem hoá đơn ' + esc(inv.code) : '2. Lập hoá đơn theo booking ' + esc(bk.id || '')}</button>` : bk ? '<span class="sm muted">Có báo giá mới lập hoá đơn</span>' : '') + (bk ? btn('booking').replace(/>([^<]*)<\/button>$/, '>Sửa giữ chỗ</button>') : '') },
     { n: 'Hợp đồng, đặt cọc', done: cd('coc'), st: [hasK ? 'Có hợp đồng' : 'Chưa có hợp đồng', cd('coc') ? 'Tài chính đã xác nhận cọc' : cd('hd') ? 'Sale đã báo cọc, chờ Tài chính' : dep ? 'Đã cọc' : bk && bk.dep ? bk.dep : 'Chưa cọc', closed ? c.stage : ''].filter(Boolean).join(' · '),
       b: btn('contract') + btn('deposit') + (closed ? '' : btn('close')), k: mount('hd,coc') || wait('Tạo phiếu cọc là phần Sale tích, Tài chính xác nhận cọc hiện ở đây.') },
     { n: 'Vận hành chuẩn bị', done: cd('cb'), st: cd('cb') ? 'Vận hành đã chuẩn bị xong' : cd('coc') ? 'Vận hành đang chuẩn bị: gửi chương trình cho trường, đồ ăn, hoạt náo viên, nguyên vật liệu' : 'Mở khi Tài chính xác nhận cọc', b: '', k: mount('cb') },
