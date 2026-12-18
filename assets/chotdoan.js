@@ -7,7 +7,7 @@
   if (window.ChotDoan) return;
   const API = 'chotdoan-api.php';
   const STEPS = [
-    { k: 'hd', t: 'Sale tạo cọc', who: 'Sale', do: ['Gửi báo giá chốt, hợp đồng và phiếu cọc (có mã QR chuyển cọc)', 'Gửi chính sách, hướng dẫn, welcome pack', 'Chọn nguồn khách để tính hoa hồng', 'Nhận ảnh chuyển khoản, báo cọc cho Tài chính'] },
+    { k: 'hd', t: 'Sale tạo cọc', who: 'Sale', do: ['Gửi báo giá chốt, hợp đồng và ảnh phiếu cọc (có mã QR chuyển cọc)', 'Gửi chính sách, hướng dẫn, welcome pack', 'Nhận ảnh chuyển khoản của trường, ghi số tiền cọc bên dưới'] },
     { k: 'coc', t: 'Tài chính nhận cọc', who: 'Tài chính', do: ['Đối chiếu sao kê ngân hàng', 'Ghi sổ thu cọc, gắn mã đoàn'] },
     { k: 'cb', t: 'Vận hành chuẩn bị', who: 'Vận hành', do: [] },
     { k: 'ngay', t: 'Ngày đón', who: 'Vận hành', do: [] },
@@ -20,6 +20,8 @@
   const PREP = [['food', 'Đặt đồ ăn với bếp: suất bé, suất cô, món chay, dị ứng', 'D-5'], ['hnv', 'Book đủ hoạt náo viên', 'D-5'], ['nvl', 'Mua, xuất kho nguyên vật liệu theo hoạt động', 'D-3'], ['goi', 'Gọi cô chốt lại sĩ số, giờ đến, dị ứng', 'D-3'], ['may', 'Kiểm tra máy móc, dụng cụ từng hoạt động', 'D-1'], ['xe', 'Báo bảo vệ bãi đỗ xe, lối vào', 'D-1'], ['mua', 'Phương án mưa', 'D-1']];
   const DAY = [['don', 'Đón đoàn, điểm danh, nhập số bé thực tế'], ['niem', 'Niêm phong mẫu thức ăn (lưu mẫu 24 giờ)'], ['an', 'Chia suất ăn, đối chiếu suất riêng'], ['xong', 'Kết thúc, thu hồi vật tư, đếm bé lên xe']];
   const CARE = [['d1', 'D+1 · Cảm ơn, gửi album ảnh cho cô'], ['d2', 'D+2 · Gửi link review'], ['d7', 'D+7 · Hỏi cảm nhận phụ huynh, có vấn đề thì ghi Sổ sự cố'], ['d30', 'D+30 · Hỏi lịch năm sau, mời chương trình mới']];
+  const HD_CK = ['gui', 'cs', 'ck'];
+  const depHint = (x) => Math.round((x.total || 0) * 0.3 / 1000) * 1000;
   const SRC = { tu: 'Sale tự tìm', cu: 'Trường cũ quay lại', data: 'Từ data của vườn' };
   const BANKS = [['970436', 'Vietcombank'], ['970407', 'Techcombank'], ['970422', 'MB Bank'], ['970418', 'BIDV'], ['970415', 'VietinBank'], ['970405', 'Agribank'], ['970416', 'ACB'], ['970423', 'TPBank'], ['970432', 'VPBank'], ['970403', 'Sacombank']];
   const st = { rows: {}, roles: [], hnv: [], vuon: {}, rates: { tu: 4, cu: 3, data: 2 }, csrf: '', loaded: false, open: {}, tool: {}, pick: '', busy: false, err: '' };
@@ -53,11 +55,11 @@
   // Tiền: tổng theo báo giá, ước theo số bé thực tế, cọc, Vận hành thu tại vườn
   function money(r) {
     const m = r.meta || {}, plan = +m.kids || 0, kids = +D(r, 'ngay').kids || plan, total = +m.total || 0;
-    const est = plan ? Math.round(total * kids / plan) : total, dep = +((r.coc && r.coc.info && r.coc.info.amt) || (r.hd && r.hd.info && r.hd.info.amt) || 0);
+    const est = plan ? Math.round(total * kids / plan) : total, dep = +((r.coc && r.coc.info && r.coc.info.amt) || D(r, 'hd').amt || (r.hd && r.hd.info && r.hd.info.amt) || 0);
     const paid = +D(r, 'tt').paid || 0, rev = +D(r, 'tt').rev || est;
     return { plan, kids, total, est, dep, paid, rev, remain: Math.max(0, rev - dep - paid) };
   }
-  const rate = (r) => { const c = r.com || {}; return c.adj != null && c.adj !== '' ? +c.adj : +(st.rates[c.src || 'tu'] || 4); };
+  const rate = (r) => { const c = r.com || {}; return c.adj != null && c.adj !== '' ? +c.adj : +(st.rates[c.src || (r.meta || {}).src || 'tu'] || 4); };
 
   /* ---------- VietQR (chuẩn NAPAS): app ngân hàng nào cũng quét được ---------- */
   let qrLib = null;
@@ -145,6 +147,37 @@
         + '<table style="margin-top:28px"><tr><td style="text-align:center;width:50%">Đại diện nhà trường<br><br><br>____________________</td><td style="text-align:center">Vườn Của Ngoại<br><br><br>____________________</td></tr></table>'; }],
     coc: ['Phiếu cọc · mã QR chuyển cọc', (r) => { const x = money(r); return `<p>Tạm tính ${x.plan} bé: <b>${vnd(x.total)}</b> · số tiền cọc <b>${vnd(x.dep)}</b></p>` + vietqr(x.dep, memoOf(r._cid, 'COC')); }],
   };
+
+  /* ---------- Ảnh phiếu cọc: gọn như ảnh báo giá, đủ thông tin vườn, mã QR chuyển cọc ---------- */
+  let logoUrl = '';
+  async function logoData() { if (logoUrl) return logoUrl; try { const b = await (await fetch('assets/logo.png', { credentials: 'same-origin' })).blob(); logoUrl = await new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => ok(''); f.readAsDataURL(b); }); } catch (e) { logoUrl = ''; } return logoUrl; }
+  async function qrReady() { if (window.qrcode) return; needQr(); for (let i = 0; i < 40 && !window.qrcode; i++) await new Promise((ok) => setTimeout(ok, 100)); }
+  async function cocImg(cid) {
+    const r = Object.assign({ _cid: cid }, st.rows[cid] || {}), m = r.meta || {}, x = money(r), v = st.vuon || {};
+    const dep = x.dep || depHint(x), acc = String(v.acc || '').replace(/\D/g, '');
+    if (!acc) return flash('Chưa có số tài khoản của vườn, nhờ chị điền ở “Thông tin vườn”', true);
+    await qrReady(); const logo = await logoData();
+    const bk = (BANKS.find((b) => b[0] === (v.bank || '970436')) || [, ''])[1], memo = memoOf(cid, 'COC');
+    const qrRaw = (() => { const p = tlv('00', '01') + tlv('01', '12') + tlv('38', tlv('00', 'A000000727') + tlv('01', tlv('00', v.bank || '970436') + tlv('01', acc)) + tlv('02', 'QRIBFTTA')) + tlv('53', '704') + tlv('54', String(Math.round(dep))) + tlv('58', 'VN') + tlv('62', tlv('08', memo)) + '6304'; return qrSvg(p + crc(p)).replace('<svg ', '<svg style="width:190px;height:190px" '); })();
+    const W = 640, row = (a, b, big) => `<tr><td style="padding:6px 4px;border-bottom:1px solid #eadfcd;color:#7a6b63">${a}</td><td style="padding:6px 4px;border-bottom:1px solid #eadfcd;text-align:right;${big ? 'font-size:20px;color:#6e2b2b;' : ''}font-weight:700">${b}</td></tr>`;
+    const info = [v.addr ? 'Địa chỉ: ' + esc(v.addr) : '', v.hot ? 'Hotline: ' + esc(v.hot) : '', esc(v.web || 'vuoncuangoai.com')].filter(Boolean).join('<br>');
+    const body = `<div style="display:flex;gap:14px;align-items:center;padding-bottom:10px;border-bottom:3px solid #6e2b2b">${logo ? `<img src="${logo}" style="width:70px;height:auto">` : ''}<div style="line-height:1.4"><b style="font-size:20px;color:#6e2b2b">VƯỜN CỦA NGOẠI</b><div style="font-size:13px;color:#7a6b63">${info}</div></div></div>
+      <h4 style="margin:14px 0 4px;font-size:21px;color:#6b3f1d;text-align:center">PHIẾU ĐẶT CỌC</h4><p style="margin:0 0 8px;text-align:center;font-size:13px;color:#7a6b63">Mã hồ sơ ${esc(cid)}</p>
+      <table style="width:100%;border-collapse:collapse;font-size:15px">${row('Đơn vị', esc(m.name || ''))}${m.contact ? row('Đầu mối', esc(m.contact) + (m.phone ? ' · ' + esc(m.phone) : '')) : ''}${row('Ngày đón', esc(m.date ? dmy(m.date) : 'Chưa chốt') + (m.from ? ' · ' + esc(m.from) + (m.to ? '–' + esc(m.to) : '') : ''))}${m.prog ? row('Chương trình', esc(m.prog)) : ''}${row('Sĩ số', (x.plan || 0) + ' bé' + (m.teachers ? ' · ' + esc(m.teachers) + ' thầy cô' : ''))}${x.total ? row('Tạm tính theo báo giá', vnd(x.total)) : ''}${row('Số tiền đặt cọc', vnd(dep), 1)}${x.total ? row('Còn lại thanh toán ngày đi', vnd(Math.max(0, x.total - dep))) : ''}</table>
+      <div style="display:flex;gap:16px;align-items:center;margin-top:14px;padding:12px;background:#fff7e6;border-radius:10px"><div style="background:#fff;padding:4px">${qrRaw}</div><div style="font-size:14px;line-height:1.55">Quét mã bằng app ngân hàng, số tiền và nội dung tự điền.<br>Ngân hàng: <b>${esc(bk)}</b><br>Số tài khoản: <b>${esc(acc)}</b>${v.own ? '<br>Chủ tài khoản: <b>' + esc(v.own) + '</b>' : ''}<br>Nội dung: <b>${esc(memo)}</b></div></div>
+      <p style="margin:12px 0 0;font-size:12px;color:#7a6b63">Lập ngày ${new Date().toLocaleDateString('vi-VN')}${m.owner ? ' · Sale phụ trách: ' + esc(m.owner) : ''}. Vườn xác nhận giữ chỗ khi nhận đủ tiền cọc.</p>`;
+    const wrap = `<div xmlns="http://www.w3.org/1999/xhtml" style="font:15px/1.5 Arial,sans-serif;color:#2b1d1a;background:#fffdf8;padding:24px 28px;width:${W}px;box-sizing:border-box">${body}</div>`;
+    const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:-9999px;top:0'; probe.innerHTML = wrap; document.body.appendChild(probe);
+    const H = Math.ceil(probe.firstChild.getBoundingClientRect().height) + 4; probe.remove();
+    const xml = new XMLSerializer().serializeToString(new DOMParser().parseFromString(wrap, 'text/html').body.firstChild);
+    const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="100%" height="100%">${xml}</foreignObject></svg>`);
+    await img.decode().catch(() => {});
+    const cv = document.createElement('canvas'), k = 2; cv.width = W * k; cv.height = H * k; const g = cv.getContext('2d'); g.scale(k, k); g.fillStyle = '#fffdf8'; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0);
+    let url; try { url = cv.toDataURL('image/png'); } catch (e) { return flash('Máy này chưa tạo được ảnh', true); }
+    const name = 'Phieu-coc-' + String(m.name || cid).replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40) + '.png';
+    const out = document.getElementById('cdCi-' + cid);
+    if (out) out.innerHTML = `<div class="cd-panel"><p class="cd-sm"><b>Ảnh phiếu cọc</b> · bấm giữ để lưu, hoặc tải về rồi gửi Zalo cho trường${x.dep ? '' : '. Chưa ghi số cọc nên đang lấy 30% tạm tính'}.</p><img src="${url}" alt="Ảnh phiếu cọc" style="max-width:100%;border:1px solid #eadfcd;border-radius:8px"><p><a class="cd-btn" href="${url}" download="${esc(name)}">⬇ Tải ảnh</a></p></div>`;
+  }
   const printBtns = (cid, keys) => '<div class="cd-tools">' + keys.map((k) => `<button class="cd-btn ghost" data-cd="print" data-p="${k}" data-c="${esc(cid)}">🖨 ${esc(PRINTS[k][0])}</button>`).join('') + '</div>';
 
   /* ---------- Ô tích nhận trách nhiệm ---------- */
@@ -160,10 +193,11 @@
     const x = money(r), m = r.meta || {};
     if (k === 'hd') {
       if (!has('sale')) return '';
-      const c = r.com || {};
-      return `<div class="cd-f"><label>Nguồn khách (quyết định % hoa hồng)<select data-cd="src" data-c="${esc(cid)}">${Object.entries(SRC).map(([v, t]) => `<option value="${v}"${(c.src || 'tu') === v ? ' selected' : ''}>${t} · ${st.rates[v]}%</option>`).join('')}</select></label></div>`
-        + `<p class="cd-sm">Cọc: <b>${x.dep ? vnd(x.dep) : 'chưa có phiếu cọc'}</b>${x.total ? ' · tạm tính ' + vnd(x.total) : ''}. Phiếu cọc tạo ở nút “Tạo phiếu cọc” của hồ sơ khách.</p>`
-        + printBtns(cid, ['coc']) + (isCur ? tick(cid, 'hd', 'Đã gửi hợp đồng, phiếu cọc, chính sách và báo cọc cho Tài chính', !x.dep) : '');
+      const d = D(r, 'hd'), ck = d.ck || {}, allCk = HD_CK.every((q) => ck[q]);
+      return `<div class="cd-f"><label>Số tiền cọc trường đã chuyển<input type="number" min="0" step="1000" data-cd="val" data-c="${esc(cid)}" data-k="hd" data-key="amt" value="${esc(d.amt || x.dep || '')}" placeholder="${x.total ? 'Gợi ý 30%: ' + vnd(depHint(x)) : 'Ghi số tiền'}"${isCur ? '' : ' disabled'}></label></div>`
+        + `<p class="cd-sm">Cọc: <b>${x.dep ? vnd(x.dep) : 'chưa ghi số tiền'}</b>${x.total ? ' · tạm tính ' + vnd(x.total) : ''}</p>`
+        + `<div class="cd-tools"><button class="cd-btn ghost" data-cd="cocImg" data-c="${esc(cid)}">🖼 Ảnh phiếu cọc gửi trường (có mã QR)</button></div><div id="cdCi-${esc(cid)}"></div>`
+        + (isCur ? tick(cid, 'hd', 'Đã gửi hợp đồng, phiếu cọc, chính sách và báo cọc cho Tài chính', !(allCk && x.dep)) + (allCk && x.dep ? '' : `<p class="cd-sm cd-mut">Còn thiếu: ${[allCk ? '' : 'tích đủ 3 mục ở trên', x.dep ? '' : 'ghi số tiền cọc'].filter(Boolean).join(', ')}.</p>`) : '');
     }
     if (k === 'coc') return has('tc') && isCur ? `<p>Sale báo cọc <b>${vnd(x.dep)}</b>${r.coc && r.coc.info && r.coc.info.how ? ' · ' + esc(r.coc.info.how) : ''}. Đối chiếu sao kê trước khi tích.</p>` + tick(cid, 'coc', 'Đã đối chiếu sao kê, nhận đủ tiền cọc') : '';
     if (k === 'cb') {
@@ -229,7 +263,7 @@
     if (k === 'csk') {
       if (!has('sale') || !done(r, 'tt')) return '';
       const d = D(r, 'csk'), c = r.com || {};
-      return `<div class="cd-panel"><p style="margin:0">Hoa hồng: <b>${vnd(c.amt || 0)}</b> <small>(${vnd(c.rev || 0)} doanh thu thực tế × ${esc(c.rate ?? rate(r))}% · ${esc(SRC[c.src || 'tu'])}${c.adj != null ? ' · chị chỉnh riêng' : ''})</small></p>`
+      return `<div class="cd-panel"><p style="margin:0">Hoa hồng: <b>${vnd(c.amt || 0)}</b> <small>(${vnd(c.rev || 0)} doanh thu thực tế × ${esc(c.rate ?? rate(r))}% · ${esc(SRC[c.src || (r.meta || {}).src || 'tu'])}${c.adj != null ? ' · chị chỉnh riêng' : ''})</small></p>`
         + (chi() ? `<div class="cd-f cd-in"><label>Chị chỉnh % riêng cho đoàn này<input type="number" step="0.5" min="0" max="20" data-cd="adj" data-c="${esc(cid)}" value="${esc(c.adj ?? '')}" placeholder="Để trống: theo nguồn khách"></label></div><p class="cd-sm">Đổi % sau khi Tài chính đã chốt thì Tài chính tích lại bước thanh toán để tính lại.</p>` : '') + '</div>'
         + CARE.map(([q, t]) => box(cid, 'csk', 'care.' + q, (d.care || {})[q], esc(t))).join('')
         + (done(r, 'csk') ? '' : tick(cid, 'csk', 'Đã làm việc chăm sóc, sẵn sàng gửi link review', !CARE.slice(0, 2).every(([q]) => (d.care || {})[q])));
@@ -261,9 +295,9 @@
       if (!S) return `<div class="cd-s lock"><div class="cd-sh"><span class="cd-n">🔒</span><div><b>${esc(s.t)}</b><small>${esc(s.who)} · mở khi ${esc(STEPS[i - 1].who)} tích xong bước trước</small></div><span class="cd-st">Chưa mở</span></div></div>`;
       const line = S === 'done' ? summary(r, s.k) : (mine ? 'Đến lượt bộ phận bạn' : 'Đang chờ ' + s.who);
       const b = body(cid, r, s.k, S === 'cur');
-      const what = (WHAT[s.k] || s.do);
+      const what = (WHAT[s.k] || s.do), ckList = s.k === 'hd' && mine;
       return `<details class="cd-s ${S}${mine ? ' mine' : ''}" data-cdo="${esc(key)}"${st.open[key] ? ' open' : ''}><summary class="cd-sh"><span class="cd-n">${S === 'done' ? '✓' : i + 1}</span><div><b>${esc(s.t)}</b><small>${esc(s.who)}${mine && !chi() ? ' · phần của bộ phận bạn' : ''}</small></div><span class="cd-st">${esc(line)}</span><span class="cd-car">▾</span></summary>`
-        + `<div class="cd-b"><p class="cd-sm"><b>${esc(s.who)} cần làm:</b></p><ul class="cd-do">${what.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${b || (mine || S === 'done' ? '' : '<p class="cd-sm cd-mut">Chỉ ' + esc(s.who) + ' bấm được phần này.</p>')}${resp(r[s.k], s.k)}${chi() && S === 'done' ? `<button class="cd-x" data-cd="undo" data-c="${esc(cid)}" data-k="${s.k}" title="Chị mở lại bước này">↺ Mở lại</button>` : ''}</div></details>`;
+        + `<div class="cd-b"><p class="cd-sm"><b>${esc(s.who)} cần làm:</b></p>${ckList ? '<div class="cd-cks">' + what.map((t, j) => box(cid, 'hd', 'ck.' + HD_CK[j], (D(r, 'hd').ck || {})[HD_CK[j]], esc(t), S !== 'cur')).join('') + '</div>' : `<ul class="cd-do">${what.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`}${b || (mine || S === 'done' ? '' : '<p class="cd-sm cd-mut">Chỉ ' + esc(s.who) + ' bấm được phần này.</p>')}${resp(r[s.k], s.k)}${chi() && S === 'done' ? `<button class="cd-x" data-cd="undo" data-c="${esc(cid)}" data-k="${s.k}" title="Chị mở lại bước này">↺ Mở lại</button>` : ''}</div></details>`;
     }).join('');
     return h + '</div>';
   }
@@ -315,6 +349,7 @@
     if (a === 'mode') { const l = b.closest('[data-chotdoan-list]'); if (l) l.dataset.mode = b.dataset.m; return paint(); }
     if (a === 'pick') { st.pick = st.pick === cid ? '' : cid; return paint(); }
     if (a === 'bepCopy') { const t = bepText(Object.assign({ _cid: cid }, st.rows[cid])); try { await navigator.clipboard.writeText(t); flash('Đã chép tin nhắn, dán vào Zalo bếp'); } catch (e) { flash('Máy chưa cho chép, chị bôi đen phiếu để chép', true); } return; }
+    if (a === 'cocImg') { b.disabled = true; try { await cocImg(cid); } finally { b.disabled = false; } return; }
     if (a === 'bepImg') return bepImg(Object.assign({ _cid: cid }, st.rows[cid]));
     if (a === 'tool') { st.tool[cid] = st.tool[cid] === b.dataset.t ? '' : b.dataset.t; return paint(); }
     if (a === 'print') return printDoc(PRINTS[b.dataset.p][0], PRINTS[b.dataset.p][1](Object.assign({ _cid: cid }, st.rows[cid])), st.rows[cid]);
