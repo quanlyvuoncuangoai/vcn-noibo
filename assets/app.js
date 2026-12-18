@@ -2965,7 +2965,8 @@
     const d=vbDate(),iso=vbIso(),ev=vbDayEv(d),doan=ev.filter(e=>e.kind==='doan'),le=ev.filter(e=>e.kind==='le'),day=vb.data?.day||{daily:{}};
     const done=VB_DAILY.filter(x=>day.daily[x[2]]).length,items=(S.data.areas||{}).items||[],ar=items.filter(x=>/xử lý|khẩn|theo dõi/i.test(x['Tình trạng']||'')),inc=D.incOpen();
     const off=(vb.data?.staff||[]).filter(p=>vbOff(p.name,iso)),pl=people(le);
-    const stat=(n,l,c,k)=>'<button type="button" class="card vb-stat'+(vb.show===k?' on':'')+'" '+(k?'data-vbshow="'+k+'"':'')+'><b style="color:var(--'+(c||'brand')+')">'+n+'</b><span class="small muted">'+esc(l)+'</span>'+(k?'<small>'+(vb.show===k?'Thu gọn ▲':'Bấm xem ▼')+'</small>':'')+'</button>';
+    const VC={brand:1,sun:8,amber:8,green:3,red:9,blue:5};
+    const stat=(n,l,c,k)=>'<button type="button" class="card vb-stat vc'+(VC[c]||1)+(vb.show===k?' on':'')+'" '+(k?'data-vbshow="'+k+'"':'')+'><b style="color:var(--'+(c||'brand')+')">'+n+'</b><span class="small muted">'+esc(l)+'</span>'+(k?'<small>'+(vb.show===k?'Thu gọn ▲':'Bấm xem ▼')+'</small>':'')+'</button>';
     const more=vb.show==='khu'?'<div class="card"><h2>Khu cần xử lý · '+ar.length+'</h2>'+(ar.length?ar.map(x=>'<div class="vh-line click" '+(can('vuon_sua')?'data-area="'+esc(x['Operation ID'])+'"':'')+'><b>'+esc(x['Tên hạng mục'])+'</b> '+chip(x['Tình trạng'])+'<div class="small muted">'+esc([x['Khu vực'],x['Vấn đề hiện tại']||x['Ghi chú']].filter(Boolean).join(' · '))+'</div></div>').join(''):'<div class="empty">Khu nào cũng ổn.</div>')+'</div>':
       vb.show==='inc'?'<div class="card"><h2>Sự cố đang mở · '+inc.length+'</h2>'+list(inc,incLi,'Không còn sự cố mở.')+'</div>':
       vb.show==='off'?'<div class="card"><h2>Nghỉ hôm nay · '+off.length+'</h2>'+(off.length?off.map(p=>'<div class="vh-line"><b>'+esc(p.name)+'</b> <span class="small muted">'+esc((p.depts||[]).join(', '))+'</span></div>').join(''):'<div class="empty">Hôm nay không ai nghỉ.</div>')+'</div>':'';
@@ -3114,8 +3115,8 @@
     const body=vb.tab==='Lịch & chốt đoàn'?vbLich():!vb.data?'<div class="card">'+esc(vb.err||'Đang lấy dữ liệu Vận hành…')+'</div>':
       vb.tab==='Điều phối nhân sự'?vbStaff():vb.tab==='Supply'?vbSupplyView():vb.tab==='Khu & sự cố'?vbKhu():vb.tab==='Thu chi'?vbThuchi():vb.tab==='Kết ca'?vbKetca():vbToday();
     const badge=t=>{const day=vb.data?.day;if(!day)return 0;if(t==='Hôm nay')return VB_DAILY.filter(x=>!day.daily[x[2]]).length;if(t==='Khu & sự cố')return D.incOpen().length;return 0;};
-    return '<div id="vh"><div class="crumb"><a href="#phong">‹ Các phòng</a></div><div class="hero room-hero"><div><small>VƯỜN CỦA NGOẠI / VẬN HÀNH</small><h2>Phòng Vận hành</h2><p>Trưởng vận hành điều phối nhân sự vườn · '+esc(fdate(d))+'</p></div></div>'+
-      '<div class="vb-tabs">'+VB_TABS.map(t=>{const n=badge(t);return '<button type="button" class="'+(t===vb.tab?'on':'')+'" data-vbtab="'+esc(t)+'">'+esc(t)+(n?' <i>'+n+'</i>':'')+'</button>';}).join('')+'</div>'+
+    return '<div id="vh"><div class="crumb"><a href="#phong">‹ Các phòng</a></div><div class="vh-band"><p>Trưởng vận hành điều phối nhân sự vườn · '+esc(fdate(d))+'</p>'+
+      '<div class="vb-tabs">'+VB_TABS.map(t=>{const n=badge(t);return '<button type="button" class="'+(t===vb.tab?'on':'')+'" data-vbtab="'+esc(t)+'">'+esc(t)+(n?' <i>'+n+'</i>':'')+'</button>';}).join('')+'</div></div>'+
       '<div class="vh-row"><input type="date" aria-label="Ngày" id="vhDate" value="'+vbIso()+'">'+vhBtn('Làm mới','sync')+(S.user.role==='chi'?'<a class="btn ghost" href="#phong-vanhanh-mau">Thử đoàn trường (giả lập)</a>':'')+'</div>'+
       body+'</div>';
   }
@@ -3129,6 +3130,10 @@
 #vh .click{cursor:pointer}#vh .vb-vid video{width:100%;max-width:420px;border-radius:12px;background:#000}
 #vh .vb-tabs{display:flex;gap:6px;overflow-x:auto;margin:14px 0 4px;padding-bottom:4px}#vh .vb-tabs button{flex:none;min-height:44px;padding:8px 14px;border-radius:12px;border:1.5px solid var(--line);background:white;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
 #vh .vb-tabs button.on{background:var(--brand);border-color:var(--brand);color:white}#vh .vb-tabs i{font-style:normal;background:var(--sun);color:#2b1d1a;border-radius:99px;padding:0 7px;font-size:12px;margin-left:4px}
+/* 18/12: dải nâu chứa tab như Phòng Sale */
+#vh .vh-band{background:#6e2b2b;color:#fff;border-radius:18px;padding:14px 16px 0;margin-bottom:14px;overflow:hidden}#vh .vh-band p{margin:0;opacity:.85;font-size:14px}
+#vh .vh-band .vb-tabs{margin:10px 0 0;padding:0;gap:2px;scrollbar-width:none}#vh .vh-band .vb-tabs button{border:0;border-radius:12px 12px 0 0;background:none;color:#fff;opacity:.85;min-height:40px;padding:9px 13px;font-size:14.5px}#vh .vh-band .vb-tabs button:hover{opacity:1;background:rgba(255,255,255,.08)}#vh .vh-band .vb-tabs button.on{background:var(--bg,#fbf8f3);color:#6e2b2b;opacity:1}
+#vh .vb-stat[class*=vc] small{color:#6e2b2b}
 #vh .vb-g2{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;align-items:start}@media(max-width:820px){#vh .vb-g2{grid-template-columns:minmax(0,1fr)}}
 #vh .vb-pick{display:flex;gap:10px;align-items:center;justify-content:space-between;width:100%;text-align:left;border:1px solid var(--line);background:white;color:var(--ink);border-radius:14px;padding:12px;margin:6px 0;cursor:pointer;font:inherit;min-height:44px}#vh .vb-pick:hover{border-color:var(--sun)}#vh .vb-pick small{display:block;color:var(--muted)}
 #vh .vb-ck{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);cursor:pointer;font-size:15px}#vh .vb-ck input{width:22px;height:22px;flex:none;accent-color:var(--green);margin:1px 0 0}#vh .vb-ck small{display:block;color:var(--muted);font-size:12px}#vh .vb-ck input:checked+span{color:var(--green)}
