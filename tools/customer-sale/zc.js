@@ -27,13 +27,16 @@ const lfoldZ = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\
   return _bg(); }; }
 
 // ---- Chỗ 2: bỏ khung "Khách nào AI xử lý"; thay bằng khách mới tạo và khách AI cần Sale hỗ trợ ----
-const zcBorn = (c) => { const m = String(c.id || '').match(/(\d{4})(\d{2})(\d{2})/); return m ? `${m[1]}-${m[2]}-${m[3]}` : ''; };
+// Ngày tạo: mã OPP-yyyymmdd-… của Sales Pipeline, hoặc dòng "Tạo hồ sơ" trong lịch sử. Mã khác (CS-SCH-…) không đoán ngày từ chữ số.
+const zcBorn = (c) => { const m = String(c.id || '').match(/^OPP-(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`; const t = (c.tl || []).find((x) => /Tạo hồ sơ/.test(x.t || '')); return t && t.d ? String(t.d).slice(0, 10) : ''; };
+const zcBornKey = (c) => (zcBorn(c) || '') + '|' + String(c.id || '');
 { const _k = V.khach; V.khach = () => { let h = _k(); const seg = (c) => !S.seg || segOf(c) === S.seg;
   const since = iso(new Date(T0.getTime() - 7 * 864e5));
-  const fresh = S.data.customers.filter((c) => seg(c) && !HIDE_ST.includes(c.stage) && (zcBorn(c) >= since || (c.tl || []).some((t) => /Tạo hồ sơ/.test(t.t) && t.d >= since))).sort((a, b) => (zcBorn(b) || '').localeCompare(zcBorn(a) || ''));
+  const fresh = S.data.customers.filter((c) => seg(c) && !HIDE_ST.includes(c.stage) && zcBorn(c) >= since).sort((a, b) => zcBornKey(b).localeCompare(zcBornKey(a)));
   const aiNeed = S.data.customers.filter((c) => seg(c) && !HIDE_ST.includes(c.stage) && ((c.fromAI && c.fromAI >= since) || (isAI(c) && S.data.tasks.some((t) => t.cid === c.id && !t.done && t.due && t.due <= iso(T0)))));
   const li = (c, extra) => `<li><div class="body"><div class="t">${SEGICON[segOf(c)] || ''} <a href="#" data-c="${esc(c.id)}"><b>${esc(c.name)}</b></a></div><div class="s">${esc(c.stage)} · ${esc(c.owner === AIO ? 'AI chăm sóc' : c.owner)}${extra ? ' · ' + extra : ''}</div></div><button class="btn sm ghost" data-c="${esc(c.id)}">Mở ›</button></li>`;
-  const box = `<div class="grid g2" style="margin-bottom:14px"><div class="card"><h2>🆕 Khách mới tạo · 7 ngày · ${fresh.length}</h2>${fresh.length ? `<ul class="list">${fresh.slice(0, 12).map((c) => li(c, zcBorn(c) ? 'tạo ' + dd(zcBorn(c)) : '')).join('')}</ul>` : '<p class="sm muted">Chưa có khách mới trong 7 ngày.</p>'}</div>
+  const box = `<div class="grid g2" style="margin-bottom:14px"><div class="card"><h2>🆕 Khách mới tạo · 7 ngày · ${fresh.length}<span class="r sm muted">mới nhất ở trên</span></h2>${fresh.length ? `<ul class="list">${fresh.slice(0, 15).map((c) => li(c, zcBorn(c) ? 'tạo ' + dd(zcBorn(c)) : '')).join('')}</ul>` : '<p class="sm muted">Chưa có khách mới trong 7 ngày.</p>'}</div>
     <div class="card"><h2>🤖 Khách AI cần Sale hỗ trợ · ${aiNeed.length}</h2>${aiNeed.length ? `<ul class="list">${aiNeed.slice(0, 12).map((c) => li(c, c.fromAI ? 'AI chuyển ' + dd(c.fromAI) : 'có việc tới hạn')).join('')}</ul>` : '<p class="sm muted">AI chưa chuyển khách nào cần Sale.</p>'}</div></div>`;
   return h.replace(/<details class="card airules">[^]*?<\/details>/, box); }; }
 
@@ -48,7 +51,7 @@ const ZC_SKIP = /^(Công hướng dẫn|Ăn trưa|Nghỉ trưa|Chơi tự do)/i;
     const note = TR ? (n >= 30 ? 'bậc ' + tierName(n) : n ? `đoàn ${n} bé, chưa đủ 30: giá bậc 30, cần chị duyệt` : 'giá bậc 30 bé') : '';
     const tags = (body.match(/<div class="ptags">[^]*?<\/div>/) || [''])[0];
     return a + `${tags}<div class="pr">${pr}</div>${note ? `<div class="sm muted">${note}</div>` : ''}<div class="sm">${esc(p.time || '')}</div>`
-      + (acts.length ? `<ul class="zcacts">${acts.slice(0, 5).map((x) => `<li>${esc(x)}</li>`).join('')}${acts.length > 5 ? `<li class="muted">… và ${acts.length - 5} hoạt động nữa</li>` : ''}</ul>` : '<div class="sm" style="color:var(--amber)">Product OS chưa ghi hoạt động cho gói này</div>')
+      + (acts.length ? `<ul class="zcacts">${acts.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<div class="sm" style="color:var(--amber)">Product OS chưa ghi hoạt động cho gói này</div>')
       + (p.nodisc ? `<div class="sm" style="color:var(--red)">${esc(p.nodisc)}</div>` : '') + z; }); }; }
 
 // ---- Chỗ 16: Sale thấy giá vốn, biên lời để thương lượng ----
@@ -89,18 +92,19 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-yp
 // ---- Chỗ 12–14, 17: thanh nút báo giá gọn: Lưu, Tạo báo giá (ảnh), Xuất PDF, rồi các bước tiếp theo bấm một chạm ----
 const ZC_DONE = ['Đã tạo báo giá', 'Đã gửi khách', 'Đã duyệt'];
 { const _qv = quoteView; quoteView = () => { let h = _qv(); const q = S.q, c = cust(q.cid) || {}, TR = (q.tpl || 'Trường') === 'Trường', ck = q.checked;
-  const ok = (ck && ck.lv === 'g') || q.state === 'Đã duyệt' || q.locked;
+  const lc = q.locked ? null : checks(q, calc(q)), red = lc ? lc.items.filter((x) => x.lv === 'r') : [], yel = lc ? lc.items.filter((x) => x.lv === 'y') : [];
+  const ok = q.locked || q.state === 'Đã duyệt' || !red.length;
   const saved = q.zcSavedAt ? `<span class="sm" style="color:var(--green)">✓ Đã lưu ${esc(q.zcSavedAt)}</span>` : '';
   const made = ZC_DONE.includes(q.state) || q.locked;
   const bk = S.data.bookings.find((b) => b.cid === q.cid && b.st !== 'huy'), dep = bk && /Đã cọc/.test(bk.dep || ''), hasK = (c.links || []).some((l) => l.type === 'Hợp đồng');
   const step = (n, on, done, label, attrs) => `<button class="btn sm ${done ? 'ghost' : on ? 'sun' : 'ghost'} zcstep" ${attrs} ${on || done ? '' : 'disabled'}>${done ? '✓' : n + '.'} ${label}</button>`;
   const bar = `<div class="zcbar"><div class="row" style="margin-top:8px;gap:6px;align-items:center"><button class="btn sm ghost" data-qsave="1" ${q.locked ? 'disabled' : ''}>💾 Lưu</button>${saved}</div>
     <button class="btn ${made ? 'ghost' : 'sun'}" style="width:100%;margin-top:8px" data-zcmake="1" ${ok ? '' : 'disabled'}>📄 ${made ? 'Tạo lại ảnh báo giá' : 'Tạo báo giá (ảnh gửi Zalo)'}</button>
-    ${ok ? '' : '<div class="sm muted" style="margin-top:4px">Bấm "Kiểm tra báo giá" đủ Xanh (hoặc chị duyệt) thì mới tạo được báo giá.</div>'}
+    ${ok ? (yel.length && q.state !== 'Đã duyệt' && !made ? `<div class="sm" style="margin-top:4px;color:var(--amber)">Có ${yel.length} mục Vàng: vẫn tạo được, máy tự gửi chị duyệt kèm.</div>` : '') : `<div class="sm" style="margin-top:4px;color:var(--red)"><b>Cần sửa trước khi tạo:</b> ${red.map((x) => esc(x.l + ': ' + x.t)).join(' · ')}${red.some((x) => /đầu mối|số điện thoại/.test(x.t)) ? ` <button class="btn sm ghost" data-editc="${esc(q.cid)}">✎ Điền đầu mối, SĐT</button>` : ''}</div>`}
     <div class="row" style="margin-top:6px;gap:6px"><button class="btn sm ghost" data-qdo="pdf" ${ok ? '' : 'disabled'}>Xuất PDF</button></div>
     <div class="zcsteps"><div class="sm" style="font-weight:700;margin:12px 0 6px">Bước tiếp theo</div>
       ${step(1, made && !q.locked, q.locked, `Đã gửi cho ${TR ? 'trường' : 'khách'}`, 'data-qdo="sent"')}
-      ${step(2, made, !!bk, 'Giữ chỗ (chờ cọc)', `data-act="booking" data-cid="${esc(q.cid)}"`)}
+      <div class="row" style="gap:6px;flex-wrap:nowrap">${step(2, made, !!bk, 'Giữ chỗ (chờ cọc)', `data-act="booking" data-cid="${esc(q.cid)}"`)}${step('2b', made, !!q.inv, q.inv ? 'Hoá đơn ' + esc(q.inv.code) : 'Tạo hoá đơn', 'data-zdinv="1"').replace('2b.', '🧾')}</div>
       ${step(3, made, dep, 'Phiếu đặt cọc', `data-act="deposit" data-cid="${esc(q.cid)}"`)}
       ${step(4, made, hasK, 'Hồ sơ hợp đồng', `data-act="contract" data-cid="${esc(q.cid)}"`)}</div></div>`;
   // bỏ hàng nút cũ (Lưu bản nháp, Xem trước, Google Doc, link xem…) và khung "Chuyển giữ chỗ"
@@ -114,9 +118,18 @@ const ZC_DONE = ['Đã tạo báo giá', 'Đã gửi khách', 'Đã duyệt'];
 { const _ct = costTable; costTable = (q, k) => _ct(q, k).replace('· chỉ chị và Tài chính thấy', '· nội bộ, không in cho khách'); }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-qsave]'); if (!b || !S.q) return;
   const d = new Date(); S.q.zcSavedAt = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }, true);
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-zcmake]'); if (!b || !S.q) return; e.stopPropagation(); e.preventDefault();
-  if (!ZC_DONE.includes(S.q.state) && !S.q.locked) S.q.state = 'Đã tạo báo giá';
-  tl(S.q.cid, `Tạo báo giá ${S.q.id}-v${S.q.v}`); qDo('img'); }, true);
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-zcmake]'); if (!b || !S.q) return; e.stopPropagation(); e.preventDefault(); zcMake(); }, true);
+// Tạo báo giá thật: lưu bản này là "Đã tạo báo giá", khách chuyển "Đã gửi báo giá" (ghi về Sales Pipeline), ra ảnh gửi Zalo
+function zcMake() { const q = S.q; if (!q) return;
+  if (!q.locked) { const lc = checks(q, calc(q)); q.checked = lc; const red = lc.items.filter((x) => x.lv === 'r');
+    if (red.length && q.state !== 'Đã duyệt') { render(); return toast('Chưa tạo được: ' + red.map((x) => x.t).join('; ')); }
+    const yel = lc.items.filter((x) => x.lv === 'y');
+    if (yel.length && q.state !== 'Đã duyệt' && !q.zcAsked) { q.zcAsked = 1; q.why = yel.map((x) => x.t).join('; ');
+      S.data.approvals.push({ id: uid('AP'), cid: q.cid, what: `Báo giá ${q.id} v${q.v} đã tạo, chị xem lại: ${q.why}`, by: me(), at: iso(T0), st: 'Chờ duyệt' }); } }
+  const first = !ZC_DONE.includes(q.state) && !q.locked; if (first) q.state = 'Đã tạo báo giá';
+  qStore(); save(); tl(q.cid, `Tạo báo giá ${q.id}-v${q.v}`);
+  const c = cust(q.cid); if (c && !/thương lượng|Đồng ý|chốt|Đã đi|Không tiếp tục/i.test(c.stage || '')) setStage(q.cid, 'Đã gửi báo giá');
+  render(true); qDo('img'); if (first) setTimeout(() => toast('Đã tạo báo giá ' + q.id + ' v' + q.v + ', khách chuyển "Đã gửi báo giá"'), 1200); }
 
 // ---- Chỗ 19: hồ sơ khách: ô Báo giá, Giữ chỗ, Hợp đồng, Cọc bấm một chạm ----
 { const _c = c360; c360 = function (id) { _c(id); const c = cust(id); if (!c || c.ws !== 'doan') return;

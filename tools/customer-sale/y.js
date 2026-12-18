@@ -27,7 +27,11 @@ const yQuoteOf = (q) => (q && q.snap) ? Object.assign({ offers: [], svc: {}, act
 const Y_AGES = ['Nhà trẻ 2–3 tuổi', 'Mầm 3–4 tuổi', 'Chồi 4–5 tuổi', 'Lá 5–6 tuổi', 'Mầm non nhiều khối', 'Lớp 1–2', 'Lớp 3–5', 'Tiểu học nhiều khối', 'THCS'];
 const yMealSfx = (q) => ((q.tpl || 'Trường') === 'Trường' ? 'thầy cô' : 'HDV');
 { const _bg = V.baogia; V.baogia = () => { let h = _bg(); if (!S.q) return h; const q = S.q, sfx = yMealSfx(q);
-  h = h.replace(/<input([^>]*?)id="q-age"([^>]*)>/, (m, a, b) => `<input${a}id="q-age"${b} list="y-ages"><datalist id="y-ages">${Y_AGES.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>`);
+  // Độ tuổi: ô chọn sổ xuống (datalist không hiện gợi ý trên Safari/iPad); chọn "Khác" thì gõ tay
+  if ((q.tpl || 'Trường') === 'Trường' && !S.yAgeFree) h = h.replace(/<input([^>]*?)id="q-age"([^>]*)>/, (m, a, b) => { const v = q.age || '', L = /\bdisabled\b/.test(a + b) ? 'disabled' : '';
+    const opts = ['<option value="">— Chọn độ tuổi, khối lớp —</option>', ...Y_AGES.map((x) => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`), v && !Y_AGES.includes(v) ? `<option selected>${esc(v)}</option>` : '', '<option value="__khac">Khác (gõ tay)…</option>'].join('');
+    return `<select id="q-age" data-q="age" ${L}>${opts}</select>`; });
+  else h = h.replace(/<input([^>]*?)id="q-age"([^>]*)>/, (m, a, b) => `<input${a}id="q-age"${b} list="y-ages"><datalist id="y-ages">${Y_AGES.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>`);
   h = h.replace(/<tr><td>Suất (?:thầy cô|HDV, trưởng đoàn)<select id="q-adultMeal"([^>]*)>([^]*?)<\/select><\/td>/, (m, at, opts) =>
     `<tr><td><select id="q-adultMeal"${at.replace(/style="[^"]*"/, '')} class="yam" aria-label="Món suất ${sfx}">${opts.replace(/(<option[^>]*>)([^<]*)<\/option>/g, `$1$2 ${sfx}</option>`)}</select><div class="sm muted">Suất ăn ${sfx === 'HDV' ? 'HDV, trưởng đoàn' : 'thầy cô'} · VCN-DV-018</div></td>`);
   if (q.adultMeal) h = h.replace('<tr><td>Suất ăn thầy cô', `<tr><td>${esc(q.adultMeal)} ${sfx}`);
@@ -36,16 +40,23 @@ const yMealSfx = (q) => ((q.tpl || 'Trường') === 'Trường' ? 'thầy cô' :
 // ---- 4. Hoạt động của chương trình có sẵn: hiện trong báo giá, Sale chỉnh theo từng báo giá, chị lưu làm mặc định ----
 // Lấy từ Product OS · Gói & Combo (cấu phần từng gói, 23_DB_Package_Components). Gói chưa ghi cấu phần thì để trống, chị bổ sung.
 const Y_PACTS0 = {
-  'VCN-CT-NDN-01': ['Đón bé, thay đồ bà ba, khởi động', 'Chăm cây, quan sát vườn', 'Ghép thẻ rau củ quả vào giỏ', 'Ăn trưa, nghỉ trưa', 'Chơi tự do, chuẩn bị về trường'],
+  // Product OS · Gói & Combo, khối "CẤU PHẦN GIÁ THEO GÓI / COMBO" (đọc lại 18/12 18:20). Nông Dân Nhí là NGUYÊN NGÀY 8:00–15:00.
+  'VCN-CT-NDN-01': ['08:00 · Đón đoàn, đồ bà ba, khởi động', '08:30 · Chăm và thu hoạch rau', '08:30 · Cho gà vịt ăn', '09:30 · Bắt cá nông', '10:15 · Trò chơi đồng quê', '11:00 · Suất trưa và nước', '11:00 · Nghỉ trưa', '13:30 · Hội vui: kẹo bông gòn', '14:10 · Workshop chậu rau mang về', '14:50 · Tổng kết, bàn giao sản phẩm'],
   'VCN-CT-NQN-01': ['Đón bé, thay đồ bà ba, khởi động', 'Nhận biết hạt lúa, thử sàng, giã', 'Hội làng mùa gặt', 'Một nhánh vườn', 'Chuẩn bị mâm cơm', 'Ăn trưa, nước cho bé', 'Nghỉ trưa', 'Làm bánh ít', 'Tranh dán hạt gạo hoặc tô tranh', 'Trao chứng nhận'],
-  'VCN-CT-NNA-01': ['Đón bé, thay đồ bà ba, khởi động', 'Bí mật của đất', 'Khám phá tre', 'Trò chơi dân gian', 'Ăn trưa, nước cho bé', 'Làm gốm', 'Triển lãm và bàn giao', 'Nghỉ trưa'],
+  'VCN-CT-NNA-01': ['Đón bé, thay đồ bà ba, khởi động', 'Bí mật của đất', 'Khám phá tre', 'Trò chơi dân gian', 'Ăn trưa, nước cho bé', 'Nghỉ trưa', 'Bé tự tay làm gốm', 'Triển lãm và bàn giao tác phẩm', 'Lễ tốt nghiệp, chứng nhận'],
+  'VCN-CT-NNA-02': ['Đón đoàn, phổ biến lịch trình', 'Lò lu Tương Bình Hiệp: tham quan và trải nghiệm', 'Ăn trưa và nước tại Vườn', 'Nghỉ trưa', 'Bé tự tay làm gốm tại Vườn', 'Trưng bày, chứng nhận và bàn giao'],
+  'VCN-CT-NNA-03': ['Đón đoàn, phổ biến lịch trình', 'Làng sơn mài Tương Bình Hiệp: trải nghiệm', 'Ăn trưa và nước tại Vườn', 'Nghỉ trưa', 'Workshop bảng họa tiết sơn mài tại Vườn', 'Trưng bày, chứng nhận và bàn giao'],
+  'VCN-CT-TRE-01': ['Đón đoàn, thám tử tre, vòng đời măng, bức tranh trên tre', 'Vũ điệu tre tại Làng tre', 'Bữa trưa tại Vườn', 'Nghỉ trưa', 'Bếp tre: làm cơm lam', 'Dựng ngôi nhà tre', 'Dẫn nước về vườn', 'Tổng kết và chứng nhận'],
 };
+// Danh sách cũ (trước 18/12 18:20) còn lưu trên web thì bỏ qua, dùng danh sách mới đọc từ Product OS
+const Y_PACTS_OLD = { 'VCN-CT-NDN-01': 'Đón bé, thay đồ bà ba, khởi động|Chăm cây, quan sát vườn|Ghép thẻ rau củ quả vào giỏ|Ăn trưa, nghỉ trưa|Chơi tự do, chuẩn bị về trường',
+  'VCN-CT-NNA-01': 'Đón bé, thay đồ bà ba, khởi động|Bí mật của đất|Khám phá tre|Trò chơi dân gian|Ăn trưa, nước cho bé|Làm gốm|Triển lãm và bàn giao|Nghỉ trưa' };
 const yProg = (code) => [...(S.cfg.programs || []), ...(S.cfg.groupPrograms || [])].find((p) => p.code === code);
-const yDefActs = (code) => clone((S.cfg.progActs || Y_PACTS0)[code] || []);
-const yActs = (q) => { if (q.mode !== 'preset') return q.acts || []; if (!q.pacts || q.pactsFor !== q.prog) { q.pacts = yDefActs(q.prog); q.pactsFor = q.prog; } return q.pacts; };
+const yDefActs = (code) => { const m = (S.cfg.progActs || {})[code]; return clone(m && m.length && m.join('|') !== Y_PACTS_OLD[code] ? m : (Y_PACTS0[code] || [])); };
+const yActs = (q) => { if (q.mode !== 'preset') return q.acts || []; if (!q.pacts || q.pactsFor !== q.prog || q.pacts.join('|') === Y_PACTS_OLD[q.prog]) { q.pacts = yDefActs(q.prog); q.pactsFor = q.prog; } return q.pacts; };
 { const _bg = V.baogia; V.baogia = () => { let h = _bg(); if (!S.q || S.q.mode !== 'preset') return h; const q = S.q, L = q.locked ? 'disabled' : '', p = yProg(q.prog);
   if (!p) return h; const acts = yActs(q), same = JSON.stringify(acts) === JSON.stringify(yDefActs(q.prog));
-  const opts = [...new Set([...(S.cfg.acts || []).map((a) => a.name), ...Object.values(S.cfg.progActs || Y_PACTS0).flat()])].filter((n) => !acts.includes(n));
+  const opts = [...new Set([...(S.cfg.acts || []).map((a) => a.name), ...Object.values(Object.assign({}, Y_PACTS0, S.cfg.progActs || {})).flat()])].filter((n) => !acts.includes(n));
   const blk = `<details class="blk sec" open id="y-pacts"><summary>B2 · Hoạt động trong chương trình ${esc(p.name)}</summary><div class="in">
     <ol class="ypa">${acts.map((a, i) => `<li><span>${esc(a)}</span><span class="ypab"><button type="button" class="btn sm ghost" data-ypmv="${i}:-1" ${L || (i ? '' : 'disabled')} aria-label="Lên">↑</button><button type="button" class="btn sm ghost" data-ypmv="${i}:1" ${L || (i < acts.length - 1 ? '' : 'disabled')} aria-label="Xuống">↓</button><button type="button" class="btn sm ghost" data-yprm="${i}" ${L} aria-label="Bỏ hoạt động">✕</button></span></li>`).join('') || '<li class="muted">Product OS chưa ghi hoạt động cho chương trình này. Thêm ở ô dưới.</li>'}</ol>
     <div class="qadd" style="grid-template-columns:1fr auto"><input id="y-padd" list="y-paddl" placeholder="＋ Chọn hoặc gõ hoạt động thêm…" ${L}><datalist id="y-paddl">${opts.map((n) => `<option value="${esc(n)}">`).join('')}</datalist><button type="button" class="btn sun sm" data-ypadd="1" ${L}>Thêm</button></div>
@@ -61,7 +72,7 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-yp
   else if (d.ypchg) { document.querySelector('.pcards')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return toast('Bấm vào thẻ chương trình khác để đổi'); }
   else if (d.ypcustom) { const known = acts.filter((a) => (S.cfg.acts || []).some((x) => x.name === a)); q.mode = 'custom'; q.acts = known; q.checked = null;
     toast(known.length < acts.length ? `Đã chuyển ${known.length}/${acts.length} hoạt động có giá vốn trong Product OS; còn lại chọn thêm ở thiết kế riêng` : 'Đã chuyển sang thiết kế riêng, giá tính lại theo hoạt động'); }
-  else if (d.ypdef) { if (!isBoss()) return; const map = clone(S.cfg.progActs || Y_PACTS0); map[q.prog] = clone(acts); S.cfg.progActs = map; save();
+  else if (d.ypdef) { if (!isBoss()) return; const map = Object.assign(clone(Y_PACTS0), clone(S.cfg.progActs || {})); map[q.prog] = clone(acts); S.cfg.progActs = map; save();
     if (yLive()) livePush('Đã lưu hoạt động mặc định, mọi Sale cùng thấy', () => liveApi('progActs', { map })); else toast('Đã lưu hoạt động mặc định'); }
   q.checked = null; render(); }, true);
 { const _b = boot; boot = async (x) => { await _b(x); if (!yLive()) return;

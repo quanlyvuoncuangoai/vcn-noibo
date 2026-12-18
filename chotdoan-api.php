@@ -10,6 +10,7 @@ declare(strict_types=1);
  */
 require __DIR__ . '/app/lib.php';
 require_once __DIR__ . '/app/chotdoan.php';
+require_once __DIR__ . '/app/phong-khac.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -176,6 +177,30 @@ try {
                 $n = cd_archive($d, $cid, $by2); jsave('close_flow', $d); return $n;
             });
             cd_out(['ok' => true, 'round' => $n]);
+
+        // Kết ca, kết thúc hợp đồng (chị dặn 18/12 18:24): mọi bộ phận ghi sự cố, vấn đề của đoàn; ghi luôn vào Sổ sự cố
+        case 'issue':
+            $dept = (string) ($b['dept'] ?? '');
+            if (!in_array($dept, ['sale', 'vh', 'tc'], true) || (!$chi && !in_array($dept, $roles, true))) cd_fail('Chọn đúng bộ phận của bạn');
+            $t = trim(mb_substr((string) ($b['t'] ?? ''), 0, 1500));
+            if (mb_strlen($t) < 5) cd_fail('Ghi rõ chuyện gì xảy ra giúp nha');
+            $kinds = ['Khách phàn nàn', 'An toàn', 'Cơ sở vật chất', 'Món / bếp', 'Nhân sự / phối hợp', 'Booking / vé', 'Khác'];
+            $kind = in_array($b['kind'] ?? '', $kinds, true) ? (string) $b['kind'] : 'Khác';
+            $at = ob_now()->format('Y-m-d H:i');
+            $row = ob_locked(function () use ($cid, $dept, $t, $kind, $by, $at) {
+                $d = jload('close_flow', []); $r = $d['rows'][$cid] ?? null;
+                if (!is_array($r)) throw new RuntimeException('Không thấy đoàn (hồ sơ đã khoá thì ghi ở Sổ sự cố)');
+                $r['rv']['d']['iss'][] = ['dept' => $dept, 'kind' => $kind, 't' => $t, 'by' => $by, 'at' => $at];
+                $d['rows'][$cid] = $r; jsave('close_flow', $d);
+                return $r;
+            });
+            $name = (string) ($row['meta']['name'] ?? $cid);
+            $sc = null;
+            if (function_exists('qc_incident') && function_exists('ob_on') && ob_on('suco')) {
+                try { $sc = qc_incident(['kind' => $kind, 'content' => "Đoàn $name ($cid) · kết ca: $t", 'booking' => $cid, 'role' => ['sale' => 'Sale', 'vh' => 'Vận hành', 'tc' => 'Tài chính'][$dept], 'level' => 'Thường'], $by); }
+                catch (Throwable $e) { $sc = null; }
+            }
+            cd_out(['ok' => true, 'row' => cd_view($row, $roles), 'sc' => $sc['code'] ?? '']);
 
         // Chị mở lại một bước đã tích (bỏ tích), các bước sau giữ nguyên dữ liệu
         case 'undo':

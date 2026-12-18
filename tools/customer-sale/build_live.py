@@ -1,5 +1,5 @@
 # Bản chạy trên noibo: thêm live.js trước h.js, ghi ra vcn-noibo/app/customer-sale.html
-order=['a.js','b.js','c.js','d.js','e.js','f.js','g.js','g2.js','i.js','j.js','k.js','l.js','m.js','n.js','o.js','p.js','q.js','r.js','s.js','t.js','u.js','v.js','live.js','w.js','x.js','y.js','z.js','za.js','zb.js','zc.js','h.js']
+order=['a.js','b.js','c.js','d.js','e.js','f.js','g.js','g2.js','i.js','j.js','k.js','l.js','m.js','n.js','o.js','p.js','q.js','r.js','s.js','t.js','u.js','v.js','live.js','w.js','x.js','y.js','z.js','za.js','zb.js','zc.js','zd.js','h.js']
 h=open('head.html',encoding='utf-8').read()
 h=h.replace('%%TITLE%%','Customer Sale').replace('%%OTHER%%','#').replace('%%OTHERNAME%%','')
 css='''.livebar{background:#fff7e0;border-bottom:1px solid #f0d58a;color:#5b4200;font-size:13px;padding:8px 16px;position:relative;z-index:50}.livebar.err{background:#fde8e8;border-color:#f3b4b4;color:#8a1c1c}.livebar a{margin-left:8px;font-weight:700;color:inherit}
@@ -31,6 +31,11 @@ td .yrq{min-width:150px;display:block}.yreqs{background:#fff8ec;border:1px solid
 /* đợt 18/12 chiều */
 .zcacts{margin:6px 0 0;padding-left:16px;font-size:12.5px;line-height:1.45;text-align:left}.zcacts li{margin:1px 0}
 .zcpill{cursor:pointer}.zcpill:hover{outline:2px solid var(--sun,#f5b02e)}.zcgo{font-weight:600;font-size:12px;color:var(--brand,#7a4b1e);white-space:nowrap}
+.zdacts{display:block!important}.zdflow{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-bottom:8px}.zdarr{color:var(--muted,#9a8a80);font-weight:700;font-size:18px}
+.zdstep{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line,#e5d9c9);background:var(--card,#fff);border-radius:999px;padding:6px 12px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;color:inherit}
+.zdstep .zdn{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#eee5d8;font-size:12px}.zdstep.done{border-color:var(--green,#3d7a4a);background:var(--green2,#e8f3ea)}.zdstep.done .zdn{background:var(--green,#3d7a4a);color:#fff}
+.zdstep.cur{border-color:var(--sun,#f5b02e);background:#fff6e0}.zdstep.cur .zdn{background:var(--sun,#f5b02e)}.zdstep.open{box-shadow:0 0 0 2px var(--brand,#7a4b1e) inset}
+.zdpanel{border:1px solid var(--line,#e5d9c9);border-radius:12px;padding:10px 12px;background:var(--card,#fff);margin-bottom:8px}
 .zcsteps{display:flex;flex-direction:column;gap:6px}.zcsteps .zcstep{justify-content:flex-start;text-align:left;width:100%}
 /* checklist chốt đoàn */
 .zflow{border:2px solid #c99a5b}.zbar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:4px 0 10px}.zbar i{display:block;height:100%;background:var(--green)}
