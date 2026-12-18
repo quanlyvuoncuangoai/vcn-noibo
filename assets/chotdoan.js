@@ -21,6 +21,10 @@
   const DAY = [['don', 'Đón đoàn, điểm danh, nhập số bé thực tế'], ['niem', 'Niêm phong mẫu thức ăn (lưu mẫu 24 giờ)'], ['an', 'Chia suất ăn, đối chiếu suất riêng'], ['xong', 'Kết thúc, thu hồi vật tư, đếm bé lên xe']];
   const CARE = [['d1', 'D+1 · Cảm ơn, gửi album ảnh cho cô'], ['d2', 'D+2 · Gửi link review'], ['d7', 'D+7 · Hỏi cảm nhận phụ huynh, có vấn đề thì ghi Sổ sự cố'], ['d30', 'D+30 · Hỏi lịch năm sau, mời chương trình mới']];
   const HD_CK = ['gui', 'cs', 'ck'];
+  // Mục tích từng việc theo bước (khoá lưu ở d.ck)
+  const CKS = { hd: HD_CK, coc: ['sk', 'so'] };
+  const ckMine = () => true;
+  const ckAll = (r, k) => (CKS[k] || []).every((q) => (D(r, k).ck || {})[q]);
   const depHint = (x) => Math.round((x.total || 0) * 0.3 / 1000) * 1000;
   const SRC = { tu: 'Sale tự tìm', cu: 'Trường cũ quay lại', data: 'Từ data của vườn' };
   const BANKS = [['970436', 'Vietcombank'], ['970407', 'Techcombank'], ['970422', 'MB Bank'], ['970418', 'BIDV'], ['970415', 'VietinBank'], ['970405', 'Agribank'], ['970416', 'ACB'], ['970423', 'TPBank'], ['970432', 'VPBank'], ['970403', 'Sacombank']];
@@ -199,7 +203,7 @@
         + `<div class="cd-tools"><button class="cd-btn ghost" data-cd="cocImg" data-c="${esc(cid)}">🖼 Ảnh phiếu cọc gửi trường (có mã QR)</button></div><div id="cdCi-${esc(cid)}"></div>`
         + (isCur ? tick(cid, 'hd', 'Đã gửi hợp đồng, phiếu cọc, chính sách và báo cọc cho Tài chính', !(allCk && x.dep)) + (allCk && x.dep ? '' : `<p class="cd-sm cd-mut">Còn thiếu: ${[allCk ? '' : 'tích đủ 3 mục ở trên', x.dep ? '' : 'ghi số tiền cọc'].filter(Boolean).join(', ')}.</p>`) : '');
     }
-    if (k === 'coc') return has('tc') && isCur ? `<p>Sale báo cọc <b>${vnd(x.dep)}</b>${r.coc && r.coc.info && r.coc.info.how ? ' · ' + esc(r.coc.info.how) : ''}. Đối chiếu sao kê trước khi tích.</p>` + tick(cid, 'coc', 'Đã đối chiếu sao kê, nhận đủ tiền cọc') : '';
+    if (k === 'coc') return has('tc') && isCur ? `<p>Sale báo cọc <b>${vnd(x.dep)}</b>${r.coc && r.coc.info && r.coc.info.how ? ' · ' + esc(r.coc.info.how) : ''}. Đối chiếu sao kê trước khi tích.</p>` + tick(cid, 'coc', 'Đã đối chiếu sao kê, nhận đủ tiền cọc', !ckAll(r, 'coc')) + (ckAll(r, 'coc') ? '' : '<p class="cd-sm cd-mut">Tích đủ 2 mục ở trên mới xác nhận được.</p>') : '';
     if (k === 'cb') {
       const d = D(r, 'cb'), ids = d.hnv || [], need = Math.max(1, Math.ceil((x.kids || 0) / 20));
       const ok = PREP.every(([q]) => q === 'hnv' ? (ids.length >= need || (d.prep || {}).hnv) : (d.prep || {})[q]);
@@ -295,9 +299,9 @@
       if (!S) return `<div class="cd-s lock"><div class="cd-sh"><span class="cd-n">🔒</span><div><b>${esc(s.t)}</b><small>${esc(s.who)} · mở khi ${esc(STEPS[i - 1].who)} tích xong bước trước</small></div><span class="cd-st">Chưa mở</span></div></div>`;
       const line = S === 'done' ? summary(r, s.k) : (mine ? 'Đến lượt bộ phận bạn' : 'Đang chờ ' + s.who);
       const b = body(cid, r, s.k, S === 'cur');
-      const what = (WHAT[s.k] || s.do), ckList = s.k === 'hd' && mine;
+      const what = (WHAT[s.k] || s.do), ckList = !!CKS[s.k] && mine;
       return `<details class="cd-s ${S}${mine ? ' mine' : ''}" data-cdo="${esc(key)}"${st.open[key] ? ' open' : ''}><summary class="cd-sh"><span class="cd-n">${S === 'done' ? '✓' : i + 1}</span><div><b>${esc(s.t)}</b><small>${esc(s.who)}${mine && !chi() ? ' · phần của bộ phận bạn' : ''}</small></div><span class="cd-st">${esc(line)}</span><span class="cd-car">▾</span></summary>`
-        + `<div class="cd-b"><p class="cd-sm"><b>${esc(s.who)} cần làm:</b></p>${ckList ? '<div class="cd-cks">' + what.map((t, j) => box(cid, 'hd', 'ck.' + HD_CK[j], (D(r, 'hd').ck || {})[HD_CK[j]], esc(t), S !== 'cur')).join('') + '</div>' : `<ul class="cd-do">${what.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`}${b || (mine || S === 'done' ? '' : '<p class="cd-sm cd-mut">Chỉ ' + esc(s.who) + ' bấm được phần này.</p>')}${resp(r[s.k], s.k)}${chi() && S === 'done' ? `<button class="cd-x" data-cd="undo" data-c="${esc(cid)}" data-k="${s.k}" title="Chị mở lại bước này">↺ Mở lại</button>` : ''}</div></details>`;
+        + `<div class="cd-b"><p class="cd-sm"><b>${esc(s.who)} cần làm:</b></p>${ckList ? '<div class="cd-cks">' + what.map((t, j) => box(cid, s.k, 'ck.' + CKS[s.k][j], (D(r, s.k).ck || {})[CKS[s.k][j]], esc(t), S !== 'cur' || !ckMine(s.k, j))).join('') + '</div>' : `<ul class="cd-do">${what.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`}${b || (mine || S === 'done' ? '' : '<p class="cd-sm cd-mut">Chỉ ' + esc(s.who) + ' bấm được phần này.</p>')}${resp(r[s.k], s.k)}${chi() && S === 'done' ? `<button class="cd-x" data-cd="undo" data-c="${esc(cid)}" data-k="${s.k}" title="Chị mở lại bước này">↺ Mở lại</button>` : ''}</div></details>`;
     }).join('');
     return h + '</div>';
   }
@@ -342,6 +346,8 @@
   function cb(cid) { return D(st.rows[cid] || {}, 'cb'); }
   function saveSched(cid, L) { return save(cid, 'cb', { sched: L }); }
 
+  // Trang chứa khung (Phòng Sale) bắt mọi click có data-c để mở hồ sơ khách và chặn tích ô: chặn lan ra ngoài cho ô nhập của khung
+  window.addEventListener('click', (e) => { const t = e.target; if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) && t.dataset && t.dataset.cd) e.stopPropagation(); }, true);
   document.addEventListener('toggle', (e) => { const d = e.target; if (!d.dataset || !d.dataset.cdo) return; st.open[d.dataset.cdo] = d.open; try { localStorage.setItem('cdOpen', JSON.stringify(st.open)); } catch (x) { /* */ } }, true);
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-cd]'); if (!b || b.tagName === 'INPUT' || b.tagName === 'SELECT') return;
