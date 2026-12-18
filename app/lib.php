@@ -11,14 +11,14 @@ require_once __DIR__ . '/outbox.php';
 
 const ROLES = [
     'chi'      => 'Chị (quản trị)',
-    'sale'     => 'Sale · Phát triển SP',
+    'sale'     => 'Sale',
     'dieuhanh' => 'Điều hành · Vận hành',
 ];
 
 /** Bộ phận trong tab Bảng việc mà mỗi vai trò phụ trách (rỗng = tất cả). */
 const ROLE_DEPTS = [
     'chi'      => [],
-    'sale'     => ['Sale', 'Marketing', 'Sản phẩm'],
+    'sale'     => ['Sale'],
     'dieuhanh' => ['Điều hành', 'Chăm vườn', 'Kho & mua hàng', 'Quản lý'],
 ];
 
