@@ -55,6 +55,22 @@ function cd_view(array $r, array $roles): array
     return $r;
 }
 
+/**
+ * Khoá hồ sơ (chị chốt 18/12): review xong là khoá luôn lượt chốt đoàn này.
+ * Lượt chuyển vào $d['arch'][cid], không sửa được nữa. Trường quay lại thì Sale tạo phiếu cọc mới, thành lượt mới.
+ * Gọi bên trong ob_locked, trước jsave. Trả về số lượt.
+ */
+function cd_archive(array &$d, string $cid, string $by): int
+{
+    $r = $d['rows'][$cid] ?? null;
+    if (!is_array($r)) return 0;
+    $d['arch'] = $d['arch'] ?? []; $d['arch'][$cid] = $d['arch'][$cid] ?? [];
+    $r['lock'] = ['at' => ob_now()->format('Y-m-d H:i'), 'by' => $by, 'round' => count($d['arch'][$cid]) + 1];
+    unset($r['ky']['tok'], $r['rv']['tok']);
+    $d['arch'][$cid][] = $r; unset($d['rows'][$cid]);
+    return $r['lock']['round'];
+}
+
 /** Báo bộ phận sau bằng một việc trong Task OS (hàng chờ chung). Lỗi thì bỏ qua, khung vẫn lưu. */
 function cd_notify(string $dept, string $who, string $text, array $meta, string $by, string $cid): void
 {

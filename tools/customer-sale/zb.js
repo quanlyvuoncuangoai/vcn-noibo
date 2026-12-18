@@ -33,9 +33,9 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-zb
   if (d.zbspan) S.zbSpan = +d.zbspan; else if (d.zbopen) S.zbOpen = S.zbOpen === d.zbopen ? '' : d.zbopen; else if (d.zbday) { S.calDay = d.zbday; S.calM = d.zbday.slice(0, 7) + '-01'; S.view = 'lich'; history.replaceState(null, '', '#lich'); }
   render(); }, true);
 
-// ---- 2. Khoá hồ sơ khi xong 8 bước; các lượt đã khoá xem lại được; trường quay lại thì tạo lượt mới ----
+// ---- 2. Cô review xong là máy chủ tự khoá (ky.php, cd_archive); nút khoá tay chỉ còn cho chị khi lỡ chưa khoá; các lượt đã khoá xem lại được; trường quay lại thì tạo lượt mới ----
 function zbArchive(cid) { const r = (S.cd.rows || {})[cid], arch = (S.cd.arch || {})[cid] || [], boss = isBoss(); let h = '';
-  if (r && zbCur(r) >= 8) h += `<div class="zblock">✅ Đoàn đã xong đủ 8 bước. ${boss ? `<button class="btn sun" data-zblock="${esc(cid)}">🔒 Khoá hồ sơ lượt này</button><div class="sm muted">Khoá xong, lượt này thành bản lưu, không ai sửa được. Trường đi lại thì tạo phiếu cọc mới là thành lượt chốt đoàn mới.</div>` : '<span class="sm">Chờ chị bấm khoá hồ sơ.</span>'}</div>`;
+  if (r && zbCur(r) >= 8) h += `<div class="zblock">✅ Đoàn đã xong đủ 8 bước. ${boss ? `<button class="btn sun" data-zblock="${esc(cid)}">🔒 Khoá hồ sơ lượt này</button><div class="sm muted">Thường cô review xong là hồ sơ tự khoá. Khoá rồi thì lượt này thành bản lưu, không ai sửa được. Trường đi lại thì tạo phiếu cọc mới là thành lượt chốt đoàn mới.</div>` : '<span class="sm">Chờ chị bấm khoá hồ sơ.</span>'}</div>`;
   if (arch.length) h += `<details class="zbarch"><summary>📁 Các lượt chốt đoàn đã khoá · ${arch.length}</summary>${arch.slice().reverse().map((a) => { const m = a.meta || {}, L = a.lock || {};
     return `<div class="zbar1"><div><b>Lượt ${L.round || ''}</b> · ${m.date ? dd(m.date) + '/' + String(m.date).slice(0, 4) : ''} · ${esc(m.prog || '')} · ${+m.kids || 0} bé${m.total ? ' · ' + vnd(+m.total) : ''}${a.com && a.com.rev ? ' · thu thực ' + vnd(+a.com.rev) : ''}</div>
       <div class="sm muted">Khoá ${esc(L.at || '')} · ${esc(L.by || '')}</div><ol class="sm">${ZB_STEPS.map(([k, t]) => `<li>${esc(t)}: ${a[k] && a[k].done ? '✓ ' + esc(a[k].by || '') + ' ' + esc(a[k].at || '') : '—'}</li>`).join('')}</ol></div>`; }).join('')}</details>`;
