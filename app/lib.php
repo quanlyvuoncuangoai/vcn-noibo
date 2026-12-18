@@ -440,3 +440,12 @@ function save_conn(string $url, string $key): void
     jsave('config', ['api_url' => $url, 'api_key' => $key, 'saved' => date('c')]);
     @unlink(DATA . '/cache.json');
 }
+
+/** Thông tin vườn in trên phiếu và dùng cho mã VietQR (chị điền ở "Thông tin vườn").
+ *  Chưa điền tài khoản thì dùng tài khoản nhận tiền chị gửi 18/12: Vietcombank, Hộ kinh doanh Cà phê Vườn Của Ngoại. */
+function vuon_info(): array
+{
+    $v = jload('vuon_info', []);
+    if (preg_replace('/\D/', '', (string) ($v['acc'] ?? '')) === '') $v = array_merge($v, ['bank' => '970436', 'acc' => '1068797887', 'own' => 'HO KINH DOANH CA PHE VUON CUA NGOAI']);
+    return $v;
+}

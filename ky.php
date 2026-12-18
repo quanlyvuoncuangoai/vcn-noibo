@@ -113,7 +113,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $m = $row['meta'] ?? [];
 $day = $row['ngay']['d'] ?? [];
-$v = jload('vuon_info', []);
+$v = vuon_info();
 $esc = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 $date = preg_match('/^(\d{4})-(\d\d)-(\d\d)/', (string) ($m['date'] ?? ''), $mm) ? "$mm[3]/$mm[2]/$mm[1]" : '';
 $dep = (float) ($row['coc']['info']['amt'] ?? $row['hd']['info']['amt'] ?? 0);

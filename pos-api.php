@@ -51,7 +51,7 @@ try {
             if ($q !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $q) && $q <= $day) $day = $q;
             $bills = pos_bills($day);
             pos_out(['ok' => true, 'day' => $day, 'today' => pos_now()->format('Y-m-d'), 'menu' => pos_menu(), 'cats' => POS_CATS, 'bills' => $bills, 'sum' => pos_sum($bills),
-                'close' => pos_closes()[$day] ?? null, 'open' => pos_open_list() ?: new stdClass(), 'offers' => array_values(pos_offers()), 'cfg' => pos_cfg(), 'products' => $may['menu'] ? array_values(pos_products()) : [], 'walkins' => pos_walkins($day), 'vuon' => jload('vuon_info', []) ?: new stdClass(),
+                'close' => pos_closes()[$day] ?? null, 'open' => pos_open_list() ?: new stdClass(), 'offers' => array_values(pos_offers()), 'cfg' => pos_cfg(), 'products' => $may['menu'] ? array_values(pos_products()) : [], 'walkins' => pos_walkins($day), 'vuon' => vuon_info(),
                 'csrf' => $_SESSION['csrf'] ?? '', 'name' => $u['name'], 'by' => $by, 'may' => $may]);
 
         case 'bill':
