@@ -113,7 +113,10 @@ try {
                     $rate = isset($r['com']['adj']) && $r['com']['adj'] !== null ? (float) $r['com']['adj'] : (float) (CD_RATES[$r['com']['src'] ?? 'tu'] ?? 4);
                     $r['com']['rev'] = $rev; $r['com']['rate'] = $rate; $r['com']['amt'] = round($rev * $rate / 100); $r['com']['at'] = $at;
                 }
-                $r[$k] = $s; $d['rows'][$cid] = $r; jsave('close_flow', $d);
+                $r[$k] = $s; $d['rows'][$cid] = $r;
+                // Review đã có mà Sale mới tích chăm sóc: đủ 8 bước, khoá luôn
+                if ($op === 'done' && cd_current($r) === '') { $r['lock'] = ['round' => cd_archive($d, $cid, 'Tự khoá khi xong 8 bước')]; }
+                jsave('close_flow', $d);
                 return $r;
             });
             if ($op === 'done' && !empty($res[$k]['done'])) {
@@ -154,11 +157,7 @@ try {
                 if (!is_array($r)) throw new RuntimeException('Không thấy đoàn');
                 $left = cd_current($r);
                 if ($left !== '') throw new RuntimeException('Còn bước "' . CD_STEPS[$left]['t'] . '" chưa xong, chưa khoá được');
-                $d['arch'] = $d['arch'] ?? []; $d['arch'][$cid] = $d['arch'][$cid] ?? [];
-                $r['lock'] = ['at' => ob_now()->format('Y-m-d H:i'), 'by' => $by2, 'round' => count($d['arch'][$cid]) + 1];
-                unset($r['ky']['tok'], $r['rv']['tok']);
-                $d['arch'][$cid][] = $r; unset($d['rows'][$cid]);
-                jsave('close_flow', $d); return $r['lock']['round'];
+                $n = cd_archive($d, $cid, $by2); jsave('close_flow', $d); return $n;
             });
             cd_out(['ok' => true, 'round' => $n]);
 

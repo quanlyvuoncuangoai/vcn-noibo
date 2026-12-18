@@ -9,6 +9,7 @@ declare(strict_types=1);
  */
 require __DIR__ . '/app/lib.php';
 require_once __DIR__ . '/app/outbox.php';
+require_once __DIR__ . '/app/chotdoan.php';
 header('X-Frame-Options: DENY');
 header('Referrer-Policy: no-referrer');
 header('X-Content-Type-Options: nosniff');
@@ -64,7 +65,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ob_locked(function () use ($cid, $s, $t, $at) {
             $d = jload('close_flow', []); $r = $d['rows'][$cid];
             $r['rv'] = ['done' => true, 'at' => $at, 'by' => 'Cô (đánh giá)', 'd' => ['s' => $s, 't' => $t, 'at' => $at]];
-            $d['rows'][$cid] = $r; jsave('close_flow', $d);
+            // Chị chốt 18/12: review xong là khoá hồ sơ lượt này luôn (Sale chưa tích chăm sóc thì tích thay)
+            if (empty($r['csk']['done'])) $r['csk'] = ($r['csk'] ?? []) + ['done' => true, 'at' => $at, 'by' => 'Tự tích khi có review'];
+            $d['rows'][$cid] = $r;
+            if (cd_current($r) === '') cd_archive($d, $cid, 'Tự khoá khi có review');
+            jsave('close_flow', $d);
         });
         // Review từ 3 sao trở xuống: mở việc cho chị xử lý ngay (Task OS, bộ phận Quản lý)
         if ($s <= 3 && ob_on('viec')) {
