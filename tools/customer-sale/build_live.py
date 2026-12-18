@@ -1,5 +1,5 @@
 # Bản chạy trên noibo: thêm live.js trước h.js, ghi ra vcn-noibo/app/customer-sale.html
-order=['a.js','b.js','c.js','d.js','e.js','f.js','g.js','g2.js','i.js','j.js','k.js','l.js','m.js','n.js','o.js','p.js','q.js','r.js','s.js','t.js','u.js','v.js','live.js','w.js','x.js','y.js','z.js','za.js','h.js']
+order=['a.js','b.js','c.js','d.js','e.js','f.js','g.js','g2.js','i.js','j.js','k.js','l.js','m.js','n.js','o.js','p.js','q.js','r.js','s.js','t.js','u.js','v.js','live.js','w.js','x.js','y.js','z.js','za.js','zb.js','h.js']
 h=open('head.html',encoding='utf-8').read()
 h=h.replace('%%TITLE%%','Customer Sale').replace('%%OTHER%%','#').replace('%%OTHERNAME%%','')
 css='''.livebar{background:#fff7e0;border-bottom:1px solid #f0d58a;color:#5b4200;font-size:13px;padding:8px 16px;position:relative;z-index:50}.livebar.err{background:#fde8e8;border-color:#f3b4b4;color:#8a1c1c}.livebar a{margin-left:8px;font-weight:700;color:inherit}
@@ -27,6 +27,7 @@ css='''.livebar{background:#fff7e0;border-bottom:1px solid #f0d58a;color:#5b4200
 td .yrq{min-width:150px;display:block}.yreqs{background:#fff8ec;border:1px solid #f0d9b5;border-radius:12px;padding:10px 12px;margin-bottom:12px}.yreqs ul{margin:6px 0 0;padding-left:18px}.yreqs li{margin:3px 0}
 /* báo giá nháp */
 .zadr{margin-bottom:14px;border-left:4px solid var(--sun,#f5b02e)}.zadr li{display:flex;align-items:center;gap:10px}.zadr .body{flex:1;min-width:0}.zasv{margin:0 0 8px}
+.zbup{border-left:4px solid var(--leaf,#3f8f4e)}.zbup h2 .r{margin-left:auto}.zbup h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.zbt td{vertical-align:top}.zbr.on{background:#f3f8ef}.zbx td{background:#fbfaf6;padding:8px 10px}.zbl{display:flex;flex-direction:column;gap:8px}.zbi{border:1px solid #e6dccf;border-radius:10px;padding:8px 10px;background:#fff}.zbh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:2px}.zbwrap{margin-top:10px}.zblock{background:#eef7ea;border:1px solid #bfdcb3;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;margin-bottom:8px}.zbarch summary{cursor:pointer;font-weight:700;padding:6px 0}.zbar1{border-top:1px dashed #e6dccf;padding:8px 0}.zbar1 ol{margin:4px 0 0 18px;padding:0}
 /* checklist chốt đoàn */
 .zflow{border:2px solid #c99a5b}.zbar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:4px 0 10px}.zbar i{display:block;height:100%;background:var(--green)}
 .zsteps{list-style:none;margin:0;padding:0}.zsteps li{display:grid;grid-template-columns:32px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.zsteps li:last-child{border-bottom:0}

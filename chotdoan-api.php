@@ -38,7 +38,10 @@ if ($op === 'list') {
         if (empty($r['hd']) && empty($r['coc'])) continue;
         $outRows[$cid] = cd_view($r, $roles);
     }
-    cd_out(['ok' => true, 'rows' => $outRows ?: new stdClass(), 'roles' => $roles, 'csrf' => $_SESSION['csrf'] ?? '',
+    // Lượt chốt đoàn đã khoá (xong 8 bước, chị bấm Khoá hồ sơ): chỉ Sale và chị xem lại
+    $arch = [];
+    if ($chi || in_array('sale', $roles, true)) foreach ((jload('close_flow', [])['arch'] ?? []) as $acid => $list) if (is_array($list)) $arch[$acid] = array_map(fn($r) => cd_view($r, $roles), $list);
+    cd_out(['ok' => true, 'rows' => $outRows ?: new stdClass(), 'arch' => $arch ?: new stdClass(), 'roles' => $roles, 'csrf' => $_SESSION['csrf'] ?? '',
         'hnv' => in_array('vh', $roles, true) ? (jload('hnv', [])['rows'] ?? []) : [],
         'vuon' => jload('vuon_info', []) ?: new stdClass(), 'rates' => CD_RATES]);
 }
@@ -139,6 +142,25 @@ try {
                 $d['rows'][$cid] = $r; jsave('close_flow', $d);
             });
             cd_out(['ok' => true, 'url' => 'ky.php?' . ($kind === 'rv' ? 'r=1&' : '') . 't=' . $tok . '&c=' . rawurlencode($cid)]);
+
+        // Khoá hồ sơ (chị chốt 18/12): xong đủ 8 bước, chị bấm khoá. Lượt này chuyển vào lưu trữ, không sửa được nữa.
+        // Trường quay lại thì Sale tạo phiếu cọc mới, thành lượt chốt đoàn mới.
+        case 'lock':
+            if (!$chi) cd_fail('Chỉ chị khoá hồ sơ', 403);
+            if ($cid === '') cd_fail('Thiếu mã khách');
+            $by2 = $by;
+            $n = ob_locked(function () use ($cid, $by2) {
+                $d = jload('close_flow', []); $r = $d['rows'][$cid] ?? null;
+                if (!is_array($r)) throw new RuntimeException('Không thấy đoàn');
+                $left = cd_current($r);
+                if ($left !== '') throw new RuntimeException('Còn bước "' . CD_STEPS[$left]['t'] . '" chưa xong, chưa khoá được');
+                $d['arch'] = $d['arch'] ?? []; $d['arch'][$cid] = $d['arch'][$cid] ?? [];
+                $r['lock'] = ['at' => ob_now()->format('Y-m-d H:i'), 'by' => $by2, 'round' => count($d['arch'][$cid]) + 1];
+                unset($r['ky']['tok'], $r['rv']['tok']);
+                $d['arch'][$cid][] = $r; unset($d['rows'][$cid]);
+                jsave('close_flow', $d); return $r['lock']['round'];
+            });
+            cd_out(['ok' => true, 'round' => $n]);
 
         // Chị mở lại một bước đã tích (bỏ tích), các bước sau giữ nguyên dữ liệu
         case 'undo':
