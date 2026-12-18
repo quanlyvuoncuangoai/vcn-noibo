@@ -59,7 +59,7 @@ try {
                 $o['tasks'] = array_map(fn($t) => array_intersect_key($t, array_flip(['Mã', 'Bộ phận', 'Công việc', 'Người làm', 'Trạng thái', 'Hạn', 'Cập nhật lúc', 'Báo cáo kết quả'])), $sd['tasks'] ?? []);
                 $o['incidents'] = array_map(fn($t) => array_intersect_key($t, array_flip(['Mã', 'Ngày', 'Loại', 'Mô tả', 'Người ghi', 'Người liên quan', 'Trạng thái'])), $sd['incidents'] ?? []);
             } elseif ($hnv) {
-                $o['staff'] = array_values(array_map(fn($s) => $pick($s, ['Mã nhân sự', 'Họ và tên', 'Mã vị trí chính', 'Tên vị trí', 'Số điện thoại', 'Ngày bắt đầu', 'Trạng thái', 'Ghi chú cần thiết', 'Tình trạng đào tạo']),
+                $o['staff'] = array_values(array_map(fn($s) => $pick($s, ['Mã nhân sự', 'Họ và tên', 'Mã vị trí chính', 'Tên vị trí', 'Số điện thoại', 'Ngày bắt đầu', 'Trạng thái', 'Ghi chú cần thiết', 'Tình trạng đào tạo', 'Lộ trình đào tạo thêm', '_hnvTab']),
                     array_filter($staff, 'ns_is_hnv')));
                 $o['trainLog'] = array_values(array_filter($d['trainLog'] ?? [], fn($r) => ($r['Mã vị trí'] ?? '') === 'VT05'));
             }
@@ -67,6 +67,7 @@ try {
                 $o['pay'] = $d['pay'] ?? [];
                 $o['extra'] = $d['extra'] ?? [];
                 $o['policy'] = $d['policy'] ?? [];
+                $o['bonus'] = $d['bonus'] ?? [];
             }
             $o['codes'] = ['NS' => ns_next_code('NS', $staff), 'HNV' => ns_next_code('HNV', $staff), 'TV' => ns_next_code('TV', $staff)];
             ns_out(['ok' => true, 'data' => $o, 'at' => $d['_at'], 'stale' => $d['_stale'] ?? '', 'pend' => $d['_pend'], 'csrf' => $_SESSION['csrf'] ?? '',
@@ -88,8 +89,17 @@ try {
                     $need(preg_match('/^(NS|HNV|TV)-\d{3,}$/', $sid) === 1, 'Mã nhân sự dạng NS-007, HNV-001, TV-001');
                     $isHnv = str_starts_with($sid, 'HNV-') || ($in['Mã vị trí chính'] ?? ($person['Mã vị trí chính'] ?? '')) === 'VT05';
                     $need($full || ($hnv && $isHnv && (!$person || ns_is_hnv($person))), 'Bạn chỉ thêm, sửa được hoạt náo viên');
-                    if ($luong) $allow = array_merge($allow, NS_COLS['personPay']);
                     if (!$person) $need(trim((string) ($in['Họ và tên'] ?? '')) !== '', 'Ghi họ tên');
+                    if (ns_pkind($sid) === 'hnv') { $kind = 'hnv'; $allow = NS_COLS['hnv']; $in['Cập nhật lúc'] = ob_stamp(); break; }
+                    if ($luong) $allow = array_merge($allow, NS_COLS['personPay']);
+                    break;
+                case 'bonus':
+                    $need($luong, 'Bạn chưa có quyền lương');
+                    $need(preg_match('/^TB-\d{3,}$/', (string) ($key['Mã'] ?? '')) === 1, 'Mã dạng TB-001');
+                    $need(trim((string) ($in['Bộ phận'] ?? '')) !== '' && trim((string) ($in['Nội dung'] ?? '')) !== '', 'Ghi bộ phận và nội dung');
+                    $need(in_array($in['Trạng thái'] ?? '', ['Nháp', 'Đang áp dụng', 'Ngưng'], true), 'Trạng thái không đúng');
+                    if (($in['Trạng thái'] ?? '') === 'Đang áp dụng') $need($chi, 'Chỉ chị chốt áp dụng chính sách');
+                    $in['Người cập nhật'] = $by; $in['Cập nhật lúc'] = ob_stamp();
                     break;
                 case 'eval':
                     $need($full, 'Chỉ Phòng Nhân sự đánh giá');
@@ -199,7 +209,7 @@ try {
             $need(in_array($st, ['Đã duyệt', 'Không duyệt', 'Đã rút', 'Đã nghỉ'], true), 'Trạng thái không đúng');
             $r = ns_save('quit', ['Mã' => (string) $q['Mã']], ['Trạng thái' => $st, 'Người duyệt' => $by . ' · ' . ob_stamp(), 'Ghi chú duyệt' => (string) ($b['note'] ?? '')], $by, true);
             // Duyệt xong: hồ sơ ghi ngày kết thúc; đã nghỉ thì trạng thái Đã nghỉ
-            if (in_array($st, ['Đã duyệt', 'Đã nghỉ'], true)) ns_save('person', ['Mã nhân sự' => (string) $q['Mã nhân sự']], ['Ngày kết thúc' => (string) $q['Ngày làm cuối']] + ($st === 'Đã nghỉ' ? ['Trạng thái' => 'Đã nghỉ'] : []), $by, true);
+            if (in_array($st, ['Đã duyệt', 'Đã nghỉ'], true)) ns_save(ns_pkind((string) $q['Mã nhân sự']), ['Mã nhân sự' => (string) $q['Mã nhân sự']], ['Ngày kết thúc' => (string) $q['Ngày làm cuối']] + ($st === 'Đã nghỉ' ? ['Trạng thái' => 'Đã nghỉ'] : []), $by, true);
             ns_out(['ok' => true, 'result' => $r]);
     }
     ns_out(['ok' => false, 'error' => 'Thao tác không hợp lệ'], 400);
