@@ -159,6 +159,11 @@ try {
                 $g = $glob(); $g['reports'] = array_values(array_filter($g['reports'], fn($r) => ($r['date'] ?? '') !== $date));
                 $g['reports'][] = $rep; $g['reports'] = array_slice($g['reports'], -400); jsave('vhb_glob', $g);
                 break;
+            case 'khurep': // báo cáo công việc các khu trong ngày (chị dặn 18/12)
+                $d['khuRep'] = ['n' => vb_txt($b['n'] ?? '', 20), 'text' => vb_txt($b['text'] ?? '', 3000)] + $stamp;
+                $g = $glob(); $g['khuLog'] = array_values(array_filter($g['khuLog'] ?? [], fn($r) => ($r['date'] ?? '') !== $date));
+                $g['khuLog'][] = ['date' => $date] + $d['khuRep']; $g['khuLog'] = array_slice($g['khuLog'], -400); jsave('vhb_glob', $g);
+                break;
             case 'done': // trưởng Vận hành báo hoàn thành việc hằng ngày
                 $closedErr();
                 $d['done'] = ['n' => vb_txt($b['n'] ?? '', 20)] + $stamp;
