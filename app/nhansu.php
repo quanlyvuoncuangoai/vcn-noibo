@@ -55,6 +55,8 @@ function ns_data(bool $force = false): array
         }
     }
     $d = $c['d'] ?? [];
+    // Tab Vị trí có nhiều bảng cùng tiêu đề "Mã vị trí": chỉ giữ dòng đầu của mỗi mã (bảng vị trí chính)
+    if (!empty($d['pos'])) { $seen = []; $d['pos'] = array_values(array_filter($d['pos'], function ($x) use (&$seen) { $k = $x['code'] ?? ''; if (isset($seen[$k])) return false; $seen[$k] = 1; return true; })); }
     foreach (NS_LIST as $kind => $list) {
         $rows = [];
         foreach (($d[$list] ?? []) as $r) { $r['_k'] = ns_k($kind, $r); $rows[] = $r; }
