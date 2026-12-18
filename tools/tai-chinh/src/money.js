@@ -61,6 +61,37 @@ function flow30() {
 }
 
 /* ---------- trang Tiền của chị ---------- */
+/** Ô số bấm vào xổ đúng danh sách của ô đó ngay bên dưới; khung "Tiền thật của VCN" trừ rõ nợ, cộng phải thu, tạm ứng. */
+function moneyTiles(cash, hasCash) {
+  const ap = apRows(), owe = ap.filter(isOwner), ncc = ap.filter((x) => !isOwner(x)), ar = arRows();
+  const tu = debtList('tu').filter((x) => x.rest > 0), okU = REQ.filter((r) => r.st === 'ok');
+  const bk = BK.filter((b) => !b.test && !b.cancel && b.d >= TODAY && days30(b.d));
+  const S = (a) => a.reduce((t, x) => t + (x.rest !== undefined ? x.rest : x.v || 0), 0);
+  const T = [
+    ['owe', 'VCN đang nợ chị', owe, 'r', 'khoản chị chi hộ, ứng hộ chưa hoàn'],
+    ['ncc', 'VCN nợ nhà cung cấp', ncc, 'r', 'khoản phải trả'],
+    ['ok', 'Đã duyệt, chưa chuyển', okU, 'b', 'phiếu chi chờ chuyển tiền'],
+    ['ar', 'Người khác nợ VCN', ar, 'g', 'khoản phải thu'],
+    ['tu', 'Tạm ứng đang giữ', tu, '', 'tiền VCN ở người được ứng'],
+    ['bk', 'Đoàn 30 ngày tới', bk, 'g', 'đoàn, tiền tạm tính theo giá gói'],
+  ];
+  const sel = UI.mo || '';
+  const li = (k, x) => k === 'ok' ? reqCard(x) : k === 'bk' ? `<div class="row"><div class="ic">🚌</div><div class="t"><b>${esc(x.name)}</b><small>${dmy(x.d)} · ${x.kids} bé · ${esc(x.prog || '')}${x.who ? ' · Sale ' + esc(x.who) : ''}</small></div><b class="money pos">${x.rev ? vnd(x.rev) : '—'}</b></div>`
+    : `<div class="row"><div class="ic">${k === 'ar' ? '↘' : k === 'tu' ? '👜' : '↗'}</div><div class="t"><b>${esc(x.who || '')}</b><small>${esc(short(x.text, 90))} · ${esc(x.code)}${x.due ? ' · hạn ' + dm(x.due) : ''}</small></div><b class="money ${k === 'ar' || k === 'tu' ? 'pos' : 'neg'}">${vnd(x.rest)}</b><button class="btn gh sm" data-debt="${k === 'owe' ? 'downer' : k === 'ncc' ? 'dncc' : k === 'ar' ? 'dar' : 'dtu'}|${esc(x.code)}">${k === 'owe' ? 'Hoàn chị' : k === 'ncc' ? 'Trả' : 'Thu'}</button></div>`;
+  const cur = T.find((t) => t[0] === sel);
+  const net = cash + S(ar) + S(tu) - S(owe) - S(ncc) - S(okU);
+  return `<div class="g3" style="margin-top:14px">${T.map(([k, n, a, c, u]) => `<div class="kc click ${sel === k ? 'sel' : ''}" data-mo="${k}"><div class="n">${n}</div><div class="v ${c} money">${k === 'bk' ? a.length + ' đoàn' : money(S(a))}</div><div class="u">${k === 'bk' ? money(a.reduce((t, b) => t + b.rev, 0)) + ' · ' : a.length + ' '}${u} ${sel === k ? '▴' : '▾'}</div></div>`).join('')}</div>
+  ${cur ? `<div class="box" style="margin-top:10px"><div class="sech"><h2>${cur[1]} <small>${cur[2].length}</small></h2><button class="lnk" data-mo="${sel}">Thu gọn</button></div>${cur[2].length ? cur[2].slice().sort((a, b) => (a.due || a.d || 9e15) - (b.due || b.d || 9e15)).map((x) => li(sel, x)).join('') : '<div class="empty">Không có khoản nào.</div>'}</div>` : ''}
+  <div class="box net" style="margin-top:14px"><div class="sech"><h2>Tiền thật của VCN nếu trả hết, thu hết</h2></div>
+    <div class="row"><div class="t"><b>Tiền đang có trong các tài khoản, quỹ</b><small>${hasCash ? 'theo số dư đầu kỳ + sổ' : 'chưa chốt số dư đầu kỳ, tạm tính 0đ (chốt ở tab Quỹ)'}</small></div><b class="money">${vnd(cash)}</b></div>
+    <div class="row"><div class="t"><b>+ Người khác nợ VCN</b></div><b class="money pos">${vnd(S(ar))}</b></div>
+    <div class="row"><div class="t"><b>+ Tạm ứng chưa quyết toán</b><small>tiền VCN đang nằm ở người được ứng</small></div><b class="money pos">${vnd(S(tu))}</b></div>
+    <div class="row"><div class="t"><b>− VCN nợ nhà cung cấp</b></div><b class="money neg">${vnd(S(ncc))}</b></div>
+    <div class="row"><div class="t"><b>− VCN nợ chị</b></div><b class="money neg">${vnd(S(owe))}</b></div>
+    <div class="row"><div class="t"><b>− Phiếu đã duyệt chưa chuyển</b></div><b class="money neg">${vnd(S(okU))}</b></div>
+    <div class="row tot"><div class="t"><b>= Tiền thật của VCN</b><small>chưa tính tiền đoàn sắp vào</small></div><b class="money ${profitCls(net)}" style="font-size:19px">${vndS(net)}</b></div></div>
+`;
+}
 function todoList() {
   const wait = REQ.filter((r) => r.st === 'wait'), okUnpaid = REQ.filter((r) => r.st === 'ok');
   const sums = Object.keys(PROJ).map(projSum).filter((s) => s.has);
@@ -78,7 +109,7 @@ function todoList() {
   ].filter((x) => x[0]);
 }
 function vMoney() {
-  const vcnAcc = ACC.filter((a) => a.vcn), known = vcnAcc.filter((a) => num(a.bal)), cash = known.reduce((t, a) => t + num(a.bal), 0);
+  const vcnAcc = ACC.filter((a) => a.vcn), known = vcnAcc.filter((a) => a.openD), cash = known.reduce((t, a) => t + (accState(a).bal || 0), 0);
   const ap = apRows(), owe = ap.filter(isOwner), other = ap.filter((x) => !isOwner(x));
   const okUnpaid = REQ.filter((r) => r.st === 'ok');
   const weeks = flow30();
@@ -96,12 +127,7 @@ function vMoney() {
         <div><small>Tiền phải ra · 30 ngày</small><b>${money(out)}</b>${maybe ? `<small>+ ${money(maybe)} nếu chị duyệt hết phiếu chờ</small>` : ''}</div>
         <div><small>Còn lại sau 30 ngày</small><b>${known.length ? money(cash + inn - out) : msign(inn - out)}</b><small>${known.length ? 'số dư hôm nay + vào − ra' : 'chỉ phần chênh vào − ra'}</small></div>
       </div></div>
-  <div class="g4" style="margin-top:14px">
-    <div class="kc click" data-go="#congno"><div class="n">VCN đang nợ chị</div><div class="v r money">${money(owe30)}</div><div class="u">${owe.length} khoản chị chi hộ, ứng hộ chưa hoàn</div></div>
-    <div class="kc click" data-go="#congno"><div class="n">VCN nợ người khác</div><div class="v money">${money(other.reduce((t, x) => t + x.rest, 0))}</div><div class="u">${other.length} khoản phải trả nhà cung cấp</div></div>
-    <div class="kc click" data-go="#cho"><div class="n">Đã duyệt, chưa trả</div><div class="v b money">${money(sumV(okUnpaid))}</div><div class="u">${okUnpaid.length} phiếu chi</div></div>
-    <div class="kc click" data-go="#loilo"><div class="n">Đoàn sắp tới · 30 ngày</div><div class="v g money">${BK.filter((b) => !b.test && !b.cancel && b.d >= TODAY && days30(b.d)).length}</div><div class="u">${BK.filter((b) => b.test && b.d >= TODAY).length ? BK.filter((b) => b.test && b.d >= TODAY).length + ' đoàn thử không tính' : 'đoàn trường, đoàn khách'}</div></div>
-  </div>
+  ${moneyTiles(cash, known.length)}
   <div class="box" style="margin-top:14px"><div class="sech"><h2>Dòng tiền 30 ngày tới</h2><div class="leg"><span><i style="background:var(--green)"></i>Tiền vào</span><span><i style="background:var(--red)"></i>Tiền ra</span><span><i style="background:var(--sun)"></i>Nếu duyệt phiếu chờ</span></div></div>
     <div class="tw"><table class="ft wide"><thead><tr><th class="l">Tuần</th><th class="l" style="width:34%">Vào / ra</th><th>Tiền vào</th><th>Tiền ra</th><th>Chênh</th><th>${known.length ? 'Số dư cuối tuần' : 'Cộng dồn'}</th></tr></thead><tbody>
     ${weeks.map((w, i) => { const a = sumV(w.inn), b = sumV(w.out), m2 = sumV(w.maybe); run += a - b; const k = 'w' + i, open = UI.open[k];
@@ -120,7 +146,7 @@ function vMoney() {
     </div>
   </div>
   <div class="box" style="margin-top:14px"><div class="sech"><h2>Tài khoản & quỹ của VCN</h2><a class="lnk" href="#quy">Chốt số dư, kiểm quỹ</a></div>
-    ${vcnAcc.map((a) => { const mv = movAcc(a.id); return `<div class="row"><div class="ic">${/tiền mặt/i.test(a.type) ? '💵' : '🏦'}</div><div class="t"><b>${esc(a.name)}</b><small>${esc([a.bank, a.holder].filter(Boolean).join(' · '))}${mv ? ` · sổ ghi ${vndS(mv)} qua tài khoản này` : ''}</small></div><div style="text-align:right">${num(a.bal) ? `<b class="money">${vnd(num(a.bal))}</b>` : '<span class="tag y">Chưa có số dư đầu kỳ</span>'}</div></div>`; }).join('') || '<div class="empty">Chưa đọc được tab 04_TaiKhoan.</div>'}
+    ${vcnAcc.map((a) => { const mv = movAcc(a.id); return `<div class="row"><div class="ic">${/tiền mặt/i.test(a.type) ? '💵' : '🏦'}</div><div class="t"><b>${esc(a.name)}</b><small>${esc([a.bank, a.holder].filter(Boolean).join(' · '))}${mv ? ` · sổ ghi ${vndS(mv)} qua tài khoản này` : ''}</small></div><div style="text-align:right">${a.openD ? `<b class="money">${vnd(accState(a).bal || 0)}</b>` : '<span class="tag y">Chưa có số dư đầu kỳ</span>'}</div></div>`; }).join('') || '<div class="empty">Chưa đọc được tab 04_TaiKhoan.</div>'}
     ${known.length < vcnAcc.length ? '<p class="muted sm" style="margin:8px 0 0">Chốt số dư đầu kỳ từng tài khoản ở tab Quỹ, trang này tự tính tiền đang có và số dư từng tuần.</p>' : ''}</div>`;
 }
 const msign = (n) => (n > 0 ? '+' : '') + money(n);
@@ -128,8 +154,29 @@ const days30 = (d) => { const e = new Date(TODAY); e.setDate(e.getDate() + 30); 
 const flowRow = (x, k) => `<tr class="sr"><td class="l" colspan="2">${k === 'Thu' ? '↘' : k === 'Chi' ? '↗' : '⏳'} ${esc(short(x.t, 70))}<small>${esc(x.src)}${x.late ? ' · quá hạn' : ''}</small></td><td class="money pos">${k === 'Thu' ? vnd(x.v) : ''}</td><td class="money ${k === 'Chờ' ? '' : 'neg'}">${k !== 'Thu' ? vnd(x.v) : ''}</td><td></td><td></td></tr>`;
 
 /* ---------- trang Lời lỗ ---------- */
+function dayRange() {
+  const a = UI.pa ? new Date(UI.pa + 'T00:00') : new Date(TODAY), b = UI.pb ? new Date(UI.pb + 'T00:00') : new Date(TODAY);
+  const lo = a <= b ? a : b, hi = a <= b ? b : a;
+  return { a: lo, b: hi, label: +lo === +hi ? 'Ngày ' + dmy(lo) : dmy(lo) + ' – ' + dmy(hi) };
+}
+/** Doanh thu theo nguồn: đoàn (mã booking, cấu phần Doanh thu đoàn, chữ đoàn/trường), khách lẻ (vé, khách lẻ, quầy), khác. */
+function revKind(a) {
+  const t = fold(a.text + ' ' + a.cat);
+  if (a.bk || a.cat === 'Doanh thu đoàn' || /\bdoan\b|truong|mam non|tieu hoc|lop /.test(t)) return 'doan';
+  if (a.cat === 'Doanh thu khách lẻ' || /khach le|\bve\b|quay|kiot|ban le/.test(t)) return 'le';
+  return 'khac';
+}
+function revSplit(inA) {
+  const th = inA.filter((a) => a.k === 'Thu'), g = { doan: [], le: [], khac: [] }; th.forEach((a) => g[revKind(a)].push(a));
+  const chi = inA.filter((a) => a.k === 'Chi'), T = sumV(th), C = sumV(chi);
+  const o = UI.rv || '';
+  const box = (k, n, c) => `<div class="kc click ${o === k ? 'sel' : ''}" data-rv="${k}"><div class="n">${n}</div><div class="v ${c} money">${money(k === 'chi' ? C : sumV(g[k]))}</div><div class="u">${(k === 'chi' ? chi : g[k]).length} khoản${k !== 'chi' && T ? ' · ' + pct(sumV(g[k]), T) + '% doanh thu' : ''} ${o === k ? '▴' : '▾'}</div></div>`;
+  const list = o ? (o === 'chi' ? chi : g[o]).slice().sort((a, b) => b.v - a.v) : [];
+  return `<div class="g4" style="margin:0 0 12px">${box('doan', 'Doanh thu đoàn', 'g')}${box('le', 'Doanh thu khách lẻ', 'g')}${box('khac', 'Thu khác', '')}${box('chi', 'Chi phí', 'r')}</div>
+    ${o ? `<div class="tw" style="margin-bottom:12px"><table class="ft wide"><tbody>${list.slice(0, 200).map((a) => `<tr><td class="l">${dmy(a.d)}</td><td class="l"><b style="font-weight:600">${esc(short(a.text, 90))}</b><small>${esc(a.code)}${a.cat ? ' · ' + esc(a.cat) : ''}${a.proj ? ' · ' + esc(short(projName(a.proj), 30)) : ''}</small></td><td class="money ${a.k === 'Thu' ? 'pos' : 'neg'}">${vnd(a.v)}</td></tr>`).join('') || '<tr><td class="l muted">Không có khoản nào.</td></tr>'}</tbody></table></div>` : ''}`;
+}
 function vPnl() {
-  const kind = UI.pp || 'm', r = period(kind, UI.po || 0);
+  const kind = UI.pp || 'm', r = kind === 'd' ? dayRange() : period(kind, UI.po || 0);
   const inA = ACT.filter((a) => inR(a.d, r)), thu = sumV(inA, 'Thu'), chi = sumV(inA, 'Chi');
   const bks = BK.filter((b) => inR(b.d, r)).sort((a, b) => a.d - b.d), live = bks.filter((b) => !b.test && !b.cancel);
   const ws = WALK.filter((w) => inR(w.d, r) && !w.test);
@@ -140,7 +187,8 @@ function vPnl() {
   const byCat = {}; inA.filter((a) => a.k === 'Chi').forEach((a) => { const k = a.cat || NOCAT; byCat[k] = (byCat[k] || 0) + a.v; });
   const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
   const chiHo = inA.filter((a) => a.k === 'Chi' && /^OWNER_/i.test(a.acc));
-  return `<div class="box"><div class="sech"><h2>Lời lỗ · ${r.label}</h2><div class="per"><div class="seg2">${[['m', 'Tháng'], ['q', 'Quý'], ['y', 'Năm']].map(([k, l]) => `<button data-pp="${k}" class="${kind === k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="nav"><button data-po="-1" aria-label="Kỳ trước">‹</button><b>${r.label}</b><button data-po="1" aria-label="Kỳ sau">›</button></div>${UI.po ? '<button class="btn gh sm" data-po="0">Kỳ này</button>' : ''}</div></div>
+  return `<div class="box"><div class="sech"><h2>Lời lỗ · ${r.label}</h2><div class="per"><div class="seg2">${[['d', 'Ngày'], ['m', 'Tháng'], ['q', 'Quý'], ['y', 'Năm']].map(([k, l]) => `<button data-pp="${k}" class="${kind === k ? 'on' : ''}">${l}</button>`).join('')}</div>${kind === 'd' ? `<div class="nav"><input type="date" id="pa" value="${isoOf(r.a)}"> → <input type="date" id="pb" value="${isoOf(r.b)}"></div>` : `<div class="nav"><button data-po="-1" aria-label="Kỳ trước">‹</button><b>${r.label}</b><button data-po="1" aria-label="Kỳ sau">›</button></div>${UI.po ? '<button class="btn gh sm" data-po="0">Kỳ này</button>' : ''}`}</div></div>
+    ${revSplit(inA)}
     <div class="g4">
       <div class="kc"><div class="n">Đã thu</div><div class="v g money">${money(thu)}</div><div class="u">${inA.filter((a) => a.k === 'Thu').length} khoản trong sổ</div></div>
       <div class="kc"><div class="n">Đã chi</div><div class="v r money">${money(chi)}</div><div class="u">${chiHo.length ? `gồm ${money(sumV(chiHo))} chị chi hộ` : inA.filter((a) => a.k === 'Chi').length + ' khoản'}</div></div>
@@ -279,34 +327,41 @@ function vQuick() {
   const coc = cocWait(), ok = REQ.filter((r) => r.st === 'ok').sort(by), wait = REQ.filter((r) => r.st === 'wait').sort(by), budW = TASKS.filter(budWait), tk = finTasks().sort(by);
   const on = (k) => !L[k];
   const cards = [];
-  coc.forEach((c) => cards.push({ k: 'c:' + c.cid, g: 0, html: qCard({ key: 'c:' + c.cid, kind: 'Cọc đoàn · chờ Tài chính xác nhận', tagc: 'g', title: 'Cọc ' + c.name, dept: 'Sale', who: c.who, code: c.code, due: c.due, amt: c.amt,
+  coc.forEach((c) => cards.push({ k: 'c:' + c.cid, g: 0, amt: c.amt, html: qCard({ key: 'c:' + c.cid, kind: 'Cọc đoàn · chờ Tài chính xác nhận', tagc: 'g', title: 'Cọc ' + c.name, dept: 'Sale', who: c.who, code: c.code, due: c.due, amt: c.amt,
     note: [esc(c.how || 'chưa ghi hình thức'), c.total ? 'giá trị đoàn dự kiến ' + vnd(c.total) : '', 'kiểm sao kê thấy tiền về thì bấm xác nhận, Sale và Vận hành được báo'].filter(Boolean).join(' · '),
     btns: ME.chi ? `<button class="btn sm" data-coc="${esc(c.cid)}">✓ Đã nhận cọc</button><button class="btn gh sm" data-later="${esc('c:' + c.cid)}">Chưa thấy tiền</button>` : '', noLater: ME.chi }) }));
-  ok.forEach((r) => cards.push({ k: 'r:' + r.code, g: 1, html: reqQ(r) }));
-  wait.forEach((r) => cards.push({ k: 'r:' + r.code, g: 2, html: reqQ(r) }));
-  budW.forEach((t) => { const p = PROJ[t.pj]; cards.push({ k: 'b:' + t.id, g: 3, html: qCard({ key: 'b:' + t.id, kind: 'Ngân sách dự án · chờ duyệt', title: t.title, dept: 'Chiến lược', who: t.who, proj: t.pj, code: t.id, due: t.due, amt: budAmt(t),
+  ok.forEach((r) => cards.push({ k: 'r:' + r.code, g: 1, amt: r.v, html: reqQ(r) }));
+  wait.forEach((r) => cards.push({ k: 'r:' + r.code, g: 2, amt: r.v, html: reqQ(r) }));
+  budW.forEach((t) => { const p = PROJ[t.pj]; cards.push({ k: 'b:' + t.id, g: 3, amt: budAmt(t), html: qCard({ key: 'b:' + t.id, kind: 'Ngân sách dự án · chờ duyệt', title: t.title, dept: 'Chiến lược', who: t.who, proj: t.pj, code: t.id, due: t.due, amt: budAmt(t),
     note: [esc(t.out), p && p.budget ? 'ngân sách đang duyệt ' + vnd(p.budget) : ''].filter(Boolean).join(' · '), btns: ME.chi ? `<button class="btn sm" data-bud="${esc(t.id)}|ok">Duyệt ngân sách</button><button class="btn gh sm" data-bud="${esc(t.id)}|no">Không duyệt</button>` : '' }) }); });
   tk.forEach((t) => cards.push({ k: 't:' + t.id, g: 4, html: qCard({ key: 't:' + t.id, kind: 'Việc Tài chính · Task OS', tagc: 'x', cls: 'ok', title: t.text, dept: t.dept, who: t.who, proj: t.proj, code: t.id + ' · ' + t.st, due: t.due,
     note: [t.out ? 'Cần đạt: ' + esc(t.out) : '', t.note ? esc(t.note) : '', t.from ? 'Người giao: ' + esc(t.from) : ''].filter(Boolean).join(' · '), btns: `<button class="btn sm" data-tdone="${esc(t.id)}">✓ Xong</button>` }) }));
-  const G = [['q-coc', 'Tiền cọc đoàn cần xác nhận', 'Tiền vào trước: xác nhận cọc để Vận hành bắt đầu chuẩn bị'], ['q-tra', 'Đã duyệt, chờ chuyển tiền', 'Chị đã đồng ý, Tài chính chuyển tiền rồi bấm Đã chuyển tiền'],
-    ['q-chi', 'Phiếu chi, tạm ứng chờ chị duyệt', ''], ['q-bud', 'Ngân sách dự án chờ duyệt', ''], ['q-tk', 'Việc của Tài chính trong Task OS', '']];
-  const sum = (g) => [coc.reduce((t, c) => t + c.amt, 0), sumV(ok), sumV(wait), budW.reduce((t, x) => t + budAmt(x), 0), 0][g];
   const live = cards.filter((c) => on(c.k)), lat = cards.filter((c) => !on(c.k));
-  const qwait = ACT.filter((a) => a.src === 'quick'), untag = ACT.filter((a) => !a.proj && a.src !== 'req'), tu = ((RAW.fin || {}).tu || []).filter((x) => num(x['Còn theo sổ']) > 0);
-  return `<div class="g4">
-      <div class="kc click" data-jump="q-coc"><div class="n">Cọc đoàn chờ xác nhận</div><div class="v g money">${money(sum(0))}</div><div class="u">${coc.length} đoàn</div></div>
-      <div class="kc click" data-jump="q-tra"><div class="n">Đã duyệt, chờ chuyển tiền</div><div class="v b money">${money(sum(1))}</div><div class="u">${ok.length} phiếu</div></div>
-      <div class="kc click" data-jump="q-chi"><div class="n">Chờ chị duyệt</div><div class="v money" style="color:var(--amber)">${money(sum(2))}</div><div class="u">${wait.length} phiếu chi, tạm ứng</div></div>
-      <div class="kc click" data-jump="q-bud"><div class="n">Ngân sách dự án chờ duyệt</div><div class="v money">${money(sum(3))}</div><div class="u">${budW.length} đề xuất</div></div>
-    </div>
-    ${live.length ? '' : '<div class="box" style="margin-top:14px"><div class="warn g">✓ Không còn gì chờ quyết hôm nay.</div></div>'}
-    ${G.map(([id, t, sub], g) => { const c = live.filter((x) => x.g === g); return c.length ? `<div class="box qk" id="${id}"><div class="sech"><h2>${t} <small>${c.length}${sum(g) ? ' · ' + vnd(sum(g)) : ''}</small></h2>${sub ? `<span class="muted sm">${sub}</span>` : ''}</div>${c.map((x) => x.html).join('')}</div>` : ''; }).join('')}
-    ${lat.length ? `<div class="box qk"><div class="sech"><h2>Để sau <small>${lat.length} mục · sáng mai tự hiện lại</small></h2><button class="lnk" data-open="qlater">${UI.open.qlater ? 'Thu gọn' : 'Xem'}</button></div>${UI.open.qlater ? lat.map((x) => x.html.replace(/data-later="([^"]+)">[^<]+/, 'data-unlater="$1">Đưa lại')).join('') : ''}</div>` : ''}
-    <div class="box qk"><div class="sech"><h2>Việc sổ sách (không gấp)</h2></div>
-      <a class="row" href="#so" data-go="#so" data-lp="none"><div class="ic"><span class="dot">${untag.length}</span></div><div class="t"><b>Khoản thu chi chưa gắn dự án · ${vnd(sumV(untag))}</b><small>Gắn hàng loạt, có gợi ý</small></div><span class="muted">›</span></a>
-      <a class="row" href="#so"><div class="ic"><span class="dot">${qwait.length}</span></div><div class="t"><b>Khoản nhập nhanh chờ đối soát vào sổ 06</b><small>Đối soát trong Financial OS</small></div><span class="muted">›</span></a>
-      <a class="row" href="#congno"><div class="ic"><span class="dot">${tu.length}</span></div><div class="t"><b>Khoản tạm ứng chưa quyết toán</b></div><span class="muted">›</span></a>
-    </div>`;
+  const LV = (g) => live.filter((x) => x.g === g);
+  const sum = (g) => cards.filter((x) => x.g === g && on(x.k)).reduce((t, x) => t + (x.amt || 0), 0);
+  const qThu = ACT.filter((a) => a.src === 'quick' && a.k === 'Thu'), qChi = ACT.filter((a) => a.src === 'quick' && a.k === 'Chi');
+  const untag = ACT.filter((a) => !a.proj && a.src !== 'req'), tu = ((RAW.fin || {}).tu || []).filter((x) => num(x['Còn theo sổ']) > 0);
+  const noBud = Object.values(PROJ).filter((p) => p.real && runningSt(p.status) && !p.budget && !PLAN.some((x) => x.proj === p.id && !x.drop));
+  const accBad = ACC.filter((x) => x.vcn && (!x.openD || (x.checkD && accState(x).diff)));
+  const actLi = (a) => `<div class="row"><div class="ic">${a.k === 'Thu' ? '↘' : '↗'}</div><div class="t"><b>${esc(short(a.text, 90))}</b><small>${dmy(a.d)} · ${esc(a.code)} · ${esc(a.who || '')}${a.proj ? ' · ' + esc(short(projName(a.proj), 30)) : ''}</small></div><b class="money ${a.k === 'Thu' ? 'pos' : ''}">${vnd(a.v)}</b></div>`;
+  const G = [
+    ['coc', '💵', 'Tiền cọc đoàn cần xác nhận', LV(0).length, sum(0), live.filter((x) => x.g === 0).map((x) => x.html).join(''), 'Tiền vào trước: xác nhận cọc để Vận hành bắt đầu chuẩn bị'],
+    ['tra', '💸', 'Đã duyệt, chờ chuyển tiền', LV(1).length, sum(1), live.filter((x) => x.g === 1).map((x) => x.html).join(''), 'Chị đã đồng ý, Tài chính chuyển tiền rồi bấm Đã chuyển tiền'],
+    ['chi', '📝', 'Phiếu chi, tạm ứng chờ chị duyệt', LV(2).length, sum(2), live.filter((x) => x.g === 2).map((x) => x.html).join(''), ''],
+    ['bud', '📊', 'Ngân sách dự án chờ duyệt', LV(3).length, sum(3), live.filter((x) => x.g === 3).map((x) => x.html).join(''), ''],
+    ['nobud', '⚠️', 'Dự án đang chạy chưa có ngân sách, dự toán', noBud.length, 0, noBud.map((p) => `<div class="row"><div class="ic">📁</div><div class="t"><b>${esc(p.name)}</b><small>${esc(p.id)} · ${esc(p.status)}${p.owner ? ' · ' + esc(p.owner) : ''}</small></div><div class="acts"><button class="btn sm" data-plan="${esc(p.id)}|Chi">＋ Lập dự toán</button><a class="btn gh sm" href="#duan/${encodeURIComponent(p.id)}">Mở dự án</a></div></div>`).join(''), 'Chưa có số thì không so được thực chi'],
+    ['pthu', '🧾', 'Phiếu thu chờ đối soát vào sổ', qThu.length, sumV(qThu), qThu.map(actLi).join(''), 'Khoản thu nhập nhanh, Tài chính đối chiếu sao kê rồi ghi sổ 06'],
+    ['pchi', '🧾', 'Phiếu chi chờ đối soát vào sổ', qChi.length, sumV(qChi), qChi.map(actLi).join(''), ''],
+    ['quy', '🏦', 'Quỹ, tài khoản cần chốt hoặc lệch', accBad.length, 0, accBad.map((x) => `<div class="row"><div class="ic">🏦</div><div class="t"><b>${esc(x.name)}</b><small>${x.openD ? 'Kiểm quỹ ' + dmy(x.checkD) + ' lệch ' + vndS(accState(x).diff) : 'Chưa chốt số dư đầu kỳ'}</small></div><button class="btn sm" data-acc="${x.openD ? 'check' : 'open'}|${esc(x.id)}">${x.openD ? 'Kiểm lại' : 'Chốt đầu kỳ'}</button></div>`).join(''), ''],
+    ['tk', '📌', 'Việc của Tài chính trong Task OS', LV(4).length, 0, live.filter((x) => x.g === 4).map((x) => x.html).join(''), ''],
+    ['kiot', '🧾', 'Quầy KiotViet: hoá đơn bị sửa, xoá, huỷ', kiotUnseen().length, kiotUnseen().reduce((t, x) => t + Math.abs(num(x['Chênh tiền'])), 0), kiotUnseen().slice(0, 6).map(kiotLogRow).join('') + `<a class="row" href="#kiot"><div class="t"><b>Mở Quầy KiotViet</b><small>Xem đủ nhật ký, đối chiếu tiền quầy</small></div><span class="muted">›</span></a>`, 'Mỗi lần thu ngân sửa món, xoá món, huỷ hoá đơn sau khi đã lấy về là có dòng ở đây'],
+    ['so', '📒', 'Việc sổ sách', untag.length + tu.length, 0, `<a class="row" href="#so" data-go="#so" data-lp="none"><div class="ic"><span class="dot">${untag.length}</span></div><div class="t"><b>Khoản thu chi chưa gắn dự án · ${vnd(sumV(untag))}</b><small>Gắn hàng loạt, có gợi ý</small></div><span class="muted">›</span></a>
+      <a class="row" href="#congno"><div class="ic"><span class="dot">${tu.length}</span></div><div class="t"><b>Khoản tạm ứng chưa quyết toán</b></div><span class="muted">›</span></a>`, 'Không gấp'],
+  ];
+  const Q = UI.qo || (UI.qo = {});
+  return `<div class="box"><div class="sech"><h2>Chờ quyết nhanh</h2><span class="muted sm">Bấm từng dòng để xổ xuống</span></div>
+    ${G.map(([k, ic, t, n, sm, body, sub]) => { const open = Q[k] && n; return `<div class="acc ${n ? '' : 'zero'} ${open ? 'on' : ''}"><button class="acch" data-qo="${k}" ${n ? '' : 'disabled'}><span class="ic">${ic}</span><span class="t"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="n">${n}</span><b class="money">${sm ? money(sm) : ''}</b><span class="chev">${n ? (open ? '▴' : '▾') : '✓'}</span></button>${open ? `<div class="accb">${body || '<div class="empty">Đã để sau hết, xem ở mục Để sau.</div>'}</div>` : ''}</div>`; }).join('')}</div>
+    ${lat.length ? `<div class="box qk"><div class="sech"><h2>Để sau <small>${lat.length} mục · sáng mai tự hiện lại</small></h2><button class="lnk" data-open="qlater">${UI.open.qlater ? 'Thu gọn' : 'Xem'}</button></div>${UI.open.qlater ? lat.map((x) => x.html.replace(/data-later="([^"]+)">[^<]+/, 'data-unlater="$1">Đưa lại')).join('') : ''}</div>` : ''}`;
 }
 async function taskDone(id, btn) {
   const t = finTasks().find((x) => x.id === id); if (!t) return;

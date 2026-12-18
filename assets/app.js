@@ -29,7 +29,7 @@
     { id: 'vuon', name: 'Khu vườn', perm: 'vuon' },
     { id: 'viec', name: 'Việc', perm: 'viec' },
     { id: 'nghi', name: 'Lịch nghỉ' },
-    { id: 'taichinh', name: 'Phòng Tài chính', perm: 'taichinh' },
+    { id: 'taichinh', name: 'Phòng Tài chính', perm: 'taichinh', nav: false }, // nằm trong Các phòng (menu xổ), giữ đường #taichinh
     { id: 'thuchi', name: 'Thu chi', perm: ['thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan'] },
     { id: 'suco', name: 'Sự cố', perm: ['suco', 'suco_all'] },
     { id: 'gopy', name: 'Góp ý', perm: ['gopy', 'gopy_all'] },
@@ -127,13 +127,22 @@
 
   function frame(title, content) {
     const cur = route();
-    const nav = pagesFor().map((p) => `<a href="#${p.id}" class="${p.id === cur ? 'on' : ''}"><span class="ic">${IC[p.id]}</span>${p.name}</a>`).join('');
+    const nav = pagesFor().filter((p) => p.nav !== false).map((p) => `<a href="#${p.id}" class="${p.id === cur ? 'on' : ''}"><span class="ic">${IC[p.id]}</span>${p.name}</a>`).join('');
+    // Menu trái: "Các phòng" xổ xuống danh sách phòng người này được vào, mỗi phòng có số việc cần xử lý
+    const sideNav = pagesFor().filter((p) => p.nav !== false).map((p) => {
+      if (p.id !== 'phong') return `<a href="#${p.id}" class="${p.id === cur ? 'on' : ''}"><span class="ic">${IC[p.id]}</span>${p.name}</a>`;
+      const open = S.navPhong !== undefined ? S.navPhong : cur === 'phong';
+      const sub = location.hash.slice(1).split('-')[1] || '';
+      const rs = ROOMS.filter((r) => can(r.perm));
+      return `<a href="#phong" class="${cur === 'phong' && !sub ? 'on' : ''}" data-navphong="1"><span class="ic">${IC.phong}</span>${p.name}<span class="navcar">${open ? '▾' : '▸'}</span></a>
+        ${open ? `<div class="navsub">${rs.map((r) => { const n = roomBadge(r); return `<a href="#phong-${r.key}" class="${cur === 'phong' && sub === r.key ? 'on' : ''}"><span class="ic">${r.ic}</span>${esc(r.name.replace('Phòng ', ''))}${n ? `<span class="navn">${n}</span>` : ''}</a>`; }).join('')}</div>` : ''}`;
+    }).join('');
     const d = S.data;
     const at = d && d._at ? new Date(d._at * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
     return `<div class="mtop"><img src="${LOGO}" alt=""><b>Nội bộ Vườn Của Ngoại</b><div class="av" title="${esc(S.user.name)}">${esc(initials(S.user.name))}</div></div>
     <div class="shell">
       <aside class="side"><div class="brand"><img src="${LOGO}" alt="Vườn Của Ngoại"><small>Hệ thống nội bộ</small></div>
-        <nav class="nav">${nav}</nav>
+        <nav class="nav">${sideNav}</nav>
         <div class="me"><div class="av">${esc(initials(S.user.name))}</div><div>${esc(S.user.name)}<br><small style="opacity:.75">${esc(S.user.roleName)}</small><br><button id="out">Đăng xuất</button></div></div></aside>
       <main class="main">
         <div class="top"><h1>${title}</h1><div class="sync">${at ? 'Cập nhật ' + at : ''}<button id="rf">${S.loading ? 'Đang lấy…' : '↻ Làm mới'}</button></div></div>
@@ -163,6 +172,8 @@
     return `<div class="small muted" id="obLine" style="margin:0 0 12px">${esc(t)}${chi && o.pending ? ' <a href="#" id="obNow">Gửi ngay</a>' : ''}${chi ? ' · <a href="#quantri">Lịch sử</a>' : ''}${fl}</div>`;
   }
   document.addEventListener('click', async (e) => {
+    const np = e.target.closest && e.target.closest('[data-navphong]');
+    if (np) { if (e.target.closest('.navcar')) { e.preventDefault(); S.navPhong = !(S.navPhong !== undefined ? S.navPhong : route() === 'phong'); return render(); } S.navPhong = true; }
     const el = e.target; if (!el || !el.closest) return;
     if (el.id === 'obNow') { e.preventDefault(); el.textContent = 'Đang gửi về Google Sheets…';
       try { const j = await api('obSync', {}); S.outbox = j.outbox; S.toast = 'Đã gửi ' + (j.result.n || 0) + ' thay đổi về Google Sheets'; render(); toast(); load(); }
@@ -477,6 +488,14 @@
     }).catch(() => { S.apMkt = { err: 1, camps: [], content: [], offers: [] }; }).finally(() => { S.apMktLoading = false; if (route() === 'homnay') render(); });
     return null;
   }
+  /* Phòng Tài chính: tóm tắt cọc chờ xác nhận, chờ chuyển tiền, ngân sách chờ duyệt (taichinh-api.php?a=sum), lấy khi mở trang. */
+  function apFin() {
+    if (S.apFin || S.apFinLoading || !can('taichinh')) return S.apFin;
+    S.apFinLoading = true;
+    fetch('taichinh-api.php?a=sum', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => { S.apFin = j.ok ? j.data : { err: 1 }; })
+      .catch(() => { S.apFin = { err: 1 }; }).finally(() => { S.apFinLoading = false; if (['homnay', 'phong'].includes(route())) render(); });
+    return null;
+  }
   function apRoomBody(key, ap) {
     const tk = ap.dec.concat(ap.check).filter((t) => roomOfDept(t['Bộ phận']) === key);
     const tasks = tk.length ? `<div class="sec" style="margin-top:0">Việc chờ chị · ${tk.length}</div>${list(tk, (t) => (t['Loại'] === 'Chờ duyệt' ? decLi(t) : taskLi(t)))}` : '';
@@ -497,7 +516,15 @@
           + (m.offers.length ? `<div class="sec">Mã ưu đãi chờ duyệt · ${m.offers.length}</div>${list(m.offers, (c) => li(c['Tên ưu đãi'] || c['Mã'], c['Mã'], c['Tình trạng']))}` : '');
       }
     } else if (key === 'taichinh') {
-      more = ap.reqs.length ? `<div class="sec">Đề nghị chi · ${ap.reqs.length}</div>${list(ap.reqs, reqLi)}` : '';
+      const f = apFin() || {};
+      const go = (h, t, s, n, c) => `<li class="click" onclick="location.hash='#phong-taichinh-${h}'"><div class="body"><div class="t">${esc(t)}</div><div class="s">${esc(s)}</div></div>${chip(n + ' mục', c)}</li>`;
+      const rows = [];
+      if (f.coc && f.coc.length) rows.push(go('cho', 'Tiền cọc đoàn chờ Tài chính xác nhận', f.coc.map((c) => c.name + (c.amt ? ' ' + money(c.amt) : '')).slice(0, 3).join(' · '), f.coc.length));
+      if (f.req && f.req.ok[0]) rows.push(go('cho', 'Chị đã duyệt, chờ chuyển tiền', money(f.req.ok[1]), f.req.ok[0]));
+      if (f.bud) rows.push(go('duyet', 'Đề xuất ngân sách dự án chờ chị duyệt', 'Duyệt hoặc không duyệt trong Phòng Tài chính', f.bud));
+      if (f.kiot) rows.push(go('kiot', 'Hoá đơn quầy bị sửa, xoá, huỷ chưa ai xem', 'Quầy bán hàng', f.kiot));
+      more = (rows.length ? `<div class="sec">Tiền cần xử lý</div><ul class="list">${rows.join('')}</ul>` : (S.apFinLoading ? '<div class="empty">Đang lấy số Phòng Tài chính…</div>' : ''))
+        + (ap.reqs.length ? `<div class="sec">Đề nghị chi · ${ap.reqs.length}</div>${list(ap.reqs, reqLi)}` : '');
     } else if (key === 'kehoach') {
       more = ap.leaves.length ? `<div class="sec">Đơn nghỉ · ${ap.leaves.length}</div>${list(ap.leaves, leaveLi)}` : '';
     } else if (key === 'sanpham') {
@@ -511,13 +538,13 @@
     let n = ap.dec.concat(ap.check).filter((t) => roomOfDept(t['Bộ phận']) === key).length;
     if (key === 'chienluoc') n += D.projects().filter((p) => /^\d{4}-C\d+$/.test(p['Project ID'] || '') && (/chờ/i.test(p['Duyệt']) || /dự thảo/i.test(p['Trạng thái kế hoạch']))).length;
     if (key === 'marketing' && S.apMkt && !S.apMkt.err) n += S.apMkt.camps.length + S.apMkt.content.length + S.apMkt.offers.length;
-    if (key === 'taichinh') n += ap.reqs.length;
+    if (key === 'taichinh') { const f = S.apFin && !S.apFin.err ? S.apFin : null; n += ap.reqs.length + (f ? f.coc.length + f.bud : 0); }
     if (key === 'kehoach') n += ap.leaves.length;
     return n;
   };
   const leaveLi = (l) => `<li class="click" data-leave="${esc(l['Mã'])}"><div class="body"><div class="t">${esc(l['Người nghỉ'])} xin nghỉ ${esc(l['Từ ngày'])}${l['Đến ngày'] && l['Đến ngày'] !== l['Từ ngày'] ? ' – ' + esc(l['Đến ngày']) : ''}</div><div class="s">${esc(l['Lý do'])}</div></div>${chip('Chờ duyệt')}</li>`;
   function apCard(ap) {
-    apMkt();
+    apMkt(); apFin();
     const rooms = ROOMS.map((r) => [r.key, r, apRoomCount(r.key, ap)]);
     const roomN = rooms.reduce((a, x) => a + x[2], 0) - ap.dec.length - ap.check.length - ap.reqs.length - ap.leaves.length;
     const tabs = [['dec', 'Cần chị quyết', ap.dec.length], ['check', 'Việc đã nộp', ap.check.length], ['leave', 'Đơn nghỉ', ap.leaves.length], ['req', 'Đề nghị chi', ap.reqs.length], ['room', 'Các phòng', rooms.reduce((a, x) => a + x[2], 0)]];
@@ -988,6 +1015,14 @@
   ];
   const roomTasks = (r) => D.openTasks().filter((t) => !r.depts.length || r.depts.includes(t['Bộ phận']));
   const lateOf = (a) => a.filter((t) => t._d && days(t._d) < 0);
+  /** Số trên menu trái cho từng phòng: chị thấy việc chờ chị của phòng; người khác thấy việc trễ của phòng. Tài chính cộng cọc, chờ chuyển, ngân sách. */
+  function roomBadge(r) {
+    try {
+      if (r.key === 'taichinh') { const f = apFin(); return f && !f.err ? f.coc.length + f.req.wait[0] + f.req.ok[0] + f.bud + f.kiot : 0; }
+      if (S.user.role === 'chi' && AP_ROOM[r.key]) return apRoomCount(r.key, approvals());
+      return lateOf(roomTasks(r)).length;
+    } catch (e) { return 0; }
+  }
   const projOf = (r) => D.projects().filter((p) => /^\d{4}-C\d+$/.test(p['Project ID'] || '')).filter((p) => {
     if (!r.depts.length) return false;
     const own = String(p['Bộ phận đã phân công'] || '').split(/[,;]/).map((x) => x.trim());
@@ -997,7 +1032,12 @@
   const subHash = () => { const x = location.hash.slice(1).split('-')[2]; return x && x !== 'mau' ? '#' + x : ''; };
   function roomStats(r) {
     if (r.key === 'chienluoc') { const ap = approvals(); const id = (S.data.ideas || []).filter((x) => /Mới|Đang cân nhắc/.test(x['Trạng thái'])).length; return [[ap.dec.length, 'chờ chốt', ap.dec.length ? 'amber' : ''], [id, 'ý tưởng mới'], [D.projects().length, 'dự án']]; }
-    if (r.key === 'taichinh') { const w = D.requests().filter((x) => x._st === 'Chờ duyệt').length; return [[w, 'chờ duyệt chi', w ? 'amber' : ''], [D.requests().filter((x) => x._st === 'Chờ thanh toán').length, 'chờ thanh toán']]; }
+    if (r.key === 'taichinh') {
+      const f = apFin(), w = D.requests().filter((x) => x._st === 'Chờ duyệt').length, p = D.requests().filter((x) => x._st === 'Chờ thanh toán').length;
+      const out = [[w, 'chờ duyệt chi', w ? 'amber' : ''], [p, 'chờ chuyển tiền', p ? 'blue' : '']];
+      if (f && !f.err) { out.unshift([f.coc.length, 'cọc chờ xác nhận', f.coc.length ? 'amber' : 'green']); if (f.bud) out.push([f.bud, 'ngân sách chờ duyệt', 'amber']); }
+      return out;
+    }
     const a = roomTasks(r), l = lateOf(a).length;
     const out = [[a.length, 'việc mở'], [l, 'trễ', l ? 'red' : 'green']];
     if (r.key === 'sale') out.push([D.pipeOpen().length, 'khách theo đuổi']);
@@ -1030,6 +1070,10 @@
         <div class="grid g2" style="margin-top:14px"><div class="card"><h2>⚠️ Việc trễ hạn · ${lateOf(D.openTasks()).length}</h2>${list(lateOf(D.openTasks()).slice(0, 15), taskLi, 'Không có việc trễ. 👏')}</div>
         <div class="card"><h2>🗓️ Lịch nghỉ sắp tới<a class="more" href="#nghi">Mở lịch nghỉ</a></h2>${list(lv, (l) => `<li class="click" data-leave="${esc(l['Mã'])}"><div class="body"><div class="t">${esc(l['Người nghỉ'])}</div><div class="s">${esc(l['Từ ngày'])}${l['Đến ngày'] && l['Đến ngày'] !== l['Từ ngày'] ? ' – ' + esc(l['Đến ngày']) : ''} · ${esc(l['Buổi'] || '')}</div></div>${chip(l['Trạng thái'])}</li>`, 'Chưa có ai xin nghỉ.')}</div></div>`;
       return roomHead(r) + body;
+    }
+    if (r.key === 'taichinh' && can('taichinh')) {
+      // Phòng Tài chính thật (cùng trang với menu): Chờ quyết nhanh, tiền, lời lỗ, dự án, thu chi, quầy, công nợ, quỹ, thuế
+      return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><a href="taichinh.php${subHash()}" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="taichinh.php${subHash()}" data-hash="${esc(location.hash)}" title="Phòng Tài chính"></iframe>`;
     }
     if (r.key === 'taichinh') {
       const rs = D.requests(), wait = rs.filter((x) => x._st === 'Chờ duyệt'), pay = rs.filter((x) => x._st === 'Chờ thanh toán');
