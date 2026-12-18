@@ -24,7 +24,7 @@ $post = $_SERVER['REQUEST_METHOD'] === 'POST';
 if ($post && !csrf_ok()) pos_out(['ok' => false, 'error' => 'Phiên đã cũ, tải lại trang'], 403);
 $b = json_decode((string) file_get_contents('php://input'), true) ?: [];
 $by = giver_name($u);
-$may = ['bc' => $chi || can($u, 'taichinh') || can($u, 'quay_chot'), 'ban' => can($u, 'quay_ban'), 'huy' => can($u, 'quay_huy'), 'chot' => can($u, 'quay_chot'), 'menu' => $chi || can($u, 'taichinh'), 'chi' => $chi];
+$may = ['kho' => $chi || can($u, 'quay_kho'), 'bc' => $chi || can($u, 'taichinh') || can($u, 'quay_chot'), 'ban' => can($u, 'quay_ban'), 'huy' => can($u, 'quay_huy'), 'chot' => can($u, 'quay_chot'), 'menu' => $chi || can($u, 'taichinh'), 'chi' => $chi];
 
 /** Khách đặt vé web đến hôm nay: để quầy gắn hoá đơn với đơn đặt, trừ tiền khách đã trả trước. */
 function pos_walkins(string $day): array
@@ -73,6 +73,28 @@ try {
         case 'return':
             if (!$post || !($may['huy'] || $chi)) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền trả hàng. Nhờ chị hoặc người được giao.'], 403);
             pos_out(['ok' => true, 'bill' => pos_return($b, $by, $chi)]);
+
+        case 'kho':
+            if (!$may['kho'] && !$may['bc']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền xem kho'], 403);
+            $bm = pos_bom(!empty($_GET['refresh']));
+            $st = pos_stock();
+            pos_out(['ok' => true, 'bom' => $bm['bom'] ?? new stdClass(), 'mats' => $bm['mats'] ?? new stdClass(), 'at' => $bm['at'] ?? 0, 'err' => $bm['err'] ?? '',
+                'qty' => $st['qty'] ?: new stdClass(), 'min' => $st['min'] ?: new stdClass(), 'log' => array_slice(array_reverse($st['log']), 0, 200)]);
+
+        case 'khoAct':
+            if (!$post || !$may['kho']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền nhập, kiểm kho'], 403);
+            $kind = (string) ($b['kind'] ?? '');
+            if (!in_array($kind, ['in', 'out', 'check', 'min'], true)) pos_out(['ok' => false, 'error' => 'Thao tác kho không đúng'], 400);
+            $st = pos_stock_act($kind, $b, $by);
+            // nhập hàng đã trả tiền: ghi một dòng chi vào Nhập nhanh để Tài chính đối soát
+            if ($kind === 'in' && !empty($b['paid']) && ($cost = (int) preg_replace('/\D/', '', (string) ($b['cost'] ?? '0'))) > 0 && function_exists('ob_on') && ob_on('thuchi')) {
+                $now = pos_now(); $code = 'NN-' . $now->format('ymd-His') . '-KHO'; $dmy = $now->format('d/m/Y');
+                $txt = 'Nhập nguyên liệu quầy' . (!empty($b['sup']) ? ' · ' . mb_substr((string) $b['sup'], 0, 60) : '') . (!empty($b['note']) ? ' · ' . mb_substr((string) $b['note'], 0, 80) : '');
+                $row = ['Thời điểm nhập' => $now->format('d/m/Y H:i'), 'Ngày giao dịch' => $dmy, 'Thu / Chi' => 'Chi', 'Số tiền' => (string) $cost, 'Nội dung' => $txt, 'Mã dự án' => '', 'Danh mục' => 'Nguyên vật liệu', 'Người nhập' => $by, 'Trạng thái' => 'Chờ đối soát'];
+                ob_push('thuchi', ['action' => 'quickEntry', 'code' => $code, 'type' => 'Chi', 'amount' => (string) $cost, 'content' => $txt, 'project' => '', 'cat' => 'Nguyên vật liệu', 'method' => (string) ($b['method'] ?? 'Tiền mặt quầy'), 'date' => $dmy, 'by' => $by, 'raw' => $txt],
+                    [['op' => 'add', 'list' => 'quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => $row], ['op' => 'add', 'list' => 'fin.quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => $row]], $by);
+            }
+            pos_out(['ok' => true, 'qty' => $st['qty'] ?: new stdClass(), 'min' => $st['min'] ?: new stdClass(), 'log' => array_slice(array_reverse($st['log']), 0, 200)]);
 
         case 'cust':
             // tìm khách tích điểm theo số điện thoại hoặc tên

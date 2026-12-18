@@ -63,13 +63,14 @@ const PERMS = [
     'quay_ban'      => 'Quầy bán hàng|Bán hàng ở quầy: lập hoá đơn, thu tiền mặt, QR chuyển khoản, in bill',
     'quay_huy'      => 'Quầy bán hàng|Huỷ hoá đơn (phải ghi lý do, ai huỷ lúc nào đều lưu)',
     'quay_chot'     => 'Quầy bán hàng|Chốt quầy cuối ngày: đếm tiền két, ghi lý do nếu lệch',
+    'quay_kho'      => 'Quầy bán hàng|Kho nguyên liệu: nhập hàng, kiểm kho, xuất huỷ',
     'quantri'       => 'Quản trị|Thêm, khoá người dùng, đặt PIN và quyền',
 ];
 
 const ROLE_PERMS = [
     'chi'      => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'quet_don', 'vuon', 'vuon_sua', 'viec', 'viec_all',
                    'viec_sua_khac', 'giao_viec', 'dinh_kem', 'thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan', 'suco', 'suco_all', 'suco_xuly',
-                   'gopy', 'gopy_all', 'phong_sale', 'phong_vanhanh', 'phongban', 'chienluoc', 'sanpham', 'marketing', 'taichinh', 'quay_ban', 'quay_huy', 'quay_chot', 'quantri', 'dh_tao'],
+                   'gopy', 'gopy_all', 'phong_sale', 'phong_vanhanh', 'phongban', 'chienluoc', 'sanpham', 'marketing', 'taichinh', 'quay_ban', 'quay_huy', 'quay_chot', 'quay_kho', 'quantri', 'dh_tao'],
     'sale'     => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'quet_don', 'vuon', 'viec',
                    'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all', 'suco_xuly', 'gopy', 'phong_sale'],
     'dieuhanh' => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'quet_don', 'vuon', 'viec', 'giao_viec', 'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all',
