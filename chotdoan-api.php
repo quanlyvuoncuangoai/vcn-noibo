@@ -147,6 +147,23 @@ try {
 
         // Khoá hồ sơ (chị chốt 18/12): xong đủ 8 bước, chị bấm khoá. Lượt này chuyển vào lưu trữ, không sửa được nữa.
         // Trường quay lại thì Sale tạo phiếu cọc mới, thành lượt chốt đoàn mới.
+        // Hoàn tất đơn (chị dặn 18/12 14:12): thu đủ tiền rồi thì Sale hoặc chị bấm là xong, không chờ cô review.
+        // Bước Sale chăm sóc, Review chưa tích thì tích thay, rồi khoá lượt này.
+        case 'finish':
+            if (!$chi && !in_array('sale', $roles, true)) cd_fail('Sale hoặc chị mới bấm hoàn tất đơn', 403);
+            if ($cid === '') cd_fail('Thiếu mã khách');
+            $by3 = $by;
+            $n = ob_locked(function () use ($cid, $by3) {
+                $d = jload('close_flow', []); $r = $d['rows'][$cid] ?? null;
+                if (!is_array($r)) throw new RuntimeException('Không thấy đoàn');
+                foreach (['hd', 'coc', 'cb', 'ngay', 'ky', 'tt'] as $k) if (!cd_done($r, $k)) throw new RuntimeException('Còn bước "' . CD_STEPS[$k]['t'] . '" chưa xong, chưa hoàn tất được');
+                $at = ob_now()->format('Y-m-d H:i');
+                foreach (['csk', 'rv'] as $k) if (!cd_done($r, $k)) $r[$k] = ($r[$k] ?? []) + ['done' => true, 'at' => $at, 'by' => $by3 . ' (hoàn tất đơn)'];
+                $d['rows'][$cid] = $r;
+                $n = cd_archive($d, $cid, $by3 . ' (hoàn tất đơn)'); jsave('close_flow', $d); return $n;
+            });
+            cd_out(['ok' => true, 'round' => $n]);
+
         case 'lock':
             if (!$chi) cd_fail('Chỉ chị khoá hồ sơ', 403);
             if ($cid === '') cd_fail('Thiếu mã khách');

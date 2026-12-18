@@ -2958,8 +2958,8 @@
       '<div class="card"><h2>Khung chốt đoàn 8 bước</h2><p class="small muted">Cùng khung Sale, Tài chính đang dùng. Bấm từng bước để xổ ra, chỉ bấm được phần của Vận hành.</p>'+(cid?'<div data-chotdoan="'+esc(cid)+'"></div>':'<div class="empty">Chưa có khung.</div>')+'</div>'+
       '<div class="vb-g2"><div class="card"><h2>Nguyên vật liệu hoạt động</h2><p class="small muted">Cấu phần từng hoạt động trong Product OS × sĩ số, so với kho. Món ăn bếp lo theo phiếu bếp.</p>'+vbNeedTable([e],1)+'</div>'+
       '<div class="card"><h2>Việc Task OS cho đoàn · '+tasks.length+'</h2>'+list(tasks,taskLi,'Chưa có việc nào ghi tên đoàn hoặc mã booking.')+'</div>'+
-      '</div><div class="card"><h2>Sự cố của đoàn · '+inc.length+'</h2>'+list(inc,incLi,'Chưa có sự cố.')+'</div>'+
-      (boss&&vhGroups(vh.day).some(g=>g.id===e.id)?'<div class="card"><h2>Checklist SOP và kiểm kê</h2><p class="small muted">Chỉ chị thấy.</p>'+vhPanel(vhGroups(vh.day).find(g=>g.id===e.id))+vhStock(vhGroups(vh.day).find(g=>g.id===e.id))+'</div>':'');
+      '</div><div class="card"><h2>Sự cố của đoàn · '+inc.length+'</h2>'+list(inc,incLi,'Chưa có sự cố.')+'</div>';
+      // Chị dặn 18/12 14:12: bỏ khu "Checklist SOP và kiểm kê" (0/13) trong hồ sơ đoàn, không cần nữa
   }
   function vbToday(){
     const d=vbDate(),iso=vbIso(),ev=vbDayEv(d),doan=ev.filter(e=>e.kind==='doan'),le=ev.filter(e=>e.kind==='le'),day=vb.data?.day||{daily:{}};

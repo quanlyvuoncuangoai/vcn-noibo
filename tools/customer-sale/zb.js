@@ -44,13 +44,18 @@ function zbArchive(cid) { const r = (S.cd.rows || {})[cid], arch = (S.cd.arch ||
       <div class="sm muted">Khoá ${esc(L.at || '')} · ${esc(L.by || '')}</div><ol class="sm">${ZB_STEPS.map(([k, t]) => `<li>${esc(t)}: ${a[k] && a[k].done ? '✓ ' + esc(a[k].by || '') + ' ' + esc(a[k].at || '') : '—'}</li>`).join('')}</ol></div>`; }).join('')}</details>`;
   if (!r && arch.length) h += `<p class="sm">Trường quay lại? <button class="btn sm sun" data-act="deposit" data-cid="${esc(cid)}">＋ Tạo phiếu cọc cho lượt mới</button></p>`;
   return h; }
-{ const _c = c360; c360 = function (id) { _c(id); const h = zbArchive(id); if (!h) return; const z = document.querySelector('.drawer .zflow');
+// Nút Hoàn tất đơn đầu khung (chị dặn 18/12 14:12): thu đủ tiền (xong bước 6) là Sale hoặc chị bấm xong, khoá hồ sơ, không chờ cô review
+function zbFinish(cid) { const r = (S.cd.rows || {})[cid]; if (!r) return ''; const i = zbCur(r);
+  if (i >= 8) return '';
+  if (i < 6) return `<div class="zbfin off"><button class="btn" disabled>✅ Hoàn tất đơn</button><span class="sm muted">Mở khi đã thu đủ tiền (xong bước 6). Đang ở bước ${i + 1}/8.</span></div>`;
+  return `<div class="zbfin"><button class="btn sun" data-zbfin="${esc(cid)}">✅ Hoàn tất đơn</button><span class="sm">Đã thu đủ tiền. Bấm là xong đơn và khoá hồ sơ lượt này, không cần chờ cô review.</span></div>`; }
+{ const _c = c360; c360 = function (id) { _c(id); const f = zbFinish(id); if (f) { const z = document.querySelector('.drawer .zflow h2'); if (z) z.insertAdjacentHTML('afterend', f); } const h = zbArchive(id); if (!h) return; const z = document.querySelector('.drawer .zflow');
   if (z) z.insertAdjacentHTML('beforeend', `<div class="zbwrap">${h}</div>`); else { const a = document.querySelector('.drawer .acts'); if (a) a.insertAdjacentHTML('afterend', `<div class="card zbwrap"><h2>✅ Chốt đoàn</h2>${h}</div>`); } }; }
-document.addEventListener('click', async (e) => { const b = e.target.closest('[data-zblock]'); if (!b) return; e.stopPropagation(); e.preventDefault(); const cid = b.dataset.zblock;
-  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Bấm lần nữa để khoá (không sửa lại được)'; return; }
+document.addEventListener('click', async (e) => { const b = e.target.closest('[data-zblock],[data-zbfin]'); if (!b) return; e.stopPropagation(); e.preventDefault(); const fin = !!b.dataset.zbfin, cid = b.dataset.zblock || b.dataset.zbfin;
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = fin ? 'Bấm lần nữa để hoàn tất (khoá hồ sơ)' : 'Bấm lần nữa để khoá (không sửa lại được)'; return; }
   b.disabled = true;
-  try { const r = await fetch('chotdoan-api.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': S.cd.csrf || LIVE.csrf }, body: JSON.stringify({ op: 'lock', cid }) });
+  try { const r = await fetch('chotdoan-api.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': S.cd.csrf || LIVE.csrf }, body: JSON.stringify({ op: fin ? 'finish' : 'lock', cid }) });
     const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Lỗi');
-    tl(cid, 'Khoá hồ sơ chốt đoàn lượt ' + j.round); await zbLoad(); if (window.ChotDoan && window.ChotDoan.reload) window.ChotDoan.reload(); c360(cid); toast('Đã khoá hồ sơ lượt ' + j.round); }
+    tl(cid, (fin ? 'Hoàn tất đơn, khoá hồ sơ lượt ' : 'Khoá hồ sơ chốt đoàn lượt ') + j.round); await zbLoad(); if (window.ChotDoan && window.ChotDoan.reload) window.ChotDoan.reload(); c360(cid); toast((fin ? 'Đã hoàn tất đơn, khoá hồ sơ lượt ' : 'Đã khoá hồ sơ lượt ') + j.round); }
   catch (err) { b.disabled = false; toast('Chưa khoá được: ' + err.message); } }, true);
 { const _b = boot; boot = async (x) => { await _b(x); await zbLoad(); render(); }; }
