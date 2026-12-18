@@ -1,0 +1,146 @@
+<?php
+declare(strict_types=1);
+/**
+ * Phòng Nhân sự: đọc People OS (hồ sơ, vị trí + 5 tiêu chí, đánh giá tháng, chấm công, lương tháng, khoản trả thêm, đào tạo, nghỉ việc).
+ *
+ * Lương không đi vào bộ đệm chung (data/cache.json): People OS đọc riêng qua Apps Script what=ns, đệm 10 phút ở data/nhansu-cache.json.
+ * Lưu trên web trước: mỗi lần bấm lưu thêm 1 dòng vào hàng chờ chung (phòng 'nhansu', lệnh nsSave) và ghi thay đổi vào
+ * data/nhansu-pend.json để ghép ngay lên bản đọc; dòng đã gửi xong và bản đọc mới hơn lúc gửi thì bỏ.
+ */
+
+const NS_TTL = 600;
+
+/** Cột được ghi theo từng loại (khớp tiêu đề People OS). Ô công thức Apps Script tự bỏ qua. */
+const NS_COLS = [
+    'person' => ['Họ và tên', 'Mã vị trí chính', 'Số điện thoại', 'Ngày bắt đầu', 'Trạng thái', 'Loại hợp đồng', 'Link hồ sơ / hợp đồng', 'Người phụ trách',
+        'Ghi chú cần thiết', 'Ngày kết thúc', 'Tình trạng đào tạo'],
+    'personPay' => ['Cơ sở lương hiện hành', 'Lương tháng / đơn giá (đ)', 'Công chuẩn tháng', 'Ngày hiệu lực lương', 'Căn cứ / thỏa thuận lương', 'Ghi chú lương'],
+    'eval' => ['Mã vị trí kỳ đánh giá', 'Điểm TC1', 'Điểm TC2', 'Điểm TC3', 'Điểm TC4', 'Điểm TC5', 'Minh chứng / link', 'Người đánh giá', 'Ý kiến nhân sự',
+        'Hành động tháng tới', 'Phê duyệt', 'Người duyệt', 'Ngày duyệt', 'An toàn / sự cố cần rà soát'],
+    'att' => ['Người xác nhận', 'Ghi chú / số giờ khác', 'Duyệt tháng', 'Ngày duyệt'], // + ngày 1..31
+    'pay' => ['Điều chỉnh công trả lương', 'Mã vị trí đánh giá', 'Cách bonus cao điểm', 'Tiền / đơn giá bonus (đ)', 'Đơn vị bonus được duyệt', 'Thưởng kết quả duyệt (đ)',
+        'Phụ cấp / bổ sung duyệt (đ)', 'Tạm ứng (đ)', 'BH NLĐ đã xác minh (đ)', 'TNCN đã xác minh (đ)', 'Khoản trừ khác hợp lệ (đ)', 'Duyệt đầu vào lương', 'Người duyệt',
+        'Ngày duyệt', 'Căn cứ / chứng từ duyệt'],
+    'extra' => ['Kỳ lương', 'Mã nhân sự', 'Loại khoản', 'Mục lớn', 'Mục chi tiết', 'Số tiền (đ)', 'Mã tài khoản chi', 'Booking ID / Task ID', 'Căn cứ / chứng từ', 'Trạng thái duyệt'],
+    'quit' => ['Mã nhân sự', 'Họ và tên', 'Ngày làm cuối', 'Lý do', 'Bàn giao', 'Trạng thái', 'Gửi lúc', 'Người duyệt', 'Ghi chú duyệt'],
+    'train' => ['Mã nhân sự', 'Họ và tên', 'Mã vị trí', 'Chặng', 'Năng lực', 'Nhân viên tích', 'Kết quả', 'Người xác nhận', 'Ghi chú', 'Cập nhật lúc'],
+];
+const NS_NUM = ['Điểm TC1', 'Điểm TC2', 'Điểm TC3', 'Điểm TC4', 'Điểm TC5', 'Lương tháng / đơn giá (đ)', 'Công chuẩn tháng', 'Điều chỉnh công trả lương',
+    'Tiền / đơn giá bonus (đ)', 'Đơn vị bonus được duyệt', 'Thưởng kết quả duyệt (đ)', 'Phụ cấp / bổ sung duyệt (đ)', 'Tạm ứng (đ)', 'BH NLĐ đã xác minh (đ)',
+    'TNCN đã xác minh (đ)', 'Khoản trừ khác hợp lệ (đ)', 'Số tiền (đ)'];
+/** Danh sách trong bản đọc ứng với từng loại, và cột khoá. */
+const NS_LIST = ['person' => 'staff', 'eval' => 'evals', 'att' => 'att', 'pay' => 'pay', 'extra' => 'extra', 'quit' => 'quit', 'train' => 'trainLog'];
+const NS_KEYS = ['person' => ['Mã nhân sự'], 'eval' => ['Tháng', 'Mã nhân sự'], 'att' => ['Tháng', 'Mã nhân sự'], 'pay' => ['Tháng', 'Mã nhân sự'],
+    'extra' => ['Mã khoản'], 'quit' => ['Mã'], 'train' => ['Mã']];
+const NS_ATT_CODES = ['', 'L', 'N', 'O', 'P', 'V'];
+
+/** Ghép khoá dòng: "11/2026|NS-001". Tháng "1/2026" và "01/2026" như nhau. */
+function ns_k(string $kind, array $r): string
+{
+    return implode('|', array_map(fn($k) => preg_replace('/^0(\d\/)/', '$1', trim((string) ($r[$k] ?? ''))), NS_KEYS[$kind]));
+}
+
+/** Bản đọc People OS (đã ghép thay đổi còn chờ). */
+function ns_data(bool $force = false): array
+{
+    $c = jload('nhansu-cache', []);
+    if (cfg('api_url') && ($force || !$c || time() - (int) ($c['at'] ?? 0) >= NS_TTL)) {
+        try {
+            $r = api_call('GET', ['what' => 'ns'])['ns'] ?? [];
+            $c = ['at' => time(), 'd' => $r];
+            jsave('nhansu-cache', $c);
+        } catch (Throwable $e) {
+            if (!$c) $c = ['at' => 0, 'd' => []];
+            $c['stale'] = $e->getMessage();
+        }
+    }
+    $d = $c['d'] ?? [];
+    foreach (NS_LIST as $kind => $list) {
+        $rows = [];
+        foreach (($d[$list] ?? []) as $r) { $r['_k'] = ns_k($kind, $r); $rows[] = $r; }
+        $d[$list] = $rows;
+    }
+    // Ghép thay đổi còn chờ (hoặc đã gửi nhưng bản đọc chưa có)
+    $pend = ns_pend_live((int) ($c['at'] ?? 0));
+    foreach ($pend as $p) foreach ($p['patch'] as $x) ns_apply($d, $x);
+    $d['_at'] = (int) ($c['at'] ?? 0);
+    if (!empty($c['stale'])) $d['_stale'] = $c['stale'];
+    $q = ob_load(); $wait = [];
+    foreach (array_merge($q['queue'], $q['failed']) as $it) $wait[$it['id']] = 1;
+    $d['_pend'] = count(array_filter($pend, fn($p) => isset($wait[$p['id'] ?? ''])));
+    return $d;
+}
+
+/** Ghép một thay đổi (giống ob_apply) nhưng giữ khoá số: ngày chấm công "1"…"31" là khoá số trong PHP, array_merge sẽ đánh lại số. */
+function ns_apply(array &$d, array $p): void
+{
+    $rows = $d[$p['list']] ?? [];
+    $at = null;
+    foreach ($rows as $i => $r) if ((string) ($r[$p['key']] ?? '') === (string) $p['id']) { $at = $i; break; }
+    if ($p['op'] === 'set' && $at !== null) $rows[$at] = $p['cols'] + $rows[$at];
+    if ($p['op'] === 'add' && $at === null) $rows[] = $p['row'] + ['_row' => 0, '_web' => 1];
+    $d[$p['list']] = array_values($rows);
+}
+
+/** Thay đổi còn phải ghép: đang chờ gửi, chưa gửi được, hoặc gửi xong sau lần đọc People OS gần nhất. Dọn cái cũ. */
+function ns_pend_live(int $readAt): array
+{
+    $all = jload('nhansu-pend', []);
+    if (!$all) return [];
+    $q = ob_load(); $wait = [];
+    foreach (array_merge($q['queue'], $q['failed']) as $it) $wait[$it['id']] = 1;
+    $log = jload('outbox-log', []);
+    $keep = []; $live = [];
+    foreach ($all as $p) {
+        $id = (string) ($p['id'] ?? '');
+        $sent = (int) ($log[$id]['sentAt'] ?? 0);
+        if (isset($wait[$id]) || ($sent && $sent >= $readAt - 5) || (!$sent && time() - (int) ($p['t'] ?? 0) < 86400)) { $keep[] = $p; $live[] = $p; }
+    }
+    if (count($keep) !== count($all)) jsave('nhansu-pend', $keep);
+    return $live;
+}
+
+/** Lưu một dòng: vào hàng chờ chung (gửi People OS theo đợt) + ghép ngay vào bản đọc trên web. */
+function ns_save(string $kind, array $key, array $cols, string $by, bool $mustExist = false): array
+{
+    if (!isset(NS_LIST[$kind])) throw new RuntimeException('Loại không đúng');
+    foreach (NS_KEYS[$kind] as $k) if (trim((string) ($key[$k] ?? '')) === '') throw new RuntimeException('Thiếu ' . $k);
+    foreach ($cols as $k => $v) {
+        if (in_array($k, NS_NUM, true)) $cols[$k] = $v === '' || $v === null ? '' : (float) preg_replace('/[^\d.\-]/', '', str_replace(',', '.', (string) $v));
+        elseif (is_string($v)) $cols[$k] = mb_substr(trim($v), 0, 1000);
+    }
+    $row = $key + $cols;
+    $kk = ns_k($kind, $row);
+    $patch = [['op' => 'add', 'list' => NS_LIST[$kind], 'key' => '_k', 'id' => $kk, 'row' => $row + ['_k' => $kk], 'end' => 1],
+        ['op' => 'set', 'list' => NS_LIST[$kind], 'key' => '_k', 'id' => $kk, 'cols' => $cols]];
+    $id = ob_push('nhansu', ['action' => 'nsSave', 'kind' => $kind, 'key' => $key, 'cols' => $cols, 'mustExist' => $mustExist, 'by' => $by,
+        'name' => ($cols['Họ và tên'] ?? '') ?: implode(' · ', $key)], [], $by);
+    ob_locked(function () use ($id, $patch) {
+        $all = jload('nhansu-pend', []);
+        $all[] = ['id' => $id, 't' => time(), 'patch' => $patch];
+        jsave('nhansu-pend', $all);
+    });
+    return ['id' => $id, 'k' => $kk, 'queued' => true];
+}
+
+/** Mã nhân sự của người đăng nhập: khớp tên (cả tên hoặc tên gọi cuối) với cột Họ và tên. */
+function ns_me(array $u, array $staff): ?array
+{
+    $n = mb_strtolower(trim((string) ($u['name'] ?? '')));
+    foreach ($staff as $s) if (mb_strtolower(trim((string) ($s['Họ và tên'] ?? ''))) === $n) return $s;
+    $hit = array_values(array_filter($staff, fn($s) => person_key((string) ($s['Họ và tên'] ?? '')) === person_key((string) ($u['name'] ?? ''))));
+    return count($hit) === 1 ? $hit[0] : null;
+}
+
+/** Mã mới cho người mới: NS-007 (nhân viên), HNV-001 (hoạt náo viên), TV-001 (thời vụ / tăng cường). */
+function ns_next_code(string $prefix, array $staff): string
+{
+    $n = 0;
+    foreach ($staff as $s) if (preg_match('/^' . preg_quote($prefix, '/') . '-(\d+)$/', (string) ($s['Mã nhân sự'] ?? ''), $m)) $n = max($n, (int) $m[1]);
+    return $prefix . '-' . str_pad((string) ($n + 1), 3, '0', STR_PAD_LEFT);
+}
+
+const NS_PAY_STAFF = ['Cơ sở lương hiện hành', 'Lương tháng / đơn giá (đ)', 'Công chuẩn tháng', 'Ngày hiệu lực lương', 'Căn cứ / thỏa thuận lương', 'Ghi chú lương'];
+
+/** Hoạt náo viên: vị trí VT05 hoặc mã HNV-. */
+function ns_is_hnv(array $s): bool { return ($s['Mã vị trí chính'] ?? '') === 'VT05' || str_starts_with((string) ($s['Mã nhân sự'] ?? ''), 'HNV-'); }

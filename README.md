@@ -56,6 +56,14 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
   - Thuế: tạm tính thuế hộ kinh doanh 2026 (ngưỡng 1 tỷ/năm; GTGT % trên toàn bộ doanh thu khi vượt; TNCN % trên phần vượt hoặc 15% thu nhập), theo quý, hạn khai, quỹ thuế nên để riêng. Cài đặt (đơn vị, MST, tỷ lệ, nhóm ngành từng cấu phần, từng khoản) lưu data/tax.json, chỉ chị sửa (a=taxSave).
 - Dự án chưa có dòng dự toán chi thì lấy ngân sách đã duyệt (Strategy OS) làm dự toán chi. Sổ thu chi có "Gắn hàng loạt" (`a=tagMany`, mỗi khoản một dòng finTag), gợi ý dự án theo chữ trùng tên dự án và khoản đã gắn, cấu phần theo từ khoá.
 
+## Phòng Nhân sự (nhansu.php)
+- Trang `app/nhan-su.html` (viết tay, không cần build), API `nhansu-api.php`, thư viện `app/nhansu.php`. Ai đăng nhập cũng mở được tab **Của tôi** (menu trái): hồ sơ, đào tạo (tự tích "Em đã học"), đánh giá và lương chị đã duyệt, chấm công tháng, xin nghỉ việc.
+- Quyền: `phong_nhansu` (Tổng quan, Hồ sơ, Đánh giá, Chấm công, Đào tạo, Nghỉ phép/nghỉ việc), `nhansu_luong` (Lương bổng, khoản trả thêm, cột lương trong hồ sơ), `nhansu_hnv` (Vận hành: chỉ hoạt náo viên, không thấy lương, hồ sơ người khác; permsVer 9 thêm cho vai trò Điều hành). Duyệt đánh giá, chấm công tháng, lương, khoản trả thêm, đơn nghỉ việc: chỉ chị.
+- Đọc People OS riêng qua Apps Script `what=ns` (`ns_`), đệm 10 phút ở `data/nhansu-cache.json`, **không** vào bộ đệm chung (lương không lộ ra trang chính).
+- Ghi: hàng chờ chung, phòng `nhansu`, một lệnh `nsSave {kind, key, cols}` (person, eval, att, pay, extra, quit, train). Apps Script tìm dòng theo khoá (Tháng + Mã nhân sự, Mã khoản, Mã), không có thì dòng trống đầu tiên, **không đè ô công thức**. Lương duyệt xong tự chốt cơ sở, mức lương, công chuẩn kỳ (AN:AP). Thay đổi ghép ngay lên bản đọc qua `data/nhansu-pend.json`.
+- Tab mới Apps Script tự tạo trong People OS: `Nghỉ việc`, `Tiến độ đào tạo` (Mã = `NS-002|VT04-0`). Mã người: NS- nhân viên, HNV- hoạt náo viên, TV- thời vụ.
+- Apps Script phải có `ns_`, `nsSave_` (deploy bản mới) trước khi lên web.
+
 ## Không làm
 - Không đưa `config.php`, `data/` lên GitHub.
 - Sự cố: luôn ghi vào file "VCN Nội bộ · Góp ý hệ thống" tab Sổ sự cố. Khách phàn nàn ghi thêm 1 dòng sang Sales OS · Khiếu nại & phản hồi; An toàn, Cơ sở vật chất, Cây / khu vườn ghi thêm sang Operation OS · Hạng mục & sự cố (cột N–R, ISS mới).
