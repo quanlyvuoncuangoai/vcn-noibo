@@ -11,3 +11,5 @@ if (!$u) { header('Location: ./'); exit; }
 if (!can($u, 'quay_ban') && !can($u, 'taichinh')) { http_response_code(403); echo 'Bạn chưa có quyền bán hàng ở quầy. Nhờ chị tick "Bán hàng ở quầy" trong Quản trị.'; exit; }
 header('Content-Type: text/html; charset=utf-8');
 readfile(__DIR__ . '/app/quay.html');
+require_once __DIR__ . '/app/phong.php';
+echo gopy_chi_tag();
