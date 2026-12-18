@@ -1,0 +1,180 @@
+<?php
+declare(strict_types=1);
+/**
+ * Khung chốt đoàn 8 bước (chị chốt 18/12): mỗi đoàn trường vào bước đặt cọc thì có một khung trong dữ liệu khách.
+ * Ai mở cũng thấy đoàn đang ở bước nào. Mỗi bộ phận chỉ bấm phần của mình. Bước sau chỉ mở khi bước trước đã tích,
+ * tích là bộ phận đó nhận trách nhiệm (ghi người tích, giờ). Xong một bước thì bộ phận sau nhận việc trong Task OS.
+ *
+ * Lưu chung data/close_flow.json với thẻ chốt đoàn cũ (bước hd, coc vẫn giữ khoá cũ: Phòng Tài chính đang ghi coc qua api.php closeFlow).
+ * Dữ liệu thêm của từng bước nằm ở khoá 'd' để không đụng 'info' cũ.
+ */
+require __DIR__ . '/app/lib.php';
+require_once __DIR__ . '/app/chotdoan.php';
+
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+
+function cd_out(array $v, int $code = 200): never { http_response_code($code); echo json_encode($v, JSON_UNESCAPED_UNICODE); exit; }
+function cd_fail(string $m, int $code = 400): never { cd_out(['ok' => false, 'error' => $m], $code); }
+
+$u = current_user();
+if (!$u) cd_fail('Cần đăng nhập', 401);
+$roles = cd_roles($u);
+if (!$roles) cd_fail('Bạn chưa có quyền xem khung chốt đoàn', 403);
+$post = $_SERVER['REQUEST_METHOD'] === 'POST';
+if ($post && !csrf_ok()) cd_fail('Phiên đã cũ, tải lại trang', 403);
+$b = $post ? (json_decode((string) file_get_contents('php://input'), true) ?: []) : $_GET;
+$op = (string) ($b['op'] ?? 'list');
+$by = giver_name($u);
+$chi = in_array('chi', $roles, true);
+
+if ($op === 'list') {
+    start_session();
+    $rows = jload('close_flow', [])['rows'] ?? [];
+    $outRows = [];
+    foreach ($rows as $cid => $r) {
+        if (!is_array($r)) continue;
+        // Danh sách chỉ gồm đoàn đã vào bước cọc (có phiếu cọc hoặc đã tích)
+        if (empty($r['hd']) && empty($r['coc'])) continue;
+        $outRows[$cid] = cd_view($r, $roles);
+    }
+    cd_out(['ok' => true, 'rows' => $outRows ?: new stdClass(), 'roles' => $roles, 'csrf' => $_SESSION['csrf'] ?? '',
+        'hnv' => in_array('vh', $roles, true) ? (jload('hnv', [])['rows'] ?? []) : [],
+        'vuon' => jload('vuon_info', []) ?: new stdClass(), 'rates' => CD_RATES]);
+}
+if (!$post) cd_fail('Sai cách gọi');
+
+$cid = mb_substr(trim((string) ($b['cid'] ?? '')), 0, 80);
+
+try {
+    switch ($op) {
+        // Sale (hoặc chị) ghi thông tin đoàn lấy từ báo giá, để Vận hành, Tài chính đọc mà không cần mở Phòng Sale
+        case 'meta':
+            if (!$chi && !in_array('sale', $roles, true)) cd_fail('Chỉ Sale cập nhật thông tin đoàn', 403);
+            if ($cid === '') cd_fail('Thiếu mã khách');
+            $m = cd_clean($b['meta'] ?? []);
+            if (!is_array($m) || strlen(json_encode($m)) > 12000) cd_fail('Thông tin đoàn quá dài');
+            $row = ob_locked(function () use ($cid, $m) {
+                $d = jload('close_flow', []); $d['rows'] = $d['rows'] ?? [];
+                $r = $d['rows'][$cid] ?? [];
+                $r['meta'] = array_merge($r['meta'] ?? [], $m, ['upd' => ob_now()->format('Y-m-d H:i')]);
+                $d['rows'][$cid] = $r; jsave('close_flow', $d); return $r;
+            });
+            cd_out(['ok' => true, 'row' => cd_view($row, $roles)]);
+
+        // Lưu dở phần của một bước (tick checklist, xếp hoạt náo viên, lịch, số liệu ngày đón...). Chưa phải tích xong.
+        case 'save':
+        case 'done':
+            $k = (string) ($b['step'] ?? '');
+            if (!isset(CD_STEPS[$k])) cd_fail('Bước chưa đúng');
+            $part = (string) ($b['part'] ?? '');
+            $who = CD_STEPS[$k]['who'];
+            // Bước thanh toán: Vận hành báo thu (part=vh), Tài chính tích đủ
+            $need = $k === 'tt' ? ($part === 'vh' ? ['vh'] : ['tc']) : $who;
+            if (!$chi && !array_intersect($need, $roles)) cd_fail('Bước này của bộ phận ' . implode(', ', $need) . ', bạn chỉ xem được', 403);
+            $patch = cd_clean($b['d'] ?? []);
+            if (!is_array($patch)) $patch = [];
+            if (strlen(json_encode($patch)) > 20000) cd_fail('Dữ liệu quá dài');
+            $at = ob_now()->format('Y-m-d H:i');
+            $res = ob_locked(function () use ($cid, $k, $op, $patch, $by, $at, $chi, $part) {
+                $d = jload('close_flow', []); $d['rows'] = $d['rows'] ?? [];
+                $r = $d['rows'][$cid] ?? null;
+                if (!is_array($r)) throw new RuntimeException('Đoàn chưa vào bước cọc');
+                $cur = cd_current($r);
+                $idx = array_search($k, array_keys(CD_STEPS), true);
+                $prevOk = $idx === 0 || cd_done($r, array_keys(CD_STEPS)[$idx - 1]);
+                if (!$prevOk) throw new RuntimeException('Bước trước chưa tích xong, bước này còn khoá');
+                if (cd_done($r, $k) && !$chi && $k !== 'csk') throw new RuntimeException('Bước này đã tích, nhờ chị mở lại nếu cần sửa');
+                $s = $r[$k] ?? [];
+                // Hoa hồng: nguồn khách do Sale chọn ở bước 1, % riêng chỉ chị chỉnh
+                if (isset($patch['src']) && isset(CD_RATES[$patch['src']])) $r['com']['src'] = $patch['src'];
+                if (array_key_exists('rateAdj', $patch)) { if (!$chi) throw new RuntimeException('Chỉ chị chỉnh % hoa hồng'); $r['com']['adj'] = $patch['rateAdj'] === null || $patch['rateAdj'] === '' ? null : max(0, min(20, (float) $patch['rateAdj'])); }
+                unset($patch['src'], $patch['rateAdj']);
+                $s['d'] = array_replace_recursive($s['d'] ?? [], $patch);
+                if ($k === 'tt' && $part === 'vh') { $s['d']['rep'] = ['by' => $by, 'at' => $at]; }
+                if ($op === 'done') {
+                    if ($k === 'ky' || $k === 'rv') throw new RuntimeException('Bước này do cô bấm trên điện thoại');
+                    if ($k === 'tt' && $part === 'vh') { /* chỉ là báo thu, chưa xong bước */ }
+                    else {
+                        if ($k === 'tt' && empty($s['d']['rep'])) throw new RuntimeException('Chờ Vận hành báo số tiền thu tại vườn');
+                        $s['done'] = true; $s['at'] = $at; $s['by'] = $by;
+                    }
+                }
+                if ($k === 'tt' && !empty($s['done'])) {
+                    // Doanh thu thực tế và hoa hồng chốt lúc Tài chính xác nhận thu đủ
+                    $rev = (float) ($s['d']['rev'] ?? 0);
+                    if ($rev <= 0) { // chưa sửa thì lấy tạm tính theo số bé thực tế
+                        $plan = (int) ($r['meta']['kids'] ?? 0); $kids = (int) ($r['ngay']['d']['kids'] ?? $plan); $tot = (float) ($r['meta']['total'] ?? 0);
+                        $rev = $plan > 0 ? round($tot * $kids / $plan) : $tot; $s['d']['rev'] = $rev;
+                    }
+                    $rate = isset($r['com']['adj']) && $r['com']['adj'] !== null ? (float) $r['com']['adj'] : (float) (CD_RATES[$r['com']['src'] ?? 'tu'] ?? 4);
+                    $r['com']['rev'] = $rev; $r['com']['rate'] = $rate; $r['com']['amt'] = round($rev * $rate / 100); $r['com']['at'] = $at;
+                }
+                $r[$k] = $s; $d['rows'][$cid] = $r; jsave('close_flow', $d);
+                return $r;
+            });
+            if ($op === 'done' && !empty($res[$k]['done'])) {
+                $m = $res['meta'] ?? []; $n = (string) ($m['name'] ?? $cid);
+                $owner = (string) ($m['owner'] ?? '') ?: 'Sale';
+                if ($k === 'hd') cd_notify('Tài chính', 'Tài chính', "Xác nhận tiền cọc đoàn $n", $m, $by, $cid);
+                if ($k === 'coc') cd_notify('Điều hành', 'Điều hành', "Chuẩn bị đoàn $n: checklist, hoạt náo viên, lịch hoạt động, nguyên vật liệu", $m, $by, $cid);
+                if ($k === 'tt') cd_notify('Sale', $owner, "Chăm sóc sau đoàn $n: cảm ơn, gửi link review, hẹn năm sau", $m, $by, $cid);
+            }
+            if ($op === 'done' && $k === 'tt' && $part === 'vh') { $m = $res['meta'] ?? []; cd_notify('Tài chính', 'Tài chính', 'Đối soát tiền thu tại vườn, thu nốt phần còn lại đoàn ' . ($m['name'] ?? $cid), $m, $by, $cid); }
+            cd_out(['ok' => true, 'row' => cd_view($res, $roles)]);
+
+        // Vận hành gửi link cho cô ký (sau khi tích xong ngày đón) hoặc Sale gửi link review
+        case 'link':
+            $kind = (string) ($b['kind'] ?? '');
+            if (!in_array($kind, ['ky', 'rv'], true)) cd_fail('Loại link chưa đúng');
+            if ($kind === 'ky' && !$chi && !in_array('vh', $roles, true)) cd_fail('Vận hành gửi link ký', 403);
+            if ($kind === 'rv' && !$chi && !in_array('sale', $roles, true)) cd_fail('Sale gửi link review', 403);
+            $tok = cd_token($kind, $cid);
+            ob_locked(function () use ($cid, $kind, $tok) {
+                $d = jload('close_flow', []); $r = $d['rows'][$cid] ?? null;
+                if (!is_array($r)) throw new RuntimeException('Không thấy đoàn');
+                if ($kind === 'ky' && !cd_done($r, 'ngay')) throw new RuntimeException('Tích xong ngày đón rồi mới gửi cô ký');
+                if ($kind === 'rv' && !cd_done($r, 'tt')) throw new RuntimeException('Đoàn chưa chốt xong thanh toán');
+                $r[$kind]['tok'] = ['h' => hash('sha256', $tok), 'exp' => time() + ($kind === 'ky' ? 86400 * 2 : 86400 * 30)];
+                $d['rows'][$cid] = $r; jsave('close_flow', $d);
+            });
+            cd_out(['ok' => true, 'url' => 'ky.php?' . ($kind === 'rv' ? 'r=1&' : '') . 't=' . $tok . '&c=' . rawurlencode($cid)]);
+
+        // Chị mở lại một bước đã tích (bỏ tích), các bước sau giữ nguyên dữ liệu
+        case 'undo':
+            if (!$chi) cd_fail('Chỉ chị mở lại bước đã tích', 403);
+            $k = (string) ($b['step'] ?? '');
+            if (!isset(CD_STEPS[$k])) cd_fail('Bước chưa đúng');
+            $row = ob_locked(function () use ($cid, $k) {
+                $d = jload('close_flow', []); $r = $d['rows'][$cid] ?? null;
+                if (!is_array($r)) throw new RuntimeException('Không thấy đoàn');
+                unset($r[$k]['done'], $r[$k]['at'], $r[$k]['by']);
+                $d['rows'][$cid] = $r; jsave('close_flow', $d); return $r;
+            });
+            cd_out(['ok' => true, 'row' => cd_view($row, $roles)]);
+
+        // Kho hoạt náo viên trên web: Vận hành chỉ nhập tên, SĐT, kỹ năng. Hồ sơ, lương nằm ở People OS, Vận hành không xem.
+        case 'hnvAdd':
+            if (!$chi && !in_array('vh', $roles, true)) cd_fail('Vận hành thêm hoạt náo viên', 403);
+            $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 80);
+            if (mb_strlen($name) < 2) cd_fail('Ghi tên hoạt náo viên');
+            $row = ob_locked(function () use ($b, $name, $by) {
+                $d = jload('hnv', []); $d['rows'] = $d['rows'] ?? [];
+                $n = 0; foreach ($d['rows'] as $x) if (preg_match('/^HNV-(\d+)$/', $x['id'] ?? '', $m)) $n = max($n, (int) $m[1]);
+                $x = ['id' => sprintf('HNV-%03d', $n + 1), 'name' => $name, 'phone' => preg_replace('/[^\d+ ]/', '', mb_substr((string) ($b['phone'] ?? ''), 0, 20)),
+                    'skill' => mb_substr(trim((string) ($b['skill'] ?? '')), 0, 120), 'by' => $by, 'at' => ob_now()->format('Y-m-d H:i'), 'active' => true];
+                $d['rows'][] = $x; jsave('hnv', $d); return $x;
+            });
+            cd_out(['ok' => true, 'h' => $row, 'hnv' => jload('hnv', [])['rows'] ?? []]);
+
+        // Thông tin vườn in trên mọi phiếu và dùng cho mã QR chuyển khoản (chị điền)
+        case 'vuon':
+            if (!$chi) cd_fail('Chỉ chị sửa thông tin vườn', 403);
+            $v = [];
+            foreach (['addr' => 200, 'hot' => 40, 'bank' => 10, 'acc' => 30, 'own' => 80, 'web' => 120] as $f => $n) $v[$f] = mb_substr(trim((string) ($b[$f] ?? '')), 0, $n);
+            $v['acc'] = preg_replace('/\D/', '', $v['acc']);
+            jsave('vuon_info', $v);
+            cd_out(['ok' => true, 'vuon' => $v]);
+    }
+} catch (RuntimeException $e) { cd_fail($e->getMessage(), 409); }
+cd_fail('Thao tác chưa đúng');
