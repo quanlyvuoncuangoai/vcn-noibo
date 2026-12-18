@@ -376,4 +376,11 @@
   // Phòng Vận hành mở thẳng một công cụ của bước Vận hành chuẩn bị (lịch HNV, phiếu bếp, NVL, bản in)
   function openTool(cid, t) { st.tool[cid] = t; st.open[cid + ':cb'] = true; paint(); const el = document.querySelector('[data-cdo="' + CSS.escape(cid + ':cb') + '"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   window.ChotDoan = { reload: () => ensure(true), state: st, openTool };
+  // Đang chờ cô ký: cứ 30 giây xem lại, cô ký xong thì khung tự chuyển bước, bộ phận sau thấy ngay (không cần tải lại trang)
+  setInterval(() => {
+    if (document.visibilityState !== 'visible' || !st.loaded || !document.querySelector('[data-chotdoan],[data-chotdoan-list]')) return;
+    const wait = Object.keys(st.rows).filter((c) => cur(st.rows[c]) === 'ky');
+    if (!wait.length) return;
+    ensure(true).then(() => { if (wait.some((c) => st.rows[c] && done(st.rows[c], 'ky'))) { flash('Cô đã ký biên bản, bước Thanh toán còn lại đã mở'); document.dispatchEvent(new CustomEvent('chotdoan:changed')); } });
+  }, 30000);
 })();
