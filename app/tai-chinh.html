@@ -985,7 +985,7 @@ async function bulkApply(mode, rows) {
 function cocWait() {
   const F = RAW.flow || {}, N = RAW.names || {};
   return Object.entries(F).filter(([cid, r]) => r && !(r.coc && r.coc.done) && ((r.hd && r.hd.done) || (r.coc && r.coc.info)))
-    .map(([cid, r]) => { const i = (r.coc && r.coc.info) || (r.hd && r.hd.info) || {}; const n = N[cid] || {};
+    .map(([cid, r]) => { const i = (r.coc && r.coc.info) || (r.hd && r.hd.info) || {}; const bk = /^BKC-/.test(cid) ? BK.find((b) => b.id === cid.slice(4)) : null; const n = N[cid] || (bk ? { n: bk.name, who: bk.who } : {});
       return { cid, name: n.n || cid, who: n.who || (r.hd && r.hd.by) || '', amt: num(i.amt), code: i.code || '', how: i.how || '', due: pdx(i.due), hdAt: r.hd && r.hd.at, total: num(n.v) }; });
 }
 function finTasks() {
