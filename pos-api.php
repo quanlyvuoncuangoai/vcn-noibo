@@ -71,6 +71,16 @@ try {
             if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)) pos_out(['ok' => false, 'error' => 'Ngày không đúng'], 400);
             pos_out(['ok' => true, 'close' => pos_reopen($d, $by)]);
 
+        case 'vuon':
+            // Thông tin vườn (in trên bill, dùng cho QR chuyển khoản). Cùng file với nút "Thông tin vườn" ở Chốt đoàn.
+            if (!$post || !$chi) pos_out(['ok' => false, 'error' => 'Chỉ chị sửa thông tin vườn'], 403);
+            $v = [];
+            foreach (['addr' => 200, 'hot' => 40, 'bank' => 10, 'acc' => 30, 'own' => 80, 'web' => 120] as $f => $n) $v[$f] = mb_substr(trim((string) ($b[$f] ?? '')), 0, $n);
+            $v['acc'] = preg_replace('/\D/', '', $v['acc']);
+            if ($v['acc'] === '' || $v['bank'] === '') pos_out(['ok' => false, 'error' => 'Chọn ngân hàng và ghi số tài khoản'], 400);
+            jsave('vuon_info', $v);
+            pos_out(['ok' => true, 'vuon' => $v]);
+
         case 'menuSave':
             if (!$post || !$may['menu']) pos_out(['ok' => false, 'error' => 'Chỉ chị và Tài chính sửa thực đơn, giá'], 403);
             pos_out(['ok' => true, 'menu' => pos_menu_save(is_array($b['items'] ?? null) ? $b['items'] : [], $by)]);
