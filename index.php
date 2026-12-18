@@ -18,6 +18,7 @@ $v = @filemtime(__DIR__ . '/assets/app.js') ?: 1;
 <meta name="vcn-logo" content="assets/logo.png">
 <link rel="icon" href="assets/logo.png">
 <link rel="stylesheet" href="assets/app.css?v=<?= $v ?>">
+<link rel="stylesheet" href="assets/phong.css?v=<?= $v ?>">
 </head>
 <body>
 <div id="app"><div class="boot">Đang mở…</div></div>

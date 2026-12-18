@@ -60,6 +60,11 @@ body.notchi [data-apcamp],body.notchi [data-adok]{display:none!important}
 .mksync{font-size:12px;color:#8a6f62;margin:0 0 6px;min-height:16px}.mksync.err{color:#b3261e;font-weight:600}.mksync.warn{color:#9a6700}.mksync.ok{color:#2f6b3a}
 .bootmsg{padding:40px 20px;color:#6b5045}.bootmsg.err{color:#b3261e}
 .mkname{font-size:20px;font-weight:800;color:#6b2a2a;margin:14px 0 2px;padding:0 28px}
+.mkname.vp-band{margin:0;padding:16px 28px 0!important;color:#fff}
+/* 18/12: tab trên dải nâu như Phòng Sale */
+.stick{background:#6e2b2b;border:0;box-shadow:none;padding-top:6px}.stick .vp-tabs{margin:0!important;padding-top:2px!important}
+.stick .mksync{color:#f3d9cf}.stick .mksync.err{color:#ffb4a8}.stick .mksync.warn{color:#ffd98a}.stick .mksync.ok{color:#c5ecc9}
+.view .vp-tiles{margin-bottom:18px}
 .subh{font-size:14px;margin:16px 0 8px;color:#6b5045}.subh small{font-weight:400;color:#8a6f62}
 .picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
 .pick{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;background:var(--card)}
@@ -81,7 +86,7 @@ html = f'''<!DOCTYPE html>
 <div class="shell"><main class="main">
 <div class="head"><button class="btn gh" id="allNotes">Góp ý đã ghi</button><button class="btn" id="edBtn">✎</button></div>
 <div class="edbar"></div>
-<div class="mkname">📣 Phòng Marketing</div><div class="stick"><div id="mkSync" class="mksync"></div><nav class="tabs" aria-label="Menu Phòng Marketing">{''.join(f'<a href="#{k}" data-t="{k}">{n}' + ('<span class="n" id="tabWait"></span>' if k == 'baiclip' else '') + '</a>' for k, n in [('tongquan','Tổng quan'),('chiendich','Chiến dịch'),('uudai','Ưu đãi'),('baimau','Bài mẫu'),('baiclip','Bài & Clip'),('kho','Kho tư liệu'),('lich','Kênh & Lịch'),('quangcao','Quảng cáo'),('trend','Trend'),('baocao','Báo cáo'),('caidat','Cài đặt')])}</nav></div>
+<div class="mkname vp-band"><span class="vp-name">📣 Phòng Marketing</span></div><div class="stick"><div id="mkSync" class="mksync"></div><nav class="tabs vp-tabs" aria-label="Menu Phòng Marketing">{''.join(f'<a href="#{k}" data-t="{k}">{n}' + ('<span class="n" id="tabWait"></span>' if k == 'baiclip' else '') + '</a>' for k, n in [('tongquan','Tổng quan'),('chiendich','Chiến dịch'),('uudai','Ưu đãi'),('baimau','Bài mẫu'),('baiclip','Bài & Clip'),('kho','Kho tư liệu'),('lich','Kênh & Lịch'),('quangcao','Quảng cáo'),('trend','Trend'),('baocao','Báo cáo'),('caidat','Cài đặt')])}</nav></div>
 <div class="view" id="view"><p class="bootmsg">Đang mở Phòng Marketing…</p></div>
 </main></div>
 <div class="ov" id="ov"></div>

@@ -10,4 +10,5 @@ $u = current_user();
 if (!$u) { header('Location: ./'); exit; }
 if (!can($u, 'chienluoc')) { http_response_code(403); echo 'Bạn chưa có quyền vào Phòng Chiến lược.'; exit; }
 header('Content-Type: text/html; charset=utf-8');
-readfile(__DIR__ . '/app/chien-luoc.html');
+require __DIR__ . '/app/phong.php';
+room_page(__DIR__ . '/app/chien-luoc.html');

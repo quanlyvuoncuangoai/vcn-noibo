@@ -133,3 +133,10 @@ table.ft{width:100%;border-collapse:collapse;font-size:14px}
 .mix{display:grid;grid-template-columns:minmax(110px,1.1fr) 1fr 110px 38px 48px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line)}.mix .bar{height:10px;background:#f1ece3;border-radius:6px;overflow:hidden}.mix .bar i{display:block;height:100%;border-radius:6px}.mix b{text-align:right}.mix small{text-align:right}
 @media (max-width:640px){.mix{grid-template-columns:1fr 90px 42px;}.mix .bar{grid-column:1/-1;grid-row:2}}
 .vpk{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px;font-size:17px;text-align:left}.vpk small{font-size:12.5px;font-weight:500;opacity:.85}.vpk[data-vnew="PC"]{background:var(--red)}
+/* 18/12: ô Tổng quan màu như Phòng Sale (bảng màu .vc1…vc9 ở assets/phong.css) */
+.gt[class*=vc] .gth{grid-template-columns:44px 1fr;column-gap:12px}.gt[class*=vc] .gth:hover{background:rgba(255,255,255,.25)}
+.gt[class*=vc] .gth .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.65);font-size:22px;grid-row:span 3}
+.gt[class*=vc] .gth .tt{color:#2b1d1a}.gt[class*=vc] .gth small{color:#5a4a42}.gt[class*=vc] .gth .big{font-weight:800}
+.gt[class*=vc] .accb{background:#fff;border-top:1px solid rgba(0,0,0,.06)}
+.gt.zero{background:#fff}
+.wrap>.top.vp-band{margin-top:-18px}

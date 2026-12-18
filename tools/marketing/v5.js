@@ -65,7 +65,18 @@ function vTongquan() {
   const sc = DB.scenes.filter((x) => !/Xong|Đã có/.test(x.st || '')).sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9')));
   const scBox = sc.length ? `<div class="tw"><table class="stack"><thead><tr><th>Cần quay, cần chụp</th><th>Dùng cho</th><th>Người làm</th><th>Hạn</th><th>Trạng thái</th></tr></thead><tbody>${sc.slice(0, 10).map((x) => `<tr class="click" data-scene="${esc(x.id)}"><td><b>${esc(short(x.name || '—', 80))}</b><div class="sm mute">${esc(x.id)} · ${esc(x.kind || '')}</div></td><td class="sm">${esc(x.use || '')}<div class="mute">${esc(x.cd || '')}</div></td><td class="sm">${esc(x.who || 'Chưa giao')}</td><td class="sm${x.due && x.due < TD ? ' red' : ''}">${x.due ? vd(x.due) : '—'}</td><td class="sm">${esc(x.st || '')}</td></tr>`).join('')}</tbody></table></div>${sc.length > 10 ? `<a class="lnk sm" href="#kho">Xem hết ${sc.length}</a>` : ''}` : '<div class="empty">Không có cảnh nào đang chờ quay, chụp.</div>';
   const mon = monday(TODAY);
-  return `<div class="ov2">
+  // 18/12: hàng ô chỉ số màu như Phòng Sale (assets/phong.css)
+  const wi = (n) => WF.indexOf(n), inSt = (...ns) => DB.contents.filter((c) => ns.map(wi).includes(c.st)).length;
+  const tiles = [['🚀', DB.camps.filter((c) => c.status === 'Đang chạy').length, 'Chiến dịch đang chạy', '#chiendich', 3],
+    ['✍️', li.length, 'Chờ chị duyệt', '#baiclip', 8],
+    ['💡', inSt('Chưa có tiêu đề', 'AI đang tạo tiêu đề', 'AI đang soạn nội dung'), 'Nội dung đang lên ý', '#baiclip', 1],
+    ['🎬', sc.length, 'Cảnh cần quay, chụp', '#kho', 5],
+    ['✂️', inSt('Đang sản xuất ảnh/video', 'Yêu cầu chỉnh sửa'), 'Clip, ảnh cần edit', '#baiclip', 6],
+    ['📤', inSt('Đã duyệt'), 'Đã duyệt, cần lên bài', '#lich', 7],
+    ['📅', inSt('Đã lên lịch'), 'Đã lên lịch đăng', '#lich', 4],
+    ['🏷️', woff.length, 'Mã ưu đãi chưa duyệt', '#uudai', 9]];
+  return `<div class="vp-tiles">${tiles.map(([ic, n, l, h, c]) => `<a class="vp-tile vc${c}${n ? '' : ' zero'}" href="${h}"><span class="ic">${ic}</span><b>${n}</b><span class="tn">${esc(l)}</span></a>`).join('')}</div>
+  <div class="ov2">
     <div>${sec('tq-run', 'Đang chạy', left, `${seg}${by === 'cd' ? '<button class="btn sm" data-newcamp="">+ Chiến dịch</button>' : ''}`)}</div>
     <div>${reqBox()}${sec('tq-wait', 'Bài chờ chị duyệt', li.length ? `<ul class="plain">${li.slice(0, 10).join('')}</ul>${li.length > 10 ? `<a class="lnk sm" href="#baiclip">Xem hết ${li.length}</a>` : ''}` : '<div class="empty">Không có gì của Marketing chờ duyệt.</div>', '', 'chỉ việc Marketing')}</div></div>
     ${sec('tq-scene', 'Nội dung cần quay, chụp', scBox, '<a class="lnk sm" href="#kho">Kho tư liệu</a>', `${sc.length} cảnh`)}

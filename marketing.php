@@ -10,4 +10,5 @@ $u = current_user();
 if (!$u) { header('Location: ./'); exit; }
 if (!can($u, 'marketing')) { http_response_code(403); echo 'Bạn chưa có quyền vào Phòng Marketing.'; exit; }
 header('Content-Type: text/html; charset=utf-8');
-readfile(__DIR__ . '/app/marketing.html');
+require __DIR__ . '/app/phong.php';
+room_page(__DIR__ . '/app/marketing.html');
