@@ -394,6 +394,9 @@ document.addEventListener('click', async (e) => {
     if (d.open) { UI.open[d.open] = !UI.open[d.open]; return render(); }
     if (d.m !== undefined) { UI.m = d.m === '0' ? 0 : UI.m + +d.m; return render(); }
     if (d.coc) return cocDone(d.coc, t);
+    if (d.later) return setLater(d.later, true);
+    if (d.unlater) return setLater(d.unlater, false);
+    if (d.tdone) return taskDone(d.tdone, t);
     if (d.vk !== undefined) { UI.vk = d.vk; return render(); }
     if (d.vnew) return voucherNew(d.vnew, {});
     if (d.vprint) { const [src, code] = d.vprint.split('|'); return voucherIssue(src, code); }
