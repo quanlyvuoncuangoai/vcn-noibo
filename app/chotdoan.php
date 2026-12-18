@@ -13,7 +13,7 @@ const CD_STEPS = [
     'ky'   => ['t' => 'Cô ký biên bản', 'who' => ['co'], 'next' => 'Vận hành báo thu tiền còn lại'],
     'tt'   => ['t' => 'Thanh toán còn lại', 'who' => ['vh', 'tc'], 'next' => 'Sale chăm sóc sau đoàn'],
     'csk'  => ['t' => 'Sale chăm sóc', 'who' => ['sale'], 'next' => 'Chờ review của cô'],
-    'rv'   => ['t' => 'Review khách', 'who' => ['co', 'sale'], 'next' => ''],
+    'rv'   => ['t' => 'Kết ca, kết thúc hợp đồng', 'who' => ['co', 'sale'], 'next' => ''],
 ];
 const CD_RATES = ['tu' => 4, 'cu' => 3, 'data' => 2]; // % hoa hồng theo nguồn khách (chị chốt 18/12)
 

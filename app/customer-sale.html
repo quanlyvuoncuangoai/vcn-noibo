@@ -290,6 +290,11 @@ td .yrq{min-width:150px;display:block}.yreqs{background:#fff8ec;border:1px solid
 /* đợt 18/12 chiều */
 .zcacts{margin:6px 0 0;padding-left:16px;font-size:12.5px;line-height:1.45;text-align:left}.zcacts li{margin:1px 0}
 .zcpill{cursor:pointer}.zcpill:hover{outline:2px solid var(--sun,#f5b02e)}.zcgo{font-weight:600;font-size:12px;color:var(--brand,#7a4b1e);white-space:nowrap}
+.zdacts{display:block!important}.zdflow{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-bottom:8px}.zdarr{color:var(--muted,#9a8a80);font-weight:700;font-size:18px}
+.zdstep{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line,#e5d9c9);background:var(--card,#fff);border-radius:999px;padding:6px 12px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;color:inherit}
+.zdstep .zdn{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#eee5d8;font-size:12px}.zdstep.done{border-color:var(--green,#3d7a4a);background:var(--green2,#e8f3ea)}.zdstep.done .zdn{background:var(--green,#3d7a4a);color:#fff}
+.zdstep.cur{border-color:var(--sun,#f5b02e);background:#fff6e0}.zdstep.cur .zdn{background:var(--sun,#f5b02e)}.zdstep.open{box-shadow:0 0 0 2px var(--brand,#7a4b1e) inset}
+.zdpanel{border:1px solid var(--line,#e5d9c9);border-radius:12px;padding:10px 12px;background:var(--card,#fff);margin-bottom:8px}
 .zcsteps{display:flex;flex-direction:column;gap:6px}.zcsteps .zcstep{justify-content:flex-start;text-align:left;width:100%}
 /* checklist chốt đoàn */
 .zflow{border:2px solid #c99a5b}.zbar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:4px 0 10px}.zbar i{display:block;height:100%;background:var(--green)}
@@ -3112,7 +3117,11 @@ const yQuoteOf = (q) => (q && q.snap) ? Object.assign({ offers: [], svc: {}, act
 const Y_AGES = ['Nhà trẻ 2–3 tuổi', 'Mầm 3–4 tuổi', 'Chồi 4–5 tuổi', 'Lá 5–6 tuổi', 'Mầm non nhiều khối', 'Lớp 1–2', 'Lớp 3–5', 'Tiểu học nhiều khối', 'THCS'];
 const yMealSfx = (q) => ((q.tpl || 'Trường') === 'Trường' ? 'thầy cô' : 'HDV');
 { const _bg = V.baogia; V.baogia = () => { let h = _bg(); if (!S.q) return h; const q = S.q, sfx = yMealSfx(q);
-  h = h.replace(/<input([^>]*?)id="q-age"([^>]*)>/, (m, a, b) => `<input${a}id="q-age"${b} list="y-ages"><datalist id="y-ages">${Y_AGES.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>`);
+  // Độ tuổi: ô chọn sổ xuống (datalist không hiện gợi ý trên Safari/iPad); chọn "Khác" thì gõ tay
+  if ((q.tpl || 'Trường') === 'Trường' && !S.yAgeFree) h = h.replace(/<input([^>]*?)id="q-age"([^>]*)>/, (m, a, b) => { const v = q.age || '', L = /\bdisabled\b/.test(a + b) ? 'disabled' : '';
+    const opts = ['<option value="">— Chọn độ tuổi, khối lớp —</option>', ...Y_AGES.map((x) => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`), v && !Y_AGES.includes(v) ? `<option selected>${esc(v)}</option>` : '', '<option value="__khac">Khác (gõ tay)…</option>'].join('');
+    return `<select id="q-age" data-q="age" ${L}>${opts}</select>`; });
+  else h = h.replace(/<input([^>]*?)id="q-age"([^>]*)>/, (m, a, b) => `<input${a}id="q-age"${b} list="y-ages"><datalist id="y-ages">${Y_AGES.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>`);
   h = h.replace(/<tr><td>Suất (?:thầy cô|HDV, trưởng đoàn)<select id="q-adultMeal"([^>]*)>([^]*?)<\/select><\/td>/, (m, at, opts) =>
     `<tr><td><select id="q-adultMeal"${at.replace(/style="[^"]*"/, '')} class="yam" aria-label="Món suất ${sfx}">${opts.replace(/(<option[^>]*>)([^<]*)<\/option>/g, `$1$2 ${sfx}</option>`)}</select><div class="sm muted">Suất ăn ${sfx === 'HDV' ? 'HDV, trưởng đoàn' : 'thầy cô'} · VCN-DV-018</div></td>`);
   if (q.adultMeal) h = h.replace('<tr><td>Suất ăn thầy cô', `<tr><td>${esc(q.adultMeal)} ${sfx}`);
@@ -3121,16 +3130,23 @@ const yMealSfx = (q) => ((q.tpl || 'Trường') === 'Trường' ? 'thầy cô' :
 // ---- 4. Hoạt động của chương trình có sẵn: hiện trong báo giá, Sale chỉnh theo từng báo giá, chị lưu làm mặc định ----
 // Lấy từ Product OS · Gói & Combo (cấu phần từng gói, 23_DB_Package_Components). Gói chưa ghi cấu phần thì để trống, chị bổ sung.
 const Y_PACTS0 = {
-  'VCN-CT-NDN-01': ['Đón bé, thay đồ bà ba, khởi động', 'Chăm cây, quan sát vườn', 'Ghép thẻ rau củ quả vào giỏ', 'Ăn trưa, nghỉ trưa', 'Chơi tự do, chuẩn bị về trường'],
+  // Product OS · Gói & Combo, khối "CẤU PHẦN GIÁ THEO GÓI / COMBO" (đọc lại 18/12 18:20). Nông Dân Nhí là NGUYÊN NGÀY 8:00–15:00.
+  'VCN-CT-NDN-01': ['08:00 · Đón đoàn, đồ bà ba, khởi động', '08:30 · Chăm và thu hoạch rau', '08:30 · Cho gà vịt ăn', '09:30 · Bắt cá nông', '10:15 · Trò chơi đồng quê', '11:00 · Suất trưa và nước', '11:00 · Nghỉ trưa', '13:30 · Hội vui: kẹo bông gòn', '14:10 · Workshop chậu rau mang về', '14:50 · Tổng kết, bàn giao sản phẩm'],
   'VCN-CT-NQN-01': ['Đón bé, thay đồ bà ba, khởi động', 'Nhận biết hạt lúa, thử sàng, giã', 'Hội làng mùa gặt', 'Một nhánh vườn', 'Chuẩn bị mâm cơm', 'Ăn trưa, nước cho bé', 'Nghỉ trưa', 'Làm bánh ít', 'Tranh dán hạt gạo hoặc tô tranh', 'Trao chứng nhận'],
-  'VCN-CT-NNA-01': ['Đón bé, thay đồ bà ba, khởi động', 'Bí mật của đất', 'Khám phá tre', 'Trò chơi dân gian', 'Ăn trưa, nước cho bé', 'Làm gốm', 'Triển lãm và bàn giao', 'Nghỉ trưa'],
+  'VCN-CT-NNA-01': ['Đón bé, thay đồ bà ba, khởi động', 'Bí mật của đất', 'Khám phá tre', 'Trò chơi dân gian', 'Ăn trưa, nước cho bé', 'Nghỉ trưa', 'Bé tự tay làm gốm', 'Triển lãm và bàn giao tác phẩm', 'Lễ tốt nghiệp, chứng nhận'],
+  'VCN-CT-NNA-02': ['Đón đoàn, phổ biến lịch trình', 'Lò lu Tương Bình Hiệp: tham quan và trải nghiệm', 'Ăn trưa và nước tại Vườn', 'Nghỉ trưa', 'Bé tự tay làm gốm tại Vườn', 'Trưng bày, chứng nhận và bàn giao'],
+  'VCN-CT-NNA-03': ['Đón đoàn, phổ biến lịch trình', 'Làng sơn mài Tương Bình Hiệp: trải nghiệm', 'Ăn trưa và nước tại Vườn', 'Nghỉ trưa', 'Workshop bảng họa tiết sơn mài tại Vườn', 'Trưng bày, chứng nhận và bàn giao'],
+  'VCN-CT-TRE-01': ['Đón đoàn, thám tử tre, vòng đời măng, bức tranh trên tre', 'Vũ điệu tre tại Làng tre', 'Bữa trưa tại Vườn', 'Nghỉ trưa', 'Bếp tre: làm cơm lam', 'Dựng ngôi nhà tre', 'Dẫn nước về vườn', 'Tổng kết và chứng nhận'],
 };
+// Danh sách cũ (trước 18/12 18:20) còn lưu trên web thì bỏ qua, dùng danh sách mới đọc từ Product OS
+const Y_PACTS_OLD = { 'VCN-CT-NDN-01': 'Đón bé, thay đồ bà ba, khởi động|Chăm cây, quan sát vườn|Ghép thẻ rau củ quả vào giỏ|Ăn trưa, nghỉ trưa|Chơi tự do, chuẩn bị về trường',
+  'VCN-CT-NNA-01': 'Đón bé, thay đồ bà ba, khởi động|Bí mật của đất|Khám phá tre|Trò chơi dân gian|Ăn trưa, nước cho bé|Làm gốm|Triển lãm và bàn giao|Nghỉ trưa' };
 const yProg = (code) => [...(S.cfg.programs || []), ...(S.cfg.groupPrograms || [])].find((p) => p.code === code);
-const yDefActs = (code) => clone((S.cfg.progActs || Y_PACTS0)[code] || []);
-const yActs = (q) => { if (q.mode !== 'preset') return q.acts || []; if (!q.pacts || q.pactsFor !== q.prog) { q.pacts = yDefActs(q.prog); q.pactsFor = q.prog; } return q.pacts; };
+const yDefActs = (code) => { const m = (S.cfg.progActs || {})[code]; return clone(m && m.length && m.join('|') !== Y_PACTS_OLD[code] ? m : (Y_PACTS0[code] || [])); };
+const yActs = (q) => { if (q.mode !== 'preset') return q.acts || []; if (!q.pacts || q.pactsFor !== q.prog || q.pacts.join('|') === Y_PACTS_OLD[q.prog]) { q.pacts = yDefActs(q.prog); q.pactsFor = q.prog; } return q.pacts; };
 { const _bg = V.baogia; V.baogia = () => { let h = _bg(); if (!S.q || S.q.mode !== 'preset') return h; const q = S.q, L = q.locked ? 'disabled' : '', p = yProg(q.prog);
   if (!p) return h; const acts = yActs(q), same = JSON.stringify(acts) === JSON.stringify(yDefActs(q.prog));
-  const opts = [...new Set([...(S.cfg.acts || []).map((a) => a.name), ...Object.values(S.cfg.progActs || Y_PACTS0).flat()])].filter((n) => !acts.includes(n));
+  const opts = [...new Set([...(S.cfg.acts || []).map((a) => a.name), ...Object.values(Object.assign({}, Y_PACTS0, S.cfg.progActs || {})).flat()])].filter((n) => !acts.includes(n));
   const blk = `<details class="blk sec" open id="y-pacts"><summary>B2 · Hoạt động trong chương trình ${esc(p.name)}</summary><div class="in">
     <ol class="ypa">${acts.map((a, i) => `<li><span>${esc(a)}</span><span class="ypab"><button type="button" class="btn sm ghost" data-ypmv="${i}:-1" ${L || (i ? '' : 'disabled')} aria-label="Lên">↑</button><button type="button" class="btn sm ghost" data-ypmv="${i}:1" ${L || (i < acts.length - 1 ? '' : 'disabled')} aria-label="Xuống">↓</button><button type="button" class="btn sm ghost" data-yprm="${i}" ${L} aria-label="Bỏ hoạt động">✕</button></span></li>`).join('') || '<li class="muted">Product OS chưa ghi hoạt động cho chương trình này. Thêm ở ô dưới.</li>'}</ol>
     <div class="qadd" style="grid-template-columns:1fr auto"><input id="y-padd" list="y-paddl" placeholder="＋ Chọn hoặc gõ hoạt động thêm…" ${L}><datalist id="y-paddl">${opts.map((n) => `<option value="${esc(n)}">`).join('')}</datalist><button type="button" class="btn sun sm" data-ypadd="1" ${L}>Thêm</button></div>
@@ -3146,7 +3162,7 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-yp
   else if (d.ypchg) { document.querySelector('.pcards')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return toast('Bấm vào thẻ chương trình khác để đổi'); }
   else if (d.ypcustom) { const known = acts.filter((a) => (S.cfg.acts || []).some((x) => x.name === a)); q.mode = 'custom'; q.acts = known; q.checked = null;
     toast(known.length < acts.length ? `Đã chuyển ${known.length}/${acts.length} hoạt động có giá vốn trong Product OS; còn lại chọn thêm ở thiết kế riêng` : 'Đã chuyển sang thiết kế riêng, giá tính lại theo hoạt động'); }
-  else if (d.ypdef) { if (!isBoss()) return; const map = clone(S.cfg.progActs || Y_PACTS0); map[q.prog] = clone(acts); S.cfg.progActs = map; save();
+  else if (d.ypdef) { if (!isBoss()) return; const map = Object.assign(clone(Y_PACTS0), clone(S.cfg.progActs || {})); map[q.prog] = clone(acts); S.cfg.progActs = map; save();
     if (yLive()) livePush('Đã lưu hoạt động mặc định, mọi Sale cùng thấy', () => liveApi('progActs', { map })); else toast('Đã lưu hoạt động mặc định'); }
   q.checked = null; render(); }, true);
 { const _b = boot; boot = async (x) => { await _b(x); if (!yLive()) return;
@@ -3309,10 +3325,10 @@ function zMeta(cid) { const c = cust(cid) || {}, lq = zLastQ(cid), q = lq && lq.
     date: q?.date || b?.date || '', from: q?.from || '', to: q?.to || '', kids: q ? +q.kids || 0 : +b?.kids || 0, teachers: aQty,
     prog: k ? k.name : (b?.prog || ''), acts: q ? yActs(q).slice(0, 30) : [], total: lq ? (q ? calc(q).total : +lq.r.total || 0) : 0,
     special: [q?.special, b?.special].filter(Boolean).join(' · ') }; }
-function zLoadKit() { if (window.ChotDoan || document.getElementById('cdjs')) return; const s = document.createElement('script'); s.id = 'cdjs'; s.src = 'assets/chotdoan.js?v=1'; document.head.appendChild(s); }
+function zLoadKit() { if (window.ChotDoan || document.getElementById('cdjs')) return; const s = document.createElement('script'); s.id = 'cdjs'; s.src = 'assets/chotdoan.js?v=20261218b'; document.head.appendChild(s); }
 function zCard(cid) { const c = cust(cid); if (!c || c.ws !== 'doan') return '';
   const r = zRow(cid);
-  const started = /Đồng ý đặt đoàn|Đã đến|Cần chăm sóc lại/.test(c.stage) || Object.keys(r).length || c.dep || S.data.tasks.some((t) => t.key === 'close:' + cid);
+  const started = /Đồng ý đặt đoàn|Đã đến/.test(c.stage) || Object.keys(r).length || c.dep || S.data.tasks.some((t) => t.key === 'close:' + cid);
   if (!started) return '';
   if (!yLive()) return '<div class="card zflow"><h2>✅ Chốt đoàn</h2><p class="sm muted">Khung chốt đoàn 8 bước chỉ chạy trên noibo thật.</p></div>';
   zLoadKit();
@@ -3465,13 +3481,16 @@ const lfoldZ = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\
   return _bg(); }; }
 
 // ---- Chỗ 2: bỏ khung "Khách nào AI xử lý"; thay bằng khách mới tạo và khách AI cần Sale hỗ trợ ----
-const zcBorn = (c) => { const m = String(c.id || '').match(/(\d{4})(\d{2})(\d{2})/); return m ? `${m[1]}-${m[2]}-${m[3]}` : ''; };
+// Ngày tạo: mã OPP-yyyymmdd-… của Sales Pipeline, hoặc dòng "Tạo hồ sơ" trong lịch sử. Mã khác (CS-SCH-…) không đoán ngày từ chữ số.
+const zcBorn = (c) => { const m = String(c.id || '').match(/^OPP-(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`; const t = (c.tl || []).find((x) => /Tạo hồ sơ/.test(x.t || '')); return t && t.d ? String(t.d).slice(0, 10) : ''; };
+const zcBornKey = (c) => (zcBorn(c) || '') + '|' + String(c.id || '');
 { const _k = V.khach; V.khach = () => { let h = _k(); const seg = (c) => !S.seg || segOf(c) === S.seg;
   const since = iso(new Date(T0.getTime() - 7 * 864e5));
-  const fresh = S.data.customers.filter((c) => seg(c) && !HIDE_ST.includes(c.stage) && (zcBorn(c) >= since || (c.tl || []).some((t) => /Tạo hồ sơ/.test(t.t) && t.d >= since))).sort((a, b) => (zcBorn(b) || '').localeCompare(zcBorn(a) || ''));
+  const fresh = S.data.customers.filter((c) => seg(c) && !HIDE_ST.includes(c.stage) && zcBorn(c) >= since).sort((a, b) => zcBornKey(b).localeCompare(zcBornKey(a)));
   const aiNeed = S.data.customers.filter((c) => seg(c) && !HIDE_ST.includes(c.stage) && ((c.fromAI && c.fromAI >= since) || (isAI(c) && S.data.tasks.some((t) => t.cid === c.id && !t.done && t.due && t.due <= iso(T0)))));
   const li = (c, extra) => `<li><div class="body"><div class="t">${SEGICON[segOf(c)] || ''} <a href="#" data-c="${esc(c.id)}"><b>${esc(c.name)}</b></a></div><div class="s">${esc(c.stage)} · ${esc(c.owner === AIO ? 'AI chăm sóc' : c.owner)}${extra ? ' · ' + extra : ''}</div></div><button class="btn sm ghost" data-c="${esc(c.id)}">Mở ›</button></li>`;
-  const box = `<div class="grid g2" style="margin-bottom:14px"><div class="card"><h2>🆕 Khách mới tạo · 7 ngày · ${fresh.length}</h2>${fresh.length ? `<ul class="list">${fresh.slice(0, 12).map((c) => li(c, zcBorn(c) ? 'tạo ' + dd(zcBorn(c)) : '')).join('')}</ul>` : '<p class="sm muted">Chưa có khách mới trong 7 ngày.</p>'}</div>
+  const box = `<div class="grid g2" style="margin-bottom:14px"><div class="card"><h2>🆕 Khách mới tạo · 7 ngày · ${fresh.length}<span class="r sm muted">mới nhất ở trên</span></h2>${fresh.length ? `<ul class="list">${fresh.slice(0, 15).map((c) => li(c, zcBorn(c) ? 'tạo ' + dd(zcBorn(c)) : '')).join('')}</ul>` : '<p class="sm muted">Chưa có khách mới trong 7 ngày.</p>'}</div>
     <div class="card"><h2>🤖 Khách AI cần Sale hỗ trợ · ${aiNeed.length}</h2>${aiNeed.length ? `<ul class="list">${aiNeed.slice(0, 12).map((c) => li(c, c.fromAI ? 'AI chuyển ' + dd(c.fromAI) : 'có việc tới hạn')).join('')}</ul>` : '<p class="sm muted">AI chưa chuyển khách nào cần Sale.</p>'}</div></div>`;
   return h.replace(/<details class="card airules">[^]*?<\/details>/, box); }; }
 
@@ -3486,7 +3505,7 @@ const ZC_SKIP = /^(Công hướng dẫn|Ăn trưa|Nghỉ trưa|Chơi tự do)/i;
     const note = TR ? (n >= 30 ? 'bậc ' + tierName(n) : n ? `đoàn ${n} bé, chưa đủ 30: giá bậc 30, cần chị duyệt` : 'giá bậc 30 bé') : '';
     const tags = (body.match(/<div class="ptags">[^]*?<\/div>/) || [''])[0];
     return a + `${tags}<div class="pr">${pr}</div>${note ? `<div class="sm muted">${note}</div>` : ''}<div class="sm">${esc(p.time || '')}</div>`
-      + (acts.length ? `<ul class="zcacts">${acts.slice(0, 5).map((x) => `<li>${esc(x)}</li>`).join('')}${acts.length > 5 ? `<li class="muted">… và ${acts.length - 5} hoạt động nữa</li>` : ''}</ul>` : '<div class="sm" style="color:var(--amber)">Product OS chưa ghi hoạt động cho gói này</div>')
+      + (acts.length ? `<ul class="zcacts">${acts.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<div class="sm" style="color:var(--amber)">Product OS chưa ghi hoạt động cho gói này</div>')
       + (p.nodisc ? `<div class="sm" style="color:var(--red)">${esc(p.nodisc)}</div>` : '') + z; }); }; }
 
 // ---- Chỗ 16: Sale thấy giá vốn, biên lời để thương lượng ----
@@ -3527,18 +3546,19 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-yp
 // ---- Chỗ 12–14, 17: thanh nút báo giá gọn: Lưu, Tạo báo giá (ảnh), Xuất PDF, rồi các bước tiếp theo bấm một chạm ----
 const ZC_DONE = ['Đã tạo báo giá', 'Đã gửi khách', 'Đã duyệt'];
 { const _qv = quoteView; quoteView = () => { let h = _qv(); const q = S.q, c = cust(q.cid) || {}, TR = (q.tpl || 'Trường') === 'Trường', ck = q.checked;
-  const ok = (ck && ck.lv === 'g') || q.state === 'Đã duyệt' || q.locked;
+  const lc = q.locked ? null : checks(q, calc(q)), red = lc ? lc.items.filter((x) => x.lv === 'r') : [], yel = lc ? lc.items.filter((x) => x.lv === 'y') : [];
+  const ok = q.locked || q.state === 'Đã duyệt' || !red.length;
   const saved = q.zcSavedAt ? `<span class="sm" style="color:var(--green)">✓ Đã lưu ${esc(q.zcSavedAt)}</span>` : '';
   const made = ZC_DONE.includes(q.state) || q.locked;
   const bk = S.data.bookings.find((b) => b.cid === q.cid && b.st !== 'huy'), dep = bk && /Đã cọc/.test(bk.dep || ''), hasK = (c.links || []).some((l) => l.type === 'Hợp đồng');
   const step = (n, on, done, label, attrs) => `<button class="btn sm ${done ? 'ghost' : on ? 'sun' : 'ghost'} zcstep" ${attrs} ${on || done ? '' : 'disabled'}>${done ? '✓' : n + '.'} ${label}</button>`;
   const bar = `<div class="zcbar"><div class="row" style="margin-top:8px;gap:6px;align-items:center"><button class="btn sm ghost" data-qsave="1" ${q.locked ? 'disabled' : ''}>💾 Lưu</button>${saved}</div>
     <button class="btn ${made ? 'ghost' : 'sun'}" style="width:100%;margin-top:8px" data-zcmake="1" ${ok ? '' : 'disabled'}>📄 ${made ? 'Tạo lại ảnh báo giá' : 'Tạo báo giá (ảnh gửi Zalo)'}</button>
-    ${ok ? '' : '<div class="sm muted" style="margin-top:4px">Bấm "Kiểm tra báo giá" đủ Xanh (hoặc chị duyệt) thì mới tạo được báo giá.</div>'}
+    ${ok ? (yel.length && q.state !== 'Đã duyệt' && !made ? `<div class="sm" style="margin-top:4px;color:var(--amber)">Có ${yel.length} mục Vàng: vẫn tạo được, máy tự gửi chị duyệt kèm.</div>` : '') : `<div class="sm" style="margin-top:4px;color:var(--red)"><b>Cần sửa trước khi tạo:</b> ${red.map((x) => esc(x.l + ': ' + x.t)).join(' · ')}${red.some((x) => /đầu mối|số điện thoại/.test(x.t)) ? ` <button class="btn sm ghost" data-editc="${esc(q.cid)}">✎ Điền đầu mối, SĐT</button>` : ''}</div>`}
     <div class="row" style="margin-top:6px;gap:6px"><button class="btn sm ghost" data-qdo="pdf" ${ok ? '' : 'disabled'}>Xuất PDF</button></div>
     <div class="zcsteps"><div class="sm" style="font-weight:700;margin:12px 0 6px">Bước tiếp theo</div>
       ${step(1, made && !q.locked, q.locked, `Đã gửi cho ${TR ? 'trường' : 'khách'}`, 'data-qdo="sent"')}
-      ${step(2, made, !!bk, 'Giữ chỗ (chờ cọc)', `data-act="booking" data-cid="${esc(q.cid)}"`)}
+      <div class="row" style="gap:6px;flex-wrap:nowrap">${step(2, made, !!bk, 'Giữ chỗ (chờ cọc)', `data-act="booking" data-cid="${esc(q.cid)}"`)}${step('2b', made, !!q.inv, q.inv ? 'Hoá đơn ' + esc(q.inv.code) : 'Tạo hoá đơn', 'data-zdinv="1"').replace('2b.', '🧾')}</div>
       ${step(3, made, dep, 'Phiếu đặt cọc', `data-act="deposit" data-cid="${esc(q.cid)}"`)}
       ${step(4, made, hasK, 'Hồ sơ hợp đồng', `data-act="contract" data-cid="${esc(q.cid)}"`)}</div></div>`;
   // bỏ hàng nút cũ (Lưu bản nháp, Xem trước, Google Doc, link xem…) và khung "Chuyển giữ chỗ"
@@ -3552,9 +3572,18 @@ const ZC_DONE = ['Đã tạo báo giá', 'Đã gửi khách', 'Đã duyệt'];
 { const _ct = costTable; costTable = (q, k) => _ct(q, k).replace('· chỉ chị và Tài chính thấy', '· nội bộ, không in cho khách'); }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-qsave]'); if (!b || !S.q) return;
   const d = new Date(); S.q.zcSavedAt = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }, true);
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-zcmake]'); if (!b || !S.q) return; e.stopPropagation(); e.preventDefault();
-  if (!ZC_DONE.includes(S.q.state) && !S.q.locked) S.q.state = 'Đã tạo báo giá';
-  tl(S.q.cid, `Tạo báo giá ${S.q.id}-v${S.q.v}`); qDo('img'); }, true);
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-zcmake]'); if (!b || !S.q) return; e.stopPropagation(); e.preventDefault(); zcMake(); }, true);
+// Tạo báo giá thật: lưu bản này là "Đã tạo báo giá", khách chuyển "Đã gửi báo giá" (ghi về Sales Pipeline), ra ảnh gửi Zalo
+function zcMake() { const q = S.q; if (!q) return;
+  if (!q.locked) { const lc = checks(q, calc(q)); q.checked = lc; const red = lc.items.filter((x) => x.lv === 'r');
+    if (red.length && q.state !== 'Đã duyệt') { render(); return toast('Chưa tạo được: ' + red.map((x) => x.t).join('; ')); }
+    const yel = lc.items.filter((x) => x.lv === 'y');
+    if (yel.length && q.state !== 'Đã duyệt' && !q.zcAsked) { q.zcAsked = 1; q.why = yel.map((x) => x.t).join('; ');
+      S.data.approvals.push({ id: uid('AP'), cid: q.cid, what: `Báo giá ${q.id} v${q.v} đã tạo, chị xem lại: ${q.why}`, by: me(), at: iso(T0), st: 'Chờ duyệt' }); } }
+  const first = !ZC_DONE.includes(q.state) && !q.locked; if (first) q.state = 'Đã tạo báo giá';
+  qStore(); save(); tl(q.cid, `Tạo báo giá ${q.id}-v${q.v}`);
+  const c = cust(q.cid); if (c && !/thương lượng|Đồng ý|chốt|Đã đi|Không tiếp tục/i.test(c.stage || '')) setStage(q.cid, 'Đã gửi báo giá');
+  render(true); qDo('img'); if (first) setTimeout(() => toast('Đã tạo báo giá ' + q.id + ' v' + q.v + ', khách chuyển "Đã gửi báo giá"'), 1200); }
 
 // ---- Chỗ 19: hồ sơ khách: ô Báo giá, Giữ chỗ, Hợp đồng, Cọc bấm một chạm ----
 { const _c = c360; c360 = function (id) { _c(id); const c = cust(id); if (!c || c.ws !== 'doan') return;
@@ -3568,6 +3597,102 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-zc
 document.addEventListener('click', (e) => { const p = e.target.closest('[data-zcgo]'); if (!p) return; e.stopPropagation(); e.preventDefault();
   const g = JSON.parse(p.dataset.zcgo); if (g.q) openQuote(g.q, g.v, false); else actForm(g.act, g.cid); }, true);
 { const _r = render; render = function (...a) { const out = _r.apply(this, a); zcFixNewBtns(); return out; }; }
+// ===== Đợt sửa 18/12 18:17: chị chỉ tiếp trên Phòng Sale =====
+// Tạo báo giá bấm được khi không còn mục Đỏ (zc.js zcMake), báo giá đã lưu không còn ghi "Nháp",
+// nút Tạo hoá đơn song song với Giữ chỗ, nút Thêm khách mới ở Khách & follow-up, Độ tuổi chọn sổ xuống (y.js).
+
+// ---- Báo giá đã lưu thì không ghi "Nháp" nữa ----
+const ZD_SAVED = 'Đã lưu';
+document.addEventListener('click', (e) => { if (!e.target.closest('[data-qsave]') || !S.q) return; if (S.q.state === 'Nháp') S.q.state = ZD_SAVED; }, true);
+{ const _qs = qStore; qStore = function (state) { if (S.q && (state || S.q.state) === 'Nháp' && S.data.quotes.some((x) => x.id === S.q.id && x.v === S.q.v)) state = ZD_SAVED; return _qs(state); }; }
+function zdFixStates() { S.data.quotes.forEach((r) => { if (r.state === 'Nháp') { r.state = ZD_SAVED; if (r.snap) r.snap.state = ZD_SAVED; } }); }
+{ const _b = boot; boot = async (x) => { await _b(x); zdFixStates(); setTimeout(() => { zdFixStates(); render(true); }, 3000); }; }
+{ const _qv = quoteView; quoteView = () => _qv().replace(/Trạng thái: <b>(Nháp|Đang soạn)<\/b>/, `Trạng thái: <b>${S.data.quotes.some((x) => S.q && x.id === S.q.id && x.v === S.q.v) ? 'Đã lưu, chưa tạo báo giá' : 'Đang soạn'}</b>`); }
+// Báo giá đã tạo thì không còn nằm trong "Đoàn đang làm báo giá"
+if (typeof zaDrafts === 'function') { const _zd = zaDrafts; zaDrafts = () => _zd().filter((r) => !/Đã tạo báo giá|Đã duyệt/.test(r.state || '')); }
+
+// ---- Chỗ 2: Khách & follow-up có nút Thêm khách mới ngay đầu, trước Thêm việc ----
+{ const _k = V.khach; V.khach = () => { let h = _k(); const ws = S.seg === 'le' ? 'le' : 'doan';
+  const btn = `<button class="btn sun" data-newc="${ws}">＋ Thêm khách mới</button>`;
+  const tb = /<button class="btn ghost" data-addtask="">＋ Thêm việc<\/button>/;
+  if (tb.test(h)) return h.replace(tb, (m) => btn + m);
+  if (/<input id="srch"[^>]*>(\s*<\/label>)?/.test(h)) return h.replace(/(<input id="srch"[^>]*>(\s*<\/label>)?)/, '$1' + btn);
+  return `<div class="row" style="margin-bottom:10px">${btn}</div>` + h; }; }
+
+// ---- Độ tuổi: chọn "Khác (gõ tay)" thì hiện ô gõ ----
+document.addEventListener('change', (e) => { const t = e.target; if (t.id !== 'q-age' || t.value !== '__khac' || !S.q) return; e.stopPropagation();
+  S.yAgeFree = true; S.q.age = ''; render(); setTimeout(() => $('#q-age')?.focus(), 30); }, true);
+document.addEventListener('click', (e) => { if (e.target.closest('[data-qnew],[data-qclose]')) S.yAgeFree = false; }, true);
+
+// ---- Hoá đơn: có báo giá là tạo được, song song với Giữ chỗ ----
+// Mã HD-T-yymmdd-NN (trường), HD-K-… (đoàn khách). Lưu kèm báo giá (lên web), tủ hồ sơ khách có dòng Hoá đơn.
+let zdVuon = null;
+async function zdLoadVuon() { if (zdVuon || typeof LIVE === 'undefined' || !LIVE.csrf) return zdVuon || {};
+  try { const r = await fetch('chotdoan-api.php?op=list', { credentials: 'same-origin' }); const j = await r.json(); zdVuon = j.vuon || {}; } catch (err) { zdVuon = {}; } return zdVuon; }
+function zdInvCode(q) { const pre = 'HD-' + ((q.tpl || 'Trường') === 'Trường' ? 'T' : 'K') + '-' + iso(T0).slice(2).replace(/-/g, '') + '-';
+  const used = S.data.quotes.map((r) => (r.snap && r.snap.inv && r.snap.inv.code) || '').filter((c) => c.startsWith(pre));
+  return pre + String(used.length + 1).padStart(2, '0'); }
+function zdQrSvg(amt, memo, v) { if (!window.qrcode || !v.bank || !v.acc || !(amt > 0)) return '';
+  const tlv = (i, x) => i + String(x.length).padStart(2, '0') + x, crc = (t) => { let c = 0xFFFF; for (let k = 0; k < t.length; k++) { c ^= t.charCodeAt(k) << 8; for (let i = 0; i < 8; i++) c = (c & 0x8000 ? (c << 1) ^ 0x1021 : c << 1) & 0xFFFF; } return c.toString(16).toUpperCase().padStart(4, '0'); };
+  const p = tlv('00', '01') + tlv('01', '12') + tlv('38', tlv('00', 'A000000727') + tlv('01', tlv('00', String(v.bank)) + tlv('01', String(v.acc))) + tlv('02', 'QRIBFTTA')) + tlv('53', '704') + tlv('54', String(Math.round(amt))) + tlv('58', 'VN') + tlv('62', tlv('08', memo)) + '6304';
+  const qr = window.qrcode(0, 'M'); qr.addData(p + crc(p)); qr.make(); return qr.createSvgTag(4, 2); }
+function zdLoadQrLib() { return window.qrcode ? Promise.resolve() : new Promise((ok) => { const s = document.createElement('script'); s.src = 'assets/qrcode.js'; s.onload = ok; s.onerror = ok; document.head.appendChild(s); }); }
+function zdInvHtml(q, inv, v) { const c = cust(q.cid) || {}, k = calc(q);
+  qPreview(); const el = document.querySelector('.mbox .preview, .modal .preview');
+  let body = el ? el.innerHTML.replace(/<p style="font-size:13px;color:#7a6b63">[^]*?Bản xem trước[^<]*<\/p>/, '').replace(/<h4>[^<]*<\/h4>/, '') : '';
+  const bk = S.data.bookings.find((b) => b.cid === q.cid && b.st !== 'huy'), paid = bk && /Đã cọc/.test(bk.dep || '') ? (+bk.depAmt || 0) : 0, remain = Math.max(0, k.total - paid);
+  const memo = 'VCN ' + inv.code.replace(/[^A-Za-z0-9]/g, '').slice(-10), qr = zdQrSvg(remain, memo, v);
+  return `<div class="preview zdinv"><h4>Vườn Của Ngoại · Hoá đơn ${esc(inv.code)}</h4>
+    <div class="sm" style="margin:-4px 0 8px;color:#7a6b63">${esc(v.name || 'Vườn Của Ngoại')}${v.addr ? ' · ' + esc(v.addr) : ''}${v.phone ? ' · ' + esc(v.phone) : ''}<br>Lập ngày ${dd(inv.at)}/${inv.at.slice(0, 4)} · theo báo giá ${esc(q.id)} v${q.v} · khách ${esc(c.name || '')}</div>
+    ${body}
+    <table><tr><td>Đã cọc</td><td style="text-align:right">${paid ? vnd(paid) : '0 đ'}</td></tr><tr><td><b>Còn phải thanh toán</b></td><td style="text-align:right"><b>${vnd(remain)}</b></td></tr></table>
+    ${qr ? `<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="width:170px;background:#fff">${qr.replace('<svg ', '<svg style="width:170px;height:170px" ')}</div><div class="sm">Quét bằng app ngân hàng, số tiền và nội dung tự điền.<br>Nội dung: <b>${esc(memo)}</b>${v.own ? '<br>Chủ tài khoản: ' + esc(v.own) : ''}</div></div>` : '<p class="sm muted">Chưa có số tài khoản của vườn nên chưa có mã QR (chị điền ở Thông tin vườn).</p>'}</div>`; }
+async function zdInvoice() { const q = S.q; if (!q) return; if (!ZC_DONE.includes(q.state) && !q.locked) return toast('Bấm "Tạo báo giá" trước, rồi mới tạo hoá đơn');
+  await zdLoadQrLib(); const v = await zdLoadVuon();
+  const inv = q.inv || { code: zdInvCode(q), at: iso(T0) };
+  const html = zdInvHtml(q, inv, v);
+  modal('Hoá đơn ' + inv.code, html + (q.inv ? `<p class="sm muted">Đã tạo lúc ${esc(q.inv.when || '')} bởi ${esc(q.inv.by || '')}.</p>` : '<p class="sm">Bấm <b>Lưu hoá đơn</b> để ghi vào tủ hồ sơ khách, Tài chính cùng thấy. Hoá đơn đi song song với giữ chỗ.</p>'),
+    `<button class="btn ghost" data-close="1">Đóng</button><button class="btn ghost" data-zdprint="1">🖨 In hoá đơn</button>${q.inv ? '' : '<button class="btn sun" data-zdinvsave="1">💾 Lưu hoá đơn</button>'}`);
+  S.zdInv = inv; }
+function zdInvSave() { const q = S.q, inv = S.zdInv; if (!q || !inv || q.inv) return;
+  const d = new Date(); inv.when = dd(iso(d)) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); inv.by = me(); inv.total = calc(q).total;
+  q.inv = inv; addLink(q.cid, 'Hoá đơn', 'Hoá đơn ' + inv.code + ' · ' + vnd(inv.total), inv.code); tl(q.cid, `Tạo hoá đơn ${inv.code} theo báo giá ${q.id}-v${q.v}`);
+  addTask('fin:inv:' + inv.code, q.cid, `Theo dõi thu tiền hoá đơn ${inv.code} · ${vnd(inv.total)} · ${cust(q.cid)?.name || ''}`, 3, 'Sale tạo hoá đơn', 'Tài chính');
+  qStore(); save(); render(); zdInvoice(); toast('Đã lưu hoá đơn ' + inv.code + ', Tài chính có việc theo dõi thu tiền'); }
+function zdPrint() { const el = document.querySelector('.modal .zdinv'); if (!el) return; const w = window.open('', '_blank'); if (!w) return toast('Trình duyệt chặn cửa sổ in, chị cho phép cửa sổ bật lên giúp em');
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(S.zdInv?.code || 'Hoá đơn')}</title><style>body{font:14px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#2b2420;max-width:760px;margin:24px auto;padding:0 20px}h4{font-size:22px;color:#6b3f1d;margin:0 0 6px}table{width:100%;border-collapse:collapse;margin:10px 0}td{padding:6px 4px;border-bottom:1px solid #eadfcd}.sm{font-size:13px}</style>${el.outerHTML}<script>setTimeout(()=>print(),300)<\/script>`); w.document.close(); }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-zdinv],[data-zdinvsave],[data-zdprint]'); if (!b) return; e.stopPropagation(); e.preventDefault();
+  if (b.dataset.zdinv) zdInvoice(); else if (b.dataset.zdinvsave) zdInvSave(); else zdPrint(); }, true);
+
+// ---- Hồ sơ khách đoàn: các bước nối mũi tên, bấm bước nào xổ nút của bước đó; khung chốt đoàn 8 bước chỉ hiện khi trường đã chốt ----
+S.zdOpen = S.zdOpen || {};
+const ZD_CLOSED = /Đồng ý đặt đoàn|Đã đến|đã chốt/i;
+{ const _c = c360; c360 = function (id) { _c(id); const c = cust(id); if (!c || c.ws !== 'doan') return;
+  const acts = document.querySelector('.drawer .acts'), pills = document.querySelector('.drawer .pills'); if (!acts) return;
+  const btn = (k) => acts.querySelector(`[data-act="${k}"]`)?.outerHTML || '';
+  const lq = S.data.quotes.filter((q) => q.cid === id && !/Đã thay/.test(q.state || '')).sort((a, b) => b.v - a.v)[0];
+  const made = lq && (ZC_DONE.includes(lq.state) || lq.locked), inv = lq && lq.snap && lq.snap.inv;
+  const bk = S.data.bookings.find((b) => b.cid === id && b.st !== 'huy'), dep = bk && /Đã cọc/.test(bk.dep || ''), hasK = (c.links || []).some((l) => l.type === 'Hợp đồng');
+  const closed = ZD_CLOSED.test(c.stage || '');
+  const qBtn = lq ? `<button class="btn sm sun" data-zcgo='${esc(JSON.stringify({ cid: id, q: lq.id, v: lq.v }))}'>📄 Mở báo giá ${esc(lq.id)} v${lq.v}</button>` : btn('quote');
+  const steps = [
+    { n: 'Liên hệ', done: !/Chưa liên hệ/.test(c.stage || ''), st: c.stage, b: btn('contact') + btn('meet') },
+    { n: 'Báo giá', done: !!made, st: lq ? `${lq.id} v${lq.v} · ${lq.state}` : 'Chưa có', b: qBtn + (lq ? btn('quote').replace('>Tạo báo giá<', '>＋ Báo giá mới<') : '') },
+    { n: 'Giữ chỗ, hoá đơn', done: !!bk && !!inv, st: [bk ? 'Giữ chỗ ' + dd(bk.date) : 'Chưa giữ chỗ', inv ? 'Hoá đơn ' + inv.code : 'Chưa có hoá đơn'].join(' · '),
+      b: btn('booking') + (lq ? `<button class="btn sm ghost" data-zdinvopen='${esc(JSON.stringify({ q: lq.id, v: lq.v }))}'>🧾 ${inv ? 'Xem hoá đơn' : 'Tạo hoá đơn'}</button>` : '<span class="sm muted">Có báo giá mới tạo hoá đơn</span>') },
+    { n: 'Hợp đồng, cọc', done: hasK && dep, st: [hasK ? 'Có hợp đồng' : 'Chưa có hợp đồng', dep ? 'Đã cọc' : bk && bk.dep ? bk.dep : 'Chưa cọc'].join(' · '), b: btn('contract') + btn('deposit') },
+    { n: 'Trường đã chốt', done: closed, st: closed ? c.stage : 'Chưa chốt', b: closed ? '<span class="sm">Khung chốt đoàn 8 bước ở ngay dưới.</span>' : btn('close') },
+  ];
+  const cur = steps.findIndex((x) => !x.done), open = S.zdOpen[id] !== undefined ? S.zdOpen[id] : (cur < 0 ? steps.length - 1 : cur);
+  const known = ['contact', 'meet', 'quote', 'close', 'booking', 'contract', 'deposit'];
+  const other = [...acts.querySelectorAll('[data-act]')].filter((b) => !known.includes(b.dataset.act)).map((b) => b.outerHTML).join('') + [...acts.querySelectorAll('.pen')].map((b) => b.outerHTML).join('');
+  const flow = `<div class="zdflow">${steps.map((x, i) => `${i ? '<span class="zdarr" aria-hidden="true">›</span>' : ''}<button type="button" class="zdstep ${x.done ? 'done' : i === cur ? 'cur' : ''} ${i === open ? 'open' : ''}" data-zdstep="${i}" data-cid="${esc(id)}" aria-expanded="${i === open}"><span class="zdn">${x.done ? '✓' : i + 1}</span>${esc(x.n)}</button>`).join('')}</div>
+    <div class="zdpanel"><div class="sm muted" style="margin-bottom:6px">${esc(steps[open].st || '')}</div><div class="row" style="gap:6px;flex-wrap:wrap">${steps[open].b}</div></div>
+    ${other ? `<div class="row sm" style="gap:6px;margin:8px 0 12px;flex-wrap:wrap"><span class="muted">Khác:</span>${other}</div>` : ''}`;
+  if (pills) pills.remove(); acts.outerHTML = `<div class="acts zdacts">${flow}</div>`; }; }
+document.addEventListener('click', (e) => { const s = e.target.closest('[data-zdstep]'); if (s) { e.stopPropagation(); e.preventDefault(); const id = s.dataset.cid, i = +s.dataset.zdstep;
+    S.zdOpen[id] = S.zdOpen[id] === i ? -1 : i; if (S.zdOpen[id] === -1) delete S.zdOpen[id]; c360(id); return; }
+  const v = e.target.closest('[data-zdinvopen]'); if (v) { e.stopPropagation(); e.preventDefault(); const g = JSON.parse(v.dataset.zdinvopen); openQuote(g.q, g.v, false); setTimeout(zdInvoice, 400); } }, true);
 /* ---------- Báo giá: hành động ---------- */
 function qStore(state) {
   const q = S.q, k = calc(q); q.state = state || q.state;

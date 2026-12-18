@@ -14,9 +14,9 @@
     { k: 'ky', t: 'Cô ký biên bản', who: 'Cô giáo', do: ['Vận hành đưa cô quét mã QR', 'Cô đọc biên bản, nhập số điện thoại đã đăng ký, ký bằng ngón tay'] },
     { k: 'tt', t: 'Thanh toán còn lại', who: 'Vận hành → Tài chính', do: ['Vận hành: đưa mã QR chuyển khoản cho cô, báo số tiền đã thu', 'Tài chính: đối soát, ghi doanh thu thực tế, xác nhận đã thu đủ'] },
     { k: 'csk', t: 'Sale chăm sóc', who: 'Sale', do: [] },
-    { k: 'rv', t: 'Review khách', who: 'Cô giáo → Sale', do: ['Sale gửi link review cho cô', 'Cô chấm sao, viết nhận xét', 'Từ 3 sao trở xuống tự mở việc cho chị xử lý'] },
+    { k: 'rv', t: 'Kết ca, kết thúc hợp đồng', who: 'Mọi bộ phận', do: ['Sale, Vận hành, Tài chính ghi các sự cố, vấn đề của đoàn (ghi luôn vào Sổ sự cố)', 'Sale gửi link review cho cô, cô chấm sao', 'Từ 3 sao trở xuống tự mở việc cho chị; cô review xong là kết thúc hợp đồng, hồ sơ khoá'] },
   ];
-  const OWN = { hd: ['sale'], coc: ['tc'], cb: ['vh'], ngay: ['vh'], ky: ['vh'], tt: ['vh', 'tc'], csk: ['sale'], rv: ['sale'] };
+  const OWN = { hd: ['sale'], coc: ['tc'], cb: ['vh'], ngay: ['vh'], ky: ['vh'], tt: ['vh', 'tc'], csk: ['sale'], rv: ['sale', 'vh', 'tc'] };
   const PREP = [['food', 'Đặt đồ ăn với bếp: suất bé, suất cô, món chay, dị ứng', 'D-5'], ['hnv', 'Book đủ hoạt náo viên', 'D-5'], ['nvl', 'Mua, xuất kho nguyên vật liệu theo hoạt động', 'D-3'], ['goi', 'Gọi cô chốt lại sĩ số, giờ đến, dị ứng', 'D-3'], ['may', 'Kiểm tra máy móc, dụng cụ từng hoạt động', 'D-1'], ['xe', 'Báo bảo vệ bãi đỗ xe, lối vào', 'D-1'], ['mua', 'Phương án mưa', 'D-1']];
   const DAY = [['don', 'Đón đoàn, điểm danh, nhập số bé thực tế'], ['niem', 'Niêm phong mẫu thức ăn (lưu mẫu 24 giờ)'], ['an', 'Chia suất ăn, đối chiếu suất riêng'], ['xong', 'Kết thúc, thu hồi vật tư, đếm bé lên xe']];
   const CARE = [['d1', 'D+1 · Cảm ơn, gửi album ảnh cho cô'], ['d2', 'D+2 · Gửi link review'], ['d7', 'D+7 · Hỏi cảm nhận phụ huynh, có vấn đề thì ghi Sổ sự cố'], ['d30', 'D+30 · Hỏi lịch năm sau, mời chương trình mới']];
@@ -235,11 +235,13 @@
         + (done(r, 'csk') ? '' : tick(cid, 'csk', 'Đã làm việc chăm sóc, sẵn sàng gửi link review', !CARE.slice(0, 2).every(([q]) => (d.care || {})[q])));
     }
     if (k === 'rv') {
-      const d = D(r, 'rv');
-      if (done(r, 'rv')) return `<p class="cd-big">${'★'.repeat(d.s || 0)}<span class="cd-mut">${'★'.repeat(5 - (d.s || 0))}</span></p><p>“${esc(d.t || '')}”</p>${(d.s || 0) <= 3 ? '<p class="cd-red">Đã tự mở việc cho chị xử lý trong Task OS</p>' : ''}`;
-      if (!isCur || !has('sale')) return '';
+      const d = D(r, 'rv'), DN = { sale: 'Sale', vh: 'Vận hành', tc: 'Tài chính' }, my = ['sale', 'vh', 'tc'].filter(has);
+      const iss = `<div class="cd-panel"><p class="cd-sm"><b>Sự cố, vấn đề của đoàn (${(d.iss || []).length})</b></p>${(d.iss || []).map((x) => `<p class="cd-sm" style="margin:2px 0">• <b>${esc(DN[x.dept] || x.dept)}</b> · ${esc(x.kind || '')}: ${esc(x.t)} <span class="cd-mut">(${esc(x.by || '')} ${esc(at(x.at))})</span></p>`).join('') || '<p class="cd-sm cd-mut">Chưa bộ phận nào ghi.</p>'}`
+        + (my.length && !done(r, 'rv') ? `<div class="cd-f cd-g3"><label>Bộ phận<select id="cdId-${esc(cid)}">${my.map((x) => `<option value="${x}">${DN[x]}</option>`).join('')}</select></label><label>Loại<select id="cdIk-${esc(cid)}">${['Khách phàn nàn', 'An toàn', 'Cơ sở vật chất', 'Món / bếp', 'Nhân sự / phối hợp', 'Booking / vé', 'Khác'].map((x) => `<option>${x}</option>`).join('')}</select></label></div><div class="cd-f"><label>Chuyện gì xảy ra<textarea id="cdIt-${esc(cid)}" rows="2" placeholder="Vd: thiếu 3 suất chay, xe đến trễ 20 phút…"></textarea></label></div><p><button class="cd-btn" data-cd="issue" data-c="${esc(cid)}">Ghi vấn đề</button></p>` : '') + '</div>';
+      if (done(r, 'rv')) return iss + `<p class="cd-big">${'★'.repeat(d.s || 0)}<span class="cd-mut">${'★'.repeat(5 - (d.s || 0))}</span></p><p>“${esc(d.t || '')}”</p>${(d.s || 0) <= 3 ? '<p class="cd-red">Đã tự mở việc cho chị xử lý trong Task OS</p>' : ''}`;
+      if (!isCur || !has('sale')) return iss;
       const link = st.tool['rv:' + cid];
-      return link ? `<div class="cd-qr">${qrSvg(link)}<div><input type="text" readonly value="${esc(link)}" onclick="this.select()"><br><button class="cd-btn ghost" data-cd="copy" data-v="${esc(link)}">Chép link gửi cô</button></div></div>` : `<button class="cd-btn" data-cd="link" data-c="${esc(cid)}" data-kind="rv">Tạo link review cho cô</button>`;
+      return iss + (link ? `<div class="cd-qr">${qrSvg(link)}<div><input type="text" readonly value="${esc(link)}" onclick="this.select()"><br><button class="cd-btn ghost" data-cd="copy" data-v="${esc(link)}">Chép link gửi cô</button></div></div>` : `<button class="cd-btn" data-cd="link" data-c="${esc(cid)}" data-kind="rv">Tạo link review cho cô</button>`);
     }
     return '';
   }
@@ -247,7 +249,7 @@
   function summary(r, k) {
     const x = money(r), s = r[k] || {};
     if (!s.done) return '';
-    return { hd: 'Báo cọc ' + vnd(x.dep), coc: 'Đã nhận cọc ' + vnd(x.dep), cb: (D(r, 'cb').hnv || []).length + ' hoạt náo viên', ngay: x.kids + ' bé thực tế · niêm phong ' + (D(r, 'ngay').niem || ''), ky: onlySale() ? 'Cô đã ký' : s.by + ' ký', tt: 'Đã thu đủ', csk: 'Đã chăm sóc', rv: (D(r, 'rv').s || 0) + ' sao' }[k] || '';
+    return { hd: 'Báo cọc ' + vnd(x.dep), coc: 'Đã nhận cọc ' + vnd(x.dep), cb: (D(r, 'cb').hnv || []).length + ' hoạt náo viên', ngay: x.kids + ' bé thực tế · niêm phong ' + (D(r, 'ngay').niem || ''), ky: onlySale() ? 'Cô đã ký' : s.by + ' ký', tt: 'Đã thu đủ', csk: 'Đã chăm sóc', rv: (D(r, 'rv').s || 0) + ' sao · ' + (D(r, 'rv').iss || []).length + ' vấn đề' }[k] || '';
   }
   function khung(cid) {
     const r = Object.assign({ _cid: cid }, st.rows[cid] || {}), m = r.meta || {}, c = cur(r), ci = STEPS.findIndex((s) => s.k === c);
@@ -319,6 +321,8 @@
     if (a === 'copy') { try { await navigator.clipboard.writeText(b.dataset.v); flash('Đã chép link'); } catch (x) { flash('Chưa chép được, chị bấm vào ô link rồi chép tay', true); } return; }
     if (a === 'vuonOpen') { st.tool.vuon = !st.tool.vuon; return paint(); }
     if (a === 'vuonSave') { const g = (i) => (document.getElementById(i) || {}).value || ''; return act({ op: 'vuon', addr: g('cdVa'), hot: g('cdVh'), bank: g('cdVb'), acc: g('cdVc'), own: g('cdVo') }, 'Đã lưu thông tin vườn').catch(() => {}); }
+    if (a === 'issue') { const g = (i) => (document.getElementById(i + '-' + cid) || {}).value || ''; if (g('cdIt').trim().length < 5) return flash('Ghi rõ chuyện gì xảy ra giúp nha', true);
+      return act({ op: 'issue', cid, dept: g('cdId'), kind: g('cdIk'), t: g('cdIt').trim() }, 'Đã ghi vấn đề, có trong Sổ sự cố').catch(() => {}); }
     if (a === 'undo') return act({ op: 'undo', cid, step: b.dataset.k }, 'Đã mở lại bước').catch(() => {});
     if (a === 'link') { try { const j = await act({ op: 'link', cid, kind: b.dataset.kind }); st.tool[b.dataset.kind + ':' + cid] = location.origin + location.pathname.replace(/[^/]*$/, '') + j.url; paint(); } catch (x) { /* đã báo */ } return; }
     if (a === 'hnvAdd') { const g = (i) => (document.getElementById(i) || {}).value || ''; return act({ op: 'hnvAdd', cid, name: g('cdHn'), phone: g('cdHp'), skill: g('cdHs') }, 'Đã thêm hoạt náo viên').catch(() => {}); }
