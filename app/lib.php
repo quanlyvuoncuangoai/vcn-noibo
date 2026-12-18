@@ -381,7 +381,10 @@ function api_call(string $method, array $params = [], ?array $body = null): arra
     curl_close($ch);
     if ($raw === false) throw new RuntimeException('Không kết nối được Google: ' . $err);
     $j = json_decode((string) $raw, true);
-    if (!is_array($j)) throw new RuntimeException('Google trả về dữ liệu lạ');
+    if (!is_array($j)) { // ghi kèm vài chữ Google trả về để biết vì sao (trang lỗi, hết giờ chạy, cần cấp quyền…)
+        $hint = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) preg_replace('#<(script|style)[^>]*>.*?</\1>#si', ' ', (string) $raw))));
+        throw new RuntimeException('Google trả về dữ liệu lạ' . ($hint !== '' ? ': ' . mb_substr($hint, 0, 160) : ''));
+    }
     if (empty($j['ok'])) throw new RuntimeException($j['error'] ?? 'Lỗi không rõ');
     return $j['data'];
 }
