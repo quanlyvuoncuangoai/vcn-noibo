@@ -123,6 +123,7 @@ function doPost(e) {
     if (body.action === 'mktAI') return mktAI_(body);
     if (body.action === 'nsSave') return nsSave_(body);
     if (body.action === 'cdBook') return cdBook_(body);
+    if (body.action === 'hnvPlan') return hnvPlan_(body);
     throw new Error('Thao tác không hợp lệ');
   });
 }
@@ -2783,5 +2784,27 @@ function cdBook_(b) {
     set('Chốt đoàn cập nhật', stampOf_(b) + (b.by ? ' · ' + b.by : ''));
     if (b.dep === 'Đã cọc' && idx['Tình trạng cọc']) { try { sh.getRange(row, idx['Tình trạng cọc']).setValue('Đã cọc'); } catch (err) { /* ô có kiểm dữ liệu thì để nguyên */ } }
     return { code, row };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- Phân công hoạt náo viên theo đoàn → Operation OS, tab "Phân công HNV" ----------
+ * Chị dặn 18/12 21:48: mỗi hoạt động ghi số phút, mã hoạt náo viên (mã trong People OS), nội dung, ngày, Booking ID, lưu ý,
+ * để hoạt náo viên biết lịch và khung hoạt động của mình. Mỗi lần Vận hành sửa trên web: xoá các dòng cũ của mã đoàn rồi ghi lại. */
+const HNV_PLAN_COLS = ['Ngày', 'Booking ID', 'Đoàn', 'Giờ', 'Hoạt động', 'Số phút', 'Mã HNV', 'Tên HNV', 'Nội dung, lưu ý', 'Lưu ý chung', 'Cập nhật'];
+function hnvPlan_(b) {
+  const code = String(b.code || '').trim();
+  if (!/^[A-Za-z0-9_-]{3,60}$/.test(code)) throw new Error('Mã đoàn chưa đúng');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = SpreadsheetApp.openById(IDS.OPS);
+    let sh = ss.getSheetByName('Phân công HNV');
+    if (!sh) { sh = ss.insertSheet('Phân công HNV'); sh.getRange(1, 1, 1, HNV_PLAN_COLS.length).setValues([HNV_PLAN_COLS]).setFontWeight('bold'); sh.setFrozenRows(1); }
+    const n = Math.max(sh.getLastRow() - 1, 0);
+    if (n) { const ids = sh.getRange(2, 2, n, 1).getDisplayValues(); for (let i = n - 1; i >= 0; i--) if (String(ids[i][0]).trim() === code) sh.deleteRow(2 + i); }
+    const stamp = stampOf_(b) + (b.by ? ' · ' + b.by : '');
+    const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 80).map((r) => [String(r.date || ''), code, String(b.name || '').slice(0, 120), String(r.time || ''), String(r.act || '').slice(0, 200), Number(r.min) || '', String(r.codes || '').slice(0, 300), String(r.names || '').slice(0, 300), String(r.note || '').slice(0, 500), String(b.note || '').slice(0, 500), stamp]);
+    if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, HNV_PLAN_COLS.length).setValues(rows);
+    return { code, rows: rows.length };
   } finally { lock.releaseLock(); }
 }

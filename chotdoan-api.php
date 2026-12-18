@@ -43,7 +43,7 @@ if ($op === 'list') {
     $arch = [];
     if ($chi || in_array('sale', $roles, true)) foreach ((jload('close_flow', [])['arch'] ?? []) as $acid => $list) if (is_array($list)) $arch[$acid] = array_map(fn($r) => cd_view($r, $roles), $list);
     cd_out(['ok' => true, 'rows' => $outRows ?: new stdClass(), 'arch' => $arch ?: new stdClass(), 'roles' => $roles, 'csrf' => $_SESSION['csrf'] ?? '',
-        'hnv' => in_array('vh', $roles, true) ? (jload('hnv', [])['rows'] ?? []) : [],
+        'hnv' => ($chi || in_array('vh', $roles, true)) ? cd_hnv_all() : [],
         'vuon' => vuon_info(), 'rates' => CD_RATES]);
 }
 if (!$post) cd_fail('Sai cách gọi');
@@ -128,6 +128,7 @@ try {
             }
             if ($op === 'done' && $k === 'tt' && $part === 'vh') { $m = $res['meta'] ?? []; cd_notify('Tài chính', 'Tài chính', 'Đối soát tiền thu tại vườn, thu nốt phần còn lại đoàn ' . ($m['name'] ?? $cid), $m, $by, $cid, ['Đối chiếu tiền Vận hành báo thu', 'Thu nốt phần còn lại nếu thiếu', 'Lập phiếu thu, tích "Thanh toán còn lại"']); }
             cd_sheet($cid, $res, $by);
+            if ($k === 'cb' && array_intersect(array_keys($patch), ['sched', 'hnv', 'planNote'])) cd_plan($cid, $res, $by);
             cd_out(['ok' => true, 'row' => cd_view($res, $roles)]);
 
         // Vận hành gửi link cho cô ký (sau khi tích xong ngày đón) hoặc Sale gửi link review
