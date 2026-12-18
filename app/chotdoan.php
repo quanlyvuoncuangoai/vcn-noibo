@@ -133,6 +133,41 @@ function cd_sheet_lines(array $r, string $dept): string
     }
     return $out ? implode("\n", $out) : 'Chưa tới lượt';
 }
+// Hoạt náo viên: kho trên web (data/hnv.json) + hoạt náo viên trong People OS (bản đã đọc về, mã HNV-…)
+function cd_hnv_all(): array
+{
+    $out = []; $seen = [];
+    foreach ((jload('hnv', [])['rows'] ?? []) as $x) { $out[] = $x; $seen[(string) ($x['id'] ?? '')] = 1; }
+    $c = jload('nhansu-cache', [])['d'] ?? [];
+    foreach (array_merge($c['hnv'] ?? [], $c['staff'] ?? []) as $p) {
+        $id = trim((string) ($p['Mã nhân sự'] ?? ''));
+        if ($id === '' || isset($seen[$id]) || !(str_starts_with($id, 'HNV-') || ($p['Mã vị trí chính'] ?? '') === 'VT05')) continue;
+        if (preg_match('/nghỉ|thôi/iu', (string) ($p['Trạng thái'] ?? ''))) continue;
+        $seen[$id] = 1;
+        $out[] = ['id' => $id, 'name' => (string) ($p['Họ và tên'] ?? $id), 'phone' => (string) ($p['Số điện thoại'] ?? ''), 'skill' => (string) ($p['Ghi chú cần thiết'] ?? ''), 'active' => true, 'src' => 'People OS'];
+    }
+    return $out;
+}
+// Lịch hoạt động + phân công hoạt náo viên của đoàn → Operation OS tab "Phân công HNV"
+function cd_plan(string $cid, array $r, string $by): void
+{
+    if ($cid === '' || !function_exists('ob_on') || !ob_on('vuon')) return;
+    try {
+        $d = $r['cb']['d'] ?? []; $m = $r['meta'] ?? []; $L = $d['sched'] ?? [];
+        if (!is_array($L) || !$L) return;
+        $names = []; foreach (cd_hnv_all() as $h) $names[(string) $h['id']] = (string) ($h['name'] ?? '');
+        $t = preg_match('/(\d{1,2}):(\d\d)/', (string) ($m['from'] ?? ''), $mm) ? (int) $mm[1] * 60 + (int) $mm[2] : 480;
+        $day = preg_match('/^(\d{4})-(\d\d)-(\d\d)/', (string) ($m['date'] ?? ''), $dm) ? "$dm[3]/$dm[2]/$dm[1]" : '';
+        $rows = [];
+        foreach ($L as $s) {
+            $min = max(0, (int) ($s['m'] ?? 0)); $h = array_values(array_filter((array) ($s['h'] ?? []), 'is_string'));
+            $rows[] = ['date' => $day, 'time' => sprintf('%02d:%02d', intdiv($t, 60), $t % 60), 'act' => (string) ($s['t'] ?? ''), 'min' => $min,
+                'codes' => implode(', ', $h), 'names' => implode(', ', array_map(fn($x) => $names[$x] ?? $x, $h)), 'note' => (string) ($s['n'] ?? '')];
+            $t += $min;
+        }
+        ob_push('vuon', ['action' => 'hnvPlan', 'code' => $cid, 'by' => $by, 'name' => (string) ($m['name'] ?? ''), 'note' => (string) ($d['planNote'] ?? ''), 'rows' => $rows], [], $by);
+    } catch (Throwable $e) { /* không chặn việc lưu trên web */ }
+}
 function cd_sheet(string $cid, array $r, string $by): void
 {
     if ($cid === '' || !function_exists('ob_on') || !ob_on('sale')) return;

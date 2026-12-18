@@ -49,8 +49,7 @@ function zbFinish(cid) { const r = (S.cd.rows || {})[cid]; if (!r) return ''; co
   if (i >= 8) return '';
   if (i < 6) return `<div class="zbfin off"><button class="btn" disabled>✅ Hoàn tất đơn</button><span class="sm muted">Mở khi đã thu đủ tiền (xong bước 6). Đang ở bước ${i + 1}/8.</span></div>`;
   return `<div class="zbfin"><button class="btn sun" data-zbfin="${esc(cid)}">✅ Hoàn tất đơn</button><span class="sm">Đã thu đủ tiền. Bấm là xong đơn và khoá hồ sơ lượt này, không cần chờ cô review.</span></div>`; }
-{ const _c = c360; c360 = function (id) { _c(id); const f = zbFinish(id); if (f) { const z = document.querySelector('.drawer .zflow h2'); if (z) z.insertAdjacentHTML('afterend', f); } const h = zbArchive(id); if (!h) return; const z = document.querySelector('.drawer .zflow');
-  if (z) z.insertAdjacentHTML('beforeend', `<div class="zbwrap">${h}</div>`); else { const a = document.querySelector('.drawer .acts'); if (a) a.insertAdjacentHTML('afterend', `<div class="card zbwrap"><h2>✅ Chốt đoàn</h2>${h}</div>`); } }; }
+// Nút Hoàn tất đơn và các lượt đã khoá nằm trong bước 7, 8 của hồ sơ (zd.js)
 document.addEventListener('click', async (e) => { const b = e.target.closest('[data-zblock],[data-zbfin]'); if (!b) return; e.stopPropagation(); e.preventDefault(); const fin = !!b.dataset.zbfin, cid = b.dataset.zblock || b.dataset.zbfin;
   if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = fin ? 'Bấm lần nữa để hoàn tất (khoá hồ sơ)' : 'Bấm lần nữa để khoá (không sửa lại được)'; return; }
   b.disabled = true;

@@ -99,9 +99,8 @@ const ZC_DONE = ['Đã tạo báo giá', 'Đã gửi khách', 'Đã duyệt'];
   const bk = S.data.bookings.find((b) => b.cid === q.cid && b.st !== 'huy'), dep = bk && /Đã cọc/.test(bk.dep || ''), hasK = (c.links || []).some((l) => l.type === 'Hợp đồng');
   const step = (n, on, done, label, attrs) => `<button class="btn sm ${done ? 'ghost' : on ? 'sun' : 'ghost'} zcstep" ${attrs} ${on || done ? '' : 'disabled'}>${done ? '✓' : n + '.'} ${label}</button>`;
   const bar = `<div class="zcbar"><div class="row" style="margin-top:8px;gap:6px;align-items:center"><button class="btn sm ghost" data-qsave="1" ${q.locked ? 'disabled' : ''}>💾 Lưu</button>${saved}</div>
-    <button class="btn ${made ? 'ghost' : 'sun'}" style="width:100%;margin-top:8px" data-zcmake="1" ${ok ? '' : 'disabled'}>📄 ${made ? 'Tạo lại ảnh báo giá' : 'Tạo báo giá (ảnh gửi Zalo)'}</button>
+    <div class="row" style="margin-top:8px;gap:6px"><button class="btn ${made ? 'ghost' : 'sun'}" style="flex:1" data-zcmake="pdf" ${ok ? '' : 'disabled'}>📄 Tạo file PDF</button><button class="btn ${made ? 'ghost' : 'sun'}" style="flex:1" data-zcmake="img" ${ok ? '' : 'disabled'}>🖼 Tạo ảnh PNG</button></div>
     ${ok ? (yel.length && q.state !== 'Đã duyệt' && !made ? `<div class="sm" style="margin-top:4px;color:var(--amber)">Có ${yel.length} mục Vàng: vẫn tạo được, máy tự gửi chị duyệt kèm.</div>` : '') : `<div class="sm" style="margin-top:4px;color:var(--red)"><b>Cần sửa trước khi tạo:</b> ${red.map((x) => esc(x.l + ': ' + x.t)).join(' · ')}${red.some((x) => /đầu mối|số điện thoại/.test(x.t)) ? ` <button class="btn sm ghost" data-editc="${esc(q.cid)}">✎ Điền đầu mối, SĐT</button>` : ''}</div>`}
-    <div class="row" style="margin-top:6px;gap:6px"><button class="btn sm ghost" data-qdo="pdf" ${ok ? '' : 'disabled'}>Xuất PDF</button></div>
     <div class="zcsteps"><div class="sm" style="font-weight:700;margin:12px 0 6px">Bước tiếp theo</div>
       ${step(1, made && !q.locked, q.locked, `Đã gửi cho ${TR ? 'trường' : 'khách'}`, 'data-qdo="sent"')}
       <div class="row" style="gap:6px;flex-wrap:nowrap">${step(2, made, !!bk, 'Giữ chỗ (chờ cọc)', `data-act="booking" data-cid="${esc(q.cid)}"`)}${step('2b', made, !!q.inv, q.inv ? 'Hoá đơn ' + esc(q.inv.code) : 'Tạo hoá đơn', 'data-zdinv="1"').replace('2b.', '🧾')}</div>
@@ -118,9 +117,9 @@ const ZC_DONE = ['Đã tạo báo giá', 'Đã gửi khách', 'Đã duyệt'];
 { const _ct = costTable; costTable = (q, k) => _ct(q, k).replace('· chỉ chị và Tài chính thấy', '· nội bộ, không in cho khách'); }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-qsave]'); if (!b || !S.q) return;
   const d = new Date(); S.q.zcSavedAt = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }, true);
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-zcmake]'); if (!b || !S.q) return; e.stopPropagation(); e.preventDefault(); zcMake(); }, true);
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-zcmake]'); if (!b || !S.q) return; e.stopPropagation(); e.preventDefault(); zcMake(b.dataset.zcmake === 'pdf' ? 'pdf' : 'img'); }, true);
 // Tạo báo giá thật: lưu bản này là "Đã tạo báo giá", khách chuyển "Đã gửi báo giá" (ghi về Sales Pipeline), ra ảnh gửi Zalo
-function zcMake() { const q = S.q; if (!q) return;
+function zcMake(kind) { const q = S.q; if (!q) return;
   if (!q.locked) { const lc = checks(q, calc(q)); q.checked = lc; const red = lc.items.filter((x) => x.lv === 'r');
     if (red.length && q.state !== 'Đã duyệt') { render(); return toast('Chưa tạo được: ' + red.map((x) => x.t).join('; ')); }
     const yel = lc.items.filter((x) => x.lv === 'y');
@@ -129,7 +128,7 @@ function zcMake() { const q = S.q; if (!q) return;
   const first = !ZC_DONE.includes(q.state) && !q.locked; if (first) q.state = 'Đã tạo báo giá';
   qStore(); save(); tl(q.cid, `Tạo báo giá ${q.id}-v${q.v}`);
   const c = cust(q.cid); if (c && !/thương lượng|Đồng ý|chốt|Đã đi|Không tiếp tục/i.test(c.stage || '')) setStage(q.cid, 'Đã gửi báo giá');
-  render(true); qDo('img'); if (first) setTimeout(() => toast('Đã tạo báo giá ' + q.id + ' v' + q.v + ', khách chuyển "Đã gửi báo giá"'), 1200); }
+  render(true); qDo(kind || 'img'); if (first) setTimeout(() => toast('Đã tạo báo giá ' + q.id + ' v' + q.v + ', khách chuyển "Đã gửi báo giá"'), 1200); }
 
 // ---- Chỗ 19: hồ sơ khách: ô Báo giá, Giữ chỗ, Hợp đồng, Cọc bấm một chạm ----
 { const _c = c360; c360 = function (id) { _c(id); const c = cust(id); if (!c || c.ws !== 'doan') return;

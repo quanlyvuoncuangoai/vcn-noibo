@@ -43,8 +43,8 @@ function zMeta(cid) { const c = cust(cid) || {}, lq = zLastQ(cid), q = lq && lq.
   return { name: c.name || '', contact: c.contact || '', phone: c.phone || '', owner: c.owner === AIO ? 'AI chăm sóc' : (c.owner || ''),
     date: q?.date || b?.date || '', from: q?.from || '', to: q?.to || '', kids: q ? +q.kids || 0 : +b?.kids || 0, teachers: aQty,
     prog: k ? k.name : (b?.prog || ''), acts: q ? yActs(q).slice(0, 30) : [], total: lq ? (q ? calc(q).total : +lq.r.total || 0) : 0,
-    special: [q?.special, b?.special].filter(Boolean).join(' · '), src: typeof zdSrc === 'function' ? zdSrc(c) : '' }; }
-function zLoadKit() { if (window.ChotDoan || document.getElementById('cdjs')) return; const s = document.createElement('script'); s.id = 'cdjs'; s.src = 'assets/chotdoan.js?v=20261218d'; document.head.appendChild(s); }
+    special: [q?.special, b?.special].filter(Boolean).join(' · '), src: typeof zdSrc === 'function' ? zdSrc(c) : '', money: q && typeof zdMoneyTxt === 'function' ? zdMoneyTxt(q) : null }; }
+function zLoadKit() { if (window.ChotDoan || document.getElementById('cdjs')) return; const s = document.createElement('script'); s.id = 'cdjs'; s.src = 'assets/chotdoan.js?v=20261218e'; document.head.appendChild(s); }
 function zCard(cid) { const c = cust(cid); if (!c || c.ws !== 'doan') return '';
   const r = zRow(cid);
   const started = /Đồng ý đặt đoàn|Đã đến/.test(c.stage) || Object.keys(r).length || c.dep || S.data.tasks.some((t) => t.key === 'close:' + cid);
@@ -55,7 +55,7 @@ function zCard(cid) { const c = cust(cid); if (!c || c.ws !== 'doan') return '';
   return `<div class="card zflow"><h2>✅ Chốt đoàn · 8 bước</h2>${hasDep ? '' : `<p class="sm">Khung mở khi có phiếu cọc. <button class="btn sm sun" data-act="deposit" data-cid="${esc(cid)}">Tạo phiếu cọc</button></p>`}
     <div data-chotdoan="${esc(cid)}" data-meta="${esc(JSON.stringify(zMeta(cid)))}"></div></div>`; }
 
-{ const _c = c360; c360 = function (id) { _c(id); const h = zCard(id); if (!h) return; const a = document.querySelector('.drawer .acts'); if (a) a.insertAdjacentHTML('afterend', h); }; }
+// Khung chốt đoàn không còn là thẻ riêng: từng phần nằm trong các bước mũi tên của hồ sơ (zd.js, chị dặn 18/12 21:44)
 function zRefresh(cid) { if (document.querySelector('.drawer')) c360(cid); render(true); }
 document.addEventListener('click', async (e) => { const b = e.target.closest('[data-zdone],[data-zundo],[data-zsheet]'); if (!b) return; e.stopPropagation(); e.preventDefault();
   const d = b.dataset, cid = d.zc || d.zsheet; const c = cust(cid); if (!c) return; b.disabled = true;
