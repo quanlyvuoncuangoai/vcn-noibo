@@ -11,3 +11,5 @@ if (!$u) { header('Location: ./'); exit; }
 if (!can($u, 'phong_sale') && !can($u, 'khach') && !can($u, 'lich_doan') && !can($u, 'lich_le')) { http_response_code(403); echo 'Bạn chưa có quyền xem khách.'; exit; }
 header('Content-Type: text/html; charset=utf-8');
 readfile(__DIR__ . '/app/customer-sale.html');
+require_once __DIR__ . '/app/phong.php';
+echo gopy_chi_tag();
