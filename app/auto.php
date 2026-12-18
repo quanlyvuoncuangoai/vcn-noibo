@@ -33,6 +33,8 @@ function auto_run(string $by = 'Tự động'): array
         $prev = json_decode((string) @file_get_contents(DATA . '/auto.json'), true) ?: [];
         @file_put_contents(DATA . '/auto.json', json_encode(['check' => time()] + $prev, JSON_UNESCAPED_UNICODE));
         auto_mods();
+        // Dọn dữ liệu thử một lần (18/12)
+        try { require_once __DIR__ . '/don-thu.php'; if ($r = don_thu_run()) $log[] = 'dọn dữ liệu thử: ' . json_encode($r, JSON_UNESCAPED_UNICODE); } catch (Throwable $e) { $log[] = 'dọn thử lỗi: ' . $e->getMessage(); }
         // Phòng Sản phẩm: 2 đợt mỗi ngày (12:00 và 21:00 giờ VN)
         try {
             if (function_exists('sp_load')) {
