@@ -153,7 +153,7 @@ const tIn = (t, r) => t.due && t.due >= r.a && t.due <= r.b;
 
 /* ---------- khung trang ---------- */
 const TABS = [['tongquan', 'Tổng quan'], ['chienluoc', 'Chiến lược'], ['duan', 'Dự án'], ['ytuong', 'Ý tưởng'], ['kho', 'Kho']];
-const route = () => { let [v, id] = (location.hash.slice(1) || 'tongquan').split('/'); if (v === 'dieuphoi') v = 'tongquan'; return { v: TABS.some((t) => t[0] === v) ? v : 'tongquan', id: id ? decodeURIComponent(id) : '' }; };
+const route = () => { let [v, id] = (location.hash.slice(1) || 'tongquan').split('/'); if (v === 'dieuphoi') v = 'tongquan'; if (v === 'ds') return { v, id: id || '' }; return { v: TABS.some((t) => t[0] === v) ? v : 'tongquan', id: id ? decodeURIComponent(id) : '' }; };
 function shell() {
   const r = route(), n = Q().length, er = Q().filter((q) => q.err).length;
   const waitN = TASKS.filter((t) => t.kind === 'Chờ duyệt' && !isDone(t)).length + PROJS.filter((p) => waitAp(p) && running(p)).length;
@@ -167,6 +167,7 @@ function view(r) {
   if (r.v === 'duan') return r.id ? vProj(r.id) : vProjs();
   if (r.v === 'ytuong') return vIdeas();
   if (r.v === 'kho') return vKho();
+  if (r.v === 'ds') return vList(r.id);
   return vHome();
 }
 function render() { build(); $('#app').innerHTML = shell(); }
@@ -186,9 +187,9 @@ function vHome() {
   const camps = (MKT.camps || []).filter((cp) => { const a = pdv(cp['Bắt đầu']), b = pdv(cp['Kết thúc']) || a; return a ? a <= r.b && b >= r.a : ps.some((p) => p.id === cp['Mã dự án']); });
   // 18/12: hàng ô chỉ số màu như Phòng Sale (assets/phong.css)
   const yr = String(r.y || r.a.getFullYear());
-  const tiles = [['🧭', STRATS.filter((x) => String(x.year) === yr).length, 'Chiến lược năm ' + yr, '#chienluoc', 1], ['🚀', PROJS.filter(running).length, 'Dự án đang chạy', '#duan', 3],
-    ['✍️', waits.length + wp.length, 'Chờ chị duyệt', '#duan', 8], ['⏰', open.filter(isLate).length, 'Việc trễ hạn', '#duan', 9],
-    ['📣', camps.length, 'Chiến dịch trong ' + r.label.toLowerCase(), '#chienluoc', 5], ['💡', IDEAS.filter((i) => /Mới|Đang cân nhắc/.test(i.st)).length, 'Ý tưởng chờ xem', '#ytuong', 7]];
+  const tiles = [['🧭', STRATS.filter((x) => String(x.year) === yr).length, 'Chiến lược năm ' + yr, '#ds/strat', 1], ['🚀', PROJS.filter(running).length, 'Dự án đang chạy', '#ds/run', 3],
+    ['✍️', waits.length + wp.length, 'Chờ chị duyệt', '#ds/wait', 8], ['⏰', open.filter(isLate).length, 'Việc trễ hạn', '#ds/late', 9],
+    ['📣', camps.length, 'Chiến dịch trong ' + r.label.toLowerCase(), '#ds/camp', 5], ['💡', IDEAS.filter((i) => /Mới|Đang cân nhắc/.test(i.st)).length, 'Ý tưởng chờ xem', '#ds/idea', 7]];
   return `<div class="vp-tiles">${tiles.map(([ic, n, l, h, c]) => `<a class="vp-tile vc${c} ${n ? '' : 'zero'}" href="${h}"><span class="ic">${ic}</span><b>${n}</b><span class="tn">${esc(l)}</span></a>`).join('')}</div>
   <div class="box">
     ${dir ? `<div class="dir"><div class="k">Định hướng năm</div><h3>${esc(dir['Tên'])}</h3>${dir['Ghi chú'] ? `<p>${esc(dir['Ghi chú'])}</p>` : ''}</div>` : ''}
@@ -254,6 +255,32 @@ function aiQueue() {
   if (!a.length) return '';
   const open = a.filter((t) => !isDone(t));
   return `<div class="sech"><h2>✦ Hàng chờ AI <small>${open.length} chưa xong · ${a.length - open.length} xong</small></h2></div>${a.slice(0, UI.open.ai ? 60 : 5).map((t) => `<div class="row"><div class="ic">✦</div><div class="t"><b>${esc(t.title)} ${t.isNew ? pendTag(1, t.err) : ''}</b><small>${esc(t.pj || '')}${t.out ? ' · ' + esc(short(t.out, 90)) : ''}</small></div><span class="tag ${isDone(t) ? 'g' : /Chờ kiểm tra/.test(t.st) ? 'y' : 'x'}">${esc(t.st || 'Chưa làm')}</span></div>`).join('')}${a.length > 5 && !UI.open.ai ? `<button class="lnk" data-more="ai">Xem hết ${a.length}</button>` : ''}`;
+}
+
+/* ---------- Danh sách khi bấm 6 ô số ở Tổng quan (18/12: mỗi ô mở đúng danh sách của nó) ---------- */
+function vList(k) {
+  const r = period(), yr = String(r.y || r.a.getFullYear()), back = '<a class="back" href="#tongquan">‹ Tổng quan</a>';
+  const box = (title, n, body) => `<div class="box">${back}<div class="sech"><h2>${title} <small>${n}</small></h2></div>${n ? body : '<div class="empty">Không có mục nào.</div>'}</div>`;
+  const sRow = (s) => { const ps = projsOf(s.id); return `<a class="row ${isFoc(s.id) ? 'foc' : ''}" href="#chienluoc/${esc(s.id)}">${star(s.id)}<div class="ic">🧭</div><div class="t"><b>${esc(s.name)}</b><small>${esc(s.id)} · ${ps.length} dự án · ${esc(s.owner || 'chưa có người phụ trách')}</small>${nums(cnt(tasksS(s.id)))}</div><span class="tag ${/duyệt|chạy/i.test(s.status) ? 'g' : 'x'}">${esc(s.status || '—')}</span></a>`; };
+  if (k === 'strat') { const a = STRATS.filter((x) => String(x.year) === yr); return box('Chiến lược năm ' + esc(yr), a.length, byFoc(a).map(sRow).join('')); }
+  if (k === 'run') { const a = PROJS.filter(running); return box('Dự án đang chạy', a.length, byFoc(a).map(pjRow).join('')); }
+  if (k === 'wait') {
+    const wt = TASKS.filter((t) => t.kind === 'Chờ duyệt' && !isDone(t)), wp = PROJS.filter((p) => waitAp(p) && running(p));
+    return box('Chờ chị duyệt', wt.length + wp.length, `${wp.length ? `<div class="sech"><h2>Dự án chờ duyệt <small>${wp.length}</small></h2></div>${wp.map(pjRow).join('')}` : ''}
+      ${wt.length ? `<div class="sech"><h2>Việc, đề xuất chờ duyệt <small>${wt.length}</small></h2></div>${wt.map(editRow).join('')}` : ''}
+      <p class="muted sm">Duyệt dự án, ngân sách chị ghi trong Strategy OS; việc chờ duyệt chị duyệt ở ô "Chờ chị duyệt" trang Hôm nay.</p>`);
+  }
+  if (k === 'late') {
+    const a = TASKS.filter((t) => !isDone(t) && isLate(t)).sort((x, y) => (x.due || 0) - (y.due || 0));
+    return box('Việc trễ hạn', a.length, PH.map((ph) => { const b = a.filter((t) => t.ph === ph); return b.length ? `<div class="sech"><h2>${PH_IC[ph]} ${ph} <small>${b.length}</small></h2></div>${b.map(editRow).join('')}` : ''; }).join('') + (a.some((t) => !PH.includes(t.ph)) ? `<div class="sech"><h2>Khác</h2></div>${a.filter((t) => !PH.includes(t.ph)).map(editRow).join('')}` : '') + '<p class="muted sm">Sửa người làm, hạn, tình trạng rồi bấm Lưu từng dòng.</p>');
+  }
+  if (k === 'camp') {
+    const ps = PROJS.filter((p) => pjIn(p, r) && running(p));
+    const a = (MKT.camps || []).filter((cp) => { const x = pdv(cp['Bắt đầu']), y = pdv(cp['Kết thúc']) || x; return x ? x <= r.b && y >= r.a : ps.some((p) => p.id === cp['Mã dự án']); });
+    return box('Chiến dịch trong ' + esc(r.label.toLowerCase()), a.length, a.map(campCard).join('') + '<p class="muted sm">Chiến dịch lấy từ Phòng Marketing. <a href="marketing.php" target="_blank" rel="noopener">Mở Phòng Marketing ↗</a></p>');
+  }
+  if (k === 'idea') { UI.idf = 'open'; return vIdeas(); }
+  return box('Danh sách', 0, '');
 }
 
 /* ---------- Chiến lược ---------- */
