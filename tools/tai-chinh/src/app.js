@@ -110,7 +110,7 @@ function month(off) { const a = new Date(TODAY.getFullYear(), TODAY.getMonth() +
 const inR = (d, r) => d && d >= r.a && d <= r.b;
 
 /* ---------- khung trang ---------- */
-const TABS = [['cho', 'Tổng quan'], ['tien', 'Tiền của vườn'], ['loilo', 'Lời lỗ'], ['duan', 'Chi phí dự án'], ['duyet', 'Duyệt chi'], ['so', 'Thu chi · phiếu'], ['kiot', 'Quầy bán hàng'], ['congno', 'Công nợ'], ['quy', 'Quỹ & tài khoản'], ['thue', 'Thuế']];
+const TABS = [['cho', 'Tổng quan'], ['tien', 'Tiền của vườn'], ['loilo', 'Doanh thu, lời lỗ'], ['duan', 'Chi phí dự án'], ['duyet', 'Duyệt chi'], ['so', 'Thu chi · phiếu'], ['kiot', 'Bán hàng'], ['congno', 'Công nợ'], ['quy', 'Quỹ & tài khoản'], ['thue', 'Thuế']];
 const route = () => { let [v, id] = (location.hash.slice(1) || 'cho').split('/'); if (v === 'phieu') v = 'so'; return { v: TABS.some((t) => t[0] === v) ? v : 'cho', id: id ? decodeURIComponent(id) : '' }; };
 function shell() {
   const r = route(), waitN = REQ.filter((x) => x.st === 'wait').length + TASKS.filter(budWait).length, quickN = quickCount();
@@ -432,6 +432,8 @@ document.addEventListener('click', async (e) => {
     if (d.vnew) return voucherNew(d.vnew, {});
     if (d.vnewp) { const [k, pj] = d.vnewp.split('|'); return voucherNew(k, { proj: pj }); }
     if (d.qo) { UI.qo = UI.qo || {}; UI.qo[d.qo] = !UI.qo[d.qo]; return render(); }
+    if (d.sk) { UI.sk = d.sk; UI.so = 0; return render(); }
+    if (d.so !== undefined) { UI.so = (UI.so || 0) + Number(d.so); return render(); }
     if (d.dk !== undefined) { UI.dk = UI.dk === d.dk ? '' : d.dk; return render(); }
     if (d.mo !== undefined) { UI.mo = UI.mo === d.mo ? '' : d.mo; return render(); }
     if (d.rv !== undefined) { UI.rv = UI.rv === d.rv ? '' : d.rv; return render(); }
