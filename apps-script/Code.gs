@@ -1329,7 +1329,7 @@ function dinhHuong_() {
 function dhSave_(b) {
   const kind = String(b.kind || '');
   if (['KPI', 'Trọng tâm', 'Định hướng'].indexOf(kind) < 0) throw new Error('Loại không hợp lệ');
-  const rows = (b.rows || []).slice(0, kind === 'Trọng tâm' ? 5 : 8);
+  const rows = (b.rows || []).slice(0, 8);
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
