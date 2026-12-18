@@ -7,7 +7,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const API = 'taichinh-api.php';
 const FIN_URL = 'https://docs.google.com/spreadsheets/d/1VHsNAKg87wtW_21ty-R6WDT-bZH8D1V3JhpTzQIFoL4/edit';
 let CSRF = '', ME = { name: '', by: '', perms: [], chi: false }, RAW = null, PEND = new Set(), OB = null, AT = 0, LOADED = 0;
-const UI = { m: 0, pjf: 'run', rq: 'wait', rqp: '', lk: '', lp: '', lq: '', lm: 'month', open: {} };
+const UI = { m: 0, pjf: 'run', rq: 'all', rqp: '', lk: '', lp: '', lq: '', lm: 'month', open: {} };
 const can = (p) => ME.chi || (ME.perms || []).includes(p);
 
 async function api(a, body, q = '') {
@@ -266,7 +266,7 @@ function vReqs() {
   return `${budW.length ? `<div class="box"><div class="sech"><h2>Đề xuất ngân sách dự án <small>${budW.length} chờ duyệt</small></h2></div>
     ${budW.map((t) => { const p = PROJ[t.pj]; return `<div class="req wait"><div><b>${esc(t.title)}</b><div class="meta">${projLink(t.pj)}${p && p.budget ? ' · đang duyệt ' + vnd(p.budget) : ''}${t.due ? ' · cần trước ' + dm(t.due) : ''}</div><div class="meta">${esc(t.out)}</div></div><div class="amt">${vnd(budAmt(t))}</div>${ME.chi ? `<div class="acts"><button class="btn sm" data-bud="${esc(t.id)}|ok">Duyệt ngân sách</button><button class="btn gh sm" data-bud="${esc(t.id)}|no">Không duyệt</button></div>` : ''}</div>`; }).join('')}</div>` : ''}
   <div class="box"><div class="sech"><h2>Đề nghị chi & tạm ứng</h2>${can('denghi') ? '<button class="btn sm" data-newreq="">＋ Đề nghị chi</button>' : ''}</div>
-    <div class="filters"><div class="seg2">${[['wait', 'Chờ duyệt'], ['ok', 'Đã duyệt · chờ trả'], ['paid', 'Đã trả'], ['no', 'Không duyệt'], ['all', 'Tất cả']].map(([k, l]) => `<button data-rq="${k}" class="${f === k ? 'on' : ''}">${l}<span class="c">${cnt(k)}</span></button>`).join('')}</div>
+    <div class="filters"><div class="seg2">${[['all', 'Tất cả'], ['wait', 'Chờ duyệt'], ['ok', 'Đã duyệt · chờ trả'], ['paid', 'Đã trả'], ['no', 'Không duyệt']].map(([k, l]) => `<button data-rq="${k}" class="${f === k ? 'on' : ''}">${l}<span class="c">${cnt(k)}</span></button>`).join('')}</div>
       <select id="rqp"><option value="">Mọi dự án</option><option value="none" ${pf === 'none' ? 'selected' : ''}>Chưa gắn dự án</option>${projOpts.map((x) => `<option value="${esc(x)}" ${pf === x ? 'selected' : ''}>${esc(short(projName(x), 40))}</option>`).join('')}</select></div>
     ${list.length ? `<p class="muted sm" style="margin:0 0 10px">${list.length} phiếu · ${vnd(list.reduce((t, r) => t + r.v, 0))}</p>` + list.map(reqCard).join('') : '<div class="empty">Không có phiếu ở mục này.</div>'}
     <p class="muted sm" style="margin:12px 0 0">Phiếu ghi ở Financial OS · YeuCauChi. Đồng ý, không duyệt, báo đã trả lưu trên web ngay, Sheets nhận ở đợt gửi tới. Sổ 06 chỉ ghi khi tiền đã chuyển thật.</p></div>`;
