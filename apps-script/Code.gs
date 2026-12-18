@@ -114,6 +114,7 @@ function doPost(e) {
       return r;
     }
     if (body.action === 'khoEnsure') return khoEnsure_(body);
+    if (body.action === 'khoUp') return khoUp_(body);
     if (body.action === 'spSync') return spSync_(body);
     if (body.action === 'spFolder') return spFolder_(body);
     if (body.action === 'mktSave') return mktSave_(body);
@@ -1902,6 +1903,33 @@ function khoEnsure_(b) {
 
 const MKT_ROOT_FOLDER = '1stB3ykJxLh0A2q1ItuxFRVeLy1RTxx3y'; // 06. MARKETING & THƯƠNG HIỆU
 const MKT_SUBS = ['1. Hình ảnh gốc', '2. Video gốc', '3. Ảnh đã chọn', '4. Hình ảnh AI', '5. Kịch bản và bài viết', '6. Video đang dựng', '7. Thành phẩm đã duyệt', '8. Thiết kế và Canva', '9. Tài liệu tham khảo'];
+/**
+ * Đưa ảnh, file vào kho tư liệu của một chiến lược, dự án (hoặc tạo thư mục con trong kho).
+ * b: { code, sub: một trong KHO_SUBS hoặc '', file: {name, mime, data base64} | folder: 'tên thư mục', by }.
+ * Kho chưa có thư mục thì tạo luôn (khoEnsure_). Trả { url, name, sub }.
+ */
+function khoUp_(b) {
+  const code = String(b.code || '').trim();
+  if (!/^\d{4}-[CS]\d{2,3}$/.test(code)) throw new Error('Mã chiến lược, dự án không đúng');
+  const sub = KHO_SUBS.indexOf(String(b.sub || '')) >= 0 ? String(b.sub) : '';
+  const find = () => { const r = kho_().find((o) => o['Mã'] === code); try { return r && r['Folder ID'] ? DriveApp.getFolderById(r['Folder ID']) : null; } catch (err) { return null; } };
+  let f = find();
+  if (!f) { khoEnsure_({ code }); f = find(); }
+  if (!f) throw new Error('Chưa tạo được thư mục kho cho ' + code);
+  const dest = sub ? childFolder_(f, sub) : f;
+  const clean = (t) => String(t || '').replace(/[\\/:*?"<>|\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+  if (b.folder) {
+    const nf = childFolder_(dest, clean(b.folder) || 'Thư mục mới');
+    return { url: nf.getUrl(), name: nf.getName(), sub, kind: 'Thư mục' };
+  }
+  const x = b.file || {};
+  const bytes = Utilities.base64Decode(String(x.data || ''));
+  if (!bytes.length) throw new Error('File trống');
+  if (bytes.length > 10 * 1024 * 1024) throw new Error('File quá 10MB: ' + x.name);
+  const file = dest.createFile(Utilities.newBlob(bytes, x.mime || 'application/octet-stream', clean(x.name) || 'file'));
+  file.setDescription('Tải lên từ Phòng Chiến lược · ' + (b.by || 'noibo'));
+  return { url: file.getUrl(), name: file.getName(), sub, kind: /^image\//.test(x.mime || '') ? 'Ảnh' : /^video\//.test(x.mime || '') ? 'Video' : 'File' };
+}
 function childFolder_(parent, name) {
   const it = parent.getFoldersByName(name);
   return it.hasNext() ? it.next() : parent.createFolder(name);

@@ -469,14 +469,43 @@ const khoRow = (id) => (RAW.kho || []).find((k) => k['Mã'] === id);
 function khoUrl(id) { const k = khoRow(id); if (k && k['Thư mục Drive']) return k['Thư mục Drive']; const b = KHO[id]; return b && !b.shared && !b.notion ? b.url : ''; }
 function khoImg(id) { const k = khoRow(id); return k && k['Hình ảnh'] || ''; }
 function khoOf(id) { const own = (ST().kho || {})[id]; const base = KHO[id]; return { base, own: own || { links: [] } }; }
+const KHO_SUBS = ['1. Hình ảnh', '2. Tài liệu chiến lược', '3. Nghiên cứu thị trường', '4. Tài chính', '5. Kế hoạch triển khai', '6. Báo cáo và review'];
+const KHO_IC = { 'Ảnh': '🖼', Video: '🎬', File: '📄', 'Thư mục': '📁', 'Thư mục Drive': '📁', Link: '🔗' };
+const b64 = (file) => new Promise((res, rej) => { const fr = new FileReader(); fr.onerror = () => rej(new Error('Không đọc được ' + file.name)); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.readAsDataURL(file); });
+function khoUpForm(id) {
+  const el = modal('Tải ảnh, file vào kho ' + esc(id), `<label>Để vào thư mục<select name="sub"><option value="">(thư mục chính của kho)</option>${KHO_SUBS.map((x, i) => `<option ${i === 0 ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+    <label>Chọn ảnh, file (chọn nhiều được)<input type="file" name="files" multiple></label><div class="muted sm" id="kuS">Mỗi file tối đa 10MB.</div>`, async (m) => {
+    const files = [...m.querySelector('[name=files]').files]; if (!files.length) throw new Error('Chọn ảnh hoặc file');
+    const big = files.find((f) => f.size > 10 * 1024 * 1024); if (big) throw new Error('File quá 10MB: ' + big.name);
+    const sub = fv(m, 'sub'), st = $('#kuS', m); let n = 0;
+    for (const f of files) {
+      st.textContent = `Đang tải ${n + 1}/${files.length}: ${f.name}…`;
+      const j = await api('khoUp', { code: id, sub, file: { name: f.name, mime: f.type, data: await b64(f) } });
+      STORE.state.kho = STORE.state.kho || {}; STORE.state.kho[id] = j.kho; n++;
+    }
+    render(); toast(`Đã tải ${n} file vào kho ${id}`);
+  }, 'Tải lên');
+  return el;
+}
+function khoFolderForm(id) {
+  modal('Tạo thư mục trong kho ' + esc(id), `<label>Tên thư mục<input name="name" placeholder="Ví dụ: Ảnh khảo sát trường Q7"></label>
+    <label>Nằm trong<select name="sub"><option value="">(thư mục chính của kho)</option>${KHO_SUBS.map((x) => `<option>${x}</option>`).join('')}</select></label>`, async (m) => {
+    if (!fv(m, 'name')) throw new Error('Ghi tên thư mục');
+    const j = await api('khoUp', { code: id, sub: fv(m, 'sub'), folder: fv(m, 'name') });
+    STORE.state.kho = STORE.state.kho || {}; STORE.state.kho[id] = j.kho; render(); toast('Đã tạo thư mục trên Drive');
+  }, 'Tạo thư mục');
+}
 function khoBox(id) {
   const { base, own } = khoOf(id), url = khoUrl(id);
-  return `<div class="sech"><h2>Kho tư liệu</h2><button class="btn gh sm" data-addlink="${esc(id)}">+ Thêm link</button></div>
+  const isNew = String(id).startsWith('NEW-');
+  return `<div class="sech"><h2>Kho tư liệu</h2><div class="acts" style="margin:0">${isNew ? '' : `<button class="btn sm" data-khoup="${esc(id)}">⬆ Tải ảnh, file lên</button><button class="btn gh sm" data-khofolder="${esc(id)}">📁 Tạo thư mục</button>`}<button class="btn gh sm" data-addlink="${esc(id)}">🔗 Thêm link</button></div></div>
     ${url ? `<a class="row" href="${esc(url)}" target="_blank" rel="noopener"><div class="ic">📂</div><div class="t"><b>Thư mục Drive riêng của ${esc(id)}</b><small>Google Drive · chỉ dùng cho ${/-S\d+$/.test(id) ? 'chiến lược' : 'dự án'} này</small></div><span class="tag b">Mở ↗</span></a>`
       : `<div class="row"><div class="ic">📂</div><div class="t"><b>Chưa có thư mục Drive riêng</b><small>${String(id).startsWith('NEW-') ? 'Có thư mục ngay khi gửi Sheets (tự tạo cùng mã)' : 'Bấm tạo, máy tạo thư mục trong “Kho chiến lược & dự án”'}</small></div>${String(id).startsWith('NEW-') ? '' : '<button class="btn sm" data-khomake>Tạo thư mục</button>'}</div>`}
     ${base && base.notion ? `<a class="row" href="${esc(base.url)}" target="_blank" rel="noopener"><div class="ic">📝</div><div class="t"><b>${esc(base.name)}</b><small>Brief trên Notion</small></div><span class="tag b">Mở ↗</span></a>` : ''}
     ${base && !base.notion ? (base.subs || []).map(([n, f]) => `<a class="row" href="${DRV + esc(f)}" target="_blank" rel="noopener"><div class="ic">📁</div><div class="t"><b>${esc(n)}</b></div><span class="tag b">Mở ↗</span></a>`).join('') : ''}
-    ${(own.links || []).map((l, i) => `<div class="row"><div class="ic">🔗</div><div class="t"><a href="${esc(l.u)}" target="_blank" rel="noopener"><b>${esc(l.n)}</b></a><small>${esc(l.k || 'Link')} · ${esc(l.at || '')}</small></div><button class="lnk" data-dellink="${esc(id)}|${i}">Bỏ</button></div>`).join('')}`;
+    ${(own.links || []).length ? `<div class="sech"><h2>Đã thêm vào kho <small>${own.links.length}</small></h2></div>` : ''}
+    ${(own.links || []).map((l, i) => [l, i]).reverse().map(([l, i]) => `<div class="row"><div class="ic">${KHO_IC[l.k] || '🔗'}</div><div class="t"><a href="${esc(l.u)}" target="_blank" rel="noopener"><b>${esc(l.n)}</b></a><small>${esc(l.k || 'Link')}${l.sub ? ' · ' + esc(l.sub) : ''} · ${esc(l.at || '')}${l.by ? ' · ' + esc(l.by) : ''}</small></div><button class="lnk" data-dellink="${esc(id)}|${i}" title="Bỏ khỏi danh sách (file trên Drive vẫn giữ)">Bỏ</button></div>`).join('')}
+    ${isNew ? '' : '<p class="muted sm">Ảnh, file tải lên nằm trong thư mục Drive riêng của mục này, chọn được thư mục con (Hình ảnh, Tài chính…). Mỗi file tối đa 10MB. Bấm “Bỏ” chỉ bỏ khỏi danh sách, file trên Drive vẫn giữ.</p>'}`;
 }
 
 /* ---------- Dự án ---------- */
@@ -770,6 +799,8 @@ document.addEventListener('click', async (e) => {
       inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { const src = await shrink(f, 1100); await setState('covers', d.cover, { src, at: new Date().toLocaleString('vi-VN') }); render(); toast('Đã đổi ảnh bìa'); } catch (err) { toast(err.message, 1); } };
       return inp.click();
     }
+    if (d.khoup) return khoUpForm(d.khoup);
+    if (d.khofolder) return khoFolderForm(d.khofolder);
     if (d.addlink) return modal('Thêm link vào kho', `<label>Tên<input name="n" placeholder="Ví dụ: Ảnh khảo sát chợ nổi"></label><label>Link (Drive, Notion, Canva…)<input name="u" placeholder="https://"></label><label>Loại<select name="k"><option>Thư mục Drive</option><option>Hình ảnh</option><option>Tài liệu chiến lược</option><option>Nghiên cứu thị trường</option><option>Khác</option></select></label>`, async (el) => {
       const u = fv(el, 'u'); if (!/^https:\/\//.test(u)) throw new Error('Link phải bắt đầu bằng https://');
       const cur = khoOf(d.addlink).own; await setState('kho', d.addlink, { links: (cur.links || []).concat({ n: fv(el, 'n') || u, u, k: fv(el, 'k'), at: new Date().toLocaleDateString('vi-VN') }) }); render(); toast('Đã thêm vào kho');

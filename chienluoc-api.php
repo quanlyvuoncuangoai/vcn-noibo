@@ -28,7 +28,7 @@ $b = json_decode((string) file_get_contents('php://input'), true) ?: [];
 $by = giver_name($u);
 
 try {
-    if ($post && !in_array($a, ['set', 'put', 'drop', 'sync', 'khoEnsure', 'permSave', 'voucherNew'], true)) cl_out(['ok' => false, 'error' => 'Thao tác không hợp lệ'], 400);
+    if ($post && !in_array($a, ['set', 'put', 'drop', 'sync', 'khoEnsure', 'khoUp', 'permSave', 'voucherNew'], true)) cl_out(['ok' => false, 'error' => 'Thao tác không hợp lệ'], 400);
     switch ($a) {
         case 'data':
             start_session();
@@ -151,6 +151,28 @@ try {
             $r = api_call('POST', [], ['action' => 'khoEnsure']);
             cache_stale();
             cl_out(['ok' => true, 'result' => $r]);
+
+        case 'khoUp':
+            // Ảnh, file, thư mục vào kho tư liệu trên Drive (thư mục riêng của chiến lược, dự án). Ghi lại trong danh sách kho trên web.
+            if (!cfg('api_url')) cl_out(['ok' => false, 'error' => 'Chưa nối Apps Script'], 400);
+            $code = (string) ($b['code'] ?? '');
+            if (!preg_match('/^\d{4}-[CS]\d{2,3}$/', $code)) cl_out(['ok' => false, 'error' => 'Mã chiến lược, dự án không đúng'], 400);
+            $args = ['action' => 'khoUp', 'code' => $code, 'sub' => $cut($b['sub'] ?? '', 60), 'by' => $by];
+            if (!empty($b['folder'])) $args['folder'] = $cut($b['folder'], 100);
+            else {
+                $f = (array) ($b['file'] ?? []);
+                $data = (string) ($f['data'] ?? '');
+                if ($data === '' || !preg_match('/^[A-Za-z0-9+\/=]+$/', $data)) cl_out(['ok' => false, 'error' => 'File không đọc được'], 400);
+                if (strlen($data) > 14 * 1024 * 1024) cl_out(['ok' => false, 'error' => 'File quá 10MB, chị chọn file nhỏ hơn'], 400);
+                $args['file'] = ['name' => $cut($f['name'] ?? 'file', 120), 'mime' => $cut($f['mime'] ?? '', 100), 'data' => $data];
+            }
+            @set_time_limit(120);
+            $r = api_call('POST', [], $args);
+            if (empty($r['url'])) cl_out(['ok' => false, 'error' => 'Drive chưa trả link'], 502);
+            $cur = cl_load()['state']['kho'][$code] ?? ['links' => []];
+            $cur['links'] = array_slice(array_merge((array) ($cur['links'] ?? []), [['n' => (string) $r['name'], 'u' => (string) $r['url'], 'k' => (string) ($r['kind'] ?? 'File'), 'sub' => (string) ($r['sub'] ?? ''), 'at' => date('d/m/Y'), 'by' => $by]]), -200);
+            cl_set('kho', $code, $cur);
+            cl_out(['ok' => true, 'result' => $r, 'kho' => $cur]);
 
         case 'drop':
             cl_drop((string) ($b['id'] ?? ''));
