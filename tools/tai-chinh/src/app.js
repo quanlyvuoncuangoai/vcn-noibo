@@ -77,7 +77,8 @@ function build() {
   REQ.filter((r) => r.st === 'paid' && !(r.cf && ledgerCodes.has(r.cf))).forEach((r) => ACT.push({ src: 'req', pending: true, code: r.code, d: pdv(r.payD) || r.d, text: r.text, k: 'Chi', v: r.v, cat: '', proj: r.proj, st: 'Đã trả · chờ vào sổ', who: r.who }));
   PLAN = (F.plan || []).map((o) => ({ code: o['Mã kế hoạch'], d: pdv(o['Ngày dự kiến']), k: o['Thu / Chi'] === 'Thu' ? 'Thu' : 'Chi', cat: o['Danh mục'] || NOCAT, text: o['Nội dung'], v: num(o['Ngân sách / dự kiến']), acc: o['Tài khoản'] || '', proj: o['Mã booking / dự án'] || '', sure: o['Độ chắc chắn'] || 'Dự kiến', cf: o['Mã thực chi/thu'] || '', need: o['Cần chuẩn bị'] || '', drop: o['Tình trạng web'] === 'Đã bỏ', check: o['Kiểm tra dự báo (tự)'] || '' })).filter((p) => p.code);
   TASKS = (RAW.tasks || []).filter((t) => /^Đề xuất ngân sách/i.test(t['Công việc'] || '')).map((t) => ({ id: t['Mã'], row: t._row, title: t['Công việc'], out: t['Kết quả cần đạt'] || '', st: t['Trạng thái'] || '', pj: t['Mã dự án'] || '', due: pdv(t['Hạn']), who: t['Người làm'] || '' }));
-  ACC = (F.acc || []).map((a) => ({ id: a['Mã tài khoản'], name: a['Tên sử dụng'], bank: a['Ngân hàng'], holder: a['Người đứng tên / giữ'], st: a['Trạng thái'], bal: a['Số dư theo sổ'], vcn: String(a['Tiền thuộc VCN?']).toUpperCase() === 'TRUE', type: a['Loại tài khoản'] }));
+  ACC = (F.acc || []).map((a) => ({ id: a['Mã tài khoản'], name: a['Tên sử dụng'], bank: a['Ngân hàng'], holder: a['Người đứng tên / giữ'], st: a['Trạng thái'], bal: a['Số dư theo sổ'], vcn: String(a['Tiền thuộc VCN?']).toUpperCase() === 'TRUE', type: a['Loại tài khoản'],
+    purpose: a['Mục đích'] || '', open: snum(a['Số dư đầu kỳ']), openD: pdv(a['Ngày đầu kỳ']), check: snum(a['Số dư đối chiếu']), checkD: pdv(a['Ngày đối chiếu']) }));
   // Mã có số liệu nhưng không phải dự án chiến lược (mã booking, mã cũ): vẫn hiện để không mất tiền
   PLAN.concat(ACT, REQ).forEach((x) => { if (x.proj && !PROJ[x.proj]) PROJ[x.proj] = { id: x.proj, name: x.proj, status: '', budget: 0, real: false, other: true }; });
   buildMoney();
@@ -109,13 +110,13 @@ function month(off) { const a = new Date(TODAY.getFullYear(), TODAY.getMonth() +
 const inR = (d, r) => d && d >= r.a && d <= r.b;
 
 /* ---------- khung trang ---------- */
-const TABS = [['cho', 'Chờ quyết nhanh'], ['tien', 'Tiền của chị'], ['loilo', 'Lời lỗ'], ['duan', 'Dự án'], ['duyet', 'Phiếu chi'], ['so', 'Sổ thu chi'], ['congno', 'Công nợ & quỹ']];
+const TABS = [['cho', 'Chờ quyết nhanh'], ['tien', 'Tiền của chị'], ['loilo', 'Lời lỗ'], ['duan', 'Chi phí dự án'], ['duyet', 'Duyệt chi'], ['phieu', 'Phiếu thu chi'], ['so', 'Sổ thu chi'], ['congno', 'Công nợ'], ['quy', 'Quỹ'], ['thue', 'Thuế']];
 const route = () => { const [v, id] = (location.hash.slice(1) || 'cho').split('/'); return { v: TABS.some((t) => t[0] === v) ? v : 'cho', id: id ? decodeURIComponent(id) : '' }; };
 function shell() {
   const r = route(), waitN = REQ.filter((x) => x.st === 'wait').length + TASKS.filter(budWait).length, quickN = quickCount();
   const n = OB ? OB.pending || 0 : 0, failed = OB && OB.failed ? OB.failed.length : 0;
   const st = `<div class="stbar">${n ? `<span class="doty"></span> ${n} thay đổi trên web chờ gửi Sheets${OB.last && OB.last.at ? ' · đợt trước ' + new Date(OB.last.at * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : ''}${ME.chi ? ' · <button class="lnk" id="syncBtn">Gửi ngay</button>' : ''}` : '<span class="dotg"></span> Đã khớp với Financial OS'}${failed ? ` · <b class="red">${failed} dòng chưa gửi được (xem ở Quản trị)</b>` : ''} · số liệu lúc ${AT ? new Date(AT * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—'} · <button class="lnk" id="reloadBtn">Lấy số mới</button></div>`;
-  return `<div class="top"><div class="logo"><svg viewBox="0 0 24 24">${ICON}</svg></div><div><h1>Phòng Tài chính</h1><small>Tiền đang có, dòng tiền, lời lỗ từng đoàn, dự án và duyệt chi</small></div>
+  return `<div class="top"><div class="logo"><svg viewBox="0 0 24 24">${ICON}</svg></div><div><h1>Phòng Tài chính</h1><small>Tiền, lời lỗ, chi phí dự án, phiếu thu chi, công nợ, quỹ và thuế</small></div>
     <div class="r"><a class="pill" href="${FIN_URL}" target="_blank" rel="noopener">Mở Financial OS ↗</a><button class="btn sun sm" data-plan="">＋ Lập dự toán</button></div></div>
     <nav class="tabs">${TABS.map(([k, l]) => `<a href="#${k}" class="${r.v === k ? 'on' : ''}">${l}${k === 'cho' && quickN ? `<span class="n">${quickN}</span>` : ''}</a>`).join('')}</nav>
     ${st}<div id="view">${view(r)}</div>`;
@@ -124,13 +125,16 @@ function view(r) {
   if (r.v === 'duan') return r.id ? vProj(r.id) : vProjs();
   if (r.v === 'duyet') return vReqs();
   if (r.v === 'so') return vLedger();
-  if (r.v === 'congno') return vDebt();
+  if (r.v === 'congno') return vDebts();
+  if (r.v === 'phieu') return vVouchers();
+  if (r.v === 'quy') return vFunds();
+  if (r.v === 'thue') return vTax();
   if (r.v === 'loilo') return vPnl();
   if (r.v === 'cho') return vQuick();
   return vMoney();
 }
 function keepBulk() { const pj = ($('#bkProj') || {}).value || '', cat = ($('#bkCat') || {}).value || '', y = window.scrollY; render(); if ($('#bkProj')) { $('#bkProj').value = pj; $('#bkCat').value = cat; } window.scrollTo(0, y); }
-function render() { SUG = null; build(); $('#app').innerHTML = shell(); }
+function render() { SUG = null; build(); $('#app').innerHTML = shell(); const on = $('.tabs a.on'); if (on) on.parentNode.scrollLeft = on.offsetLeft - 60; }
 
 /* ---------- mảnh giao diện ---------- */
 function meter(act, commit, plan) {
@@ -278,24 +282,6 @@ function vLedger() {
     <p class="muted sm" style="margin:12px 0 0">Gồm sổ 06_DongTien (chính thức), Nhập nhanh chưa đối soát và phiếu đã trả chưa vào sổ. Gắn dự án, cấu phần chỉ ghi 2 ô Mã dự án, Danh mục của khoản đó, không sửa số tiền.</p></div>`;
 }
 
-/* ---------- Công nợ & quỹ ---------- */
-function debtTable(rows, title, empty) {
-  const open = rows.filter((x) => num(x['Còn theo sổ']) > 0), sum = open.reduce((t, x) => t + num(x['Còn theo sổ']), 0);
-  return `<div class="box"><div class="sech"><h2>${title} <small>${open.length} khoản còn · ${vnd(sum)}</small></h2></div>
-    ${rows.length ? `<div class="tw"><table class="ft"><thead><tr><th class="l">Đối tác / người</th><th class="l">Nội dung</th><th>Số gốc</th><th>Còn theo sổ</th><th class="l">Tình trạng</th></tr></thead><tbody>
-      ${rows.slice().sort((a, b) => num(b['Còn theo sổ']) - num(a['Còn theo sổ'])).map((x) => `<tr><td class="l"><b style="font-weight:600">${esc(x['Đối tác / người'])}</b><small>${esc(x['Mã khoản'])} · ${esc(x['Ngày ghi nhận'])}${x['Loại khoản'] ? ' · ' + esc(x['Loại khoản']) : ''}</small></td><td class="l">${esc(short(x['Nội dung'], 90))}</td><td class="money">${vnd(num(x['Số gốc']))}</td><td class="money ${num(x['Còn theo sổ']) > 0 ? 'neg' : 'pos'}">${num(x['Còn theo sổ']) > 0 ? vnd(num(x['Còn theo sổ'])) : 'Xong'}</td><td class="l"><span class="tag ${num(x['Còn theo sổ']) > 0 ? 'y' : 'g'}">${esc(x['Tình trạng nguồn'] || x['Kiểm tra'] || '—')}</span></td></tr>`).join('')}
-    </tbody></table></div>` : `<div class="empty">${empty}</div>`}</div>`;
-}
-function vDebt() {
-  const F = RAW.fin || {};
-  return `<div class="box"><div class="sech"><h2>Tài khoản & quỹ</h2><a class="lnk" href="${FIN_URL}" target="_blank" rel="noopener">Mở 04_TaiKhoan ↗</a></div>
-    ${ACC.length ? ACC.map((a) => `<div class="row"><div class="ic">${a.vcn ? '🏦' : '🤝'}</div><div class="t"><b>${esc(a.name)}</b><small>${esc([a.bank, a.holder, a.type].filter(Boolean).join(' · '))}${a.vcn ? '' : ' · không cộng vào tiền VCN'}</small></div><div style="text-align:right"><b class="money">${num(a.bal) ? vnd(num(a.bal)) : '<span class="muted sm">' + esc(a.bal || 'chưa có số dư') + '</span>'}</b><div><span class="tag ${/cần/i.test(a.st) ? 'y' : 'x'}">${esc(a.st || '—')}</span></div></div></div>`).join('') : '<div class="empty">Chưa đọc được tab 04_TaiKhoan.</div>'}</div>
-    ${debtTable(F.tu || [], 'Tạm ứng · ai đang giữ tiền', 'Không có khoản tạm ứng.')}
-    ${debtTable(F.ap || [], 'Phải trả', 'Không có khoản phải trả.')}
-    ${debtTable(F.ar || [], 'Phải thu', 'Không có khoản phải thu.')}
-    <p class="muted sm">Chỉ đọc. Số dư, công nợ, tạm ứng do Tài chính đối soát trong Financial OS.</p>`;
-}
-
 /* ---------- hộp thoại ---------- */
 function modal(title, body, onOk, okLabel = 'Lưu') {
   const el = document.createElement('div'); el.className = 'ov';
@@ -398,7 +384,7 @@ async function budDecide(id, ok, btn) {
 
 /* ---------- sự kiện ---------- */
 document.addEventListener('click', async (e) => {
-  const t = e.target.closest('button,[data-go],[data-open],a'); if (!t) return;
+  const t = e.target.closest('button,[data-go],[data-open],[data-jump],[data-tf],a'); if (!t) return;
   const d = t.dataset;
   try {
     if (t.id === 'reloadBtn') { t.disabled = true; await load(true, false); return toast('Đã lấy số mới từ Financial OS'); }
@@ -408,6 +394,14 @@ document.addEventListener('click', async (e) => {
     if (d.open) { UI.open[d.open] = !UI.open[d.open]; return render(); }
     if (d.m !== undefined) { UI.m = d.m === '0' ? 0 : UI.m + +d.m; return render(); }
     if (d.coc) return cocDone(d.coc, t);
+    if (d.vk !== undefined) { UI.vk = d.vk; return render(); }
+    if (d.vnew) return voucherNew(d.vnew, {});
+    if (d.vprint) { const [src, code] = d.vprint.split('|'); return voucherIssue(src, code); }
+    if (d.debt) { const [id, code] = d.debt.split('|'); return debtAct(id, code); }
+    if (d.acc) { const [k, id] = d.acc.split('|'); return accForm(k, id); }
+    if (d.ty) { UI.ty = (UI.ty || TODAY.getFullYear()) + +d.ty; UI.tf = 'all'; return render(); }
+    if (d.taxset) return taxSettings();
+    if (d.tf) { UI.tf = d.tf; render(); const x = document.getElementById('taxrows'); if (x && d.tf !== 'all') x.scrollIntoView({ behavior: 'smooth' }); return; }
     if (d.jump) { const x = document.getElementById(d.jump); if (x) x.scrollIntoView({ behavior: 'smooth' }); return; }
     if (d.bulk) { UI.bulk = !UI.bulk; SEL.clear(); if (UI.bulk) { UI.lp = 'none'; UI.lm = 'all'; } return render(); }
     if (d.bk) { t.disabled = true; return bulkApply(d.bk, LEDGER_ROWS); }
@@ -434,6 +428,7 @@ document.addEventListener('change', (e) => {
   if (t.id === 'rqp') { UI.rqp = t.value; render(); }
   if (t.id === 'lk') { UI.lk = t.value; render(); }
   if (t.id === 'lp') { UI.lp = t.value; render(); }
+  if (t.dataset && t.dataset.tgrow) taxRowSet(t.dataset.tgrow, t.value, t);
   if (t.dataset && t.dataset.pick) { if (t.checked) SEL.add(t.dataset.pick); else SEL.delete(t.dataset.pick); keepBulk(); }
   if (t.id === 'bkAll') { LEDGER_ROWS.forEach((x) => { const k = x.src + '|' + x.code; if (t.checked) SEL.add(k); else SEL.delete(k); }); keepBulk(); }
 });

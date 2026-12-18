@@ -36,6 +36,9 @@ try {
             foreach (($sd['pipeline'] ?? []) as $p) if (!empty($p['Opportunity ID'])) $names[$p['Opportunity ID']] = ['n' => $p['Khách hàng'] ?? '', 'v' => $p['Giá trị dự kiến'] ?? '', 'who' => $p['Phụ trách'] ?? ''];
             foreach (($sd['care'] ?? []) as $p) if (!empty($p['Customer ID'])) $names['CS-' . $p['Customer ID']] = ['n' => $p['Tên đơn vị'] ?? '', 'v' => '', 'who' => $p['Phụ trách'] ?? ''];
             $d['names'] = $names ?: new stdClass();
+            // Phiếu thu chi đã cấp số, cài đặt thuế (lưu trên web)
+            $d['vouchers'] = jload('vouchers', ['list' => []])['list'] ?: new stdClass();
+            $d['tax'] = jload('tax', []) ?: new stdClass();
             // Khách lẻ: chỉ cần tiền, không cần số điện thoại
             if (is_array($d['walkins'])) $d['walkins'] = array_map(fn($w) => array_diff_key((array) $w, ['SĐT' => 1, 'Ghi chú khách' => 1]), $d['walkins']);
             // Đề nghị chi đầy đủ (không lọc theo người) vì phòng này là của chị và người được giao Tài chính
@@ -54,6 +57,25 @@ try {
             if (!$post) break;
             if (!ob_on('taichinh')) tc_out(['ok' => false, 'error' => 'Chưa nối Apps Script'], 400);
             tc_out(['ok' => true, 'result' => qf_tag($b, $by)]);
+
+        case 'acc':
+            if (!$post) break;
+            if (!ob_on('taichinh')) tc_out(['ok' => false, 'error' => 'Chưa nối Apps Script'], 400);
+            tc_out(['ok' => true, 'result' => qf_acc($b, $by)]);
+
+        case 'voucher':
+            if (!$post) break;
+            tc_out(['ok' => true, 'result' => qf_voucher_issue($b, $by)]);
+
+        case 'voucherNew':
+            if (!$post) break;
+            if (!ob_on('thuchi')) tc_out(['ok' => false, 'error' => 'Chưa nối Apps Script'], 400);
+            tc_out(['ok' => true, 'result' => qf_voucher_new($b, $by)]);
+
+        case 'taxSave':
+            if (!$post) break;
+            if (($u['role'] ?? '') !== 'chi') tc_out(['ok' => false, 'error' => 'Chỉ chị sửa cài đặt thuế'], 403);
+            tc_out(['ok' => true, 'result' => qf_tax_save($b)]);
 
         case 'tagMany':
             // Gắn hàng loạt: mỗi khoản một dòng hàng chờ như gắn từng khoản

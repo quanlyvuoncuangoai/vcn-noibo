@@ -98,3 +98,6 @@ table.ft{width:100%;border-collapse:collapse;font-size:14px}
 }
 @media (max-width:560px){ table.ft.wide{min-width:640px} .hero .pl{grid-template-columns:1fr} .ft .cell-bar{width:70px} .pj{grid-template-columns:1fr} .pj .pf{text-align:left} }
 .box.qk{margin-top:14px}
+/* 10 tab: gọn lại để máy tính thấy đủ */
+@media (min-width:900px){.tabs a{padding:9px 11px;font-size:14.5px}}
+.warn.blk{display:block;background:var(--amber-2);color:var(--ink)}

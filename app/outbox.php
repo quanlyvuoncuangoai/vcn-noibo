@@ -289,7 +289,7 @@ function ob_what(array $a): string
     $names = ['addTask' => 'Thêm việc', 'task' => 'Sửa việc', 'leave' => 'Đơn nghỉ', 'leaveDecide' => 'Duyệt đơn nghỉ', 'lead' => 'Thêm khách', 'saleSet' => 'Sửa khách', 'checkin' => 'Check-in khách lẻ', 'custLog' => 'Lịch sử tư vấn', 'saleEdit' => 'Sửa thông tin khách',
         'care' => 'Chăm khách', 'quickEntry' => 'Thu chi', 'request' => 'Đề nghị chi', 'reqDecide' => 'Duyệt chi', 'incident' => 'Sự cố', 'incUpdate' => 'Cập nhật sự cố',
         'feedback' => 'Góp ý', 'fbUpdate' => 'Xử lý góp ý', 'area' => 'Khu vườn', 'decide' => 'Duyệt chi', 'paid' => 'Báo đã trả',
-        'finPlan' => 'Dự toán dự án', 'finTag' => 'Gắn dự án cho khoản thu chi'];
+        'finPlan' => 'Dự toán dự án', 'finTag' => 'Gắn dự án cho khoản thu chi', 'finAcc' => 'Quỹ, tài khoản'];
     $t = $names[$act] ?? $act;
     if ($act === 'finPlan' && !empty($a['f']['text'])) $a['text'] = $a['f']['text'];
     foreach (['title', 'name', 'content', 'text', 'problem', 'note', 'code'] as $k) {

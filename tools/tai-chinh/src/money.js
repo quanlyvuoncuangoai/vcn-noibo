@@ -119,9 +119,9 @@ function vMoney() {
       ${todo.length ? todo.map(([n, l, h, c]) => `<a class="row" href="${h}" ${h === '#so' && /gắn dự án/.test(l) ? 'data-go="#so" data-lp="none"' : ''}><div class="ic"><span class="dot ${c === 'r' ? 'r' : ''}">${n}</span></div><div class="t"><b>${esc(l)}</b></div><span class="muted">›</span></a>`).join('') : '<div class="warn g">✓ Không có gì tồn đọng.</div>'}
     </div>
   </div>
-  <div class="box" style="margin-top:14px"><div class="sech"><h2>Tài khoản & quỹ của VCN</h2><a class="lnk" href="${FIN_URL}" target="_blank" rel="noopener">Chốt số dư ở 04_TaiKhoan ↗</a></div>
+  <div class="box" style="margin-top:14px"><div class="sech"><h2>Tài khoản & quỹ của VCN</h2><a class="lnk" href="#quy">Chốt số dư, kiểm quỹ</a></div>
     ${vcnAcc.map((a) => { const mv = movAcc(a.id); return `<div class="row"><div class="ic">${/tiền mặt/i.test(a.type) ? '💵' : '🏦'}</div><div class="t"><b>${esc(a.name)}</b><small>${esc([a.bank, a.holder].filter(Boolean).join(' · '))}${mv ? ` · sổ ghi ${vndS(mv)} qua tài khoản này` : ''}</small></div><div style="text-align:right">${num(a.bal) ? `<b class="money">${vnd(num(a.bal))}</b>` : '<span class="tag y">Chưa có số dư đầu kỳ</span>'}</div></div>`; }).join('') || '<div class="empty">Chưa đọc được tab 04_TaiKhoan.</div>'}
-    ${known.length < vcnAcc.length ? '<p class="muted sm" style="margin:8px 0 0">Khi Tài chính ghi số dư và ngày đầu kỳ cho từng tài khoản trong 04_TaiKhoan, trang này tự tính tiền đang có và số dư từng tuần.</p>' : ''}</div>`;
+    ${known.length < vcnAcc.length ? '<p class="muted sm" style="margin:8px 0 0">Chốt số dư đầu kỳ từng tài khoản ở tab Quỹ, trang này tự tính tiền đang có và số dư từng tuần.</p>' : ''}</div>`;
 }
 const msign = (n) => (n > 0 ? '+' : '') + money(n);
 const days30 = (d) => { const e = new Date(TODAY); e.setDate(e.getDate() + 30); return d <= e; };
