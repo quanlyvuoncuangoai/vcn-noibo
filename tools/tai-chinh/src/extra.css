@@ -140,3 +140,4 @@ table.ft{width:100%;border-collapse:collapse;font-size:14px}
 .gt[class*=vc] .accb{background:#fff;border-top:1px solid rgba(0,0,0,.06)}
 .gt.zero{background:#fff}
 .wrap>.top.vp-band{margin-top:-18px}
+.gt.zero .gth{padding:10px 14px;grid-template-columns:28px 1fr}.gt.zero .gth .big,.gt.zero .gth small,.gt.zero .gth .chev{display:none}.gt.zero .gth .ic{grid-row:auto;font-size:16px}

@@ -321,6 +321,7 @@ table.ft{width:100%;border-collapse:collapse;font-size:14px}
 .gt[class*=vc] .accb{background:#fff;border-top:1px solid rgba(0,0,0,.06)}
 .gt.zero{background:#fff}
 .wrap>.top.vp-band{margin-top:-18px}
+.gt.zero .gth{padding:10px 14px;grid-template-columns:28px 1fr}.gt.zero .gth .big,.gt.zero .gth small,.gt.zero .gth .chev{display:none}.gt.zero .gth .ic{grid-row:auto;font-size:16px}
 </style></head><body>
 <div class="wrap" id="app"><div class="box"><div class="skel" style="width:40%"></div><div class="skel"></div><div class="skel" style="width:70%"></div><p class="muted sm">Đang mở Phòng Tài chính…</p></div></div>
 <script>
@@ -1259,7 +1260,7 @@ function vQuick() {
   const Q = UI.qo || (UI.qo = {});
   const tot = G.reduce((t, g) => t + g[3], 0);
   return `<div class="sech" style="margin:2px 0 10px"><h2>Tổng quan <small>${tot ? tot + ' việc' : 'không có gì tồn'}</small></h2><span class="muted sm">Bấm từng ô để xổ chi tiết, bấm lại để thu gọn</span></div>
-    <div class="gal">${G.slice().sort((a, b) => !b[3] - !a[3]).map(([k, ic, t, n, sm, body, sub]) => { const open = Q[k] && n; return `<div class="gt ${n ? 'vc' + (QCOL[k] || 1) : 'zero'} ${open ? 'on' : ''}"><button class="gth" data-qo="${k}" ${n ? '' : 'disabled'}><span class="ic">${ic}</span><span class="tt">${t}</span><b class="big">${n ? (sm ? money(sm) : n + ' mục') : '✓'}</b><small>${n ? (sm ? n + ' mục' : '') : 'không có gì'}${sub && n ? (sm ? ' · ' : '') + sub : ''}</small><span class="chev">${n ? (open ? 'Thu gọn ▴' : 'Xem ▾') : ''}</span></button>${open ? `<div class="accb">${body || '<div class="empty">Đã để sau hết, xem ở mục Để sau.</div>'}</div>` : ''}</div>`; }).join('')}</div>
+    <div class="gal">${G.slice().sort((a, b) => !a[3] - !b[3]).map(([k, ic, t, n, sm, body, sub]) => { const open = Q[k] && n; return `<div class="gt ${n ? 'vc' + (QCOL[k] || 1) : 'zero'} ${open ? 'on' : ''}"><button class="gth" data-qo="${k}" ${n ? '' : 'disabled'}><span class="ic">${ic}</span><span class="tt">${t}</span><b class="big">${n ? (sm ? money(sm) : n + ' mục') : '✓'}</b><small>${n ? (sm ? n + ' mục' : '') : 'không có gì'}${sub && n ? (sm ? ' · ' : '') + sub : ''}</small><span class="chev">${n ? (open ? 'Thu gọn ▴' : 'Xem ▾') : ''}</span></button>${open ? `<div class="accb">${body || '<div class="empty">Đã để sau hết, xem ở mục Để sau.</div>'}</div>` : ''}</div>`; }).join('')}</div>
     ${lat.length ? `<div class="box qk"><div class="sech"><h2>Để sau <small>${lat.length} mục · sáng mai tự hiện lại</small></h2><button class="lnk" data-open="qlater">${UI.open.qlater ? 'Thu gọn' : 'Xem'}</button></div>${UI.open.qlater ? lat.map((x) => x.html.replace(/data-later="([^"]+)">[^<]+/, 'data-unlater="$1">Đưa lại')).join('') : ''}</div>` : ''}`;
 }
 async function taskDone(id, btn) {
