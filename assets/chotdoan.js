@@ -48,8 +48,11 @@
     return j;
   }
   async function load() { const j = await call(null, true); Object.assign(st, { rows: j.rows || {}, roles: j.roles || [], hnv: j.hnv || [], vuon: j.vuon || {}, drive: j.drive || {}, rates: j.rates || st.rates, csrf: j.csrf || st.csrf, loaded: true }); }
-  async function act(body, okMsg) {
-    if (st.busy) return; st.busy = true;
+  // Bấm nhanh nhiều ô liền: xếp hàng gửi lần lượt, không bỏ lần bấm nào (trước đây đang gửi thì bỏ qua, ô tự nhảy về)
+  let actQ = Promise.resolve();
+  function act(body, okMsg) { const p = actQ.then(() => actNow(body, okMsg)); actQ = p.catch(() => {}); return p; }
+  async function actNow(body, okMsg) {
+    st.busy = true;
     try { const j = await call(body); if (j.row) st.rows[body.cid] = j.row; if (j.hnv) st.hnv = j.hnv; if (j.vuon) st.vuon = j.vuon; if (okMsg) flash(okMsg); return j; }
     catch (e) { flash(e.message, true); throw e; }
     finally { st.busy = false; paint(); tell(); }
@@ -412,9 +415,9 @@
   const mounts = new Set();
   function paint() {
     for (const el of [...mounts]) { if (!el.isConnected) { mounts.delete(el); continue; }
-      const y = window.scrollY;
+      const y = window.scrollY, sc = []; for (let p = el.parentElement; p; p = p.parentElement) if (p.scrollTop) sc.push([p, p.scrollTop]);
       el.innerHTML = !st.loaded ? '<div class="cd-empty">Đang lấy khung chốt đoàn…</div>' : st.err ? `<div class="cd-empty">${esc(st.err)}</div>` : el.dataset.chotdoan != null ? khung(el.dataset.chotdoan, el.dataset.steps) : list(el);
-      window.scrollTo(0, y); }
+      window.scrollTo(0, y); sc.forEach(([p, t]) => { p.scrollTop = t; }); }
   }
   let loading = null;
   function ensure(force) { if (loading && !force) return loading; loading = load().then(() => { st.err = ''; tell(); }).catch((e) => { st.err = e.message; st.loaded = true; }).then(paint); return loading; }
@@ -432,7 +435,9 @@
   document.addEventListener('DOMContentLoaded', scan); scan();
 
   // Lưu dở một phần của bước
-  const save = (cid, k, d, part) => act({ op: 'save', cid, step: k, d, part });
+  const save = async (cid, k, d, part) => { const isNew = !st.rows[cid]; const j = await act({ op: 'save', cid, step: k, d, part });
+    if (isNew && st.rows[cid]) document.querySelectorAll('[data-chotdoan]').forEach((el) => { if (el.dataset.chotdoan === cid) sendMeta(el); });
+    return j; };
   const setPath = (obj, path, v) => { const ks = path.split('.'), o = {}; let p = o; ks.forEach((q, i) => { p[q] = i === ks.length - 1 ? v : {}; p = p[q]; }); return o; };
   function cb(cid) { return D(st.rows[cid] || {}, 'cb'); }
   // Lịch riêng từng hoạt náo viên: cb.d.plan[mã] = [{t, m, n}], chưa chỉnh thì theo lịch chương trình
@@ -442,7 +447,7 @@
   function saveSched(cid, L) { return save(cid, 'cb', { sched: L }); }
 
   // Trang chứa khung (Phòng Sale) bắt mọi click có data-c để mở hồ sơ khách và chặn tích ô: chặn lan ra ngoài cho ô nhập của khung
-  window.addEventListener('click', (e) => { const t = e.target; if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) && t.dataset && t.dataset.cd) e.stopPropagation(); }, true);
+  window.addEventListener('click', (e) => { const t = e.target; if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) && t.dataset && t.dataset.cd) e.stopPropagation(); else if (t && t.closest && t.closest('label.cd-ck,label.cd-so')) e.stopPropagation(); }, true);
   document.addEventListener('toggle', (e) => { const d = e.target; if (!d.dataset || !d.dataset.cdo) return; st.open[d.dataset.cdo] = d.open; try { localStorage.setItem('cdOpen', JSON.stringify(st.open)); } catch (x) { /* */ } }, true);
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-cd]'); if (!b || b.tagName === 'INPUT' || b.tagName === 'SELECT') return;
