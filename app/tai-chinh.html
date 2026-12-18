@@ -1050,7 +1050,7 @@ function vPnl() {
   const mx = Math.max(1, ...hist.map((x) => Math.max(x.thu, x.chi)));
   const estIn = live.reduce((t, b) => t + Math.max(0, b.rev - b.actThu), 0), estOut = live.reduce((t, b) => t + Math.max(0, b.cost - b.actChi), 0), estMore = estIn - estOut;
   const O = UI.rv || '';
-  const cmp = (a, b) => { if (!a && !b) return '<td></td>'; const d = a - b; return `<td class="money ${d ? (d > 0 ? 'pos' : 'neg') : ''}">${b ? (d > 0 ? '▲ ' : d < 0 ? '▼ ' : '') + pct(Math.abs(d), b) + '%' : a ? 'mới' : ''}</td>`; };
+  const cmp = (a, b) => { if (!a && !b) return '<td></td>'; const d = a - b; return `<td class="money ${d ? (d > 0 ? 'pos' : 'neg') : ''}">${b ? (d > 0 ? '▲ ' : d < 0 ? '▼ ' : '') + pct(Math.abs(d), Math.abs(b)) + '%' : a ? 'mới' : ''}</td>`; };
   const line = (key, label, a, b, list, o = {}) => {
     const open = O === key && list && list.length;
     return `<tr class="${o.cls || ''} ${list && list.length ? 'click' : ''}" ${list && list.length ? `data-rv="${esc(key)}"` : ''}><td class="l">${o.ind ? '<span style="display:inline-block;width:18px"></span>' : ''}${label}${list && list.length ? ` <small style="display:inline">· ${list.length} khoản ${open ? '▴' : '▾'}</small>` : ''}</td>
