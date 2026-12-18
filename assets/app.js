@@ -2785,13 +2785,15 @@
   }
   function vhView(){
     const d=vh.day||(vh.day=today()),doc=vh.doc,owner=S.user.role==='chi',all=owner?vhBookings(d):[],gs=owner?vhGroups(d):[],g=gs.find(x=>x.id===vh.pick)||gs[0];
-    const parts=owner?['Lịch khách','Bếp & tồn','Kết ca','Khu & sự cố']:['Việc được giao'];
+    const parts=owner?['Chốt đoàn','Lịch khách','Bếp & tồn','Kết ca','Khu & sự cố']:['Chốt đoàn','Việc được giao'];
     if(!parts.includes(vh.tab))vh.tab=parts[0];
     const week=vhDay(d,-((d.getDay()+6)%7));
     let html='<div id="vh"><div class="crumb"><a href="#phong">‹ Các phòng</a></div><div class="hero room-hero"><div><small>VƯỜN CỦA NGOẠI / ĐIỀU PHỐI</small><h2>Vận hành & Setup</h2><p>'+esc(fdate(d))+(owner?' · '+esc(peopleTxt(people(all))):'')+'</p></div></div>'+
       (owner?'<div class="vh-row"><a class="btn ghost" href="#phong-vanhanh-mau">Thử đoàn trường · 19/12</a><small>Giả lập riêng, không ghi dữ liệu thật</small></div>':'')+
       '<div class="vh-row">'+parts.map(t=>vhBtn(t,'tab:'+t,t===vh.tab)).join('')+'<input type="date" aria-label="Ngày đón" id="vhDate" value="'+vhIso(d)+'">'+vhBtn('Làm mới','sync')+'</div>'+
       '<div class="vh-week">'+Array.from({length:7},(_,i)=>{let day=vhDay(week,i),ev=owner?vhBookings(day):[];return '<button data-vh="day:'+i+'" class="'+(key(day)===key(d)?'sel':'')+'">'+WD[day.getDay()]+'<b>'+ddmm(day)+'</b><small>'+(owner?ev.filter(x=>x.kind==='doan').length+' đoàn · '+ev.filter(x=>x.kind==='le').length+' lẻ':'')+'</small></button>'}).join('')+'</div>';
+    // Khung chốt đoàn 8 bước (dùng chung với Phòng Sale, Tài chính): đoàn đã cọc, bấm để mở phần của Vận hành
+    if(vh.tab==='Chốt đoàn')return html+'<div class="card"><div data-chotdoan-list></div></div></div>';
     if(!doc)return html+'<div class="card">'+esc(vh.err||'Đang lấy checklist…')+'</div></div>';
     if(!doc.boss)return html+'<div class="card"><h2>Các bước được giao</h2>'+doc.mine.map(x=>'<div class="vh-line">'+vhTick(x,x.i,x.plan,false)+'</div>').join('')+(doc.mine.length?'':'Chưa có bước nào được giao.')+'</div></div>';
     const p=g&&doc.plans[g.id];
