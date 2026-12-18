@@ -1948,6 +1948,22 @@ function mktDaily() {
   mktSave_({ items: [{ tab: 'Báo cáo Marketing', id: today, cols: { 'Chạy lúc': Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'HH:mm dd/MM/yyyy') + ' (tự chạy)', 'Phân tích': text } }] });
   return text;
 }
+/* ---------- Hẹn giờ gửi hàng chờ noibo (18/12/2026) ----------
+ * Web lưu trước, Sheets nhận theo đợt 30 phút. Ban ngày trang noibo tự gửi khi có người mở; hẹn giờ này gọi noibo mỗi 30 phút
+ * để ban đêm, không ai mở trang, hàng chờ vẫn được gửi. Khoá dùng chung API_KEY. */
+const NOIBO_URL = 'https://noibo.vuoncuangoai.com';
+function guiHangChoNoibo() {
+  const key = PropertiesService.getScriptProperties().getProperty('API_KEY');
+  if (!key) return;
+  const res = UrlFetchApp.fetch(NOIBO_URL + '/cron-web.php?key=' + encodeURIComponent(key), { muteHttpExceptions: true });
+  console.log(res.getResponseCode() + ' ' + res.getContentText().slice(0, 500));
+}
+/** Chạy tay 1 lần: cài lịch gọi noibo mỗi 30 phút. */
+function caiLichGuiNoibo() {
+  ScriptApp.getProjectTriggers().filter((x) => x.getHandlerFunction() === 'guiHangChoNoibo').forEach((x) => ScriptApp.deleteTrigger(x));
+  ScriptApp.newTrigger('guiHangChoNoibo').timeBased().everyMinutes(30).create();
+}
+
 /** Chạy tay 1 lần: cài lịch phân tích hằng ngày lúc 7 giờ sáng. */
 function caiLichMarketing() {
   ScriptApp.getProjectTriggers().filter((x) => x.getHandlerFunction() === 'mktDaily').forEach((x) => ScriptApp.deleteTrigger(x));
