@@ -50,12 +50,28 @@ try {
             if ($q !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $q) && $q <= $day) $day = $q;
             $bills = pos_bills($day);
             pos_out(['ok' => true, 'day' => $day, 'today' => pos_now()->format('Y-m-d'), 'menu' => pos_menu(), 'cats' => POS_CATS, 'bills' => $bills, 'sum' => pos_sum($bills),
-                'close' => pos_closes()[$day] ?? null, 'walkins' => pos_walkins($day), 'vuon' => jload('vuon_info', []) ?: new stdClass(),
+                'close' => pos_closes()[$day] ?? null, 'open' => pos_open_list() ?: new stdClass(), 'walkins' => pos_walkins($day), 'vuon' => jload('vuon_info', []) ?: new stdClass(),
                 'csrf' => $_SESSION['csrf'] ?? '', 'name' => $u['name'], 'by' => $by, 'may' => $may]);
 
         case 'bill':
             if (!$post || !$may['ban']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền bán hàng ở quầy'], 403);
             pos_out(['ok' => true, 'bill' => pos_bill_save($b, $by)]);
+
+        case 'open':
+            // chỉ lấy đơn đang phục vụ (máy khác vừa thêm món, bàn nào đang có khách)
+            pos_out(['ok' => true, 'open' => pos_open_list() ?: new stdClass()]);
+
+        case 'openSave':
+            if (!$post || !$may['ban']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền bán hàng ở quầy'], 403);
+            pos_out(['ok' => true, 'open' => pos_open_save(is_array($b['order'] ?? null) ? $b['order'] : [], $by) ?: new stdClass()]);
+
+        case 'openDrop':
+            if (!$post || !$may['ban']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền bán hàng ở quầy'], 403);
+            pos_out(['ok' => true, 'open' => pos_open_drop((string) ($b['key'] ?? '')) ?: new stdClass()]);
+
+        case 'return':
+            if (!$post || !($may['huy'] || $chi)) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền trả hàng. Nhờ chị hoặc người được giao.'], 403);
+            pos_out(['ok' => true, 'bill' => pos_return($b, $by, $chi)]);
 
         case 'void':
             if (!$post || !($may['huy'] || $chi)) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền huỷ hoá đơn. Nhờ chị hoặc người được giao.'], 403);
