@@ -1185,8 +1185,7 @@ function vCampDetail(id) {
   const al = alerts(id);
   return `<div class="crumb"><a href="#chiendich">‹ Chiến dịch</a></div>
   <div class="dhead"><div><h2>${esc(c.name)}</h2><div class="meta">${esc(c.id)} · ${esc(c.status)} · ${esc(c.owner || 'chưa có owner')}${c.proj ? ` · dự án ${esc(c.proj)}` : ' · chiến dịch Marketing riêng'}${c.req ? ` · từ yêu cầu <a href="#yeucau">${esc(c.req)}</a>` : ''}</div></div>
-  ${c.status === 'Chờ chị duyệt' ? `<button class="btn ok" data-apcamp="${esc(c.id)}">Duyệt chiến dịch</button>` : ''}
-  ${al.length ? `<button class="lnk warnlnk" data-showal="${esc(id)}">${al.length} chỗ trễ hoặc lệch dữ liệu</button>` : ''}</div>
+  ${c.status === 'Chờ chị duyệt' ? `<button class="btn ok" data-apcamp="${esc(c.id)}">Duyệt chiến dịch</button>` : ''}</div>
   <div class="dtabs">${DTABS.map(([k, l]) => `<button data-dtab="${k}" class="${t === k ? 'on' : ''}">${l}${k === 'nd' ? ` <small>${n.total}</small>` : k === 'viec' ? ` <small>${mkTasks(id).length}</small>` : ''}</button>`).join('')}</div>${body}`;
 }
 function driveBox(c) {
@@ -2304,11 +2303,14 @@ function vTongquan() {
   const li = [...wcamp.map((c) => `<li><a href="#cd-${esc(c.id)}"><b>${esc(c.name)}</b></a><small>Chiến dịch chờ duyệt · ${esc(c.id)}</small></li>`),
     ...wc.map((c) => `<li data-ct="${esc(c.id)}"><b>${ctitle(c)}</b><small>${esc(WF[c.st])} · ${esc(c.cd)}</small></li>`),
     ...woff.map((o) => `<li data-off="${esc(o.id)}"><b>${esc(o.id)} · ${esc(o.name)}</b><small>Mã ưu đãi chưa duyệt${o.by ? ' · ' + esc(o.by) + ' tạo' : ''}</small></li>`)];
-  const mon = curWeek();
+  const sc = DB.scenes.filter((x) => !/Xong|Đã có/.test(x.st || '')).sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9')));
+  const scBox = sc.length ? `<div class="tw"><table class="stack"><thead><tr><th>Cần quay, cần chụp</th><th>Dùng cho</th><th>Người làm</th><th>Hạn</th><th>Trạng thái</th></tr></thead><tbody>${sc.slice(0, 10).map((x) => `<tr class="click" data-scene="${esc(x.id)}"><td><b>${esc(short(x.name || '—', 80))}</b><div class="sm mute">${esc(x.id)} · ${esc(x.kind || '')}</div></td><td class="sm">${esc(x.use || '')}<div class="mute">${esc(x.cd || '')}</div></td><td class="sm">${esc(x.who || 'Chưa giao')}</td><td class="sm${x.due && x.due < TD ? ' red' : ''}">${x.due ? vd(x.due) : '—'}</td><td class="sm">${esc(x.st || '')}</td></tr>`).join('')}</tbody></table></div>${sc.length > 10 ? `<a class="lnk sm" href="#kho">Xem hết ${sc.length}</a>` : ''}` : '<div class="empty">Không có cảnh nào đang chờ quay, chụp.</div>';
+  const mon = monday(TODAY);
   return `<div class="ov2">
     <div>${sec('tq-run', 'Đang chạy', left, `${seg}${by === 'cd' ? '<button class="btn sm" data-newcamp="">+ Chiến dịch</button>' : ''}`)}</div>
-    <div>${reqBox()}${sec('tq-wait', 'Chờ chị duyệt', li.length ? `<ul class="plain">${li.slice(0, 10).join('')}</ul>${li.length > 10 ? `<a class="lnk sm" href="#baiclip">Xem hết ${li.length}</a>` : ''}` : '<div class="empty">Không có gì của Marketing chờ duyệt.</div>', '', 'chỉ việc Marketing')}</div></div>
-    ${sec('tq-month', 'Lịch tháng', monthGrid(mon), `<div class="row"><button class="btn sm gh" data-wk="-4" aria-label="Tháng trước">‹</button><button class="btn sm gh" data-wk="0">Tháng này</button><button class="btn sm gh" data-wk="4" aria-label="Tháng sau">›</button><a class="lnk sm" href="#lich">Mở lịch</a></div>`)}`;
+    <div>${reqBox()}${sec('tq-wait', 'Bài chờ chị duyệt', li.length ? `<ul class="plain">${li.slice(0, 10).join('')}</ul>${li.length > 10 ? `<a class="lnk sm" href="#baiclip">Xem hết ${li.length}</a>` : ''}` : '<div class="empty">Không có gì của Marketing chờ duyệt.</div>', '', 'chỉ việc Marketing')}</div></div>
+    ${sec('tq-scene', 'Nội dung cần quay, chụp', scBox, '<a class="lnk sm" href="#kho">Kho tư liệu</a>', `${sc.length} cảnh`)}
+    ${sec('tq-week', `Lịch lên bài tuần này · ${vd(ymd(mon))} – ${vd(ymd(addD(mon, 6)))}`, weekMatrix(mon, 'ch', null, true), '<a class="lnk sm" href="#lich">Mở lịch tháng</a>')}`;
 }
 
 /* ---------- Dự án: bấm vào xem tiến độ ---------- */

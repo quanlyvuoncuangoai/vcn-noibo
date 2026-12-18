@@ -44,7 +44,7 @@ for a, b in [
 app = rep(app, "if (t === 'kho') body = driveBox(c) + sec('cd-tl', 'Tư liệu', gallery(DB.assets.filter((a) => a.cd === id)));", "if (t === 'kho') body = khoTab(c);")
 app = rep(app, "if (t === 'viec') { const ts = tasksOf(id); body = sec('cd-viec', 'Công việc (Task OS)', taskTable(ts),", "if (t === 'viec') { const ts = mkTasks(id); body = sec('cd-viec', 'Công việc Marketing (Task OS)', taskTable(ts),")
 app = rep(app, "k === 'viec' ? ` <small>${tasksOf(id).length}</small>`", "k === 'viec' ? ` <small>${mkTasks(id).length}</small>`")
-app = rep(app, "${al.length} điều cần để ý</button>", "${al.length} chỗ trễ hoặc lệch dữ liệu</button>")
+app = rep(app, "\n  ${al.length ? `<button class=\"lnk warnlnk\" data-showal=\"${esc(id)}\">${al.length} điều cần để ý</button>` : ''}</div>", "</div>")
 app = rep(app, "return `<div class=\"crumb\"><a href=\"#tongquan\">‹ Tổng quan</a></div>", "return `<div class=\"crumb\"><a href=\"#chiendich\">‹ Chiến dịch</a></div>")
 app = rep(app, "v === 'camp' ? weekMatrix(mon, 'camp')", "v === 'camp' ? calCamp(mon)")
 app = rep(app, "return sec('bc', 'Bài & Clip', `${kinds}${filt}", "return sec('bc', 'Bài & Clip', `${bcScope()}${kinds}${filt}")
