@@ -20,7 +20,7 @@ function vh_write(string $path,array $data): void {
 try {
     $user=current_user();
     vh_need((bool)$user,'Cần đăng nhập',401);
-    vh_need(can($user,'phongban') && can($user,'viec'));
+    vh_need(can($user,'phong_vanhanh') && can($user,'viec'));
     $boss=$user['role']==='chi';
     vh_need($_SERVER['REQUEST_METHOD']==='POST' && csrf_ok());
     $b=json_decode(file_get_contents('php://input'),true,32,JSON_THROW_ON_ERROR);
@@ -35,7 +35,7 @@ try {
     $secret=json_decode(file_get_contents($salt),true,8,JSON_THROW_ON_ERROR)[0];
     $staff=[];$me='';
     foreach(users() as $phone=>$u){
-        if(empty($u['active'])||!can($u,'phongban')||!can($u,'viec'))continue;
+        if(empty($u['active'])||!can($u,'phong_vanhanh')||!can($u,'viec'))continue;
         $id=hash_hmac('sha256',json_encode([(string)$phone,$u['name'],$u['ver']??0,$u['pin']??'']),$secret);
         if((string)$phone===(string)$user['phone'])$me=$id;
         $staff[$id]=$u['name'];

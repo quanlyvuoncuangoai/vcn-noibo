@@ -11,14 +11,14 @@ require_once __DIR__ . '/outbox.php';
 
 const ROLES = [
     'chi'      => 'Chị (quản trị)',
-    'sale'     => 'Sale · Phát triển SP',
+    'sale'     => 'Sale',
     'dieuhanh' => 'Điều hành · Vận hành',
 ];
 
 /** Bộ phận trong tab Bảng việc mà mỗi vai trò phụ trách (rỗng = tất cả). */
 const ROLE_DEPTS = [
     'chi'      => [],
-    'sale'     => ['Sale', 'Marketing', 'Sản phẩm'],
+    'sale'     => ['Sale'],
     'dieuhanh' => ['Điều hành', 'Chăm vườn', 'Kho & mua hàng', 'Quản lý'],
 ];
 
@@ -53,7 +53,9 @@ const PERMS = [
     'suco_xuly'     => 'Sự cố|Cập nhật cách xử lý, đóng sự cố',
     'gopy'          => 'Góp ý|Gửi góp ý hệ thống',
     'gopy_all'      => 'Góp ý|Xem góp ý của cả nhà',
-    'phongban'      => 'Các phòng|Xem trang riêng từng phòng ban',
+    'phong_sale'    => 'Các phòng|Vào Phòng Sale: khách, báo giá, lịch khách, hoa hồng',
+    'phong_vanhanh' => 'Các phòng|Vào Phòng Vận hành: ngày đón, checklist, khu vườn, sự cố',
+    'phongban'      => 'Các phòng|Vào Phòng Kế hoạch: tải việc từng bộ phận, việc trễ, lịch nghỉ',
     'chienluoc'     => 'Các phòng|Vào Phòng Chiến lược: ý tưởng, emergent, quyết định',
     'sanpham'       => 'Các phòng|Vào Phòng Sản phẩm: giá vốn, biên, phát triển sản phẩm, bán hàng',
     'marketing'     => 'Các phòng|Vào Phòng Marketing: chiến dịch, nội dung, quảng cáo, ghi Marketing OS',
@@ -64,11 +66,11 @@ const PERMS = [
 const ROLE_PERMS = [
     'chi'      => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'quet_don', 'vuon', 'vuon_sua', 'viec', 'viec_all',
                    'viec_sua_khac', 'giao_viec', 'dinh_kem', 'thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan', 'suco', 'suco_all', 'suco_xuly',
-                   'gopy', 'gopy_all', 'phongban', 'chienluoc', 'sanpham', 'marketing', 'taichinh', 'quantri', 'dh_tao'],
+                   'gopy', 'gopy_all', 'phong_sale', 'phong_vanhanh', 'phongban', 'chienluoc', 'sanpham', 'marketing', 'taichinh', 'quantri', 'dh_tao'],
     'sale'     => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'quet_don', 'vuon', 'viec',
-                   'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all', 'suco_xuly', 'gopy'],
+                   'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all', 'suco_xuly', 'gopy', 'phong_sale'],
     'dieuhanh' => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'quet_don', 'vuon', 'viec', 'giao_viec', 'dinh_kem', 'thuchi', 'denghi', 'suco', 'suco_all',
-                   'suco_xuly', 'gopy'],
+                   'suco_xuly', 'gopy', 'phong_vanhanh'],
 ];
 
 /** Quyền cũ (bản đầu) đổi sang quyền mới. */
@@ -93,7 +95,22 @@ function perms_of(array $u): array
     if ((int) ($u['permsVer'] ?? 0) < 6 && ($u['role'] ?? '') === 'sale') $p[] = 'them_khach';
     // Bản 7 (17/12): quản lý, quầy, sale đều quét được QR vé để xem đơn của khách
     if ((int) ($u['permsVer'] ?? 0) < 7) $p[] = 'quet_don';
+    // Bản 8 (18/12): mỗi phòng một quyền riêng. Trước đây chỉ có 'phongban' (mọi phòng) nên Sale không vào được Phòng Sale.
+    // Ai đã có 'phongban' giữ nguyên các phòng cũ; Sale mặc định vào Phòng Sale, Điều hành vào Phòng Vận hành.
+    if ((int) ($u['permsVer'] ?? 0) < 8) {
+        if (in_array('phongban', $p, true)) $p = array_merge($p, ['phong_sale', 'phong_vanhanh']);
+        if (($u['role'] ?? '') === 'sale') $p[] = 'phong_sale';
+        if (($u['role'] ?? '') === 'dieuhanh') $p[] = 'phong_vanhanh';
+    }
     return array_values(array_intersect(array_keys(PERMS), array_unique($p)));
+}
+
+/** Bộ phận của một người: chị tick ở Quản trị; chưa tick thì theo vai trò. Chị (quản trị) = tất cả (rỗng). */
+function depts_of(array $u): array
+{
+    if (($u['role'] ?? '') === 'chi') return [];
+    $d = $u['depts'] ?? null;
+    return is_array($d) && $d ? array_values($d) : (ROLE_DEPTS[$u['role'] ?? ''] ?? []);
 }
 
 function can(array $u, string $perm): bool { return in_array($perm, perms_of($u), true); }
@@ -239,7 +256,7 @@ function csrf_ok(): bool
     return !empty($_SESSION['csrf']) && hash_equals($_SESSION['csrf'], $h);
 }
 
-function save_user(string $phone, string $name, string $role, ?string $pin, bool $active, ?array $perms = null): void
+function save_user(string $phone, string $name, string $role, ?string $pin, bool $active, ?array $perms = null, ?array $depts = null): void
 {
     $phone = norm_phone($phone);
     if (strlen($phone) < 9) throw new RuntimeException('Số điện thoại chưa đúng');
@@ -256,7 +273,8 @@ function save_user(string $phone, string $name, string $role, ?string $pin, bool
     $u['name'] = trim($name) ?: $phone;
     $u['role'] = $role;
     $u['active'] = $active;
-    if ($perms !== null) { $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms)); $u['permsVer'] = 7; }
+    if ($perms !== null) { $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms)); $u['permsVer'] = 8; }
+    if ($depts !== null) $u['depts'] = array_values(array_unique(array_filter(array_map(fn($x) => mb_substr(trim((string) $x), 0, 40), array_slice($depts, 0, 20)), 'strlen')));
     $all[$phone] = $u;
     jsave('users', $all);
 }

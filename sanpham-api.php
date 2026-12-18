@@ -67,7 +67,7 @@ try {
             $in = is_array($body['fields'] ?? null) ? $body['fields'] : [];
             $f = [];
             foreach (['Bộ phận', 'Công việc', 'Kết quả cần đạt', 'Người làm', 'Hạn', 'Ghi chú', 'Mã dự án'] as $k) if (isset($in[$k])) $f[$k] = trim((string) $in[$k]);
-            $mine = ROLE_DEPTS[$u['role']] ?? [];
+            $mine = depts_of($u);
             if (isset($f['Bộ phận']) && $mine && !in_array($f['Bộ phận'], $mine, true)) sp_out(['ok' => false, 'error' => 'Bạn chỉ giao việc cho bộ phận ' . implode(', ', $mine)], 403);
             if (ob_on('viec')) sp_out(['ok' => true, 'result' => qv_add($f, giver_name($u))]);
             if (!cfg('api_url')) sp_out(['ok' => false, 'error' => 'Chưa nối Apps Script'], 400);

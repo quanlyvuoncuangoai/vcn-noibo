@@ -76,7 +76,7 @@ try {
 
     switch ($action) {
         case 'me':
-            out(['ok' => true, 'user' => ['name' => $u['name'], 'role' => $u['role'], 'roleName' => ROLES[$u['role']], 'perms' => perms_of($u), 'depts' => ROLE_DEPTS[$u['role']] ?? []], 'csrf' => $_SESSION['csrf']]);
+            out(['ok' => true, 'user' => ['name' => $u['name'], 'role' => $u['role'], 'roleName' => ROLES[$u['role']], 'perms' => perms_of($u), 'depts' => depts_of($u)], 'csrf' => $_SESSION['csrf']]);
 
         case 'data':
             $force = !empty($_GET['refresh']);
@@ -94,7 +94,7 @@ try {
             if (ob_on('viec')) {
                 $t = qv_task((string) ($body['code'] ?? ''));
                 if (!$t) out(['ok' => false, 'error' => 'Không tìm thấy việc, tải lại trang'], 404);
-                $r = qv_update($u, $t, $body, clean_files($body['files'] ?? []), can($u, 'viec_sua_khac') ? [] : (ROLE_DEPTS[$u['role']] ?? ['—']));
+                $r = qv_update($u, $t, $body, clean_files($body['files'] ?? []), can($u, 'viec_sua_khac') ? [] : (depts_of($u) ?: ['—']));
                 out(['ok' => true, 'result' => $r]);
             }
             $r = cfg('api_url')
@@ -102,7 +102,7 @@ try {
                     'status' => (string) $body['status'], 'report' => $body['report'] ?? null, 'by' => $u['name'],
                     'files' => clean_files($body['files'] ?? []),
                     'checks' => is_array($body['checks'] ?? null) ? array_map(fn($x) => !empty($x), array_slice($body['checks'], 0, 40)) : null,
-                    'depts' => can($u, 'viec_sua_khac') ? [] : (ROLE_DEPTS[$u['role']] ?? ['—'])])
+                    'depts' => can($u, 'viec_sua_khac') ? [] : (depts_of($u) ?: ['—'])])
                 : ['code' => $body['code'], 'status' => $body['status'], 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
@@ -114,7 +114,7 @@ try {
             $fields = [];
             foreach (['Bộ phận' => 40, 'Công việc' => 300, 'Kết quả cần đạt' => 1000, 'Người làm' => 120, 'Hạn' => 10, 'Ghi chú' => 3000, 'Mã dự án' => 12, 'Loại khách' => 20, 'Mã khách' => 40] as $k => $n)
                 if (isset($in[$k])) $fields[$k] = mb_substr(trim((string) $in[$k]), 0, $n);
-            $mine = ROLE_DEPTS[$u['role']] ?? [];
+            $mine = depts_of($u);
             if (isset($fields['Bộ phận']) && $mine && !in_array($fields['Bộ phận'], $mine, true))
                 out(['ok' => false, 'error' => 'Bạn chỉ giao việc cho bộ phận ' . implode(', ', $mine)], 403);
             if ($action === 'taskEdit') {
@@ -664,8 +664,8 @@ try {
         case 'users':
             if (!can($u, 'quantri')) out(['ok' => false, 'error' => 'Bạn chưa có quyền quản trị'], 403);
             $list = [];
-            foreach (users() as $p => $x) $list[] = ['phone' => $p, 'name' => $x['name'], 'role' => $x['role'], 'active' => !empty($x['active']), 'perms' => perms_of($x)];
-            out(['ok' => true, 'users' => $list, 'roles' => ROLES, 'perms' => PERMS, 'rolePerms' => ROLE_PERMS]);
+            foreach (users() as $p => $x) $list[] = ['phone' => $p, 'name' => $x['name'], 'role' => $x['role'], 'active' => !empty($x['active']), 'perms' => perms_of($x), 'depts' => depts_of($x)];
+            out(['ok' => true, 'users' => $list, 'roles' => ROLES, 'perms' => PERMS, 'rolePerms' => ROLE_PERMS, 'roleDepts' => ROLE_DEPTS]);
 
         case 'saveUser':
             if (!can($u, 'quantri')) out(['ok' => false, 'error' => 'Bạn chưa có quyền quản trị'], 403);
@@ -674,7 +674,8 @@ try {
                 out(['ok' => false, 'error' => 'Không tự khoá hoặc hạ quyền tài khoản của chị'], 400);
             }
             save_user((string) $body['phone'], (string) $body['name'], (string) $body['role'], $body['pin'] ?? null, !empty($body['active']),
-                isset($body['perms']) && is_array($body['perms']) ? array_map('strval', $body['perms']) : null);
+                isset($body['perms']) && is_array($body['perms']) ? array_map('strval', $body['perms']) : null,
+                isset($body['depts']) && is_array($body['depts']) ? array_map('strval', $body['depts']) : null);
             out(['ok' => true]);
 
         case 'deleteUser':
