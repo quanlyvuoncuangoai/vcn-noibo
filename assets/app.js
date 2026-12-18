@@ -15,6 +15,7 @@
     viec: svg('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'),
     nghi: svg('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 15l2 2 4-4"/>'),
     thuchi: svg('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>'),
+    taichinh: svg('<path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/>'),
     suco: svg('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'),
     gopy: svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>'),
     phong: svg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
@@ -28,6 +29,7 @@
     { id: 'vuon', name: 'Khu vườn', perm: 'vuon' },
     { id: 'viec', name: 'Việc', perm: 'viec' },
     { id: 'nghi', name: 'Lịch nghỉ' },
+    { id: 'taichinh', name: 'Phòng Tài chính', perm: 'taichinh' },
     { id: 'thuchi', name: 'Thu chi', perm: ['thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan'] },
     { id: 'suco', name: 'Sự cố', perm: ['suco', 'suco_all'] },
     { id: 'gopy', name: 'Góp ý', perm: ['gopy', 'gopy_all'] },
@@ -887,6 +889,12 @@
       return `<div class="filters"><span class="muted" style="flex:1">Thấy chỗ nào thiếu sót, khó dùng, sai ở noibo, các file OS, Drive, website… thì ghi lại đây. Góp ý có ích sẽ được thưởng.</span>${can('gopy') ? '<button class="btn sun" id="addf">＋ Gửi góp ý</button>' : ''}</div>
         <div class="dtabs">${Object.entries(groups).map(([k, [l, fn]]) => `<button data-fbv="${k}" class="${v === k ? 'on' : ''}">${l} · ${all.filter(fn).length}</button>`).join('')}</div>
         <div class="card"><h2>${can('gopy_all') ? 'Góp ý của cả nhà' : 'Góp ý của tôi'} · ${f.length}</h2>${boss ? '<p class="small muted" style="margin:-4px 0 8px">Bấm vào một góp ý để đổi tình trạng, trả lời và chấm thưởng.</p>' : ''}${list(f, item, 'Chưa có góp ý nào ở mục này.')}</div>`;
+    },
+
+    // Phòng Tài chính ra menu trái (chị 18/12 tìm không thấy trong Các phòng). #taichinh-loilo mở thẳng tab Lời lỗ.
+    taichinh() {
+      const x = location.hash.slice(1).split('-')[1];
+      return `<div class="crumb csbar"><span class="muted small">Chờ quyết nhanh, tiền, lời lỗ, dự án, phiếu chi, sổ thu chi, công nợ</span><a href="taichinh.php${x ? '#' + esc(x) : ''}" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="taichinh.php${x ? '#' + esc(x) : ''}" data-hash="${esc(location.hash)}" title="Phòng Tài chính"></iframe>`;
     },
 
     phong() {
