@@ -39,28 +39,59 @@ if ($post && !csrf_ok()) vb_fail('Phiên đã cũ, tải lại trang', 403);
 $b = $post ? (json_decode((string) file_get_contents('php://input'), true) ?: []) : $_GET;
 $a = (string) ($b['a'] ?? 'day');
 $date = (string) ($b['date'] ?? '');
-if ($a !== 'supply' && (!preg_match('/^20\d\d-\d\d-\d\d$/D', $date) || date('Y-m-d', strtotime($date) ?: 0) !== $date)) vb_fail('Ngày không hợp lệ');
+if (!in_array($a, ['supply', 'kho'], true) && (!preg_match('/^20\d\d-\d\d-\d\d$/D', $date) || date('Y-m-d', strtotime($date) ?: 0) !== $date)) vb_fail('Ngày không hợp lệ');
 
 $glob = fn() => jload('vhb_glob', []) + ['camps' => [], 'reports' => []];
 $hnv = fn() => array_values(array_map(fn($x) => ['id' => (string) ($x['id'] ?? ''), 'name' => (string) ($x['name'] ?? ''), 'skill' => (string) ($x['skill'] ?? '')],
     array_filter(jload('hnv', [])['rows'] ?? [], fn($x) => !empty($x['active']) && !empty($x['name']))));
-$reply = function (array $d) use ($glob, $hnv) {
+// Mọi nhân sự vườn (Vận hành điều phối): chỉ tên và bộ phận
+$staff = function () {
+    $o = [];
+    foreach (users() as $u) {
+        if (empty($u['active']) || ($u['role'] ?? '') === 'chi' || empty($u['name'])) continue;
+        $o[] = ['name' => (string) $u['name'], 'depts' => depts_of($u)];
+    }
+    return $o;
+};
+// Lịch nghỉ quanh ngày đang xem (chỉ tên, ngày, tình trạng) để điều phối
+$leaves = function (string $date) {
+    $t0 = strtotime($date . ' -1 day'); $t1 = strtotime($date . ' +8 day'); $o = [];
+    $p = function ($v) { if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})/', (string) $v, $m)) return mktime(0, 0, 0, (int) $m[2], (int) $m[1], (int) $m[3]); $t = strtotime((string) $v); return $t ?: 0; };
+    foreach ((sheet_data(false)['leaves'] ?? []) as $l) {
+        $f = $p($l['Từ ngày'] ?? ''); $t = $p($l['Đến ngày'] ?? '') ?: $f;
+        if (!$f || $t < $t0 || $f > $t1 || preg_match('/không duyệt|huỷ|hủy/iu', (string) ($l['Trạng thái'] ?? ''))) continue;
+        $o[] = ['name' => (string) ($l['Người nghỉ'] ?? ''), 'from' => date('Y-m-d', $f), 'to' => date('Y-m-d', $t), 'st' => (string) ($l['Trạng thái'] ?? '')];
+    }
+    return $o;
+};
+$reply = function (array $d) use ($glob, $hnv, $staff, $leaves, $date) {
     $g = $glob();
-    vb_out(['ok' => true, 'day' => vb_view($d), 'camps' => $g['camps'], 'reports' => array_slice(array_reverse($g['reports']), 0, 60), 'hnv' => $hnv()]);
+    vb_out(['ok' => true, 'day' => vb_view($d), 'camps' => $g['camps'], 'reports' => array_slice(array_reverse($g['reports']), 0, 60),
+        'doneLog' => array_slice(array_reverse($g['doneLog'] ?? []), 0, 60), 'hnv' => $hnv(), 'staff' => $staff(), 'leaves' => $leaves($date)]);
+};
+$supply = function () {
+    require_once __DIR__ . '/app/pos.php';
+    try { $bm = pos_bom(); } catch (Throwable $e) { $bm = ['bom' => [], 'mats' => [], 'err' => $e->getMessage()]; }
+    $st = pos_stock();
+    $names = [];
+    foreach (pos_products() as $code => $p) if (isset(((array) ($bm['bom'] ?? []))[$code])) $names[$code] = $p['name'];
+    vb_out(['ok' => true, 'bom' => $bm['bom'] ?: new stdClass(), 'mats' => $bm['mats'] ?: new stdClass(), 'names' => $names ?: new stdClass(),
+        'qty' => $st['qty'] ?: new stdClass(), 'min' => $st['min'] ?: new stdClass(), 'log' => array_slice(array_reverse($st['log']), 0, 30), 'err' => $bm['err'] ?? '']);
 };
 
 if (!$post) {
-    if ($a === 'supply') {
-        // Kho nguyên liệu (công thức Product OS + tồn ở quầy): Vận hành chỉ xem để biết đoàn cần gì, còn thiếu gì
-        require_once __DIR__ . '/app/pos.php';
-        try { $bm = pos_bom(); } catch (Throwable $e) { $bm = ['bom' => [], 'mats' => [], 'err' => $e->getMessage()]; }
-        $st = pos_stock();
-        $names = [];
-        foreach (pos_products() as $code => $p) if (isset(((array) ($bm['bom'] ?? []))[$code])) $names[$code] = $p['name'];
-        vb_out(['ok' => true, 'bom' => $bm['bom'] ?: new stdClass(), 'mats' => $bm['mats'] ?: new stdClass(), 'names' => $names ?: new stdClass(),
-            'qty' => $st['qty'] ?: new stdClass(), 'min' => $st['min'] ?: new stdClass(), 'err' => $bm['err'] ?? '']);
-    }
+    if ($a === 'supply') $supply();
     $reply(vb_day($date));
+}
+
+// Phiếu nhập kho, xuất kho, kiểm kho: dùng chung kho nguyên liệu của quầy (data/pos_stock.json)
+if ($a === 'kho') {
+    require_once __DIR__ . '/app/pos.php';
+    $k = (string) ($b['kind'] ?? '');
+    if (!in_array($k, ['in', 'out', 'check'], true)) vb_fail('Chọn nhập, xuất hay kiểm kho');
+    try { pos_stock_act($k, ['lines' => (array) ($b['lines'] ?? []), 'note' => (string) ($b['note'] ?? ''), 'sup' => (string) ($b['sup'] ?? ''), 'cost' => (string) ($b['cost'] ?? '')], 'Vận hành · ' . $by); }
+    catch (RuntimeException $e) { vb_fail($e->getMessage(), 409); }
+    $supply();
 }
 
 $now = fn() => ob_now()->format('H:i d/m');
@@ -74,7 +105,7 @@ try {
                 $closedErr();
                 $k = vb_txt($b['k'] ?? '', 160); $list = ($b['list'] ?? '') === 'gend' ? 'gend' : 'daily';
                 if ($k === '') throw new RuntimeException('Thiếu việc');
-                if (!empty($b['done'])) $d[$list][$k] = $stamp; else unset($d[$list][$k]);
+                if (!empty($b['done'])) $d[$list][$k] = $stamp; else { unset($d[$list][$k]); if ($list === 'daily') unset($d['done']); }
                 break;
             case 'khu':
                 $z = vb_txt($b['z'] ?? '', 80); $s = vb_txt($b['st'] ?? '', 20);
@@ -108,6 +139,12 @@ try {
                 $d['closed'] = $rep;
                 $g = $glob(); $g['reports'] = array_values(array_filter($g['reports'], fn($r) => ($r['date'] ?? '') !== $date));
                 $g['reports'][] = $rep; $g['reports'] = array_slice($g['reports'], -400); jsave('vhb_glob', $g);
+                break;
+            case 'done': // trưởng Vận hành báo hoàn thành việc hằng ngày
+                $closedErr();
+                $d['done'] = ['n' => vb_txt($b['n'] ?? '', 20)] + $stamp;
+                $g = $glob(); $g['doneLog'] = array_values(array_filter($g['doneLog'] ?? [], fn($r) => ($r['date'] ?? '') !== $date));
+                $g['doneLog'][] = ['date' => $date] + $d['done']; $g['doneLog'] = array_slice($g['doneLog'], -400); jsave('vhb_glob', $g);
                 break;
             case 'reopen':
                 if (!$chi) throw new RuntimeException('Chỉ chị mở lại ca đã khoá');
