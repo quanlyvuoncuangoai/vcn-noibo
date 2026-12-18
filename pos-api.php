@@ -78,7 +78,7 @@ try {
             if (!$may['kho'] && !$may['bc']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền xem kho'], 403);
             $bm = pos_bom(!empty($_GET['refresh']));
             $st = pos_stock();
-            pos_out(['ok' => true, 'bom' => $bm['bom'] ?? new stdClass(), 'mats' => $bm['mats'] ?? new stdClass(), 'at' => $bm['at'] ?? 0, 'err' => $bm['err'] ?? '',
+            pos_out(['ok' => true, 'bom' => $bm['bom'] ?? new stdClass(), 'mats' => pos_items() ?: new stdClass(), 'at' => $bm['at'] ?? 0, 'err' => $bm['err'] ?? '',
                 'qty' => $st['qty'] ?: new stdClass(), 'min' => $st['min'] ?: new stdClass(), 'log' => array_slice(array_reverse($st['log']), 0, 200)]);
 
         case 'khoAct':

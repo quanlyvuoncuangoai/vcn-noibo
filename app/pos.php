@@ -476,29 +476,116 @@ function pos_stock_move(array $lines, int $sign, string $ref, string $by): void
     $s['log'] = array_slice($s['log'], -4000);
     jsave('pos_stock', $s);
 }
-/** Nhập hàng (+), kiểm kho (đặt số thực tế), xuất huỷ (−), đặt mức tối thiểu. lines: [{m, qty}] theo đơn vị gốc. */
+/** Nhóm hàng trong kho (chị dặn 18/12: tách rõ nguyên vật liệu với hàng hoá). */
+const KHO_TYPES = ['nvl' => 'Nguyên vật liệu', 'hh' => 'Hàng hoá'];
+const KHO_CATS = ['Vật tư workshop', 'Nước uống', 'Bánh kẹo', 'NVL món ăn', 'Dụng cụ, vật dụng', 'Khác'];
+
+/** Danh mục kho = nguyên vật liệu Product OS + hàng Vận hành tự thêm (data/kho_items.json). Mỗi mã: name, type, cat, u, price, src. */
+function pos_items(): array
+{
+    $k = jload('kho_items', []); $over = $k['over'] ?? [];
+    $o = [];
+    try { $mats = pos_bom()['mats'] ?? []; } catch (Throwable $e) { $mats = jload('pos_bom', [])['mats'] ?? []; }
+    foreach ($mats as $id => $m) {
+        $v = $over[$id] ?? [];
+        $o[$id] = ['name' => (string) $m['name'], 'type' => $v['type'] ?? 'nvl', 'cat' => $v['cat'] ?? ((string) ($m['cat'] ?? '') ?: 'NVL món ăn'), 'u' => (string) ($m['u'] ?? ''),
+            'price' => (float) ($v['price'] ?? ($m['cost'] ?? 0)), 'sup' => (string) ($v['sup'] ?? ''), 'src' => 'pos'];
+    }
+    foreach ($k['items'] ?? [] as $id => $m) $o[$id] = $m + ['src' => 'vh', 'price' => 0, 'sup' => ''];
+    return $o;
+}
+
+/** Thêm hàng mới hoặc sửa nhóm, giá, nhà cung cấp. Đổi giá thì ghi báo chị. Trả về [mã, báo giá đổi hoặc null]. */
+function pos_item_save(array $in, string $by): array
+{
+    $name = mb_substr(trim((string) ($in['name'] ?? '')), 0, 120);
+    $type = isset(KHO_TYPES[$in['type'] ?? '']) ? $in['type'] : 'nvl';
+    $cat = in_array($in['cat'] ?? '', KHO_CATS, true) ? $in['cat'] : 'Khác';
+    $u = mb_substr(trim((string) ($in['u'] ?? '')), 0, 20);
+    $price = max(0, (float) str_replace(',', '.', (string) ($in['price'] ?? 0)));
+    $sup = mb_substr(trim((string) ($in['sup'] ?? '')), 0, 80);
+    $id = (string) ($in['id'] ?? '');
+    $all = pos_items();
+    return pos_lock(function () use ($id, $name, $type, $cat, $u, $price, $sup, $by, $all) {
+        $k = jload('kho_items', []); $k['items'] = $k['items'] ?? []; $k['over'] = $k['over'] ?? [];
+        $at = pos_now()->format('d/m/Y H:i'); $alert = null;
+        if ($id === '') {
+            if (mb_strlen($name) < 2) throw new RuntimeException('Ghi tên hàng');
+            foreach ($all as $x) if (mb_strtolower($x['name']) === mb_strtolower($name)) throw new RuntimeException('Đã có hàng tên này trong kho');
+            if ($u === '') throw new RuntimeException('Ghi đơn vị tính (kg, chai, gói…)');
+            $k['seq'] = (int) ($k['seq'] ?? 0) + 1; $id = 'K' . str_pad((string) $k['seq'], 4, '0', STR_PAD_LEFT);
+            $k['items'][$id] = ['name' => $name, 'type' => $type, 'cat' => $cat, 'u' => $u, 'price' => $price, 'sup' => $sup, 'by' => $by, 'at' => $at];
+        } else {
+            if (!isset($all[$id])) throw new RuntimeException('Không thấy mã hàng');
+            $old = (float) $all[$id]['price'];
+            if (isset($k['items'][$id])) $k['items'][$id] = array_merge($k['items'][$id], ['type' => $type, 'cat' => $cat, 'price' => $price, 'sup' => $sup] + ($name !== '' ? ['name' => $name] : []) + ($u !== '' ? ['u' => $u] : []));
+            else $k['over'][$id] = ['type' => $type, 'cat' => $cat, 'price' => $price, 'sup' => $sup];
+            if ($old > 0 && abs($price - $old) >= 0.5) $alert = ['m' => $id, 'name' => $all[$id]['name'], 'old' => $old, 'new' => $price, 'u' => $all[$id]['u'], 'by' => $by, 'at' => $at, 'ref' => 'Sửa giá'];
+        }
+        if ($alert) { $k['alerts'][] = $alert; $k['alerts'] = array_slice($k['alerts'], -300); }
+        jsave('kho_items', $k);
+        return [$id, $alert];
+    });
+}
+
+/** Báo chị khi giá nhập đổi: một việc Task OS cho Quản lý. Lỗi thì bỏ qua. */
+function pos_price_notify(array $alerts, string $by): void
+{
+    if (!$alerts || !function_exists('ob_on') || !ob_on('viec')) return;
+    try {
+        require_once __DIR__ . '/viec.php';
+        $t = implode("\n", array_map(fn($a) => '• ' . $a['name'] . ': ' . number_format((float) $a['old'], 0, ',', '.') . ' → ' . number_format((float) $a['new'], 0, ',', '.') . 'đ/' . $a['u'] . ' (' . $a['ref'] . ')', $alerts));
+        qv_add(['Bộ phận' => 'Quản lý', 'Người làm' => 'Chị Thương', 'Công việc' => 'Giá nhập kho thay đổi: ' . implode(', ', array_map(fn($a) => $a['name'], array_slice($alerts, 0, 3))) . (count($alerts) > 3 ? '…' : ''),
+            'Ghi chú' => $t, 'Hạn' => pos_now()->format('d/m/Y')], $by);
+    } catch (Throwable $e) { /* báo là phụ */ }
+}
+
+/** Nhập hàng (+), kiểm kho (đặt số thực tế), xuất kho (−), đặt mức tối thiểu. lines: [{m, qty, price?}] theo đơn vị gốc.
+ *  Mỗi phiếu có số phiếu (PN/PX/PK-yymmdd-nn). Nhập có giá khác giá cũ thì cập nhật giá và báo chị. */
 function pos_stock_act(string $kind, array $in, string $by): array
 {
-    $mats = pos_bom()['mats'] ?? [];
+    $mats = pos_items();
     $note = mb_substr(trim((string) ($in['note'] ?? '')), 0, 200);
-    if (in_array($kind, ['out', 'check'], true) && mb_strlen($note) < 3) throw new RuntimeException($kind === 'out' ? 'Ghi lý do xuất huỷ' : 'Ghi chú lần kiểm kho (ai kiểm, kiểm gì)');
-    return pos_lock(function () use ($kind, $in, $by, $mats, $note) {
-        $s = pos_stock(); $d = [];
+    if (in_array($kind, ['out', 'check'], true) && mb_strlen($note) < 3) throw new RuntimeException($kind === 'out' ? 'Ghi lý do xuất kho' : 'Ghi chú lần kiểm kho (ai kiểm, kiểm gì)');
+    $alerts = [];
+    $s = pos_lock(function () use ($kind, $in, $by, $mats, $note, &$alerts) {
+        $s = pos_stock(); $d = []; $pr = []; $was = [];
         foreach (array_slice((array) ($in['lines'] ?? []), 0, 300) as $l) {
             $m = (string) ($l['m'] ?? ''); if (!isset($mats[$m])) continue;
             $q = (float) str_replace(',', '.', (string) ($l['qty'] ?? '')); if (!is_finite($q) || $q < 0 || $q > 1e9) continue;
             if ($kind === 'min') { $s['min'][$m] = $q; continue; }
-            if ($kind === 'check') { $diff = round($q - ($s['qty'][$m] ?? 0), 3); if ($diff != 0) $d[$m] = $diff; $s['qty'][$m] = $q; continue; }
+            if ($kind === 'check') { $was[$m] = (float) ($s['qty'][$m] ?? 0); $diff = round($q - $was[$m], 3); $d[$m] = $diff; $s['qty'][$m] = $q; continue; }
             if ($q <= 0) continue;
-            $diff = $kind === 'in' ? $q : -$q; $d[$m] = $diff; $s['qty'][$m] = round(($s['qty'][$m] ?? 0) + $diff, 3);
+            $diff = $kind === 'in' ? $q : -$q; $d[$m] = round(($d[$m] ?? 0) + $diff, 3); $s['qty'][$m] = round(($s['qty'][$m] ?? 0) + $diff, 3);
+            if ($kind === 'in' && isset($l['price']) && $l['price'] !== '' && ($p = (float) str_replace(',', '.', (string) $l['price'])) > 0) $pr[$m] = $p;
         }
-        if ($kind !== 'min' && !$d && $kind !== 'check') throw new RuntimeException('Chưa có dòng nào');
+        if ($kind !== 'min' && !$d) throw new RuntimeException('Chưa có dòng nào');
         if ($kind !== 'min') {
-            $row = ['at' => pos_now()->format('d/m/Y H:i'), 'by' => $by, 'k' => $kind, 'ref' => $note, 'd' => $d ?: new stdClass()];
-            if ($kind === 'in') { $row['sup'] = mb_substr(trim((string) ($in['sup'] ?? '')), 0, 80); $row['cost'] = (int) preg_replace('/\D/', '', (string) ($in['cost'] ?? '0')); }
+            $pre = ['in' => 'PN', 'out' => 'PX', 'check' => 'PK'][$kind];
+            $day = pos_now()->format('ymd'); $s['seq'][$pre . $day] = (int) ($s['seq'][$pre . $day] ?? 0) + 1; $s['seq'] = array_slice($s['seq'], -60, null, true);
+            $row = ['code' => $pre . '-' . $day . '-' . str_pad((string) $s['seq'][$pre . $day], 2, '0', STR_PAD_LEFT), 'at' => pos_now()->format('d/m/Y H:i'), 'by' => $by, 'k' => $kind, 'ref' => $note, 'd' => $d ?: new stdClass()];
+            if ($pr) $row['p'] = $pr;
+            if ($was) $row['was'] = $was;
+            if ($kind === 'in') { $row['sup'] = mb_substr(trim((string) ($in['sup'] ?? '')), 0, 80);
+                $row['cost'] = (int) preg_replace('/\D/', '', (string) ($in['cost'] ?? '0')) ?: (int) round(array_sum(array_map(fn($m) => ($pr[$m] ?? 0) * max(0, $d[$m]), array_keys($d)))); }
             $s['log'][] = $row; $s['log'] = array_slice($s['log'], -4000);
+            $s['last'] = $row['code'];
+        }
+        // giá nhập mới: cập nhật giá hàng, khác giá cũ thì ghi báo chị
+        if ($pr) {
+            $k = jload('kho_items', []); $at = pos_now()->format('d/m/Y H:i');
+            foreach ($pr as $m => $p) {
+                $old = (float) ($mats[$m]['price'] ?? 0);
+                if ($old > 0 && abs($p - $old) >= 0.5) $alerts[] = ['m' => $m, 'name' => $mats[$m]['name'], 'old' => $old, 'new' => $p, 'u' => $mats[$m]['u'], 'by' => $by, 'at' => $at, 'ref' => 'Phiếu nhập ' . ($s['last'] ?? '')];
+                if (isset($k['items'][$m])) $k['items'][$m]['price'] = $p; else $k['over'][$m] = array_merge($k['over'][$m] ?? ['type' => $mats[$m]['type'], 'cat' => $mats[$m]['cat']], ['price' => $p]);
+                if (!empty($in['sup'])) { if (isset($k['items'][$m])) $k['items'][$m]['sup'] = mb_substr((string) $in['sup'], 0, 80); else $k['over'][$m]['sup'] = mb_substr((string) $in['sup'], 0, 80); }
+            }
+            if ($alerts) { $k['alerts'] = array_slice(array_merge($k['alerts'] ?? [], $alerts), -300); }
+            jsave('kho_items', $k);
         }
         jsave('pos_stock', $s);
         return $s;
     });
+    pos_price_notify($alerts, $by);
+    return $s;
 }

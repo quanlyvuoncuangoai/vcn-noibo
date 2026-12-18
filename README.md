@@ -74,3 +74,9 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 - Bấm một đoàn (Hôm nay hoặc Lịch) mở trang đoàn: thông tin, Sale bàn giao, hoạt động, định lượng bếp, nguyên vật liệu tự tính (công thức Product OS × sĩ số, so kho quầy), khung chốt đoàn 8 bước, việc Task OS, sự cố.
 - Lưu web trước: `data/vhb_YYYY-MM-DD.json` (việc hằng ngày đã tích, kiểm khu, xếp người vào khu/trạm, HNV kết ca từng đoàn, Làm vườn cuối ngày, khoá ca) và `data/vhb_glob.json` (chiến dịch, báo cáo kết ca gửi chị). Chưa đẩy về Sheets.
 - Nhân sự chỉ có tên: HNV từ kho HNV (`data/hnv.json`), Làm vườn từ bộ phận Chăm vườn. Không lương, không hồ sơ.
+
+### Kho (Supply)
+- Danh mục kho = nguyên vật liệu Product OS (pos_bom) + hàng Vận hành tự thêm (`data/kho_items.json`: items K0001…, over = loại/nhóm/giá ghi đè cho mã Product OS, alerts = giá đổi). Hàm `pos_items()` trong app/pos.php; Quầy (pos-api kho) dùng chung.
+- Loại: `nvl` Nguyên vật liệu, `hh` Hàng hoá. Nhóm: KHO_CATS.
+- Phiếu `pos_stock_act`: số phiếu PN/PX/PK-yymmdd-nn, lưu giá từng dòng (p), số máy trước kiểm (was). Giá nhập khác giá cũ thì cập nhật giá, ghi alerts và tạo việc Task OS cho chị.
+- `vanhanh-bang-api.php` POST a=item thêm/sửa hàng; a=kho kind in/out/check/min; nhập có `paid` thì ghi chi Nhập nhanh chờ Tài chính đối soát.
