@@ -2681,7 +2681,7 @@ function liveData(d) {
   (d.pipeline || []).filter((p) => p['Khách hàng'] && p['Opportunity ID']).forEach((p) => {
     const fa = (String(p['Ghi chú'] || '').match(/Nhận từ AI (\d{2}\/\d{2}\/\d{4})/) || [])[1];
     const c = C(p['Opportunity ID'], 'doan', p['Khách hàng'], { kind: lkind(p['Phân khúc'], p['Khách hàng']), contact: '', phone: p['SĐT liên hệ'] || '', addr: p['Tỉnh / thành'] || '', need: p['Nhu cầu / chương trình'] || '', budget: p['Giá trị dự kiến'] ? 'Dự kiến ' + p['Giá trị dự kiến'] : '',
-      owner: lOwner(p['Phụ trách']), stage: LIVE_ST[p['Giai đoạn']] || 'Chưa liên hệ', pipeSt: p['Giai đoạn'] || '', last: '', next: p['Hành động tiếp'] || '', nextDate: liso(p['Ngày hành động']), kids: lnum(p['Số khách dự kiến']), back: /khách cũ/i.test(p['Nguồn'] || ''), km: p['Nhóm km'] || '',
+      owner: lOwner(p['Phụ trách']), stage: LIVE_ST[p['Giai đoạn']] || 'Chưa liên hệ', pipeSt: p['Giai đoạn'] || '', last: '', next: p['Hành động tiếp'] || '', nextDate: liso(p['Ngày hành động']), kids: lnum(p['Số khách dự kiến']), back: /khách cũ/i.test(p['Nguồn'] || ''), srcRaw: p['Nguồn'] || '', km: p['Nhóm km'] || '',
       req: p['Ghi chú'] || '', src: 'pipe', row: p._row, custId: p['Customer ID'] || '', fromAI: fa ? liso(fa) : '' });
     customers.push(c); byName[lfold(c.name).replace(/[^a-z0-9]/g, '')] = c;
   });
@@ -3324,8 +3324,8 @@ function zMeta(cid) { const c = cust(cid) || {}, lq = zLastQ(cid), q = lq && lq.
   return { name: c.name || '', contact: c.contact || '', phone: c.phone || '', owner: c.owner === AIO ? 'AI chăm sóc' : (c.owner || ''),
     date: q?.date || b?.date || '', from: q?.from || '', to: q?.to || '', kids: q ? +q.kids || 0 : +b?.kids || 0, teachers: aQty,
     prog: k ? k.name : (b?.prog || ''), acts: q ? yActs(q).slice(0, 30) : [], total: lq ? (q ? calc(q).total : +lq.r.total || 0) : 0,
-    special: [q?.special, b?.special].filter(Boolean).join(' · ') }; }
-function zLoadKit() { if (window.ChotDoan || document.getElementById('cdjs')) return; const s = document.createElement('script'); s.id = 'cdjs'; s.src = 'assets/chotdoan.js?v=20261218b'; document.head.appendChild(s); }
+    special: [q?.special, b?.special].filter(Boolean).join(' · '), src: typeof zdSrc === 'function' ? zdSrc(c) : '' }; }
+function zLoadKit() { if (window.ChotDoan || document.getElementById('cdjs')) return; const s = document.createElement('script'); s.id = 'cdjs'; s.src = 'assets/chotdoan.js?v=20261218c'; document.head.appendChild(s); }
 function zCard(cid) { const c = cust(cid); if (!c || c.ws !== 'doan') return '';
   const r = zRow(cid);
   const started = /Đồng ý đặt đoàn|Đã đến/.test(c.stage) || Object.keys(r).length || c.dep || S.data.tasks.some((t) => t.key === 'close:' + cid);
@@ -3639,11 +3639,11 @@ function zdQrSvg(amt, memo, v) { if (!window.qrcode || !v.bank || !v.acc || !(am
 function zdLoadQrLib() { return window.qrcode ? Promise.resolve() : new Promise((ok) => { const s = document.createElement('script'); s.src = 'assets/qrcode.js'; s.onload = ok; s.onerror = ok; document.head.appendChild(s); }); }
 function zdInvHtml(q, inv, v) { const c = cust(q.cid) || {}, k = calc(q);
   qPreview(); const el = document.querySelector('.mbox .preview, .modal .preview');
-  let body = el ? el.innerHTML.replace(/<p style="font-size:13px;color:#7a6b63">[^]*?Bản xem trước[^<]*<\/p>/, '').replace(/<h4>[^<]*<\/h4>/, '') : '';
+  let body = el ? el.innerHTML.replace(/<p style="font-size:13px;color:#7a6b63">[^]*?Bản xem trước[^<]*<\/p>/, '').replace(/<div class="zdhead"[^]*?<\/h4>/, '').replace(/<h4>[^<]*<\/h4>/, '') : '';
   const bk = S.data.bookings.find((b) => b.cid === q.cid && b.st !== 'huy'), paid = bk && /Đã cọc/.test(bk.dep || '') ? (+bk.depAmt || 0) : 0, remain = Math.max(0, k.total - paid);
   const memo = 'VCN ' + inv.code.replace(/[^A-Za-z0-9]/g, '').slice(-10), qr = zdQrSvg(remain, memo, v);
-  return `<div class="preview zdinv"><h4>Vườn Của Ngoại · Hoá đơn ${esc(inv.code)}</h4>
-    <div class="sm" style="margin:-4px 0 8px;color:#7a6b63">${esc(v.name || 'Vườn Của Ngoại')}${v.addr ? ' · ' + esc(v.addr) : ''}${v.phone ? ' · ' + esc(v.phone) : ''}<br>Lập ngày ${dd(inv.at)}/${inv.at.slice(0, 4)} · theo báo giá ${esc(q.id)} v${q.v} · khách ${esc(c.name || '')}</div>
+  return `<div class="preview zdinv">${zdHead('Hoá đơn ' + inv.code)}
+    <div class="sm" style="margin:-4px 0 8px;color:#7a6b63">Lập ngày ${dd(inv.at)}/${inv.at.slice(0, 4)} · theo báo giá ${esc(q.id)} v${q.v} · khách ${esc(c.name || '')}</div>
     ${body}
     <table><tr><td>Đã cọc</td><td style="text-align:right">${paid ? vnd(paid) : '0 đ'}</td></tr><tr><td><b>Còn phải thanh toán</b></td><td style="text-align:right"><b>${vnd(remain)}</b></td></tr></table>
     ${qr ? `<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="width:170px;background:#fff">${qr.replace('<svg ', '<svg style="width:170px;height:170px" ')}</div><div class="sm">Quét bằng app ngân hàng, số tiền và nội dung tự điền.<br>Nội dung: <b>${esc(memo)}</b>${v.own ? '<br>Chủ tài khoản: ' + esc(v.own) : ''}</div></div>` : '<p class="sm muted">Chưa có số tài khoản của vườn nên chưa có mã QR (chị điền ở Thông tin vườn).</p>'}</div>`; }
@@ -3721,6 +3721,70 @@ function zdIssues() { const out = [], rows = Object.assign({}, (S.cd && S.cd.row
 { const _hn = V.homnay; V.homnay = () => { let h = _hn(); if (S.tile !== 'issue') return h; const L = zdIssues();
   const box = `<div class="card" style="margin:0 0 12px"><h2>📝 Từ kết ca và review của cô · ${L.length}</h2>${L.length ? `<ul class="list">${L.slice(0, 40).map((x) => `<li><div class="body"><div class="t"><a href="#" data-c="${esc(x.cid)}"><b>${esc(x.nm)}</b></a></div><div class="s">${esc(x.t)}${x.at ? ' · ' + esc(x.at) : ''}</div></div></li>`).join('')}</ul>` : '<p class="sm muted">Chưa đoàn nào ghi sự cố lúc kết ca hoặc review thấp.</p>'}</div>`;
   return h.replace(/(<div class="card drop9 sec">[^]*?<\/h2>(?:<p[^>]*>[^<]*<\/p>)?)/, '$1' + box); }; }
+
+// ===== Đợt 18/12 18:38: báo giá gửi khách =====
+// ---- Logo + thông tin vườn trên mọi bản báo giá (xem trước, ảnh Zalo, PDF, hoá đơn) ----
+let zdLogo = '';
+async function zdLoadLogo() { if (zdLogo) return zdLogo; try { const b = await fetch('assets/logo.png').then((r) => r.blob());
+  zdLogo = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = () => ok(''); fr.readAsDataURL(b); }); } catch (e) { zdLogo = ''; } return zdLogo; }
+{ const _b = boot; boot = async (x) => { await _b(x); zdLoadLogo(); zdLoadVuon(); }; }
+const ZD_BANKS = { '970436': 'Vietcombank', '970415': 'VietinBank', '970418': 'BIDV', '970405': 'Agribank', '970407': 'Techcombank', '970422': 'MB', '970416': 'ACB', '970432': 'VPBank', '970423': 'TPBank', '970403': 'Sacombank' };
+const zdHead = (title) => { const v = zdVuon || {};
+  return `<div class="zdhead" style="display:flex;gap:14px;align-items:center;padding-bottom:10px;margin-bottom:10px;border-bottom:2px solid #c99a5b">${zdLogo ? `<img src="${zdLogo}" alt="Logo Vườn Của Ngoại" style="width:64px;height:auto">` : ''}<div style="line-height:1.35"><b style="font-size:19px;color:#6b3f1d;letter-spacing:.5px">VƯỜN CỦA NGOẠI</b><div style="font-size:13px;color:#7a6b63">${[v.addr ? 'Địa chỉ: ' + esc(v.addr) : '', v.hot ? 'Hotline: ' + esc(v.hot) : '', v.acc ? 'Tài khoản: ' + esc(v.acc) + ' · ' + esc(ZD_BANKS[v.bank] || v.bank || '') + (v.own ? ' · ' + esc(v.own) : '') : '', esc(v.web || 'vuoncuangoai.com')].filter(Boolean).join('<br>')}</div></div></div><h4>${esc(title)}</h4>`; };
+
+// ---- Chi phí: giá đầy đủ ở trên, ưu đãi trừ từng dòng ở dưới (mã nào trừ bao nhiêu, tặng suất ăn trừ bao nhiêu) ----
+function zdMoney(q) { const k = calc(q), n = +q.kids || 0, TR = (q.tpl || 'Trường') === 'Trường', U = TR ? 'bé' : 'khách';
+  const am = S.cfg.adultMeals.find((m) => m.name === q.adultMeal) || { price: 0 }, price = +am.price || 0;
+  const aQty = typeof qAdultQty === 'function' ? qAdultQty(q) : (+q.teachers || 0), parAmt = (+q.parents || 0) * (+q.parentPrice || 0);
+  const freeAmt = (k.free || 0) * price, mealsFull = (k.meals || 0) + freeAmt, teachFull = Math.max(0, mealsFull - parAmt);
+  const up = [[`<b>${esc(k.name || 'Chương trình')}</b><br><span class="sm">${n} ${U} × ${vnd(k.unit || 0)}</span>`, k.base || 0]];
+  if (aQty || teachFull) up.push([`${esc(am.name || q.adultMeal || 'Suất ăn')} ${typeof yMealSfx === 'function' ? yMealSfx(q) : 'thầy cô'}<br><span class="sm">${aQty} suất × ${vnd(price)}</span>`, teachFull]);
+  if (parAmt) up.push([`${TR ? 'Phụ huynh' : 'Trẻ em đi kèm'}<br><span class="sm">${q.parents} × ${vnd(+q.parentPrice || 0)}</span>`, parAmt]);
+  (k.svcLines || []).forEach((s) => up.push([`${esc(s.k)}<br><span class="sm">${s.v} ${esc(s.unit || '')}</span>`, s.sum]));
+  // từng mã ưu đãi: giảm mỗi bé, giảm %, tặng suất ăn
+  const os = (q.offers || []).map((c) => S.cfg.offers.find((o) => o.code === c)).filter(Boolean), perKid = os.filter((o) => /mỗi bé/i.test(o.kind)).reduce((a, o) => a + +o.val * n, 0);
+  const off = []; os.forEach((o) => { if (/mỗi bé/i.test(o.kind)) off.push([`${esc(o.name)} <span class="sm">(${esc(o.code)}: ${vnd(+o.val)} × ${n} ${U})</span>`, +o.val * n]);
+    else if (/%/.test(o.kind)) off.push([`${esc(o.name)} <span class="sm">(${esc(o.code)}: giảm ${+o.val}%)</span>`, Math.round(((k.base || 0) - perKid) * +o.val / 100)]);
+    else if (/suất/i.test(o.kind)) { if (k.free) off.push([`${esc(o.name)} <span class="sm">(${esc(o.code)}: tặng ${k.free} suất × ${vnd(price)})</span>`, freeAmt]); }
+    else off.push([`${esc(o.name)} <span class="sm">(${esc(o.code)}${o.kind ? ': ' + esc(o.kind) : ''})</span>`, 0]); });
+  // làm tròn: dòng % cuối nhận phần lệch để tổng ưu đãi chương trình đúng bằng máy tính
+  const pctRows = off.filter((r, i) => /giảm \d/.test(r[0])), sumProg = off.filter((r) => !/tặng \d+ suất/.test(r[0])).reduce((a, r) => a + r[1], 0);
+  if (pctRows.length && sumProg !== (k.offerOff || 0)) pctRows[pctRows.length - 1][1] += (k.offerOff || 0) - sumProg;
+  if (k.extraOff) off.push([`Giảm thêm ${+q.extra || 0}%`, k.extraOff]); if (k.extraVnd) off.push(['Giảm thêm', k.extraVnd]);
+  const sub = up.reduce((a, r) => a + r[1], 0), totOff = off.reduce((a, r) => a + r[1], 0);
+  return { k, up, off, sub, totOff }; }
+const zdR = (a, b, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${a}</td><td style="text-align:right;white-space:nowrap">${b}</td></tr>`;
+{ const _y = yQuoteBody; yQuoteBody = function (q) { let h = _y(q); const m = zdMoney(q), k = m.k;
+  let rows = m.up.map(([a, b]) => zdR(a, vnd(b))).join('') + zdR('<b>Tạm tính</b>', `<b>${vnd(m.sub)}</b>`);
+  if (m.off.length) rows += zdR('<b style="color:#3d7a4a">Ưu đãi</b>', '') + m.off.map(([a, b]) => zdR('&nbsp;&nbsp;' + a, b ? '−' + vnd(b) : 'tặng kèm')).join('') + zdR('Tổng ưu đãi', '−' + vnd(m.totOff));
+  rows += zdR('<b>Tổng cộng</b>', `<b>${vnd(k.total)}</b>`, 'tot') + zdR('Đặt cọc', vnd(k.dep || 0)) + zdR('Còn lại thanh toán ngày đi', vnd(k.total - (k.dep || 0)));
+  if (Math.abs(m.sub - m.totOff - k.total) > 1) rows += zdR('<span class="sm">Chênh do làm tròn</span>', vnd(k.total - (m.sub - m.totOff)));
+  h = h.replace(/<table class="ymoney">[^]*?<\/table>/, `<table class="ymoney">${rows}</table>`);
+  return h.replace(/<h4>Vườn Của Ngoại · ([^<]*)<\/h4>/, (x, t) => zdHead(t.charAt(0).toUpperCase() + t.slice(1))); }; }
+// Bảng tổng hợp bên phải: giá đủ ở trên, từng ưu đãi trừ ở dưới
+{ const _qv = quoteView; quoteView = () => { let h = _qv(); if (!S.q) return h; const m = zdMoney(S.q);
+  const mealsFull = m.up.slice(1).filter((r) => !(m.k.svcLines || []).some((s) => r[0].startsWith(esc(s.k)))).reduce((a, r) => a + r[1], 0);
+  const offRows = m.off.map(([a, b]) => `<tr><td>− ${a.replace(/<span class="sm">/g, '<span class="sm muted">')}</td><td>${b ? '−' + vnd(b) : 'tặng'}</td></tr>`).join('');
+  const q0 = h.indexOf('<div class="qsum">'); if (q0 < 0) return h; let part = h.slice(q0);
+  part = part.replace(/<tr><td>Ưu đãi<\/td><td>[^<]*<\/td><\/tr>/, '').replace(/<tr><td>Chiết khấu thêm[^<]*<\/td><td>[^<]*<\/td><\/tr>/, '')
+    .replace(m.k.free ? /<tr><td>([^<]*?) \(tặng \d+\)<\/td><td>[^<]*<\/td><\/tr>/ : /<tr><td>((?:Suất ăn thầy cô, phụ huynh|Suất HDV, trẻ em đi kèm))<\/td><td>[^<]*<\/td><\/tr>/, (x, l) => `<tr><td>${l}${m.k.free ? ' (giá đủ)' : ''}</td><td>${vnd(mealsFull)}</td></tr>`)
+    .replace(/<tr><td>Trước thuế/, `<tr><td><b>Tạm tính</b></td><td><b>${vnd(m.sub)}</b></td></tr>${offRows}<tr><td>Trước thuế`);
+  return h.slice(0, q0) + part; }; }
+
+// ---- Nguồn khách (tính hoa hồng) chọn ngay lúc thêm trường, tự áp vào khung chốt đoàn ----
+// Sale tự tìm 4% · khách cũ quay lại 3% · từ data của vườn 2%. Không chọn ở bước cọc nữa.
+const ZD_SRC = { tu: 'Sale tự tìm', cu: 'Khách cũ quay lại', data: 'Từ data của vườn' };
+function zdSrc(c) { const t = String((c && (c.srcRaw || c.srcK)) || '');
+  if (c && c.srcK) return c.srcK;
+  if ((c && c.back) || /khách cũ|quay lại/i.test(t)) return 'cu';
+  if (/data của vườn/i.test(t)) return 'data';
+  if (/tự tìm|Nhập trên noibo/i.test(t)) return 'tu';
+  return 'data'; }
+let zdNewSrc = '';
+{ const _n = newCust; newCust = function (ws) { const r = _n(ws); const ch = $('#n-ch'); if (ch && $('#n-rep') && !$('#n-src')) ch.closest('label').insertAdjacentHTML('afterend', `<label>Nguồn khách (tính hoa hồng)<select id="n-src"><option value="tu">Sale tự tìm · 4%</option><option value="cu">Khách cũ quay lại · 3%</option><option value="data">Từ data của vườn · 2%</option></select></label>`); return r; }; }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-nsave2]'); if (!b || !$('#n-src')) return; const v = $('#n-src').value; zdNewSrc = v;
+  const n0 = S.data.customers.length; setTimeout(() => { if (S.data.customers.length > n0) { const c = S.data.customers[S.data.customers.length - 1]; c.srcK = v; c.srcRaw = 'Nhập trên noibo · ' + ZD_SRC[v]; save(); } }, 0); }, true);
+{ const _la = liveApi; liveApi = function (a, body, q) { if (a === 'lead' && body && zdNewSrc) { body = Object.assign({}, body, { source: String(body.source || '') + ' · ' + ZD_SRC[zdNewSrc] }); zdNewSrc = ''; } return _la(a, body, q); }; }
 /* ---------- Báo giá: hành động ---------- */
 function qStore(state) {
   const q = S.q, k = calc(q); q.state = state || q.state;

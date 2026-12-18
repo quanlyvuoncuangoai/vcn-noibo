@@ -90,7 +90,7 @@ try {
                 if (!$prevOk) throw new RuntimeException('Bước trước chưa tích xong, bước này còn khoá');
                 if (cd_done($r, $k) && !$chi && $k !== 'csk') throw new RuntimeException('Bước này đã tích, nhờ chị mở lại nếu cần sửa');
                 $s = $r[$k] ?? [];
-                // Hoa hồng: nguồn khách do Sale chọn ở bước 1, % riêng chỉ chị chỉnh
+                // Hoa hồng: nguồn khách tự áp từ lúc thêm trường (meta.src), % riêng chỉ chị chỉnh
                 if (isset($patch['src']) && isset(CD_RATES[$patch['src']])) $r['com']['src'] = $patch['src'];
                 if (array_key_exists('rateAdj', $patch)) { if (!$chi) throw new RuntimeException('Chỉ chị chỉnh % hoa hồng'); $r['com']['adj'] = $patch['rateAdj'] === null || $patch['rateAdj'] === '' ? null : max(0, min(20, (float) $patch['rateAdj'])); }
                 unset($patch['src'], $patch['rateAdj']);
@@ -111,7 +111,7 @@ try {
                         $plan = (int) ($r['meta']['kids'] ?? 0); $kids = (int) ($r['ngay']['d']['kids'] ?? $plan); $tot = (float) ($r['meta']['total'] ?? 0);
                         $rev = $plan > 0 ? round($tot * $kids / $plan) : $tot; $s['d']['rev'] = $rev;
                     }
-                    $rate = isset($r['com']['adj']) && $r['com']['adj'] !== null ? (float) $r['com']['adj'] : (float) (CD_RATES[$r['com']['src'] ?? 'tu'] ?? 4);
+                    $rate = isset($r['com']['adj']) && $r['com']['adj'] !== null ? (float) $r['com']['adj'] : (float) (CD_RATES[$r['com']['src'] ?? $r['meta']['src'] ?? 'tu'] ?? 4);
                     $r['com']['rev'] = $rev; $r['com']['rate'] = $rate; $r['com']['amt'] = round($rev * $rate / 100); $r['com']['at'] = $at;
                 }
                 $r[$k] = $s; $d['rows'][$cid] = $r;

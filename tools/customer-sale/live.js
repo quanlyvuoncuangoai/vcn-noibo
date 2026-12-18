@@ -36,7 +36,7 @@ function liveData(d) {
   (d.pipeline || []).filter((p) => p['Khách hàng'] && p['Opportunity ID']).forEach((p) => {
     const fa = (String(p['Ghi chú'] || '').match(/Nhận từ AI (\d{2}\/\d{2}\/\d{4})/) || [])[1];
     const c = C(p['Opportunity ID'], 'doan', p['Khách hàng'], { kind: lkind(p['Phân khúc'], p['Khách hàng']), contact: '', phone: p['SĐT liên hệ'] || '', addr: p['Tỉnh / thành'] || '', need: p['Nhu cầu / chương trình'] || '', budget: p['Giá trị dự kiến'] ? 'Dự kiến ' + p['Giá trị dự kiến'] : '',
-      owner: lOwner(p['Phụ trách']), stage: LIVE_ST[p['Giai đoạn']] || 'Chưa liên hệ', pipeSt: p['Giai đoạn'] || '', last: '', next: p['Hành động tiếp'] || '', nextDate: liso(p['Ngày hành động']), kids: lnum(p['Số khách dự kiến']), back: /khách cũ/i.test(p['Nguồn'] || ''), km: p['Nhóm km'] || '',
+      owner: lOwner(p['Phụ trách']), stage: LIVE_ST[p['Giai đoạn']] || 'Chưa liên hệ', pipeSt: p['Giai đoạn'] || '', last: '', next: p['Hành động tiếp'] || '', nextDate: liso(p['Ngày hành động']), kids: lnum(p['Số khách dự kiến']), back: /khách cũ/i.test(p['Nguồn'] || ''), srcRaw: p['Nguồn'] || '', km: p['Nhóm km'] || '',
       req: p['Ghi chú'] || '', src: 'pipe', row: p._row, custId: p['Customer ID'] || '', fromAI: fa ? liso(fa) : '' });
     customers.push(c); byName[lfold(c.name).replace(/[^a-z0-9]/g, '')] = c;
   });
