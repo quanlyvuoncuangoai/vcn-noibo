@@ -80,27 +80,43 @@ function cd_next_task(string $k, string $n, string $owner): ?array
     return match ($k) {
         'hd' => ['Tài chính', 'Tài chính', "Xác nhận tiền cọc đoàn $n", ['Đối chiếu sao kê ngân hàng', 'Ghi sổ thu cọc, gắn mã đoàn', 'Tích "Tài chính nhận cọc" trong khung chốt đoàn']],
         'coc' => ['Điều hành', 'Điều hành', "Chuẩn bị đoàn $n", ['Đặt đồ ăn với bếp (gửi phiếu bếp)', 'Book đủ hoạt náo viên', 'Tính và xuất kho nguyên vật liệu hoạt động', 'Gọi cô chốt sĩ số, giờ đến, dị ứng', 'Kiểm tra máy móc, dụng cụ', 'Báo bảo vệ bãi xe, lối vào', 'Phương án mưa']],
-        'cb' => ['Điều hành', 'Điều hành', "Đón đoàn $n", ['Đón đoàn, điểm danh, nhập số bé thực tế', 'Niêm phong mẫu thức ăn (lưu 24 giờ)', 'Chia suất ăn, đối chiếu suất riêng', 'Kết thúc, thu hồi vật tư, đếm bé lên xe']],
-        'ngay' => ['Điều hành', 'Điều hành', "Mời cô ký biên bản đoàn $n", ['Bấm "Gửi link cho cô ký" trong khung chốt đoàn', 'Cô quét QR, đọc biên bản, nhập số điện thoại', 'Cô ký xong thì báo thu tiền còn lại']],
-        'ky' => ['Điều hành', 'Điều hành', "Báo thu tiền còn lại đoàn $n", ['Cho cô quét mã QR thanh toán hoặc nhận tiền mặt', 'Ghi số tiền thu tại vườn trong khung chốt đoàn']],
+        // Chị dặn 18/12 21:58: chỉ tạo việc Task OS cho quy trình cần (cọc, chuẩn bị, chăm sóc sau đoàn); ngày đón, cô ký Vận hành làm ngay trên khung
+        'cb_off' => ['Điều hành', 'Điều hành', "Đón đoàn $n", ['Đón đoàn, điểm danh, nhập số bé thực tế', 'Niêm phong mẫu thức ăn (lưu 24 giờ)', 'Chia suất ăn, đối chiếu suất riêng', 'Kết thúc, thu hồi vật tư, đếm bé lên xe']],
+        'ngay_off' => ['Điều hành', 'Điều hành', "Mời cô ký biên bản đoàn $n", ['Bấm "Gửi link cho cô ký" trong khung chốt đoàn', 'Cô quét QR, đọc biên bản, nhập số điện thoại', 'Cô ký xong thì báo thu tiền còn lại']],
+        'ky_off' => ['Điều hành', 'Điều hành', "Báo thu tiền còn lại đoàn $n", ['Cho cô quét mã QR thanh toán hoặc nhận tiền mặt', 'Ghi số tiền thu tại vườn trong khung chốt đoàn']],
         'tt' => ['Sale', $owner, "Chăm sóc sau đoàn $n", ['D+1 cảm ơn, gửi album ảnh cho cô', 'D+2 gửi link review', 'D+7 hỏi cảm nhận phụ huynh, có vấn đề ghi Sổ sự cố', 'D+30 hỏi lịch năm sau, mời chương trình mới']],
-        'csk' => ['Sale', $owner, "Nhận review đoàn $n và khoá hồ sơ", ['Gửi link review cho cô', 'Cô gửi review xong máy tự khoá hồ sơ; trường đi lại thì tạo phiếu cọc mới thành lượt mới']],
+        'csk_off' => ['Sale', $owner, "Nhận review đoàn $n và khoá hồ sơ", ['Gửi link review cho cô', 'Cô gửi review xong máy tự khoá hồ sơ; trường đi lại thì tạo phiếu cọc mới thành lượt mới']],
         default => null,
     };
 }
 
 /** Báo bộ phận sau bằng một việc trong Task OS (hàng chờ chung), kèm checklist. Lỗi thì bỏ qua, khung vẫn lưu. */
-function cd_notify(string $dept, string $who, string $text, array $meta, string $by, string $cid, array $check = []): void
+function cd_notify(string $dept, string $who, string $text, array $meta, string $by, string $cid, array $check = [], string $for = ''): void
 {
     if (!ob_on('viec')) return;
     try {
         $date = (string) ($meta['date'] ?? '');
         $due = preg_match('/^(\d{4})-(\d\d)-(\d\d)$/', $date, $m) ? "$m[3]/$m[2]/$m[1]" : ob_now()->format('d/m/Y');
-        qv_add(['Bộ phận' => $dept, 'Người làm' => $who, 'Công việc' => $text, 'Hạn' => $due, 'Loại khách' => 'Đoàn trường',
+        $res = qv_add(['Bộ phận' => $dept, 'Người làm' => $who, 'Công việc' => $text, 'Hạn' => $due, 'Loại khách' => 'Đoàn trường',
             'Kết quả cần đạt' => implode("\n", array_map(fn($x) => '☐ ' . $x, $check)),
             'Mã khách' => $cid, 'Ghi chú' => 'Khung chốt đoàn: ' . (cfg('base_url') ?: '') . 'chotdoan.php?cid=' . rawurlencode($cid)], $by);
+        // Nhớ mã việc theo bước: bộ phận tích xong bước đó thì việc tự chuyển Hoàn thành
+        if ($for !== '' && !empty($res['code'])) ob_locked(function () use ($cid, $for, $res) { $d = jload('close_flow', []); if (!isset($d['rows'][$cid])) return; $d['rows'][$cid]['tasks'][$for] = $res['code']; jsave('close_flow', $d); });
     } catch (Throwable $e) { /* việc báo là phụ */ }
 }
+/** Bước $k vừa tích xong: việc Task OS của bước đó tự Hoàn thành (chị dặn 18/12 21:58). */
+function cd_task_done(string $cid, string $k, string $by): void
+{
+    if (!ob_on('viec')) return;
+    try {
+        $code = (string) (jload('close_flow', [])['rows'][$cid]['tasks'][$k] ?? '');
+        if ($code === '') return;
+        ob_push('viec', ['action' => 'updateTask', 'row' => 0, 'code' => $code, 'status' => 'Hoàn thành', 'report' => 'Tự xong khi bộ phận tích bước trong khung chốt đoàn', 'by' => $by, 'files' => [], 'checks' => null, 'depts' => []],
+            [['op' => 'set', 'list' => 'tasks', 'key' => 'Mã', 'id' => $code, 'cols' => ['Trạng thái' => 'Hoàn thành', 'Cập nhật lúc' => ob_stamp() . ' · ' . $by . ' (tự xong theo khung chốt đoàn)']]], $by);
+        ob_locked(function () use ($cid, $k) { $d = jload('close_flow', []); unset($d['rows'][$cid]['tasks'][$k]); jsave('close_flow', $d); });
+    } catch (Throwable $e) { /* phụ */ }
+}
+const CD_TASK_FOR = ['hd' => 'coc', 'coc' => 'cb', 'tt' => 'csk'];
 
 function cd_token(string $kind, string $cid): string { return substr(hash_hmac('sha256', $kind . '|' . $cid . '|' . bin2hex(random_bytes(8)), (string) cfg('api_key', 'vcn')), 0, 32); }
 

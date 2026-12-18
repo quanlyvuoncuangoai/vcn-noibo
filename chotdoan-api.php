@@ -124,9 +124,10 @@ try {
                 $m = $res['meta'] ?? []; $n = (string) ($m['name'] ?? $cid);
                 $owner = (string) ($m['owner'] ?? '') ?: 'Sale';
                 $nt = cd_next_task($k, $n, $owner);
-                if ($nt) cd_notify($nt[0], $nt[1], $nt[2], $m, $by, $cid, $nt[3]);
+                cd_task_done($cid, $k, $by);
+                if ($nt) cd_notify($nt[0], $nt[1], $nt[2], $m, $by, $cid, $nt[3], CD_TASK_FOR[$k] ?? '');
             }
-            if ($op === 'done' && $k === 'tt' && $part === 'vh') { $m = $res['meta'] ?? []; cd_notify('Tài chính', 'Tài chính', 'Đối soát tiền thu tại vườn, thu nốt phần còn lại đoàn ' . ($m['name'] ?? $cid), $m, $by, $cid, ['Đối chiếu tiền Vận hành báo thu', 'Thu nốt phần còn lại nếu thiếu', 'Lập phiếu thu, tích "Thanh toán còn lại"']); }
+            if ($op === 'done' && $k === 'tt' && $part === 'vh') { $m = $res['meta'] ?? []; cd_notify('Tài chính', 'Tài chính', 'Đối soát tiền thu tại vườn, thu nốt phần còn lại đoàn ' . ($m['name'] ?? $cid), $m, $by, $cid, ['Đối chiếu tiền Vận hành báo thu', 'Thu nốt phần còn lại nếu thiếu', 'Lập phiếu thu, tích "Thanh toán còn lại"'], 'tt'); }
             cd_sheet($cid, $res, $by);
             if ($k === 'cb' && array_intersect(array_keys($patch), ['sched', 'hnv', 'planNote'])) cd_plan($cid, $res, $by);
             cd_out(['ok' => true, 'row' => cd_view($res, $roles)]);
@@ -204,6 +205,32 @@ try {
             }
             cd_sheet($cid, $row, $by);
             cd_out(['ok' => true, 'row' => cd_view($row, $roles), 'sc' => $sc['code'] ?? '']);
+
+        // Ảnh chụp của Vận hành (khu vực trước giờ đón, ảnh cô lúc ký biên bản): lưu tủ hồ sơ của trường, gắn vào bước
+        case 'photo':
+            if (!$chi && !in_array('vh', $roles, true)) cd_fail('Vận hành chụp ảnh đoàn', 403);
+            $k = (string) ($b['step'] ?? ''); $key = (string) ($b['key'] ?? '');
+            if (!in_array($k, ['ngay', 'ky'], true) || !preg_match('/^[a-z0-9]{1,12}$/', $key)) cd_fail('Chỗ chụp ảnh chưa đúng');
+            $raw = (string) ($b['img'] ?? '');
+            if (!preg_match('#^data:image/jpeg;base64,#', $raw) || strlen($raw) > 4_500_000) cd_fail('Ảnh chưa đúng hoặc quá lớn');
+            $bin = base64_decode(substr($raw, strpos($raw, ',') + 1), true);
+            if ($bin === false || substr($bin, 0, 3) !== "\xFF\xD8\xFF") cd_fail('Ảnh chưa đúng');
+            $fk = date('Ymd') . '-' . bin2hex(random_bytes(8));
+            $dir = DATA . '/docs'; if (!is_dir($dir)) mkdir($dir, 0750, true);
+            file_put_contents("$dir/$fk.jpg", $bin);
+            $at = ob_now()->format('Y-m-d H:i');
+            $label = ['anh' => 'Ảnh khu vực trước giờ đón', 'co' => 'Ảnh cô ký biên bản'][$key] ?? 'Ảnh đoàn';
+            $row = ob_locked(function () use ($cid, $k, $key, $fk, $at, $by, $label) {
+                $d = jload('close_flow', []); $r = $d['rows'][$cid] ?? null;
+                if (!is_array($r)) throw new RuntimeException('Không thấy đoàn');
+                $L = (array) ($r[$k]['d']['ph'][$key] ?? []); $L[] = ['u' => 'hoso.php?k=' . $fk, 'at' => $at, 'by' => $by];
+                $r[$k]['d']['ph'][$key] = array_slice($L, -8);
+                $dl = ['k' => $fk, 'ext' => 'jpg', 'cid' => $cid, 'type' => 'Ảnh đoàn', 'name' => $label . ' · ' . (string) ($r['meta']['name'] ?? '') . ' · ' . substr($at, 0, 10),
+                    'code' => $cid . '-ANH', 'url' => 'hoso.php?k=' . $fk, 'at' => $at, 'by' => $by, 'st' => 'Đang dùng'];
+                $dd = jload('doclinks', []); $dd['rows'] = $dd['rows'] ?? []; $dd['rows'][] = $dl; if (count($dd['rows']) > 5000) $dd['rows'] = array_slice($dd['rows'], -5000); jsave('doclinks', $dd);
+                $d['rows'][$cid] = $r; jsave('close_flow', $d); return $r;
+            });
+            cd_out(['ok' => true, 'row' => cd_view($row, $roles)]);
 
         // Chị mở lại một bước đã tích (bỏ tích), các bước sau giữ nguyên dữ liệu
         case 'undo':
