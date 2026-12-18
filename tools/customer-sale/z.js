@@ -36,28 +36,24 @@ function zSheet(cid) { const c = cust(cid) || {}, lq = zLastQ(cid), q = lq && lq
     ${(q?.special || b?.special) ? `<p class="yreq"><b>Yêu cầu riêng, dị ứng:</b> ${esc([q?.special, b?.special].filter(Boolean).join(' · '))}</p>` : ''}
     <h5>Điều hành chuẩn bị</h5><ol class="yacts">${Z_DH_CHECK.map((x) => `<li>☐ ${esc(x)}</li>`).join('')}</ol>`; }
 
+// Khung chốt đoàn 8 bước dùng chung với Phòng Vận hành, Tài chính (assets/chotdoan.js, chotdoan-api.php). Chị chốt 18/12.
+function zMeta(cid) { const c = cust(cid) || {}, lq = zLastQ(cid), q = lq && lq.q, k = q ? calc(q) : null;
+  const b = S.data.bookings.find((x) => x.cid === cid && x.st !== 'huy');
+  const aQty = q ? (typeof qAdultQty === 'function' ? qAdultQty(q) : +q.teachers || 0) : (b?.adults || 0);
+  return { name: c.name || '', contact: c.contact || '', phone: c.phone || '', owner: c.owner === AIO ? 'AI chăm sóc' : (c.owner || ''),
+    date: q?.date || b?.date || '', from: q?.from || '', to: q?.to || '', kids: q ? +q.kids || 0 : +b?.kids || 0, teachers: aQty,
+    prog: k ? k.name : (b?.prog || ''), acts: q ? yActs(q).slice(0, 30) : [], total: lq ? (q ? calc(q).total : +lq.r.total || 0) : 0,
+    special: [q?.special, b?.special].filter(Boolean).join(' · ') }; }
+function zLoadKit() { if (window.ChotDoan || document.getElementById('cdjs')) return; const s = document.createElement('script'); s.id = 'cdjs'; s.src = 'assets/chotdoan.js?v=1'; document.head.appendChild(s); }
 function zCard(cid) { const c = cust(cid); if (!c || c.ws !== 'doan') return '';
-  const r = zRow(cid), lq = zLastQ(cid), qTot = lq ? (lq.q ? calc(lq.q).total : +lq.r.total || 0) : 0, bk = S.data.bookings.find((x) => x.cid === cid && x.st !== 'huy');
+  const r = zRow(cid);
   const started = /Đồng ý đặt đoàn|Đã đến|Cần chăm sóc lại/.test(c.stage) || Object.keys(r).length || c.dep || S.data.tasks.some((t) => t.key === 'close:' + cid);
   if (!started) return '';
-  const links = (c.links || []).filter((l) => l.st !== 'Đã thay' && l.url && l.url !== '#');
-  const lk = (re) => links.filter((l) => re.test(l.type + ' ' + l.name)).slice(-1)[0];
-  const dep = r.coc?.info || c.dep, boss = isBoss();
-  const done = Z_STEPS.filter((s) => r[s.k]?.done).length;
-  const by = (s) => r[s.k]?.done ? `<span class="sm" style="color:var(--green)">✓ ${esc(r[s.k].by || '')} ${r[s.k].at ? dd(String(r[s.k].at).slice(0, 10)) : ''}</span>` : '';
-  const act = (s) => { const d = r[s.k]?.done, undo = d ? `<button class="btn sm ghost" data-zundo="${s.k}" data-zc="${esc(cid)}" title="Bỏ đánh dấu">↺</button>` : '';
-    if (s.k === 'hd') { const pc = lk(/Phiếu cọc/), hd = lk(/Hợp đồng/);
-      return `${pc ? `<a class="btn sm ghost" href="${esc(pc.url)}" target="_blank" rel="noopener">Mở phiếu cọc</a>` : `<button class="btn sm ${d ? 'ghost' : 'sun'}" data-act="deposit" data-cid="${esc(cid)}">Tạo phiếu cọc</button>`}${hd ? `<a class="btn sm ghost" href="${esc(hd.url)}" target="_blank" rel="noopener">Mở hợp đồng</a>` : `<button class="btn sm ghost" data-act="contract" data-cid="${esc(cid)}">Hồ sơ hợp đồng</button>`}${d ? undo : `<button class="btn sm sun" data-zdone="hd" data-zc="${esc(cid)}">✓ Đã gửi trường</button>`}`; }
-    if (s.k === 'coc') return d ? undo : boss ? `<button class="btn sm sun" data-zdone="coc" data-zc="${esc(cid)}">✓ Đã nhận cọc${dep ? ' ' + vnd(+dep.amt || 0) : ''}</button>` : '<span class="sm muted">Chờ Tài chính (chị) xác nhận</span>';
-    if (s.k === 'dh') return `<button class="btn sm ${d ? 'ghost' : 'sun'}" data-zsheet="${esc(cid)}">${d ? 'Gửi lại phiếu đoàn' : 'Gửi phiếu đoàn cho Điều hành'}</button>${lk(/Phiếu đoàn/) ? `<a class="btn sm ghost" href="${esc(lk(/Phiếu đoàn/).url)}" target="_blank" rel="noopener">Mở phiếu đoàn</a>` : ''}${undo}`;
-    return d ? undo : `<button class="btn sm sun" data-zdone="${s.k}" data-zc="${esc(cid)}">✓ ${s.k === 'dhn' ? 'Điều hành đã nhận' : 'Đã gửi'}</button>`; };
-  const info = (s) => { if (s.k === 'hd' && dep) return `Phiếu ${esc(dep.code || '')} · ${vnd(+dep.amt || 0)} · ${esc(dep.how || '')} · hạn ${dep.due ? dd(dep.due) : '—'}`;
-    if (s.k === 'coc') return dep ? `Cọc ${vnd(+dep.amt || 0)}${qTot ? ' / tổng ' + vnd(qTot) : ''}` : 'Chưa có phiếu cọc';
-    if (s.k === 'dhn') return 'Điều hành tick khi đã nhận phiếu, xếp người, báo bếp'; return ''; };
-  return `<div class="card zflow"><h2>✅ Chốt đoàn · ${done}/${Z_STEPS.length} bước<span class="r sm muted">${lq ? 'Báo giá ' + esc(lq.r.id + ' v' + lq.r.v) + ' · ' + vnd(qTot) : 'Chưa có báo giá'}${bk ? ' · ' + dd(bk.date) : ''}</span></h2>
-    <div class="zbar"><i style="width:${done / Z_STEPS.length * 100}%"></i></div>
-    <ol class="zsteps">${Z_STEPS.map((s, i) => { const d = r[s.k]?.done, cur = !d && Z_STEPS.slice(0, i).every((x) => r[x.k]?.done);
-      return `<li class="${d ? 'ok' : cur ? 'cur' : ''}"><span class="zn">${d ? '✓' : i + 1}</span><div class="zb"><div class="zt">${esc(s.t)} <span class="chip ${s.dept === 'Tài chính' ? 'amber' : /Điều hành/.test(s.dept) ? 'blue' : 'brand'}">${esc(s.dept)}</span></div><div class="sm muted">${info(s)}</div>${by(s)}</div><div class="za">${act(s)}</div></li>`; }).join('')}</ol></div>`; }
+  if (!yLive()) return '<div class="card zflow"><h2>✅ Chốt đoàn</h2><p class="sm muted">Khung chốt đoàn 8 bước chỉ chạy trên noibo thật.</p></div>';
+  zLoadKit();
+  const hasDep = !!(r.coc?.info || c.dep);
+  return `<div class="card zflow"><h2>✅ Chốt đoàn · 8 bước</h2>${hasDep ? '' : `<p class="sm">Khung mở khi có phiếu cọc. <button class="btn sm sun" data-act="deposit" data-cid="${esc(cid)}">Tạo phiếu cọc</button></p>`}
+    <div data-chotdoan="${esc(cid)}" data-meta="${esc(JSON.stringify(zMeta(cid)))}"></div></div>`; }
 
 { const _c = c360; c360 = function (id) { _c(id); const h = zCard(id); if (!h) return; const a = document.querySelector('.drawer .acts'); if (a) a.insertAdjacentHTML('afterend', h); }; }
 function zRefresh(cid) { if (document.querySelector('.drawer')) c360(cid); render(true); }
@@ -78,6 +74,6 @@ document.addEventListener('click', async (e) => { const b = e.target.closest('[d
 { const _d = doDeposit; doDeposit = function (cid) { const c = cust(cid), n = S.data.tasks.length; _d(cid); if (!c || !c.dep) return;
   const t = S.data.tasks.length > n ? S.data.tasks[S.data.tasks.length - 1] : null;
   if (t && /^dep:/.test(t.key)) { S.data.tasks.pop(); addTask('fin:dep:' + c.dep.code, cid, t.text, Math.max(0, diff(c.dep.due)), 'Phiếu cọc', 'Tài chính'); }
-  zSet(cid, 'coc', { info: { code: c.dep.code, amt: c.dep.amt, due: c.dep.due, how: c.dep.how, note: c.dep.note || '' } }).then(() => zRefresh(cid)); }; }
+  zSet(cid, 'coc', { info: { code: c.dep.code, amt: c.dep.amt, due: c.dep.due, how: c.dep.how, note: c.dep.note || '' } }).then(() => { if (window.ChotDoan) window.ChotDoan.reload(); zRefresh(cid); }); }; }
 { const _b = boot; boot = async (x) => { await _b(x); if (!yLive()) return;
   try { const j = await liveApi('closeFlow'); S.zFlow = j.rows || {}; render(); } catch (err) { /* chỉ có trên máy */ } }; }

@@ -77,7 +77,7 @@ try {
 
     switch ($action) {
         case 'me':
-            out(['ok' => true, 'user' => ['name' => $u['name'], 'role' => $u['role'], 'roleName' => ROLES[$u['role']], 'perms' => perms_of($u), 'depts' => ROLE_DEPTS[$u['role']] ?? []], 'csrf' => $_SESSION['csrf']]);
+            out(['ok' => true, 'user' => ['name' => $u['name'], 'role' => $u['role'], 'roleName' => ROLES[$u['role']], 'perms' => perms_of($u), 'depts' => depts_of($u)], 'csrf' => $_SESSION['csrf']]);
 
         case 'data':
             $force = !empty($_GET['refresh']);
@@ -96,7 +96,7 @@ try {
             if (ob_on('viec')) {
                 $t = qv_task((string) ($body['code'] ?? ''));
                 if (!$t) out(['ok' => false, 'error' => 'Không tìm thấy việc, tải lại trang'], 404);
-                $r = qv_update($u, $t, $body, clean_files($body['files'] ?? []), can($u, 'viec_sua_khac') ? [] : (ROLE_DEPTS[$u['role']] ?? ['—']));
+                $r = qv_update($u, $t, $body, clean_files($body['files'] ?? []), can($u, 'viec_sua_khac') ? [] : (depts_of($u) ?: ['—']));
                 out(['ok' => true, 'result' => $r]);
             }
             $r = cfg('api_url')
@@ -104,7 +104,7 @@ try {
                     'status' => (string) $body['status'], 'report' => $body['report'] ?? null, 'by' => $u['name'],
                     'files' => clean_files($body['files'] ?? []),
                     'checks' => is_array($body['checks'] ?? null) ? array_map(fn($x) => !empty($x), array_slice($body['checks'], 0, 40)) : null,
-                    'depts' => can($u, 'viec_sua_khac') ? [] : (ROLE_DEPTS[$u['role']] ?? ['—'])])
+                    'depts' => can($u, 'viec_sua_khac') ? [] : (depts_of($u) ?: ['—'])])
                 : ['code' => $body['code'], 'status' => $body['status'], 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
@@ -116,7 +116,7 @@ try {
             $fields = [];
             foreach (['Bộ phận' => 40, 'Công việc' => 300, 'Kết quả cần đạt' => 1000, 'Người làm' => 120, 'Hạn' => 10, 'Ghi chú' => 3000, 'Mã dự án' => 12, 'Loại khách' => 20, 'Mã khách' => 40] as $k => $n)
                 if (isset($in[$k])) $fields[$k] = mb_substr(trim((string) $in[$k]), 0, $n);
-            $mine = ROLE_DEPTS[$u['role']] ?? [];
+            $mine = depts_of($u);
             if (isset($fields['Bộ phận']) && $mine && !in_array($fields['Bộ phận'], $mine, true))
                 out(['ok' => false, 'error' => 'Bạn chỉ giao việc cho bộ phận ' . implode(', ', $mine)], 403);
             if ($action === 'taskEdit') {
@@ -303,11 +303,11 @@ try {
             out(['ok' => true, 'row' => $row]);
         // Checklist chốt đoàn chạy qua các phòng: Sale → Tài chính → Sale → Điều hành. Lưu trên web, mọi người cùng thấy.
         case 'closeFlow':
-            if (!can($u, 'khach') && !can($u, 'lich_doan')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
+            if (!can($u, 'khach') && !can($u, 'lich_doan') && !can($u, 'taichinh')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
             if ($body) {
                 $cid = mb_substr(trim((string) ($body['cid'] ?? '')), 0, 80); $step = (string) ($body['step'] ?? '');
                 if ($cid === '' || !in_array($step, ['hd', 'coc', 'cs', 'dh', 'dhn'], true)) out(['ok' => false, 'error' => 'Bước chưa đúng'], 400);
-                if ($step === 'coc' && !empty($body['done']) && ($u['role'] ?? '') !== 'chi') out(['ok' => false, 'error' => 'Chỉ Tài chính (chị) xác nhận đã nhận cọc'], 403);
+                if ($step === 'coc' && !empty($body['done']) && ($u['role'] ?? '') !== 'chi' && !can($u, 'taichinh')) out(['ok' => false, 'error' => 'Chỉ Tài chính (chị) xác nhận đã nhận cọc'], 403);
                 $info = is_array($body['info'] ?? null) ? $body['info'] : null;
                 if ($info && strlen(json_encode($info)) > 2000) out(['ok' => false, 'error' => 'Ghi chú quá dài'], 400);
                 $by = giver_name($u); $at = ob_now()->format('Y-m-d H:i');
@@ -321,6 +321,8 @@ try {
                     jsave('close_flow', $d);
                     return $r;
                 });
+                // Khung chốt đoàn: Tài chính xác nhận cọc thì Vận hành nhận việc chuẩn bị ngay
+                if ($step === 'coc' && !empty($body['done'])) { require_once __DIR__ . '/app/chotdoan.php'; $m = $row['meta'] ?? []; cd_notify('Điều hành', 'Điều hành', 'Chuẩn bị đoàn ' . ($m['name'] ?? $cid) . ': checklist, hoạt náo viên, lịch hoạt động, nguyên vật liệu', $m, $by, $cid); }
                 out(['ok' => true, 'row' => $row]);
             }
             out(['ok' => true, 'rows' => jload('close_flow', [])['rows'] ?? new stdClass()]);
@@ -658,12 +660,17 @@ try {
             $r = ob_sync(giver_name($u), 100);
             require_once __DIR__ . '/app/chienluoc.php';
             if (cl_load()['queue']) { try { $c = cl_sync(giver_name($u)); $r['n'] = (int) ($r['n'] ?? 0) + (int) ($c['n'] ?? 0); } catch (Throwable $e) { $r['err'] = ($r['err'] ?? '') ?: $e->getMessage(); } }
+            // Gửi ngay cũng gửi luôn hàng chờ Phòng Sản phẩm (một file lên Drive)
+            require_once __DIR__ . '/app/sanpham.php';
+            try { if (sp_load()['queue']) { $sr = sp_sync(giver_name($u)); $r['n'] = ($r['n'] ?? 0) + ($sr['n'] ?? 0); } }
+            catch (Throwable $e) { $r['err'] = trim(($r['err'] ?? '') . ' Phòng Sản phẩm: ' . $e->getMessage()); }
             out(['ok' => true, 'result' => $r, 'outbox' => ob_status(true)]);
 
         case 'obLog':
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị xem được'], 403);
             require_once __DIR__ . '/app/chienluoc.php';
             require_once __DIR__ . '/app/marketing.php';
+            require_once __DIR__ . '/app/sanpham.php';
             out(['ok' => true, 'history' => ob_history()]);
 
         case 'obDrop':
@@ -688,8 +695,8 @@ try {
         case 'users':
             if (!can($u, 'quantri')) out(['ok' => false, 'error' => 'Bạn chưa có quyền quản trị'], 403);
             $list = [];
-            foreach (users() as $p => $x) $list[] = ['phone' => $p, 'name' => $x['name'], 'role' => $x['role'], 'active' => !empty($x['active']), 'perms' => perms_of($x)];
-            out(['ok' => true, 'users' => $list, 'roles' => ROLES, 'perms' => PERMS, 'rolePerms' => ROLE_PERMS]);
+            foreach (users() as $p => $x) $list[] = ['phone' => $p, 'name' => $x['name'], 'role' => $x['role'], 'active' => !empty($x['active']), 'perms' => perms_of($x), 'depts' => depts_of($x)];
+            out(['ok' => true, 'users' => $list, 'roles' => ROLES, 'perms' => PERMS, 'rolePerms' => ROLE_PERMS, 'roleDepts' => ROLE_DEPTS]);
 
         case 'saveUser':
             if (!can($u, 'quantri')) out(['ok' => false, 'error' => 'Bạn chưa có quyền quản trị'], 403);
@@ -698,7 +705,8 @@ try {
                 out(['ok' => false, 'error' => 'Không tự khoá hoặc hạ quyền tài khoản của chị'], 400);
             }
             save_user((string) $body['phone'], (string) $body['name'], (string) $body['role'], $body['pin'] ?? null, !empty($body['active']),
-                isset($body['perms']) && is_array($body['perms']) ? array_map('strval', $body['perms']) : null);
+                isset($body['perms']) && is_array($body['perms']) ? array_map('strval', $body['perms']) : null,
+                isset($body['depts']) && is_array($body['depts']) ? array_map('strval', $body['depts']) : null);
             out(['ok' => true]);
 
         case 'deleteUser':

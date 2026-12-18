@@ -1,0 +1,418 @@
+<?php
+declare(strict_types=1);
+/*
+ * Quầy bán hàng (thay KiotViet, chị chốt 18/12): thực đơn, hoá đơn, thu tiền mặt / chuyển khoản (VietQR), in bill 80mm.
+ * Lưu trên web trước: data/pos_menu.json (thực đơn), data/pos_YYYY_MM.json (hoá đơn theo tháng, chỉ thêm, không sửa),
+ * data/pos_close.json (chốt ngày: tiền đầu ngày, tiền đếm, người chốt).
+ * Hoá đơn đã lưu thì không sửa, không xoá. Huỷ phải ghi lý do, lưu ai huỷ, lúc nào; ngày đã chốt thì chỉ chị huỷ được.
+ * Chốt ngày: gửi Sheets qua hàng chờ chung: hoá đơn ngày đó → Financial OS · Kiot_HoaDon (dùng lại kiotFile của Apps Script,
+ * so với lần trước, ghi nhật ký huỷ), tiền đếm → 13_ChotNgay, và MỘT dòng tổng thu mỗi hình thức → Nhập nhanh (chị dặn 18/12 11:50).
+ */
+
+const POS_CATS = ['Vé & combo', 'Món ăn', 'Nước uống', 'Workshop', 'Dịch vụ thêm', 'Khác'];
+
+function pos_lock(callable $fn)
+{
+    if (!is_dir(DATA)) mkdir(DATA, 0750, true);
+    $fp = fopen(DATA . '/pos.lock', 'c');
+    flock($fp, LOCK_EX);
+    try { return $fn(); } finally { flock($fp, LOCK_UN); fclose($fp); }
+}
+
+function pos_now(): DateTime { return new DateTime('now', new DateTimeZone('Asia/Ho_Chi_Minh')); }
+function pos_month_key(string $day): string { return 'pos_' . substr($day, 0, 4) . '_' . substr($day, 5, 2); }
+
+/** Thực đơn mặc định lấy theo bảng giá Product OS (Master Bảng giá, 17/12). Chị sửa giá, thêm món ngay trên quầy. */
+function pos_menu_default(): array
+{
+    $m = [
+        ['Vé & combo', 'Về thăm Ngoại · vé trải nghiệm bé', 189000], ['Vé & combo', 'Combo gia đình 2+1 · Về thăm Ngoại', 219000], ['Vé & combo', 'Combo gia đình 2+2 · Về thăm Ngoại', 378000],
+        ['Vé & combo', 'Vé tham quan · tặng nước sâm', 30000], ['Vé & combo', 'Vé trạm bắt cá', 59000], ['Vé & combo', 'Tết Chợ quê · vé bé 3-10 tuổi', 219000], ['Vé & combo', 'Tết Chợ quê · vé người lớn', 180000],
+        ['Món ăn', 'Combo ẩm thực 3 · Mâm quê nhỏ gà nướng', 499000], ['Món ăn', 'Combo ẩm thực 4 · Mâm quê sum vầy gà nướng', 899000], ['Món ăn', 'Combo ẩm thực 5 · Mâm quê nhỏ mẹt đồng quê', 499000],
+        ['Món ăn', 'Cơm quê phần 1 người', 129000], ['Món ăn', 'Cơm quê phần 2 người', 239000], ['Món ăn', 'Gà nướng', 349000], ['Món ăn', 'Cá lóc nướng trui', 349000],
+        ['Món ăn', 'Cơm chiên', 0], ['Món ăn', 'Mì xào', 0], ['Món ăn', 'Rau luộc/xào thập cẩm', 0],
+        ['Nước uống', 'Cà phê sữa đá', 25000], ['Nước uống', 'Cà phê đen đá', 21000], ['Nước uống', 'Nước sâm tại vườn', 15000], ['Nước uống', 'Trà tắc', 15000],
+        ['Nước uống', 'Soda tắc', 23000], ['Nước uống', 'Nước suối', 10000], ['Nước uống', 'Coca', 20000], ['Nước uống', 'Bia Ken lon', 0],
+        ['Workshop', 'Làm gốm', 59000], ['Workshop', 'Bánh Ít', 16000], ['Workshop', 'Chậu rau tái chế', 16000], ['Workshop', 'Học làm diều + tô màu', 28000],
+        ['Workshop', 'Vẽ nón lá, tô màu', 35000], ['Workshop', 'Trồng sen đá - vẽ chậu', 35000],
+        ['Dịch vụ thêm', 'Thuê đồ bà ba', 30000], ['Dịch vụ thêm', 'Thuê võng', 30000], ['Dịch vụ thêm', 'Thuê bạt', 30000], ['Dịch vụ thêm', 'Thuê giường xếp', 40000],
+        ['Dịch vụ thêm', 'Thuê dụng cụ hái trái cây', 50000], ['Dịch vụ thêm', 'Khăn tắm', 20000], ['Dịch vụ thêm', 'Áo mưa', 0],
+    ];
+    $out = [];
+    foreach ($m as $i => [$c, $n, $p]) $out[] = ['id' => 'M' . str_pad((string) ($i + 1), 3, '0', STR_PAD_LEFT), 'cat' => $c, 'name' => $n, 'price' => $p, 'on' => $p > 0];
+    return $out;
+}
+
+function pos_menu(): array
+{
+    $m = jload('pos_menu', null);
+    $m = is_array($m) && $m ? $m : pos_menu_default();
+    // Món gắn mã Product OS: tên, giá lấy theo Product OS (01_Master · Giá bán tham chiếu), Product OS sửa là quầy đổi theo
+    $pr = pos_products();
+    foreach ($m as &$x) if (!empty($x['pcode']) && isset($pr[$x['pcode']])) {
+        $p = $pr[$x['pcode']]; $x['live'] = 1;
+        if ($p['price'] > 0) $x['price'] = $p['price'];
+        if (empty($x['own'])) $x['name'] = $p['name'];
+    }
+    return $m;
+}
+
+/** Sản phẩm, dịch vụ Product OS (01_Master) theo bản Phòng Marketing đã lấy: Mã chuẩn → tên, nhóm, giá. */
+function pos_products(): array
+{
+    static $c = null; if ($c !== null) return $c;
+    if (!function_exists('mk_load')) require_once __DIR__ . '/marketing.php';
+    $c = [];
+    foreach ((mk_load()['snap']['products'] ?? []) as $p) {
+        $code = trim((string) ($p['Mã chuẩn'] ?? '')); if ($code === '') continue;
+        $c[$code] = ['code' => $code, 'name' => trim((string) ($p['Tên sản phẩm / dịch vụ'] ?? '')), 'group' => (string) ($p['Nhóm'] ?? ''), 'price' => (int) preg_replace('/\D/', '', (string) ($p['Giá bán tham chiếu'] ?? '0'))];
+    }
+    return $c;
+}
+
+/** Chị (hoặc Tài chính) sửa thực đơn: giá, tên, nhóm, bật/tắt bán, thêm món. Không xoá món để hoá đơn cũ vẫn đọc được. */
+function pos_menu_save(array $items, string $by): array
+{
+    return pos_lock(function () use ($items, $by) {
+        $cur = pos_menu(); $byId = [];
+        foreach ($cur as $i => $x) $byId[$x['id']] = $i;
+        $max = 0; foreach ($cur as $x) $max = max($max, (int) substr($x['id'], 1));
+        foreach (array_slice($items, 0, 300) as $it) {
+            if (!is_array($it)) continue;
+            $name = mb_substr(trim((string) ($it['name'] ?? '')), 0, 80);
+            $cat = in_array($it['cat'] ?? '', POS_CATS, true) ? $it['cat'] : 'Khác';
+            $price = max(0, min(100000000, (int) preg_replace('/\D/', '', (string) ($it['price'] ?? '0'))));
+            $pcode = mb_substr(trim((string) ($it['pcode'] ?? '')), 0, 40); $bar = mb_substr(preg_replace('/[^\x20-\x7E]/', '', trim((string) ($it['bar'] ?? ''))), 0, 40);
+            $pp = $pcode !== '' ? (pos_products()[$pcode] ?? null) : null;
+            if ($pp && $pp['price'] > 0) $price = $pp['price'];
+            $row = ['cat' => $cat, 'name' => $name, 'price' => $price, 'on' => !empty($it['on']) && $price > 0, 'pcode' => $pcode, 'bar' => $bar, 'own' => $pp && $name !== $pp['name'] ? 1 : 0];
+            $id = (string) ($it['id'] ?? '');
+            if ($id !== '' && isset($byId[$id])) { if ($name === '') continue; $cur[$byId[$id]] = ['id' => $id] + $row; }
+            elseif ($name !== '') { $max++; $cur[] = ['id' => 'M' . str_pad((string) $max, 3, '0', STR_PAD_LEFT)] + $row; }
+        }
+        jsave('pos_menu', $cur);
+        $log = jload('pos_menu_log', []); $log[] = ['at' => pos_now()->format('d/m/Y H:i'), 'by' => $by, 'n' => count($items)]; jsave('pos_menu_log', array_slice($log, -200));
+        return $cur;
+    });
+}
+
+function pos_bills(string $day): array
+{
+    return array_values(array_filter(jload(pos_month_key($day), [])['bills'] ?? [], fn($b) => ($b['day'] ?? '') === $day));
+}
+
+function pos_closes(): array { return jload('pos_close', []); }
+function pos_closed(string $day): bool { return !empty(pos_closes()[$day]['at']); }
+
+/**
+ * Lưu hoá đơn. Giá lấy theo thực đơn trên máy chủ (không tin giá máy quầy gửi), trừ dòng "Khác" gõ tay.
+ * pay: TM (tiền mặt) | CK (chuyển khoản, QR). Số hoá đơn HD-ddmmyy-001 theo ngày.
+ */
+function pos_bill_save(array $in, string $by): array
+{
+    $menu = []; foreach (pos_menu() as $x) $menu[$x['id']] = $x;
+    $items = [];
+    foreach (array_slice(is_array($in['items'] ?? null) ? $in['items'] : [], 0, 80) as $it) {
+        $q = (float) str_replace(',', '.', (string) ($it['qty'] ?? 1));
+        if ($q <= 0 || $q > 999) continue;
+        $id = (string) ($it['id'] ?? '');
+        $note = mb_substr(trim((string) ($it['note'] ?? '')), 0, 60);
+        if (isset($menu[$id])) { $items[] = ['id' => $id, 'name' => $menu[$id]['name'], 'price' => (int) $menu[$id]['price'], 'qty' => $q] + ($note !== '' ? ['note' => $note] : []); continue; }
+        if ($id === 'X') {
+            $n = mb_substr(trim((string) ($it['name'] ?? '')), 0, 80); $p = (int) preg_replace('/\D/', '', (string) ($it['price'] ?? '0'));
+            if ($n !== '' && $p > 0 && $p <= 50000000) $items[] = ['id' => 'X', 'name' => $n, 'price' => $p, 'qty' => $q] + ($note !== '' ? ['note' => $note] : []);
+        }
+    }
+    if (!$items) throw new RuntimeException('Chưa có món nào');
+    $sub = (int) round(array_sum(array_map(fn($x) => $x['price'] * $x['qty'], $items)));
+    $disc = max(0, min($sub, (int) preg_replace('/\D/', '', (string) ($in['disc'] ?? '0'))));
+    $discWhy = mb_substr(trim((string) ($in['discWhy'] ?? '')), 0, 120);
+    // Mã ưu đãi (Marketing OS): máy chủ tự tính mức giảm, thay cho giảm tay
+    $promo = strtoupper(trim((string) ($in['promo'] ?? '')));
+    if ($promo !== '') {
+        $o = pos_offer($promo); if (!$o) throw new RuntimeException('Mã ưu đãi ' . $promo . ' không có hoặc đã hết hạn');
+        $disc = min($sub, $o['pct'] ? (int) round($sub * $o['pct'] / 100) : $o['amt']); $discWhy = 'Mã ' . $o['code'] . ': ' . $o['name'];
+    }
+    $pre = max(0, min($sub - $disc, (int) preg_replace('/\D/', '', (string) ($in['prepaid'] ?? '0'))));
+    // Điểm tích luỹ: khách dùng điểm để trừ tiền
+    $cfg = pos_cfg(); $phone = preg_replace('/\D/', '', (string) ($in['cust']['phone'] ?? ''));
+    if ($phone !== '' && strlen($phone) < 9) throw new RuntimeException('Số điện thoại khách chưa đúng');
+    $ptsUse = $phone !== '' ? max(0, (int) ($in['ptsUse'] ?? 0)) : 0;
+    $ptsV = min($sub - $disc - $pre, $ptsUse * $cfg['ptVal']);
+    if ($ptsUse && $ptsV < $ptsUse * $cfg['ptVal']) $ptsUse = intdiv($ptsV, max(1, $cfg['ptVal'])); $ptsV = $ptsUse * $cfg['ptVal'];
+    $total = $sub - $disc - $pre - $ptsV;
+    $pay = in_array($in['pay'] ?? '', ['TM', 'CK'], true) ? $in['pay'] : 'TM';
+    if ($disc && $discWhy === '') throw new RuntimeException('Giảm giá phải ghi lý do');
+    $now = pos_now(); $day = $now->format('Y-m-d');
+    if (pos_closed($day)) throw new RuntimeException('Hôm nay đã chốt quầy. Nhờ chị mở lại chốt ngày rồi bán tiếp.');
+    $cust = ['code' => mb_substr(preg_replace('/[^A-Za-z0-9-]/', '', (string) ($in['cust']['code'] ?? '')), 0, 30), 'name' => mb_substr(trim((string) ($in['cust']['name'] ?? '')), 0, 80)] + ($phone !== '' ? ['phone' => $phone] : []);
+    $bill = ['day' => $day, 'at' => $now->format('H:i'), 'by' => $by, 'items' => $items, 'sub' => $sub, 'disc' => $disc, 'discWhy' => $discWhy, 'promo' => $promo !== '' ? $promo : '',
+        'ptsUse' => $ptsUse, 'ptsV' => $ptsV, 'ptsEarn' => $phone !== '' && $cfg['earn'] > 0 ? intdiv($total, $cfg['earn']) : 0,
+        'pre' => $pre, 'total' => $total, 'pay' => $pay, 'got' => $pay === 'TM' ? max($total, (int) preg_replace('/\D/', '', (string) ($in['got'] ?? '0'))) : $total,
+        'cust' => $cust, 'table' => mb_substr(trim((string) ($in['table'] ?? '')), 0, 30), 'st' => 'ok', 'key' => mb_substr((string) ($in['key'] ?? ''), 0, 40)];
+    return pos_lock(function () use ($bill, $day) {
+        $k = pos_month_key($day); $d = jload($k, ['bills' => [], 'seq' => []]);
+        // bấm 2 lần (mạng chậm): cùng khoá máy quầy thì trả lại hoá đơn đã lưu
+        if ($bill['key'] !== '') foreach ($d['bills'] as $b) if (($b['key'] ?? '') === $bill['key']) return $b;
+        $n = (int) ($d['seq'][$day] ?? 0) + 1; $d['seq'][$day] = $n;
+        $bill['no'] = 'HD-' . substr($day, 8, 2) . substr($day, 5, 2) . substr($day, 2, 2) . '-' . str_pad((string) $n, 3, '0', STR_PAD_LEFT);
+        if (!empty($bill['cust']['phone'])) {
+            // điểm: kiểm đủ điểm rồi trừ điểm dùng, cộng điểm mới
+            $cs = jload('pos_cust', []); $ph = $bill['cust']['phone'];
+            $c = $cs[$ph] ?? ['name' => $bill['cust']['name'], 'pts' => 0, 'spent' => 0, 'visits' => 0, 'first' => $day];
+            if ($bill['ptsUse'] > $c['pts']) throw new RuntimeException('Khách chỉ còn ' . $c['pts'] . ' điểm');
+            $c['pts'] += $bill['ptsEarn'] - $bill['ptsUse']; $c['spent'] += $bill['total']; $c['visits']++; $c['last'] = $day;
+            if ($bill['cust']['name'] !== '') $c['name'] = $bill['cust']['name'];
+            $cs[$ph] = $c; jsave('pos_cust', $cs); $bill['ptsAfter'] = $c['pts'];
+        }
+        $d['bills'][] = $bill; jsave($k, $d);
+        if ($bill['key'] !== '') { $o = jload('pos_open', []); if (isset($o[$bill['key']])) { unset($o[$bill['key']]); jsave('pos_open', $o); } }
+        return $bill;
+    });
+}
+
+/** Huỷ hoá đơn: không xoá, chỉ đánh dấu, ghi lý do, ai, lúc nào. Ngày đã chốt: chỉ chị. */
+function pos_void(array $in, string $by, bool $chi): array
+{
+    $no = (string) ($in['no'] ?? ''); $why = mb_substr(trim((string) ($in['why'] ?? '')), 0, 200);
+    if (!preg_match('/^HD-(\d{2})(\d{2})(\d{2})-\d{3}$/', $no, $m)) throw new RuntimeException('Số hoá đơn không đúng');
+    if (mb_strlen($why) < 4) throw new RuntimeException('Ghi rõ lý do huỷ');
+    $day = '20' . $m[3] . '-' . $m[2] . '-' . $m[1];
+    if (pos_closed($day) && !$chi) throw new RuntimeException('Ngày này đã chốt quầy, chỉ chị huỷ được');
+    return pos_lock(function () use ($no, $why, $by, $day) {
+        $k = pos_month_key($day); $d = jload($k, ['bills' => []]);
+        foreach ($d['bills'] as &$b) if (($b['no'] ?? '') === $no) {
+            if (($b['st'] ?? '') === 'void') throw new RuntimeException('Hoá đơn đã huỷ trước đó');
+            $b['st'] = 'void'; $b['void'] = ['by' => $by, 'at' => pos_now()->format('d/m/Y H:i'), 'why' => $why];
+            if (!empty($b['cust']['phone'])) {
+                $cs = jload('pos_cust', []); $ph = $b['cust']['phone'];
+                if (isset($cs[$ph])) { $cs[$ph]['pts'] += (int) ($b['ptsUse'] ?? 0) - (int) ($b['ptsEarn'] ?? 0); $cs[$ph]['spent'] -= (int) $b['total']; $cs[$ph]['visits'] = max(0, $cs[$ph]['visits'] - 1); jsave('pos_cust', $cs); }
+            }
+            jsave($k, $d); return $b;
+        }
+        throw new RuntimeException('Không tìm thấy hoá đơn ' . $no);
+    });
+}
+
+function pos_sum(array $bills): array
+{
+    $s = ['n' => 0, 'tm' => 0, 'ck' => 0, 'total' => 0, 'void' => 0, 'voidV' => 0, 'disc' => 0];
+    foreach ($bills as $b) {
+        if (($b['st'] ?? '') === 'void') { $s['void']++; $s['voidV'] += (int) $b['total']; continue; }
+        $s['n']++; $s['total'] += (int) $b['total']; $s['disc'] += (int) $b['disc'];
+        if (($b['pay'] ?? '') === 'CK') $s['ck'] += (int) $b['total']; else $s['tm'] += (int) $b['total'];
+        foreach (($b['ret'] ?? []) as $r) {
+            $s['ret'] = ($s['ret'] ?? 0) + (int) $r['amt']; $s['total'] -= (int) $r['amt'];
+            if (($r['pay'] ?? '') === 'CK') $s['ck'] -= (int) $r['amt']; else $s['tm'] -= (int) $r['amt'];
+        }
+    }
+    $s['ret'] = $s['ret'] ?? 0;
+    return $s;
+}
+
+/** Cài đặt tích điểm (chị đặt): earn = bao nhiêu đồng được 1 điểm, ptVal = 1 điểm trừ bao nhiêu đồng. */
+function pos_cfg(): array { return jload('pos_cfg', []) + ['earn' => 20000, 'ptVal' => 500]; }
+
+/** Ưu đãi đang chạy: tab Mã ưu đãi (Marketing OS) theo bản trên web của Phòng Marketing. */
+function pos_offers(): array
+{
+    if (!function_exists('mk_load')) require_once __DIR__ . '/marketing.php';
+    $mk = mk_load(); $rows = $mk['snap']['tabs']['Mã ưu đãi'] ?? [];
+    foreach ($mk['queue'] as $it) if (($it['tab'] ?? '') === 'Mã ưu đãi') {
+        $f = false; foreach ($rows as &$r) if (trim((string) ($r['Mã'] ?? '')) === $it['id']) { $r = $it['cols'] + $r; $f = true; } unset($r);
+        if (!$f) $rows[] = ['Mã' => $it['id']] + $it['cols'];
+    }
+    $today = pos_now()->format('Y-m-d'); $iso = function ($v) { $v = trim((string) $v); if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})/', $v, $m)) return sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]); return substr($v, 0, 10); };
+    $out = [];
+    foreach ($rows as $r) {
+        $code = strtoupper(trim((string) ($r['Mã'] ?? ''))); if ($code === '') continue;
+        if (preg_match('/ngưng|ngừng|hết|huỷ|hủy|nháp|dừng|tắt/iu', (string) ($r['Tình trạng'] ?? ''))) continue;
+        $a = $iso($r['Từ ngày'] ?? ''); $z = $iso($r['Đến ngày'] ?? '');
+        if (($a !== '' && $a > $today) || ($z !== '' && $z < $today)) continue;
+        $lv = (string) ($r['Mức'] ?? ''); $kind = (string) ($r['Loại giảm'] ?? '');
+        $pct = 0;
+        if (preg_match('/%|phần trăm/iu', $lv . ' ' . $kind) && preg_match('/(\d+(?:[.,]\d+)?)/', $lv, $mm)) $pct = min(100, (float) str_replace(',', '.', $mm[1]));
+        $amt = $pct ? 0 : (int) preg_replace('/\D/', '', $lv);
+        if (!$pct && !$amt) continue;
+        $out[$code] = ['code' => $code, 'name' => (string) ($r['Tên ưu đãi'] ?? ''), 'pct' => $pct, 'amt' => $amt, 'who' => (string) ($r['Áp cho ai'] ?? ''), 'to' => $z, 'note' => (string) ($r['Ghi chú'] ?? '')];
+    }
+    return $out;
+}
+function pos_offer(string $code): ?array { return pos_offers()[strtoupper($code)] ?? null; }
+
+/** Tìm khách tích điểm theo số điện thoại (ít nhất 4 số cuối) hoặc tên. */
+function pos_cust_find(string $q): array
+{
+    $q = trim($q); $d = preg_replace('/\D/', '', $q); $out = [];
+    foreach (jload('pos_cust', []) as $ph => $c) {
+        if (($d !== '' && strlen($d) >= 4 && str_contains((string) $ph, $d)) || ($d === '' && mb_strlen($q) >= 2 && mb_stripos((string) $c['name'], $q) !== false))
+            $out[] = ['phone' => (string) $ph, 'name' => $c['name'], 'pts' => $c['pts'], 'visits' => $c['visits'], 'spent' => $c['spent'], 'last' => $c['last'] ?? ''];
+        if (count($out) >= 8) break;
+    }
+    return $out;
+}
+
+/** Báo cáo khoảng ngày: theo món, theo nhân viên, theo giờ, theo hình thức trả. */
+function pos_report(string $from, string $to): array
+{
+    $items = []; $staff = []; $hours = []; $days = []; $tot = ['n' => 0, 'rev' => 0, 'tm' => 0, 'ck' => 0, 'disc' => 0, 'void' => 0, 'voidV' => 0, 'ret' => 0, 'pts' => 0];
+    $seen = [];
+    for ($d = new DateTime($from); $d->format('Y-m-d') <= $to; $d->modify('+1 day')) {
+        $k = pos_month_key($d->format('Y-m-d')); if (isset($seen[$k])) continue; $seen[$k] = 1;
+        foreach (jload($k, [])['bills'] ?? [] as $b) {
+            if (($b['day'] ?? '') < $from || ($b['day'] ?? '') > $to) continue;
+            $who = (string) ($b['by'] ?? ''); $s = &$staff[$who]; $s = ($s ?? []) + ['n' => 0, 'rev' => 0, 'void' => 0, 'voidV' => 0, 'disc' => 0, 'ret' => 0];
+            if (($b['st'] ?? '') === 'void') { $s['void']++; $s['voidV'] += (int) $b['total']; $tot['void']++; $tot['voidV'] += (int) $b['total']; unset($s); continue; }
+            $net = pos_net($b); $r = (int) $b['total'] - $net;
+            $s['n']++; $s['rev'] += $net; $s['disc'] += (int) $b['disc']; $s['ret'] += $r; unset($s);
+            $tot['n']++; $tot['rev'] += $net; $tot['disc'] += (int) $b['disc']; $tot['ret'] += $r; $tot['pts'] += (int) ($b['ptsV'] ?? 0);
+            if (($b['pay'] ?? '') === 'CK') $tot['ck'] += $net; else $tot['tm'] += $net;
+            $h = substr((string) $b['at'], 0, 2); $hours[$h] = ($hours[$h] ?? 0) + $net; $days[$b['day']] = ($days[$b['day']] ?? 0) + $net;
+            $back = []; foreach (($b['ret'] ?? []) as $rr) foreach ($rr['items'] as $x) $back[$x['i']] = ($back[$x['i']] ?? 0) + $x['qty'];
+            foreach ($b['items'] as $i => $x) {
+                $q = $x['qty'] - ($back[$i] ?? 0); if ($q <= 0) continue;
+                $it = &$items[$x['name']]; $it = ($it ?? []) + ['q' => 0, 'v' => 0]; $it['q'] += $q; $it['v'] += (int) round($x['price'] * $q); unset($it);
+            }
+        }
+    }
+    arsort($days); ksort($hours); uasort($items, fn($a, $b) => $b['v'] <=> $a['v']); uasort($staff, fn($a, $b) => $b['rev'] <=> $a['rev']);
+    return ['from' => $from, 'to' => $to, 'tot' => $tot, 'items' => $items ?: new stdClass(), 'staff' => $staff ?: new stdClass(), 'hours' => $hours ?: new stdClass(), 'days' => $days ?: new stdClass()];
+}
+
+/** Tiền còn lại của hoá đơn sau khi trả hàng. */
+function pos_net(array $b): int { return (int) $b['total'] - array_sum(array_map(fn($r) => (int) $r['amt'], $b['ret'] ?? [])); }
+
+/**
+ * Trả hàng (khách trả lại món sau khi đã thanh toán): không sửa hoá đơn gốc, thêm một lần trả kèm món, số tiền hoàn, lý do, ai làm.
+ * Hoàn tiền mặt thì trừ tiền mặt của ngày bán; ngày đã chốt thì chỉ chị làm.
+ */
+function pos_return(array $in, string $by, bool $chi): array
+{
+    $no = (string) ($in['no'] ?? ''); $why = mb_substr(trim((string) ($in['why'] ?? '')), 0, 200);
+    if (!preg_match('/^HD-(\d{2})(\d{2})(\d{2})-\d{3}$/', $no, $m)) throw new RuntimeException('Số hoá đơn không đúng');
+    if (mb_strlen($why) < 4) throw new RuntimeException('Ghi rõ lý do trả hàng');
+    $day = '20' . $m[3] . '-' . $m[2] . '-' . $m[1];
+    if (pos_closed($day) && !$chi) throw new RuntimeException('Ngày này đã chốt quầy, chỉ chị làm trả hàng được');
+    return pos_lock(function () use ($no, $why, $by, $day, $in) {
+        $k = pos_month_key($day); $d = jload($k, ['bills' => []]);
+        foreach ($d['bills'] as &$b) if (($b['no'] ?? '') === $no) {
+            if (($b['st'] ?? '') === 'void') throw new RuntimeException('Hoá đơn đã huỷ');
+            $done = []; foreach (($b['ret'] ?? []) as $r) foreach ($r['items'] as $x) $done[$x['i']] = ($done[$x['i']] ?? 0) + $x['qty'];
+            $items = []; $amt = 0;
+            foreach ((array) ($in['items'] ?? []) as $x) {
+                $i = (int) ($x['i'] ?? -1); $q = (float) ($x['qty'] ?? 0);
+                if (!isset($b['items'][$i]) || $q <= 0) continue;
+                $left = $b['items'][$i]['qty'] - ($done[$i] ?? 0);
+                if ($q > $left) throw new RuntimeException($b['items'][$i]['name'] . ': chỉ còn ' . $left . ' để trả');
+                $items[] = ['i' => $i, 'name' => $b['items'][$i]['name'], 'qty' => $q]; $amt += (int) round($b['items'][$i]['price'] * $q);
+            }
+            if (!$items) throw new RuntimeException('Chọn món khách trả');
+            $amt = min($amt, pos_net($b));
+            $r = ['items' => $items, 'amt' => $amt, 'why' => $why, 'by' => $by, 'at' => pos_now()->format('d/m/Y H:i'), 'pay' => ($b['pay'] ?? 'TM')];
+            $b['ret'][] = $r; jsave($k, $d); return $b;
+        }
+        throw new RuntimeException('Không tìm thấy hoá đơn ' . $no);
+    });
+}
+
+/** Đơn đang phục vụ (chưa thu tiền) lưu trên máy chủ để máy quầy, điện thoại phục vụ cùng thấy bàn nào đang có khách. */
+function pos_open_list(): array { return jload('pos_open', []); }
+function pos_open_save(array $o, string $by): array
+{
+    $key = preg_replace('/[^a-z0-9]/', '', (string) ($o['key'] ?? ''));
+    if ($key === '' || strlen($key) > 30) throw new RuntimeException('Mã đơn không đúng');
+    $lines = [];
+    foreach (array_slice((array) ($o['lines'] ?? []), 0, 80) as $l) {
+        $q = (float) ($l['qty'] ?? 0); if ($q <= 0 || $q > 999) continue;
+        $lines[] = ['id' => mb_substr((string) ($l['id'] ?? ''), 0, 10), 'qty' => $q, 'note' => mb_substr(trim((string) ($l['note'] ?? '')), 0, 60), 'sent' => (float) ($l['sent'] ?? 0),
+            'name' => mb_substr((string) ($l['name'] ?? ''), 0, 80), 'price' => (int) ($l['price'] ?? 0)];
+    }
+    $row = ['key' => $key, 'label' => mb_substr(trim((string) ($o['label'] ?? '')), 0, 40), 'lines' => $lines, 'disc' => mb_substr((string) ($o['disc'] ?? ''), 0, 12),
+        'discWhy' => mb_substr((string) ($o['discWhy'] ?? ''), 0, 120), 'pre' => mb_substr((string) ($o['pre'] ?? ''), 0, 12), 'cust' => is_array($o['cust'] ?? null) ? array_slice($o['cust'], 0, 8) : null,
+        'by' => $by, 'at' => pos_now()->format('H:i'), 'v' => (int) ($o['v'] ?? 0)];
+    return pos_lock(function () use ($row, $key) {
+        $all = pos_open_list();
+        if (!$row['lines'] && !$row['cust']) unset($all[$key]); else $all[$key] = $row;
+        jsave('pos_open', $all); return $all;
+    });
+}
+function pos_open_drop(string $key): array
+{
+    return pos_lock(function () use ($key) { $all = pos_open_list(); unset($all[$key]); jsave('pos_open', $all); return $all; });
+}
+
+/** Hoá đơn web → dạng hoá đơn Kiot để Apps Script (kiotFile) ghi Kiot_HoaDon, cộng 13_ChotNgay, ghi nhật ký huỷ. */
+function pos_as_kiot(array $b): array
+{
+    return ['code' => $b['no'], 'purchaseDate' => $b['day'] . 'T' . $b['at'] . ':00+07:00', 'statusValue' => ($b['st'] ?? '') === 'void' ? 'Đã huỷ · ' . ($b['void']['why'] ?? '') : 'Hoàn thành',
+        'customerName' => $b['cust']['name'] ?? '', 'customerCode' => $b['cust']['code'] ?? '', 'tableName' => $b['table'] ?? '', 'soldByName' => $b['by'] ?? '', 'branchName' => 'Quầy noibo',
+        'total' => pos_net($b), 'discount' => (int) $b['disc'] + (int) $b['pre'] + (int) ($b['ptsV'] ?? 0), 'totalPayment' => pos_net($b),
+        'payments' => [['method' => ($b['pay'] ?? '') === 'CK' ? 'Transfer' : 'Cash', 'amount' => pos_net($b)]],
+        'invoiceDetails' => array_merge(array_map(fn($x) => ['productCode' => $x['id'], 'productName' => $x['name'] . (!empty($x['note']) ? ' (' . $x['note'] . ')' : ''), 'quantity' => $x['qty'], 'price' => $x['price'], 'discount' => 0], $b['items']),
+            empty($b['ret']) ? [] : [['productCode' => 'TRA', 'productName' => 'Trả hàng: ' . implode('; ', array_map(fn($r) => $r['why'], $b['ret'])), 'quantity' => 1, 'price' => -array_sum(array_column($b['ret'], 'amt')), 'discount' => 0]])];
+}
+
+/**
+ * Chốt ngày: lưu tiền đầu ngày, tiền đếm; đưa vào hàng chờ: hoá đơn → Kiot_HoaDon, tiền đếm → 13_ChotNgay,
+ * một dòng tổng thu tiền mặt + một dòng tổng chuyển khoản → Nhập nhanh (Tài chính đối soát rồi ghi sổ 06).
+ */
+function pos_close(array $in, string $by): array
+{
+    $day = (string) ($in['day'] ?? pos_now()->format('Y-m-d'));
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) throw new RuntimeException('Ngày không đúng');
+    if (pos_closed($day)) throw new RuntimeException('Ngày này đã chốt rồi');
+    $count = (int) preg_replace('/\D/', '', (string) ($in['count'] ?? ''));
+    if (trim((string) ($in['count'] ?? '')) === '') throw new RuntimeException('Ghi số tiền mặt đếm được trong két');
+    $start = (int) preg_replace('/\D/', '', (string) ($in['start'] ?? '0'));
+    $bills = pos_bills($day); $s = pos_sum($bills);
+    $diff = $count - $start - $s['tm'];
+    $note = mb_substr(trim((string) ($in['note'] ?? '')), 0, 200);
+    if ($diff !== 0 && $note === '') throw new RuntimeException('Quầy lệch ' . number_format($diff, 0, ',', '.') . 'đ: ghi lý do lệch');
+    $rec = ['at' => pos_now()->format('d/m/Y H:i'), 'by' => $by, 'start' => $start, 'count' => $count, 'tm' => $s['tm'], 'ck' => $s['ck'], 'n' => $s['n'], 'void' => $s['void'], 'diff' => $diff, 'note' => $note];
+    pos_lock(function () use ($day, $rec) { $c = pos_closes(); $c[$day] = $rec; jsave('pos_close', $c); });
+    $dmy = substr($day, 8, 2) . '/' . substr($day, 5, 2) . '/' . substr($day, 0, 4);
+    if (function_exists('ob_on') && ob_on('taichinh')) {
+        if ($bills) ob_push('taichinh', ['action' => 'kiotFile', 'invoices' => array_map('pos_as_kiot', $bills), 'days' => [$day], 'full' => true, 'by' => $by], [], $by);
+        ob_push('taichinh', ['action' => 'kiotCount', 'day' => $day, 'amount' => $count, 'start' => $start, 'by' => $by, 'note' => ($diff ? 'Lệch ' . $diff . ': ' : '') . $note], [], $by);
+    }
+    if (function_exists('ob_on') && ob_on('thuchi')) {
+        foreach ([['TM', $s['tm'], 'Tiền mặt'], ['CK', $s['ck'], 'Chuyển khoản']] as [$k, $v, $l]) {
+            if ($v <= 0) continue;
+            $code = 'NN-' . substr($day, 2, 2) . substr($day, 5, 2) . substr($day, 8, 2) . '-Q' . $k;
+            $txt = 'Doanh thu quầy ngày ' . $dmy . ' · ' . $l . ' · ' . $s['n'] . ' hoá đơn' . ($s['void'] ? ' · ' . $s['void'] . ' huỷ' : '');
+            $args = ['action' => 'quickEntry', 'code' => $code, 'type' => 'Thu', 'amount' => (string) $v, 'content' => $txt, 'project' => '', 'cat' => 'Doanh thu khách lẻ',
+                'method' => $k === 'TM' ? 'Tiền mặt quầy' : 'Chuyển khoản quầy', 'date' => $dmy, 'by' => $by, 'raw' => $txt];
+            ob_push('thuchi', $args, [['op' => 'add', 'list' => 'quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => ['Thời điểm nhập' => $rec['at'], 'Ngày giao dịch' => $dmy, 'Thu / Chi' => 'Thu',
+                'Số tiền' => (string) $v, 'Nội dung' => $txt, 'Mã dự án' => '', 'Danh mục' => 'Doanh thu khách lẻ', 'Người nhập' => $by, 'Trạng thái' => 'Chờ đối soát']],
+                ['op' => 'add', 'list' => 'fin.quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => ['Thời điểm nhập' => $rec['at'], 'Ngày giao dịch' => $dmy, 'Thu / Chi' => 'Thu',
+                'Số tiền' => (string) $v, 'Nội dung' => $txt, 'Mã dự án' => '', 'Danh mục' => 'Doanh thu khách lẻ', 'Người nhập' => $by, 'Trạng thái' => 'Chờ đối soát']]], $by);
+        }
+    }
+    return $rec + ['day' => $day];
+}
+
+/** Chị mở lại ngày đã chốt (bán sót, chốt nhầm). Giữ lịch sử lần chốt cũ. */
+function pos_reopen(string $day, string $by): array
+{
+    return pos_lock(function () use ($day, $by) {
+        $c = pos_closes(); if (empty($c[$day])) throw new RuntimeException('Ngày này chưa chốt');
+        $c[$day]['old'][] = array_diff_key($c[$day], ['old' => 1]); $c[$day]['at'] = ''; $c[$day]['reopen'] = $by . ' · ' . pos_now()->format('d/m/Y H:i');
+        jsave('pos_close', $c); return $c[$day];
+    });
+}
+
+/** Cho Phòng Tài chính: hoá đơn 40 ngày gần nhất và các lần chốt. */
+function pos_recent(int $days = 40): array
+{
+    $now = pos_now(); $out = []; $seen = [];
+    for ($i = 0; $i <= $days; $i += 28) {
+        $d = (clone $now)->modify("-$i days")->format('Y-m-d'); $k = pos_month_key($d);
+        if (isset($seen[$k])) continue; $seen[$k] = 1;
+        foreach (jload($k, [])['bills'] ?? [] as $b) $out[] = $b;
+    }
+    $k = pos_month_key((clone $now)->modify("-$days days")->format('Y-m-d'));
+    if (!isset($seen[$k])) foreach (jload($k, [])['bills'] ?? [] as $b) $out[] = $b;
+    $from = (clone $now)->modify("-$days days")->format('Y-m-d');
+    $out = array_values(array_filter($out, fn($b) => ($b['day'] ?? '') >= $from));
+    return ['bills' => $out, 'close' => pos_closes() ?: new stdClass()];
+}

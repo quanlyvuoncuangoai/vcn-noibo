@@ -3,7 +3,7 @@ declare(strict_types=1);
 // Phòng Sản phẩm: chỗ lưu thay đổi trên web (data/sanpham.json) và gửi từng đợt lên Drive qua Apps Script (spSync).
 // state: bản hiện tại để trang hiển thị; queue: các thay đổi chưa gửi. Gửi xong thì xoá queue, giữ state.
 
-const SP_COLS = ['dev', 'newprod', 'tasks', 'edits', 'prices', 'incidents', 'mkt', 'approve', 'projects', 'sopstate', 'psop'];
+const SP_COLS = ['dev', 'newprod', 'tasks', 'edits', 'prices', 'incidents', 'mkt', 'approve', 'projects', 'sopstate', 'psop', 'folders', 'plinks'];
 
 function sp_load(): array
 {

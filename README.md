@@ -28,6 +28,11 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 
 ## Phòng Sản phẩm (sanpham.php)
 - Trang đầy đủ trong khung của phòng 'sanpham', cần quyền `sanpham` (mặc định chỉ chị). Mã nguồn ở `tools/san-pham/src`, ghép bằng `python3 tools/san-pham/build.py` ra `app/san-pham.html`.
+- Phát triển 4 bước: Ý tưởng → Cấu phần → Chi phí và giá → Duyệt và ra mắt. Chương trình ra mắt, mã ưu đãi nằm cuối tab Marketing của món; Đo lường làm sau mở bán, nằm cuối tab Review & sự cố.
+- Dự án & task: dự án thật (Định hướng) và việc thật (Task OS, ghi chú "SP: mã") đọc qua `sanpham-api.php?a=links`; gắn nhiều dự án (lưu web, `plinks`); giao task đi qua hàng chờ Phòng Việc (`qv_add`).
+- Hồ sơ: nút "Tạo thư mục sản phẩm" gọi Apps Script `spFolder` (thư mục `MÃ · Tên` trong 05. Hồ sơ từng sản phẩm, 6 ngăn, đếm file), lưu link ở `folders`.
+- Ưu đãi: trang món › Marketing › ＋ Tạo ưu đãi ghi vào ưu đãi chung (tab Mã ưu đãi, qua `mk_put` của Phòng Marketing), Người tạo = Phòng Sản phẩm, Gắn mã = mã món, Thuộc chiến dịch để trống, Tình trạng Chưa duyệt.
+- Hàng chờ gửi Drive không còn tab trong phòng: xem ở Quản trị › Lịch sử gửi; Gửi ngay gửi luôn hàng chờ này.
 - Sửa trên trang lưu vào `data/sanpham.json` qua `sanpham-api.php` (state + hàng chờ). Cron gửi hàng chờ lên Drive lúc 12:00 và 21:00 (Apps Script `spSync`, thư mục "Phòng Sản phẩm · Hàng chờ ghi OS"), gửi xong xoá hàng chờ. Không ghi thẳng vào Product OS; Claude đọc file đợt rồi ghi sau khi chị xác nhận.
 
 ## Phòng Chiến lược (chienluoc.php)
@@ -35,6 +40,21 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 - Đọc Strategy OS, Task OS từ bộ đệm chung; sản phẩm (Product OS) và chiến dịch (Marketing OS) qua `what=mkt`, đệm 20 phút ở `data/chienluoc-mkt.json`.
 - Sửa, tạo dự án, tạo việc, ý tưởng, yêu cầu Marketing lưu trên web trước (`data/chienluoc.json`, hàng chờ). Cron gửi một đợt mỗi 30 phút (hoặc chị bấm Gửi ngay): Strategy OS (stratEdit, projEdit, projAdd, idea), Task OS (addTask), Marketing OS · Yêu cầu các phòng (mktSave). Gửi xong xoá khỏi hàng chờ; dự án mới mang mã tạm NEW-xxx tới khi có mã thật.
 - Ảnh bìa, kho tư liệu (link), sản phẩm chọn cho chiến lược chỉ lưu trên web. Nhờ AI = một việc cho "Trợ lý AI" trong Task OS.
+
+## Phòng Tài chính (taichinh.php)
+- Trang đầy đủ trong khung phòng 'taichinh' (quyền `taichinh`, mặc định chỉ chị). Mã nguồn `tools/tai-chinh/src`, ghép bằng `python3 tools/tai-chinh/build.py` ra `app/tai-chinh.html`. API: `taichinh-api.php`.
+- Đọc Financial OS qua `what=fin` của Apps Script (`fin_`): KeHoach (dự toán), 06_DongTien, Nhập nhanh, AP/AR/TamUng, 04_TaiKhoan (không lấy số tài khoản). `data_for` bỏ `fin` khỏi trang chính.
+- Dự án = Mã dự án. Dự toán: mỗi dòng KeHoach là một cấu phần (Danh mục) thu hoặc chi, cột "Mã booking / dự án". Thực tế: 06_DongTien + Nhập nhanh chưa vào sổ theo cột Mã dự án, Danh mục; phiếu đã trả chưa vào sổ cũng tính. Lời = thu trừ chi.
+- Ghi (hàng chờ chung, phòng `taichinh`): `finPlan` thêm/sửa/bỏ dòng KeHoach (bỏ = Tình trạng web "Đã bỏ", không xoá dòng); `finTag` chỉ ghi 2 ô Mã dự án, Danh mục. Duyệt chi, đã trả, đề nghị chi, duyệt đề xuất ngân sách dùng lại api.php.
+- Apps Script phải có `fin_`, `finPlan_`, `finTag_` trước khi lên web.
+- Tab "Tiền của chị" (`tools/tai-chinh/src/money.js`): số dư tài khoản VCN (04_TaiKhoan), VCN nợ chị (AP_PhaiTra loại "VCN nợ chị"), dòng tiền 30 ngày theo tuần (lịch đoàn × giá gói, vé khách lẻ còn lại, KeHoach, phiếu đã duyệt, AP/AR có hạn). Tab "Lời lỗ": theo tháng/quý/năm, từng đoàn tạm tính bằng số bé × giá trường và vốn cao của gói (Product OS · Gói & Combo, `fin.pkg`); đoàn [THỬ]/[TEST] không cộng.
+- Tab "Chờ quyết nhanh" (mặc định): phiếu chi chờ duyệt, cọc đoàn chờ xác nhận (đọc data/close_flow.json: bước hd xong, coc chưa xong; bấm xác nhận gọi api.php closeFlow step coc), đề xuất ngân sách, phiếu đã duyệt chờ trả, việc Tài chính trong Task OS. Menu trái có mục Phòng Tài chính (#taichinh, #taichinh-loilo mở thẳng tab).
+- Phần sổ sách (tools/tai-chinh/src/books.js, 18/12):
+  - Phiếu thu chi: số phiếu PT-/PC-năm-0001 do web cấp, lưu data/vouchers.json, in khổ A5. Lập phiếu cho khoản đã có chỉ cấp số; lập phiếu mới ghi Nhập nhanh (taichinh-api a=voucherNew → quickEntry, có Danh mục).
+  - Công nợ: Trả / Hoàn chị / Thu / Thu hoàn ứng lập phiếu gắn mã khoản nợ; dòng hiện "đang trả" tới khi Nhập nhanh vào sổ 06.
+  - Quỹ: chốt số dư đầu kỳ, kiểm quỹ (a=acc → Apps Script finAcc_ ghi 04_TaiKhoan: Số dư đầu kỳ, Ngày đầu kỳ, Số dư đối chiếu, Ngày đối chiếu, Người đứng tên / giữ; ghi thêm Ghi chú).
+  - Thuế: tạm tính thuế hộ kinh doanh 2026 (ngưỡng 1 tỷ/năm; GTGT % trên toàn bộ doanh thu khi vượt; TNCN % trên phần vượt hoặc 15% thu nhập), theo quý, hạn khai, quỹ thuế nên để riêng. Cài đặt (đơn vị, MST, tỷ lệ, nhóm ngành từng cấu phần, từng khoản) lưu data/tax.json, chỉ chị sửa (a=taxSave).
+- Dự án chưa có dòng dự toán chi thì lấy ngân sách đã duyệt (Strategy OS) làm dự toán chi. Sổ thu chi có "Gắn hàng loạt" (`a=tagMany`, mỗi khoản một dòng finTag), gợi ý dự án theo chữ trùng tên dự án và khoản đã gắn, cấu phần theo từ khoá.
 
 ## Không làm
 - Không đưa `config.php`, `data/` lên GitHub.
