@@ -301,11 +301,11 @@ try {
             out(['ok' => true, 'row' => $row]);
         // Checklist chốt đoàn chạy qua các phòng: Sale → Tài chính → Sale → Điều hành. Lưu trên web, mọi người cùng thấy.
         case 'closeFlow':
-            if (!can($u, 'khach') && !can($u, 'lich_doan')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
+            if (!can($u, 'khach') && !can($u, 'lich_doan') && !can($u, 'taichinh')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
             if ($body) {
                 $cid = mb_substr(trim((string) ($body['cid'] ?? '')), 0, 80); $step = (string) ($body['step'] ?? '');
                 if ($cid === '' || !in_array($step, ['hd', 'coc', 'cs', 'dh', 'dhn'], true)) out(['ok' => false, 'error' => 'Bước chưa đúng'], 400);
-                if ($step === 'coc' && !empty($body['done']) && ($u['role'] ?? '') !== 'chi') out(['ok' => false, 'error' => 'Chỉ Tài chính (chị) xác nhận đã nhận cọc'], 403);
+                if ($step === 'coc' && !empty($body['done']) && ($u['role'] ?? '') !== 'chi' && !can($u, 'taichinh')) out(['ok' => false, 'error' => 'Chỉ Tài chính (chị) xác nhận đã nhận cọc'], 403);
                 $info = is_array($body['info'] ?? null) ? $body['info'] : null;
                 if ($info && strlen(json_encode($info)) > 2000) out(['ok' => false, 'error' => 'Ghi chú quá dài'], 400);
                 $by = giver_name($u); $at = ob_now()->format('Y-m-d H:i');
@@ -319,6 +319,8 @@ try {
                     jsave('close_flow', $d);
                     return $r;
                 });
+                // Khung chốt đoàn: Tài chính xác nhận cọc thì Vận hành nhận việc chuẩn bị ngay
+                if ($step === 'coc' && !empty($body['done'])) { require_once __DIR__ . '/app/chotdoan.php'; $m = $row['meta'] ?? []; cd_notify('Điều hành', 'Điều hành', 'Chuẩn bị đoàn ' . ($m['name'] ?? $cid) . ': checklist, hoạt náo viên, lịch hoạt động, nguyên vật liệu', $m, $by, $cid); }
                 out(['ok' => true, 'row' => $row]);
             }
             out(['ok' => true, 'rows' => jload('close_flow', [])['rows'] ?? new stdClass()]);

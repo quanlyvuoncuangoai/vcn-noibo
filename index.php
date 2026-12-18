@@ -22,5 +22,6 @@ $v = @filemtime(__DIR__ . '/assets/app.js') ?: 1;
 <body>
 <div id="app"><div class="boot">Đang mở…</div></div>
 <script src="assets/app.js?v=<?= $v ?>"></script>
+<script src="assets/chotdoan.js?v=<?= $v ?>"></script>
 </body>
 </html>
