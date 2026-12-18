@@ -5,7 +5,8 @@ declare(strict_types=1);
  *  - ky.php?t=..&c=..       : cô đọc biên bản nhận đoàn rồi ký bằng ngón tay (bước "Cô ký biên bản").
  *  - ky.php?r=1&t=..&c=..   : cô chấm sao, viết nhận xét (bước "Review khách").
  *  - ky.php?img=1&c=..      : người trong noibo xem chữ ký (Sale không xem).
- * Để chắc đúng cô ký: link chỉ dùng được 1 lần, có hạn, và cô phải nhập đúng số điện thoại của cô đã ghi trong hồ sơ trường.
+ * Link chỉ dùng được 1 lần, có hạn. Chị dặn 18/12: không bắt khớp số điện thoại trong hồ sơ; cô ghi số nếu muốn.
+ * Ký xong: biên bản thành ảnh, lưu vào tủ hồ sơ của trường (doclinks, hoso.php) và ghi một dòng Lịch sử tư vấn ở Customer & Sales OS kèm link ảnh.
  */
 require __DIR__ . '/app/lib.php';
 require_once __DIR__ . '/app/outbox.php';
@@ -40,9 +41,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $fail = function (string $m) { echo json_encode(['ok' => false, 'error' => $m], JSON_UNESCAPED_UNICODE); exit; };
     if (!$valid) $fail('Link đã hết hạn hoặc đã dùng. Cô nhờ vườn gửi lại link mới.');
     if (!$review) {
-        $want = $digits($row['meta']['phone'] ?? '');
-        if (strlen($want) < 9) $fail('Vườn chưa có số điện thoại của cô trong hồ sơ. Cô báo nhân viên vườn giúp em.');
-        if ($digits($b['phone'] ?? '') !== $want) $fail('Số điện thoại chưa khớp với số cô đã đăng ký với vườn.');
+        $want = $digits($b['phone'] ?? '');
+        $docBin = '';
+        if (preg_match('/^data:image\/png;base64,([A-Za-z0-9+\/=]+)$/', (string) ($b['doc'] ?? ''), $dm) && strlen($dm[1]) < 4000000) {
+            $docBin = (string) base64_decode($dm[1], true);
+            if (substr($docBin, 0, 8) !== "\x89PNG\r\n\x1a\n") $docBin = '';
+        }
         $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 80);
         if (mb_strlen($name) < 2) $fail('Cô ghi họ tên giúp em.');
         if (empty($b['agree'])) $fail('Cô tích xác nhận giúp em.');
@@ -52,11 +56,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!is_dir($signDir)) mkdir($signDir, 0750, true);
         file_put_contents($sigFile($cid), $png);
         $at = ob_now()->format('Y-m-d H:i');
-        ob_locked(function () use ($cid, $name, $at, $want) {
+        $kidsOk = (int) ($row['ngay']['d']['kids'] ?? ($row['meta']['kids'] ?? 0));
+        // Ảnh biên bản vào tủ hồ sơ của trường (giống báo giá, phiếu cọc)
+        $docUrl = '';
+        if ($docBin !== '') {
+            $k = date('Ymd') . '-' . bin2hex(random_bytes(8));
+            $dir = DATA . '/docs'; if (!is_dir($dir)) mkdir($dir, 0750, true);
+            file_put_contents("$dir/$k.png", $docBin);
+            $docUrl = 'hoso.php?k=' . $k;
+            $dl = ['k' => $k, 'ext' => 'png', 'cid' => $cid, 'type' => 'Biên bản nhận đoàn', 'name' => 'Biên bản nhận đoàn ' . (string) ($row['meta']['name'] ?? '') . ' · ' . substr($at, 0, 10),
+                'code' => $cid . '-BB', 'url' => $docUrl, 'at' => $at, 'by' => 'Cô ' . $name, 'st' => 'Đang dùng'];
+            ob_locked(function () use ($dl) { $d = jload('doclinks', []); $d['rows'] = $d['rows'] ?? []; $d['rows'][] = $dl; if (count($d['rows']) > 5000) $d['rows'] = array_slice($d['rows'], -5000); jsave('doclinks', $d); });
+        }
+        ob_locked(function () use ($cid, $name, $at, $want, $docUrl, $kidsOk) {
             $d = jload('close_flow', []); $r = $d['rows'][$cid];
-            $r['ky'] = ['done' => true, 'at' => $at, 'by' => 'Cô ' . $name, 'd' => ['name' => $name, 'phone' => '•••' . substr($want, -3), 'ver' => 'Đã đối chiếu số điện thoại trong hồ sơ', 'ip' => substr(hash('sha256', $_SERVER['REMOTE_ADDR'] ?? ''), 0, 10)]];
+            $r['ky'] = ['done' => true, 'at' => $at, 'by' => 'Cô ' . $name, 'kids' => $kidsOk, 'doc' => $docUrl,
+                'd' => ['name' => $name, 'phone' => $want !== '' ? '•••' . substr($want, -3) : '', 'ver' => 'Cô ký qua link riêng (dùng 1 lần)', 'ip' => substr(hash('sha256', $_SERVER['REMOTE_ADDR'] ?? ''), 0, 10)]];
             $d['rows'][$cid] = $r; jsave('close_flow', $d);
         });
+        // Ghi vào Customer & Sales OS · Lịch sử tư vấn: số bé đã xác nhận, cô đã ký, link ảnh biên bản
+        try {
+            $mm0 = $row['meta'] ?? []; $abs = $docUrl !== '' ? rtrim((string) (cfg('base_url') ?: ''), '/') . '/' . $docUrl : '';
+            $args = ['action' => 'custLog', 'cid' => mb_substr($cid, 0, 40), 'name' => mb_substr((string) ($mm0['name'] ?? ''), 0, 120), 'kind' => 'Đoàn trường', 'what' => 'Cô ký biên bản nhận đoàn',
+                'text' => 'Đã ký · Số bé xác nhận: ' . $kidsOk . ' · Thầy cô: ' . (int) ($mm0['teachers'] ?? 0) . ' · Niêm phong: ' . (string) ($row['ngay']['d']['niem'] ?? '') . ' · Suất ăn đã giao: ' . (string) ($row['ngay']['d']['por'] ?? '') . ' · Cô ' . $name . ' ký lúc ' . $at,
+                'link' => $abs, 'by' => 'Cô ' . mb_substr($name, 0, 50), 'src' => 'noibo · cô ký', 'code' => 'LS-' . ob_now()->format('ymdHis') . '-BB'];
+            $lr = ['Mã ghi' => $args['code'], 'Thời gian' => ob_now()->format('d/m/Y H:i'), 'Mã khách' => $args['cid'], 'Tên khách' => $args['name'], 'Loại khách' => $args['kind'],
+                'Việc đã làm' => $args['what'], 'Nội dung' => $args['text'], 'Link' => $args['link'], 'Người làm' => $args['by'], 'Nguồn' => $args['src']];
+            if (ob_on('sale')) ob_push('sale', $args, [['op' => 'add', 'list' => 'custlog', 'key' => 'Mã ghi', 'id' => $args['code'], 'row' => $lr, 'end' => 1]], $args['by']);
+            elseif (cfg('api_url')) api_call('POST', [], $args);
+        } catch (Throwable $e) { /* ghi sổ là phụ, biên bản vẫn lưu */ }
         $m0 = (jload('close_flow', [])['rows'][$cid]['meta'] ?? []);
         $nt = cd_next_task('ky', (string) ($m0['name'] ?? $cid), (string) ($m0['owner'] ?? 'Sale'));
         if ($nt) cd_notify($nt[0], $nt[1], $nt[2], $m0, 'Cô ' . $name, $cid, $nt[3]);
@@ -125,15 +153,17 @@ button{min-height:48px;padding:10px 18px;border-radius:12px;border:0;background:
 <table><tr><td>Số bé thực tế</td><td><?= $kids ?></td></tr><tr><td>Thầy cô</td><td><?= (int) ($m['teachers'] ?? 0) ?></td></tr>
 <tr><td>Thức ăn niêm phong lúc</td><td><?= $esc($day['niem'] ?? '') ?></td></tr><tr><td>Số suất ăn đã giao</td><td><?= $esc($day['por'] ?? '') ?></td></tr></table>
 <label class="ck"><input type="checkbox" id="agree"><span>Tôi đã đọc và xác nhận thức ăn đã được niêm phong, số lượng trên là đúng.</span></label>
-<label for="phone">Số điện thoại của cô (số đã đăng ký với vườn)</label><input type="tel" id="phone" autocomplete="tel" inputmode="tel">
+<label for="phone">Số điện thoại của cô (không bắt buộc)</label><input type="tel" id="phone" autocomplete="tel" inputmode="tel">
 <label for="name">Họ tên cô</label><input type="text" id="name" autocomplete="name">
 <label>Ký bằng ngón tay</label><canvas id="pad"></canvas>
 <div class="row"><button class="g" id="clr" type="button">Ký lại</button><button id="send">Ký xác nhận</button></div><p class="err" id="err"></p>
-<p class="note">Vườn lưu chữ ký, giờ ký và đối chiếu số điện thoại của cô trong hồ sơ trường.</p>
+<p class="note">Vườn lưu biên bản có chữ ký và giờ ký thành ảnh trong hồ sơ của trường.</p>
 <?php endif; ?>
 </main>
 <script src="assets/qrcode.js"></script>
 <script>
+const BB=<?= json_encode(['name' => (string) ($m['name'] ?? ''), 'date' => $date, 'cid' => $cid, 'vuon' => trim(($v['addr'] ?? '') . (!empty($v['hot']) ? ' · Hotline ' . $v['hot'] : '')),
+  'rows' => [['Số bé thực tế', $kids], ['Thầy cô', (int) ($m['teachers'] ?? 0)], ['Thức ăn niêm phong lúc', (string) ($day['niem'] ?? '')], ['Số suất ăn đã giao', (string) ($day['por'] ?? '')]]], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 {
 const $=i=>document.getElementById(i),err=t=>{$('err').textContent=t};
 async function post(body){const r=await fetch(location.href,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({ok:false,error:'Mạng chập chờn, cô thử lại giúp em'}));if(!j.ok)throw new Error(j.error);location.reload()}
@@ -143,7 +173,18 @@ if(pad){const x=pad.getContext('2d');let ink=false,on=false;const fit=()=>{pad.w
  pad.onpointerdown=e=>{on=true;pad.setPointerCapture(e.pointerId);x.beginPath();x.moveTo(...p(e))};pad.onpointermove=e=>{if(on){x.lineTo(...p(e));x.stroke();ink=true}};pad.onpointerup=()=>on=false;
  $('clr').onclick=fit;
  $('send').onclick=async()=>{if(!$('agree').checked)return err('Cô tích xác nhận giúp em.');if(!ink)return err('Cô ký vào ô giúp em.');$('send').disabled=true;
-  try{await post({agree:true,phone:$('phone').value,name:$('name').value,img:pad.toDataURL('image/png')})}catch(e){err(e.message);$('send').disabled=false}}}
+  if($('name').value.trim().length<2){$('send').disabled=false;return err('Cô ghi họ tên giúp em.')}
+  try{await post({agree:true,phone:$('phone').value,name:$('name').value,img:pad.toDataURL('image/png'),doc:await bbImg()})}catch(e){err(e.message);$('send').disabled=false}}}
+// Ảnh biên bản: tiêu đề, thông tin đoàn, dòng xác nhận, họ tên, giờ ký, chữ ký
+async function bbImg(){const W=900,c=document.createElement('canvas'),x=c.getContext('2d');c.width=W;c.height=1000;x.fillStyle='#fff';x.fillRect(0,0,W,1000);
+ const logo=await new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src='assets/logo.png'});let y=40;
+ if(logo)x.drawImage(logo,40,y,90,90);x.fillStyle='#6e2b2b';x.font='bold 30px Arial';x.fillText('VƯỜN CỦA NGOẠI',150,y+40);x.font='18px Arial';x.fillStyle='#555';x.fillText(BB.vuon,150,y+72);
+ y=170;x.fillStyle='#6e2b2b';x.fillRect(40,y,W-80,4);y+=50;x.fillStyle='#2b1d1a';x.font='bold 32px Arial';x.fillText('BIÊN BẢN NHẬN ĐOÀN',40,y);y+=40;x.font='22px Arial';x.fillText(BB.name+(BB.date?' · '+BB.date:''),40,y);y+=30;
+ BB.rows.forEach(([a,b])=>{y+=46;x.font='22px Arial';x.fillStyle='#555';x.fillText(a,40,y);x.font='bold 24px Arial';x.fillStyle='#2b1d1a';x.textAlign='right';x.fillText(String(b),W-40,y);x.textAlign='left';x.fillStyle='#eee';x.fillRect(40,y+14,W-80,1)});
+ y+=60;x.fillStyle='#2b1d1a';x.font='20px Arial';x.fillText('☑ Tôi đã đọc và xác nhận thức ăn đã được niêm phong, số lượng trên là đúng.',40,y);
+ y+=46;const now=new Date();x.fillText('Đại diện nhà trường: '+$('name').value.trim()+'   ·   Ký lúc '+now.toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}),40,y);
+ y+=20;const r=pad.width/pad.height,h=220;x.drawImage(pad,40,y,Math.min(W-80,h*r),h);y+=h+20;x.font='16px Arial';x.fillStyle='#888';x.fillText('Mã hồ sơ: '+BB.cid+' · ký điện tử qua link riêng của vườn',40,y);
+ const o=document.createElement('canvas');o.width=W;o.height=Math.min(1000,y+30);o.getContext('2d').drawImage(c,0,0);return o.toDataURL('image/png')}
 const st=$('stars');let s=0;
 if(st){st.onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;s=+b.dataset.s;st.querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.s<=s))};
  $('send').onclick=async()=>{if(!s)return err('Cô chọn số sao giúp em.');$('send').disabled=true;try{await post({s,t:$('t').value})}catch(e){err(e.message);$('send').disabled=false}}}

@@ -191,11 +191,12 @@
         + tick(cid, 'ngay', 'Đã xong ngày đón, sẵn sàng cho cô ký', !(DAY.every(([q]) => (d.t || {})[q]) && d.niem && (d.kids || x.plan)));
     }
     if (k === 'ky') {
-      if (onlySale()) return '';
-      if (done(r, 'ky')) return PRINTS.bb[1](Object.assign({ _cid: cid }, r)) + printBtns(cid, ['bb']);
+      const bbLink = r.ky && r.ky.doc ? `<p><a class="cd-btn ghost" href="${esc(r.ky.doc)}" target="_blank" rel="noopener">🖼 Ảnh biên bản đã ký (tủ hồ sơ trường)</a></p>` : '';
+      if (onlySale()) return done(r, 'ky') ? `<p>Cô đã ký · ${esc(r.ky.kids || '')} bé đã xác nhận</p>` + bbLink : '';
+      if (done(r, 'ky')) return PRINTS.bb[1](Object.assign({ _cid: cid }, r)) + bbLink + printBtns(cid, ['bb']);
       if (!isCur) return '';
       const link = st.tool['ky:' + cid];
-      return `<p>Vận hành tạo mã QR, cô quét bằng điện thoại của cô, đọc biên bản rồi ký. Để chắc đúng cô ký: link dùng 1 lần, hết hạn sau 2 ngày, cô phải nhập đúng số điện thoại đã đăng ký với vườn${m.phone ? ' (số trong hồ sơ: •••' + esc(String(m.phone).replace(/\D/g, '').slice(-3)) + ')' : ' <b class="cd-red">· hồ sơ trường chưa có số điện thoại, Sale cập nhật trước</b>'}.</p>`
+      return `<p>Vận hành tạo mã QR, cô quét bằng điện thoại của cô, đọc biên bản rồi ký. Link dùng 1 lần, hết hạn sau 2 ngày. Ký xong, ảnh biên bản tự vào tủ hồ sơ của trường và Lịch sử tư vấn ở Customer OS.</p>`
         + (link ? `<div class="cd-qr">${qrSvg(link)}<div><small>Hoặc gửi link qua Zalo:</small><br><input type="text" readonly value="${esc(link)}" onclick="this.select()"><br><button class="cd-btn ghost" data-cd="copy" data-v="${esc(link)}">Chép link</button></div></div>` : (has('vh') ? `<button class="cd-btn" data-cd="link" data-c="${esc(cid)}" data-kind="ky">Tạo mã QR cho cô ký</button>` : '<p class="cd-sm">Chờ Vận hành tạo mã QR cho cô.</p>'));
     }
     if (k === 'tt') {

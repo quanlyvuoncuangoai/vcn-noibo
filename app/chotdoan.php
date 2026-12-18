@@ -49,7 +49,7 @@ function cd_view(array $r, array $roles): array
 {
     $chi = in_array('chi', $roles, true);
     $only_sale = $roles === ['sale'];
-    if ($only_sale && isset($r['ky'])) $r['ky'] = array_intersect_key($r['ky'], ['done' => 1, 'at' => 1, 'by' => 1]);
+    if ($only_sale && isset($r['ky'])) $r['ky'] = array_intersect_key($r['ky'], ['done' => 1, 'at' => 1, 'by' => 1, 'kids' => 1, 'doc' => 1]);
     if (!$chi && !in_array('sale', $roles, true)) unset($r['com']);
     unset($r['ky']['tok'], $r['rv']['tok']);
     return $r;
