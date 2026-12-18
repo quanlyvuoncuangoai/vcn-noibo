@@ -2894,22 +2894,22 @@
     finally{vb.supLoading=false;if(document.getElementById('vh'))render();}
   }
   // Nguyên vật liệu cần cho các lượt khách: món (Phần ăn / Món đặt trước) và hoạt động × sĩ số, theo công thức Product OS
-  function vbNeeds(evs){
+  function vbNeeds(evs,actOnly){
     const s=vb.sup;if(!s)return null;
     const names=Object.entries(s.names||{}).map(([c,n])=>[c,fold(n)]);
     const find=t=>{t=fold(t);if(!t)return '';const hit=names.find(([,n])=>n===t)||names.find(([,n])=>n.length>3&&(t.includes(n)||n.includes(t)));return hit?hit[0]:'';};
     const need={},miss=new Set();
     const add=(code,q)=>(s.bom[code]||[]).forEach(l=>need[l.m]=(need[l.m]||0)+l.q*q);
     evs.forEach(e=>{
-      dishes([e],e.kind==='le'?'Món đặt trước':'Phần ăn').forEach(([n,q])=>{const c=find(n);c?add(c,q):miss.add(n);});
+      if(!actOnly)dishes([e],e.kind==='le'?'Món đặt trước':'Phần ăn').forEach(([n,q])=>{const c=find(n);c?add(c,q):miss.add(n);});
       if(e.kind==='doan'){const kids=num(e.raw['Trẻ em'])||num(e.raw['Tổng khách']);String(e.raw['Hoạt động']||'').split('·').map(x=>x.trim()).filter(Boolean).forEach(a=>{const c=find(a);if(c)add(c,kids);});}
     });
     return {rows:Object.entries(need).map(([m,q])=>{const mt=s.mats[m]||{name:m,u:''};const have=+(s.qty[m]||0);return {m,name:mt.name,u:mt.u,q,have,short:Math.max(0,q-have)};}).sort((a,b)=>b.short-a.short||a.name.localeCompare(b.name)),miss:[...miss]};
   }
   const vbQ=n=>(Math.round(n*100)/100).toLocaleString('vi-VN');
-  function vbNeedTable(evs){
+  function vbNeedTable(evs,actOnly){
     if(!vb.sup){vbSupply();return '<p class="muted small">'+esc(vb.supErr||'Đang đọc công thức Product OS và kho…')+'</p>';}
-    const r=vbNeeds(evs);
+    const r=vbNeeds(evs,actOnly);
     return (r.rows.length?'<div class="scroll"><table class="vbt"><thead><tr><th>Nguyên vật liệu</th><th>Cần</th><th>Kho còn</th><th></th></tr></thead><tbody>'+r.rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+vbQ(x.q)+' '+esc(x.u)+'</td><td>'+vbQ(x.have)+' '+esc(x.u)+'</td><td>'+(x.short>0?'<span class="chip red">Thiếu '+vbQ(x.short)+'</span>':'<span class="chip green">Đủ</span>')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted small">Chưa tính được nguyên vật liệu: món, hoạt động chưa có công thức trong Product OS.</p>')+
       (r.miss.length?'<p class="small muted">Chưa khớp công thức: '+esc(r.miss.join(' · '))+'. Phòng Sản phẩm thêm công thức hoặc Sale ghi đúng tên món.</p>':'');
   }
@@ -2945,21 +2945,20 @@
     return '<div class="vh-row"><button class="btn ghost" data-vbback="1">‹ Về lịch ngày '+esc(ddmm(e.d))+'</button>'+(cid?'<a class="btn ghost" href="chotdoan.php?cid='+encodeURIComponent(cid)+'" target="_blank" rel="noopener">Mở hồ sơ chốt đoàn ↗</a>':'')+'</div>'+
       '<div class="card vb-head '+(vbIsKid(e)?'doan':'nl')+'">'+vbTag(e)+'<h2 style="font-size:24px;margin:6px 0 2px">'+esc(m.name||e.name)+'</h2><div class="small muted">'+esc(bid)+' · '+esc(fdate(e.d))+(m.from?' · '+esc(m.from)+(m.to?'–'+m.to:''):r['Giờ đến']?' · đến '+esc(r['Giờ đến']):'')+'</div>'+
       (vbStage(e)?'<p style="margin:8px 0 0">Đang ở bước <b>'+esc(vbStage(e))+'</b></p>':'<p class="muted" style="margin:8px 0 0">Đoàn chưa vào bước cọc: Sale tạo phiếu cọc trong hồ sơ khách thì khung 8 bước hiện ra.</p>')+
-      (cid?'<div class="vh-row"><span class="small muted">Vận hành làm (Sale không có các nút này):</span>'+[['lich','Lịch hoạt động theo HNV'],['hnv','Xếp hoạt náo viên'],['bep','Phiếu gửi bếp'],['nvl','Lên nguyên vật liệu'],['in','Bản in có logo']].map(([t,n])=>'<button type="button" class="btn sun" data-vbtool="'+t+'|'+esc(cid)+'">'+n+'</button>').join('')+'</div>':'')+'<div class="vh-row"><span class="small muted">Điều phối:</span><button type="button" class="btn" data-vbgiao="1">Giao việc cho đoàn</button><button type="button" class="btn ghost" data-vbtab="Điều phối nhân sự">Xếp người</button><button type="button" class="btn ghost" data-vbsupday="'+vhIso(e.d)+'">Nguyên vật liệu, kho</button><button type="button" class="btn ghost" data-vbinc="1">Báo sự cố</button></div></div>'+
-      '<div class="vb-g2"><div>'+
+      (cid?'<div class="vh-row"><span class="small muted">Vận hành làm (Sale không có các nút này):</span>'+[['lich','Chỉnh hoạt động'],['hnv','Xếp hoạt náo viên'],['bep','Phiếu gửi bếp'],['nvl','Lên nguyên vật liệu'],['in','Bản in có logo']].map(([t,n])=>'<button type="button" class="btn sun" data-vbtool="'+t+'|'+esc(cid)+'">'+n+'</button>').join('')+'</div>':'')+'<div class="vh-row"><span class="small muted">Điều phối:</span><button type="button" class="btn" data-vbgiao="1">Giao việc cho đoàn</button><button type="button" class="btn ghost" data-vbtab="Điều phối nhân sự">Xếp người</button><button type="button" class="btn ghost" data-vbsupday="'+vhIso(e.d)+'">Nguyên vật liệu, kho</button><button type="button" class="btn ghost" data-vbinc="1">Báo sự cố</button></div></div>'+
+      '<div class="vb-g4">'+
       '<div class="card"><h2>Thông tin đoàn</h2><p class="small muted">Lấy từ hồ sơ khách ở Phòng Sale (một hồ sơ dùng chung, Sale sửa là ở đây đổi theo).</p>'+kv([['Mã booking',esc(bid)],['Ngày đến',esc(fdate(e.d))],['Giờ',esc([m.from||r['Giờ đến'],m.to||r['Giờ rời']].filter(Boolean).join(' đến '))],['Chương trình',esc(m.prog||r['Chương trình'])],
         ['Sĩ số','<b>'+(kids+adults+(+m.parents||0)||num(r['Tổng khách']))+'</b>'+(kids?' · '+kids+' bé':'')+(adults?' · '+adults+' thầy cô':'')+(+m.parents?' · '+m.parents+' phụ huynh':'')],['Tỉ lệ HNV',kids?'1 HNV / 20 bé → cần '+Math.ceil(kids/20)+' HNV'+(m.hnvN?' (báo giá ghi '+esc(m.hnvN)+')':''):''],
         ['Cô / thầy liên hệ',esc(m.contact||'')],['Sale phụ trách',esc(m.owner||r['Phụ trách']||'')],['Tình trạng cọc',esc(r['Tình trạng cọc'])]])+'</div>'+
       '<div class="card"><h2>Đoàn yêu cầu gì</h2>'+(hand.length?hand.map(x=>'<div class="iss" style="margin-bottom:6px"><b>'+esc(x[0])+':</b> '+esc(x[1])+'</div>').join(''):'<div class="empty">Sale chưa ghi yêu cầu riêng.</div>')+'</div>'+
       '<div class="card"><h2>Hoạt động của đoàn · '+acts.length+'</h2>'+(acts.length?'<ol class="vb-acts">'+acts.map(a=>'<li>'+esc(a)+(kids?' <small class="muted">· '+kids+' bé</small>':'')+'</li>').join('')+'</ol>':'<div class="empty">Chưa ghi hoạt động.</div>')+'</div>'+
       '<div class="card"><h2>Món ăn, định lượng</h2>'+(food.length?tally(food):'')+(dishes([e],'Phần ăn').length?'<div class="sec">Phần ăn ghi trong lịch</div>'+tally(dishes([e],'Phần ăn')):food.length?'':'<div class="empty">Sale chưa chọn món.</div>')+'</div>'+
-      '<div class="card"><h2>Nguyên vật liệu cần cho đoàn</h2><p class="small muted">Món và hoạt động × sĩ số theo công thức Product OS, so với kho.</p>'+vbNeedTable([e])+'</div>'+
-      '</div><div>'+
+      '</div>'+
       '<div class="card"><h2>Khung chốt đoàn 8 bước</h2><p class="small muted">Cùng khung Sale, Tài chính đang dùng. Bấm từng bước để xổ ra, chỉ bấm được phần của Vận hành.</p>'+(cid?'<div data-chotdoan="'+esc(cid)+'"></div>':'<div class="empty">Chưa có khung.</div>')+'</div>'+
+      '<div class="vb-g2"><div class="card"><h2>Nguyên vật liệu hoạt động</h2><p class="small muted">Cấu phần từng hoạt động trong Product OS × sĩ số, so với kho. Món ăn bếp lo theo phiếu bếp.</p>'+vbNeedTable([e],1)+'</div>'+
       '<div class="card"><h2>Việc Task OS cho đoàn · '+tasks.length+'</h2>'+list(tasks,taskLi,'Chưa có việc nào ghi tên đoàn hoặc mã booking.')+'</div>'+
-      '<div class="card"><h2>Sự cố của đoàn · '+inc.length+'</h2>'+list(inc,incLi,'Chưa có sự cố.')+'</div>'+
-      (boss&&vhGroups(vh.day).some(g=>g.id===e.id)?'<div class="card"><h2>Checklist SOP và kiểm kê</h2><p class="small muted">Chỉ chị thấy.</p>'+vhPanel(vhGroups(vh.day).find(g=>g.id===e.id))+vhStock(vhGroups(vh.day).find(g=>g.id===e.id))+'</div>':'')+
-      '</div></div>';
+      '</div><div class="card"><h2>Sự cố của đoàn · '+inc.length+'</h2>'+list(inc,incLi,'Chưa có sự cố.')+'</div>'+
+      (boss&&vhGroups(vh.day).some(g=>g.id===e.id)?'<div class="card"><h2>Checklist SOP và kiểm kê</h2><p class="small muted">Chỉ chị thấy.</p>'+vhPanel(vhGroups(vh.day).find(g=>g.id===e.id))+vhStock(vhGroups(vh.day).find(g=>g.id===e.id))+'</div>':'');
   }
   function vbToday(){
     const d=vbDate(),iso=vbIso(),ev=vbDayEv(d),doan=ev.filter(e=>e.kind==='doan'),le=ev.filter(e=>e.kind==='le'),day=vb.data?.day||{daily:{}};
@@ -3134,7 +3133,7 @@
 #vh .vh-band{background:#6e2b2b;color:#fff;border-radius:18px;padding:14px 16px 0;margin-bottom:14px;overflow:hidden}#vh .vh-band p{margin:0;opacity:.85;font-size:14px}
 #vh .vh-band .vb-tabs{margin:10px 0 0;padding:0;gap:2px;scrollbar-width:none}#vh .vh-band .vb-tabs button{border:0;border-radius:12px 12px 0 0;background:none;color:#fff;opacity:.85;min-height:40px;padding:9px 13px;font-size:14.5px}#vh .vh-band .vb-tabs button:hover{opacity:1;background:rgba(255,255,255,.08)}#vh .vh-band .vb-tabs button.on{background:var(--bg,#fbf8f3);color:#6e2b2b;opacity:1}
 #vh .vb-stat[class*=vc] small{color:#6e2b2b}
-#vh .vb-g2{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;align-items:start}@media(max-width:820px){#vh .vb-g2{grid-template-columns:minmax(0,1fr)}}
+#vh .vb-g2{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;align-items:start}#vh .vb-g4{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start;margin-bottom:14px}@media(max-width:820px){#vh .vb-g2{grid-template-columns:minmax(0,1fr)}}
 #vh .vb-pick{display:flex;gap:10px;align-items:center;justify-content:space-between;width:100%;text-align:left;border:1px solid var(--line);background:white;color:var(--ink);border-radius:14px;padding:12px;margin:6px 0;cursor:pointer;font:inherit;min-height:44px}#vh .vb-pick:hover{border-color:var(--sun)}#vh .vb-pick small{display:block;color:var(--muted)}
 #vh .vb-ck{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);cursor:pointer;font-size:15px}#vh .vb-ck input{width:22px;height:22px;flex:none;accent-color:var(--green);margin:1px 0 0}#vh .vb-ck small{display:block;color:var(--muted);font-size:12px}#vh .vb-ck input:checked+span{color:var(--green)}
 #vh .vb-map{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}#vh .vb-zone{border:2px solid var(--line);border-radius:14px;padding:12px;background:white;display:flex;flex-direction:column;gap:4px}#vh .vb-zone.ok{border-color:var(--green)}#vh .vb-zone.bad{border-color:var(--red)}#vh .vb-zone small{display:block;font-size:13px}

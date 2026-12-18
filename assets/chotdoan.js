@@ -91,17 +91,16 @@
   async function matGen(r) {
     const s = await (await fetch('vanhanh-bang-api.php?a=supply', { credentials: 'same-origin' })).json();
     if (!s || !s.ok) throw new Error('supply');
-    const m = (r.meta || {}), kids = +m.kids || 0, teach = +m.teachers || 0, fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+    const m = (r.meta || {}), kids = +m.kids || 0, fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
     const names = Object.entries(s.names || {}).map(([c, n]) => [c, fold(n)]);
     const find = (t) => { t = fold(t); if (!t) return ''; const hit = names.find(([, n]) => n === t) || names.find(([, n]) => n.length > 3 && (t.includes(n) || n.includes(t))); return hit ? hit[0] : ''; };
     const need = {}, src = {}, miss = [];
     const add = (code, q, a) => ((s.bom || {})[code] || []).forEach((l) => { need[l.m] = (need[l.m] || 0) + l.q * q; (src[l.m] = src[l.m] || new Set()).add(a); });
     const items = [];
-    (m.acts || []).forEach((a) => items.push([a, kids]));
-    if (m.kidMeal) items.push([m.kidMeal, kids]);
-    if (m.adultMeal) items.push([m.adultMeal, teach + (+m.parents || 0)]);
-    if (m.prog) items.push([m.prog, kids]);
-    items.forEach(([a, q]) => { const c = find(a); if (c) add(c, q, a); else if (a !== m.prog) miss.push(a); });
+    // Chỉ tính nguyên vật liệu của hoạt động (chị dặn 18/12); món ăn do bếp lo theo phiếu bếp
+    const acts = sched(r).map((x) => x.t).filter((t) => !/^(đón đoàn|tổng kết|ăn trưa|nghỉ trưa|chơi tự do)/i.test(t));
+    (acts.length ? acts : (m.acts || [])).forEach((a) => items.push([a, kids]));
+    items.forEach(([a, q]) => { const c = find(a); if (c) add(c, q, a); else miss.push(a); });
     const rows = Object.entries(need).map(([id, q]) => { const mt = (s.mats || {})[id] || {}; return { a: [...src[id]].join(', '), n: mt.name || id, q: Math.round(q * 100) / 100, u: mt.u || '', m: id, have: +((s.qty || {})[id] || 0), auto: 1 }; });
     return { rows, miss };
   }
@@ -140,7 +139,8 @@
   function tick(cid, k, label, dis, part) {
     return `<label class="cd-so${dis ? ' dis' : ''}"><input type="checkbox" data-cd="done" data-c="${esc(cid)}" data-k="${k}"${part ? ` data-part="${part}"` : ''}${dis ? ' disabled' : ''}><span><b>${esc(label)}</b><small>Tích vào là bộ phận của bạn xác nhận xong và chịu trách nhiệm phần này. Bộ phận sau sẽ nhận việc ngay.${dis ? ' Làm xong các mục trên mới tích được.' : ''}</small></span></label>`;
   }
-  const resp = (s) => s && s.done ? `<p class="cd-resp">✓ ${esc(s.by || '')} · ${esc(at(s.at))} · chịu trách nhiệm phần này</p>` : '';
+  const DEPT = { hd: 'Sale', coc: 'Tài chính', cb: 'Vận hành', ngay: 'Vận hành', tt: 'Tài chính', csk: 'Sale', rv: 'Sale' };
+  const resp = (s, k) => s && s.done ? `<p class="cd-resp">✓ ${esc(DEPT[k] || s.by || '')} · ${esc(at(s.at))} · chịu trách nhiệm phần này</p>` : '';
   const box = (cid, k, key, on, label, dis) => `<label class="cd-ck"><input type="checkbox" data-cd="sub" data-c="${esc(cid)}" data-k="${k}" data-key="${key}"${on ? ' checked' : ''}${dis ? ' disabled' : ''}><span>${label}</span></label>`;
 
   /* ---------- Phần bấm của từng bước ---------- */
@@ -155,7 +155,7 @@
     }
     if (k === 'coc') return has('tc') && isCur ? `<p>Sale báo cọc <b>${vnd(x.dep)}</b>${r.coc && r.coc.info && r.coc.info.how ? ' · ' + esc(r.coc.info.how) : ''}. Đối chiếu sao kê trước khi tích.</p>` + tick(cid, 'coc', 'Đã đối chiếu sao kê, nhận đủ tiền cọc') : '';
     if (k === 'cb') {
-      const d = D(r, 'cb'), ids = d.hnv || [], need = Math.max(1, Math.ceil((x.kids || 0) / 15));
+      const d = D(r, 'cb'), ids = d.hnv || [], need = Math.max(1, Math.ceil((x.kids || 0) / 20));
       const ok = PREP.every(([q]) => q === 'hnv' ? (ids.length >= need || (d.prep || {}).hnv) : (d.prep || {})[q]);
       const lock = !isCur && !chi();
       const T = st.tool[cid] || '';
@@ -165,15 +165,16 @@
       if (!has('vh') && T) { /* Sale, Tài chính không mở công cụ Vận hành */ }
       else if (T === 'bep') h += `<div class="cd-panel"><p class="cd-sm">Phiếu gửi bếp tự lấy từ báo giá Sale chốt và lịch hoạt động. Ghi thêm nếu cần, rồi chép tin nhắn gửi Zalo bếp, tải ảnh phiếu hoặc in.</p><pre class="cd-bep">${esc(bepText(Object.assign({ _cid: cid }, r)))}</pre><div class="cd-f"><label>Ghi thêm cho bếp<input data-cd="val" data-c="${esc(cid)}" data-k="cb" data-key="bepNote" value="${esc(d.bepNote || '')}" placeholder="Ví dụ: dọn ở nhà lá, ra món lúc 11:00"></label></div><div class="cd-tools"><button class="cd-btn" data-cd="bepCopy" data-c="${esc(cid)}">Chép tin nhắn</button><button class="cd-btn ghost" data-cd="bepImg" data-c="${esc(cid)}">Tải ảnh phiếu</button><button class="cd-btn ghost" data-cd="print" data-p="bep" data-c="${esc(cid)}">🖨 In phiếu bếp</button></div></div>`;
       if (!has('vh')) {}
-      else if (T === 'hnv') h += `<div class="cd-panel"><p class="cd-sm">Cần ít nhất <b>${need}</b> người (1 hoạt náo viên cho 15 bé). Vận hành chỉ thấy tên, SĐT, kỹ năng. Hồ sơ, lương nằm ở Phòng Nhân sự.</p>`
+      else if (T === 'hnv') h += `<div class="cd-panel"><p class="cd-sm">Cần ít nhất <b>${need}</b> người (1 hoạt náo viên cho 20 bé). Mỗi bạn đi theo cả đoàn, dẫn tất cả hoạt động. Vận hành chỉ thấy tên, SĐT, kỹ năng. Hồ sơ, lương nằm ở Phòng Nhân sự.</p>`
         + (st.hnv.length ? '<div class="cd-scroll"><table><tr><th>Mã</th><th>Tên</th><th>Kỹ năng</th><th>SĐT</th><th>Xếp</th></tr>' + st.hnv.filter((y) => y.active !== false).map((y) => `<tr><td>${esc(y.id)}</td><td>${esc(y.name)}</td><td>${esc(y.skill)}</td><td>${esc(y.phone)}</td><td><input type="checkbox" data-cd="hnv" data-c="${esc(cid)}" data-id="${esc(y.id)}"${ids.includes(y.id) ? ' checked' : ''}${lock ? ' disabled' : ''} aria-label="Xếp ${esc(y.name)}"></td></tr>`).join('') + '</table></div>' : '<div class="cd-empty">Kho hoạt náo viên còn trống. Thêm người ở dưới.</div>')
         + (has('vh') ? `<div class="cd-f cd-g3"><label>Tên<input id="cdHn" type="text"></label><label>SĐT<input id="cdHp" type="tel"></label><label>Kỹ năng<input id="cdHs" type="text"></label></div><button class="cd-btn ghost" data-cd="hnvAdd" data-c="${esc(cid)}">+ Thêm vào kho hoạt náo viên</button>` : '') + '</div>';
       if (T === 'lich') { let t0 = startMin(r); const L = sched(r);
-        h += `<div class="cd-panel"><p class="cd-sm">Kéo ⋮⋮ để đổi thứ tự, giờ tự tính lại. Kéo tên hoạt náo viên vào hoạt động. Trên điện thoại dùng ↑ ↓ và ô chọn.</p><div class="cd-pool">${ids.map((id) => `<span class="cd-chip" draggable="${!lock}" data-dh="${esc(id)}" data-c="${esc(cid)}">${esc(hName(id))}</span>`).join('') || '<small>Xếp hoạt náo viên trước.</small>'}</div>`
-          + L.map((s, i) => { const a = t0; t0 += +s.m || 0; return `<div class="cd-sr" data-row="${i}" data-c="${esc(cid)}"${lock ? '' : ' draggable="true"'}><span class="cd-hd">⋮⋮</span><span class="cd-t">${hm(a)}<small>${+s.m || 0} phút</small></span><div><b>${esc(s.t)}</b> ${(s.h || []).map((id) => `<span class="cd-chip">${esc(hName(id))}${lock ? '' : `<button data-cd="rmh" data-c="${esc(cid)}" data-i="${i}" data-id="${esc(id)}" aria-label="Bỏ">×</button>`}</span>`).join('') || '<small class="cd-red">Chưa có người dẫn</small>'}${lock ? '' : `<div class="cd-mv"><button data-cd="mv" data-c="${esc(cid)}" data-i="${i}" data-d="-1" aria-label="Lên">↑</button><button data-cd="mv" data-c="${esc(cid)}" data-i="${i}" data-d="1" aria-label="Xuống">↓</button><input type="number" min="5" step="5" value="${+s.m || 0}" data-cd="min" data-c="${esc(cid)}" data-i="${i}" aria-label="Số phút"><select data-cd="addh" data-c="${esc(cid)}" data-i="${i}"><option value="">+ Thêm người</option>${ids.filter((id) => !(s.h || []).includes(id)).map((id) => `<option value="${esc(id)}">${esc(hName(id))}</option>`).join('')}</select></div>`}</div></div>`; }).join('')
+        h += `<div class="cd-panel"><p class="cd-sm">Hoạt náo viên đi theo cả đoàn, dẫn tất cả hoạt động. Ở đây Vận hành chỉnh hoạt động: đổi thứ tự (kéo ⋮⋮ hoặc ↑ ↓), số phút, sửa tên, thêm, bỏ. Giờ tự tính lại.</p><p class="cd-sm"><b>Hoạt náo viên của đoàn:</b> ${ids.map((id) => `<span class="cd-chip">${esc(hName(id))}</span>`).join(' ') || '<span class="cd-red">chưa xếp, bấm “Điều chỉnh hoạt náo viên”</span>'}</p>`
+          + L.map((s, i) => { const a = t0; t0 += +s.m || 0; return `<div class="cd-sr" data-row="${i}" data-c="${esc(cid)}"${lock ? '' : ' draggable="true"'}><span class="cd-hd">⋮⋮</span><span class="cd-t">${hm(a)}<small>${+s.m || 0} phút</small></span><div>${lock ? `<b>${esc(s.t)}</b>` : `<input class="cd-an" value="${esc(s.t)}" data-cd="aname" data-c="${esc(cid)}" data-i="${i}" aria-label="Tên hoạt động">`}${lock ? '' : `<div class="cd-mv"><button data-cd="mv" data-c="${esc(cid)}" data-i="${i}" data-d="-1" aria-label="Lên">↑</button><button data-cd="mv" data-c="${esc(cid)}" data-i="${i}" data-d="1" aria-label="Xuống">↓</button><input type="number" min="5" step="5" value="${+s.m || 0}" data-cd="min" data-c="${esc(cid)}" data-i="${i}" aria-label="Số phút"><button data-cd="adel" data-c="${esc(cid)}" data-i="${i}" aria-label="Bỏ hoạt động">Bỏ</button></div>`}</div></div>`; }).join('')
+          + (lock ? '' : `<p><button class="cd-btn ghost" data-cd="aadd" data-c="${esc(cid)}">+ Thêm hoạt động</button></p>`)
           + `<p class="cd-sm">Kết thúc dự kiến <b>${hm(t0)}</b>${m.to ? ' · giờ hẹn ' + esc(m.to) : ''}</p></div>`; }
       if (T === 'nvl') { const L = d.mat || [];
-        h += `<div class="cd-panel"><p class="cd-sm">Bấm “Tính nguyên vật liệu” để tạo bảng từ công thức Product OS × sĩ số đoàn (Phòng Sản phẩm chỉnh công thức). Thiếu món nào thì ghi tay thêm ở dưới.</p>${lock ? '' : `<p><button class="cd-btn" data-cd="matGen" data-c="${esc(cid)}">⚙ Tính nguyên vật liệu</button></p>`}`
+        h += `<div class="cd-panel"><p class="cd-sm">Bấm “Tính nguyên vật liệu” để tạo bảng nguyên vật liệu của các hoạt động: lấy cấu phần hoạt động trong Product OS × sĩ số (Phòng Sản phẩm chỉnh cấu phần). Món ăn bếp lo theo phiếu bếp. Thiếu món nào thì ghi tay thêm ở dưới.</p>${lock ? '' : `<p><button class="cd-btn" data-cd="matGen" data-c="${esc(cid)}">⚙ Tính nguyên vật liệu</button></p>`}`
           + (L.length ? '<div class="cd-scroll"><table><tr><th>Hoạt động</th><th>Nguyên vật liệu</th><th>Cần</th><th>Kho đang có</th><th></th></tr>' + L.map((y, i) => `<tr><td>${esc(y.a)}</td><td>${esc(y.n)}</td><td>${esc(y.q)} ${esc(y.u)}</td><td>${y.have == null ? '' : (y.have < +y.q ? `<b class="cd-red">${esc(y.have)} (thiếu ${esc(Math.round((y.q - y.have) * 100) / 100)})</b>` : esc(y.have))}</td><td>${lock ? '' : `<button class="cd-x" data-cd="rmm" data-c="${esc(cid)}" data-i="${i}" aria-label="Xoá">×</button>`}</td></tr>`).join('') + '</table></div>' : '<div class="cd-empty">Chưa có dòng nào.</div>')
           + (lock ? '' : `<div class="cd-f cd-g4"><label>Hoạt động<select id="cdMa">${((m.acts || []).concat(['Chung'])).map((a) => `<option>${esc(a)}</option>`).join('')}</select></label><label>Nguyên vật liệu<input id="cdMn" type="text"></label><label>Số lượng<input id="cdMq" type="number" step="any"></label><label>Đơn vị<input id="cdMu" type="text"></label></div><button class="cd-btn ghost" data-cd="addm" data-c="${esc(cid)}">+ Thêm dòng</button>`) + '</div>'; }
       if (T === 'in') h += '<div class="cd-panel">' + printBtns(cid, ['lich', 'pc', 'nvl']) + '</div>';
@@ -187,7 +188,7 @@
         + (q === 'don' ? `<div class="cd-f cd-in"><label>Số bé thực tế<input type="number" data-cd="val" data-c="${esc(cid)}" data-k="ngay" data-key="kids" value="${esc(d.kids || x.plan)}"></label></div>` : '')
         + (q === 'niem' ? `<div class="cd-f cd-in"><label>Giờ niêm phong<input type="time" data-cd="val" data-c="${esc(cid)}" data-k="ngay" data-key="niem" value="${esc(d.niem || '')}"></label></div>` : '')
         + (q === 'an' ? `<div class="cd-f cd-in"><label>Số suất đã giao<input type="number" data-cd="val" data-c="${esc(cid)}" data-k="ngay" data-key="por" value="${esc(d.por || '')}"></label></div>` : '')).join('')
-        + tick(cid, 'ngay', 'Đã xong ngày đón, sẵn sàng cho cô ký', !(DAY.every(([q]) => (d.t || {})[q]) && d.niem && d.kids));
+        + tick(cid, 'ngay', 'Đã xong ngày đón, sẵn sàng cho cô ký', !(DAY.every(([q]) => (d.t || {})[q]) && d.niem && (d.kids || x.plan)));
     }
     if (k === 'ky') {
       if (onlySale()) return '';
@@ -204,7 +205,7 @@
         + `<div class="cd-f cd-g3"><label>Cô thanh toán<select id="cdPw-${esc(cid)}">${['Chưa thu', 'Tiền mặt', 'Chuyển khoản'].map((w) => `<option${d.way === w ? ' selected' : ''}>${w}</option>`).join('')}</select></label><label>Số tiền đã thu<input id="cdPa-${esc(cid)}" type="number" step="1000" value="${esc(d.paid ?? Math.max(0, x.est - x.dep))}"></label></div>`
         + tick(cid, 'tt', 'Đã thu như trên, báo Tài chính', false, 'vh');
       if (!d.rep) return '<p class="cd-sm">Chờ Vận hành báo số tiền thu tại vườn.</p>';
-      const rep = `<p class="cd-resp">✓ Vận hành báo: ${esc(d.way || '')} ${vnd(d.paid)} · ${esc(d.rep.by || '')} · ${esc(at(d.rep.at))}</p>`;
+      const rep = `<p class="cd-resp">✓ Vận hành báo: ${esc(d.way || '')} ${vnd(d.paid)} · Vận hành · ${esc(at(d.rep.at))}</p>`;
       if (!has('tc')) return rep + '<p class="cd-sm">Chờ Tài chính đối soát.</p>';
       return rep + `<div class="cd-money"><div><small>Tạm tính ${x.plan} bé</small><b>${vnd(x.total)}</b></div><div><small>Đã cọc</small><b>${vnd(x.dep)}</b></div><div><small>Thu tại vườn</small><b>${vnd(x.paid)}</b></div><div><small>Còn lại</small><b class="cd-red">${vnd(Math.max(0, (+d.rev || x.est) - x.dep - x.paid))}</b></div></div>`
         + `<div class="cd-f cd-in"><label>Doanh thu thực tế (${x.kids} bé)<input type="number" step="1000" data-cd="val" data-c="${esc(cid)}" data-k="tt" data-key="rev" data-part="tc" value="${esc(d.rev || x.est)}"></label></div>` + printBtns(cid, ['thu'])
@@ -245,7 +246,7 @@
       const b = body(cid, r, s.k, S === 'cur');
       const what = (WHAT[s.k] || s.do);
       return `<details class="cd-s ${S}${mine ? ' mine' : ''}" data-cdo="${esc(key)}"${st.open[key] ? ' open' : ''}><summary class="cd-sh"><span class="cd-n">${S === 'done' ? '✓' : i + 1}</span><div><b>${esc(s.t)}</b><small>${esc(s.who)}${mine && !chi() ? ' · phần của bộ phận bạn' : ''}</small></div><span class="cd-st">${esc(line)}</span><span class="cd-car">▾</span></summary>`
-        + `<div class="cd-b"><p class="cd-sm"><b>${esc(s.who)} cần làm:</b></p><ul class="cd-do">${what.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${b || (mine || S === 'done' ? '' : '<p class="cd-sm cd-mut">Chỉ ' + esc(s.who) + ' bấm được phần này.</p>')}${resp(r[s.k])}${chi() && S === 'done' ? `<button class="cd-x" data-cd="undo" data-c="${esc(cid)}" data-k="${s.k}" title="Chị mở lại bước này">↺ Mở lại</button>` : ''}</div></details>`;
+        + `<div class="cd-b"><p class="cd-sm"><b>${esc(s.who)} cần làm:</b></p><ul class="cd-do">${what.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${b || (mine || S === 'done' ? '' : '<p class="cd-sm cd-mut">Chỉ ' + esc(s.who) + ' bấm được phần này.</p>')}${resp(r[s.k], s.k)}${chi() && S === 'done' ? `<button class="cd-x" data-cd="undo" data-c="${esc(cid)}" data-k="${s.k}" title="Chị mở lại bước này">↺ Mở lại</button>` : ''}</div></details>`;
     }).join('');
     return h + '</div>';
   }
@@ -307,6 +308,8 @@
     if (a === 'link') { try { const j = await act({ op: 'link', cid, kind: b.dataset.kind }); st.tool[b.dataset.kind + ':' + cid] = location.origin + location.pathname.replace(/[^/]*$/, '') + j.url; paint(); } catch (x) { /* đã báo */ } return; }
     if (a === 'hnvAdd') { const g = (i) => (document.getElementById(i) || {}).value || ''; return act({ op: 'hnvAdd', cid, name: g('cdHn'), phone: g('cdHp'), skill: g('cdHs') }, 'Đã thêm hoạt náo viên').catch(() => {}); }
     if (a === 'mv') { const L = sched(st.rows[cid]).map((x) => ({ ...x })), i = +b.dataset.i, j = i + +b.dataset.d; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; return saveSched(cid, L).catch(() => {}); }
+    if (a === 'adel') { const L = sched(st.rows[cid]).filter((_, i) => i !== +b.dataset.i); return saveSched(cid, L).catch(() => {}); }
+    if (a === 'aadd') { const L = sched(st.rows[cid]).map((x) => ({ ...x })); L.splice(Math.max(0, L.length - 1), 0, { t: 'Hoạt động mới', m: 30, h: [] }); return saveSched(cid, L).catch(() => {}); }
     if (a === 'rmh') { const L = sched(st.rows[cid]).map((x) => ({ ...x, h: [...(x.h || [])] })); L[+b.dataset.i].h = L[+b.dataset.i].h.filter((x) => x !== b.dataset.id); return saveSched(cid, L).catch(() => {}); }
     if (a === 'addm') { const g = (i) => (document.getElementById(i) || {}).value || ''; if (!g('cdMn').trim()) return flash('Ghi tên nguyên vật liệu', true); const L = (cb(cid).mat || []).concat([{ a: g('cdMa'), n: g('cdMn').trim(), q: g('cdMq'), u: g('cdMu') }]); return save(cid, 'cb', { mat: L }).catch(() => {}); }
     if (a === 'matGen') { b.disabled = true;
@@ -330,6 +333,7 @@
     if (a === 'adj') return act({ op: 'save', cid, step: 'csk', d: { rateAdj: t.value === '' ? null : +t.value } }, 'Đã chỉnh % hoa hồng').catch(() => {});
     if (a === 'hnv') { const ids = (cb(cid).hnv || []).filter((x) => x !== t.dataset.id).concat(t.checked ? [t.dataset.id] : []); const L = t.checked ? null : sched(r).map((x) => ({ ...x, h: (x.h || []).filter((y) => y !== t.dataset.id) }));
       return save(cid, 'cb', L ? { hnv: ids, sched: L } : { hnv: ids }).catch(() => {}); }
+    if (a === 'aname') { const v = t.value.trim(); if (!v) return; const L = sched(r).map((x) => ({ ...x })); L[+t.dataset.i].t = v.slice(0, 120); return saveSched(cid, L).catch(() => {}); }
     if (a === 'min') { const L = sched(r).map((x) => ({ ...x })); L[+t.dataset.i].m = Math.max(5, +t.value || 0); return saveSched(cid, L).catch(() => {}); }
     if (a === 'addh' && t.value) { const L = sched(r).map((x) => ({ ...x, h: [...(x.h || [])] })); L[+t.dataset.i].h.push(t.value); return saveSched(cid, L).catch(() => {}); }
   }, true);
@@ -360,7 +364,7 @@
 .cd-scroll{overflow-x:auto}.cd-scroll table{width:100%;border-collapse:collapse;font-size:14px}.cd-scroll td,.cd-scroll th{padding:6px;border-bottom:1px solid var(--line,#efe7dc);text-align:left}
 .cd-pool{display:flex;flex-wrap:wrap;gap:4px;padding:8px;border:1.5px dashed var(--line,#e5d9cc);border-radius:10px;margin-bottom:8px}.cd-chip{display:inline-flex;align-items:center;gap:2px;background:#e6eef7;color:#2c5b86;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600;margin:2px;cursor:grab}.cd-chip button{border:0;background:none;color:inherit;cursor:pointer;min-width:24px}
 .cd-sr{display:grid;grid-template-columns:22px 62px minmax(0,1fr);gap:8px;padding:8px;border:1px solid var(--line,#efe7dc);border-radius:10px;margin-bottom:6px;background:#fff}.cd-sr.over{background:#fff3d6}.cd-hd{cursor:grab;color:var(--muted,#7a6b63)}.cd-t{font-weight:700}.cd-t small{display:block;font-weight:400}
-.cd-mv{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.cd-mv button,.cd-mv select,.cd-mv input{min-height:34px;border:1px solid var(--line,#e5d9cc);border-radius:8px;background:#fff;padding:2px 8px;font-size:14px}.cd-mv input{width:72px}
+.cd-an{width:100%;font:inherit;font-weight:700;padding:4px 6px;border:1px solid var(--line,#e5dccf);border-radius:8px;background:#fff}.cd-mv{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.cd-mv button,.cd-mv select,.cd-mv input{min-height:34px;border:1px solid var(--line,#e5d9cc);border-radius:8px;background:#fff;padding:2px 8px;font-size:14px}.cd-mv input{width:72px}
 .cd-qr{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:8px 0}.cd-qr svg{width:170px;height:170px;background:#fff;flex:none}.cd-big{font-size:20px;font-weight:800}
 .cd-money{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0}.cd-money div{background:var(--bg,#fbf8f3);border-radius:10px;padding:8px}.cd-money small{display:block;font-size:12px;color:var(--muted,#7a6b63)}@media(max-width:600px){.cd-money{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .cd-bep{white-space:pre-wrap;background:#fff;border:1px solid var(--line,#efe7dc);border-radius:10px;padding:12px;font:15px/1.6 inherit;margin:8px 0}

@@ -94,13 +94,13 @@ try {
                 if (array_key_exists('rateAdj', $patch)) { if (!$chi) throw new RuntimeException('Chỉ chị chỉnh % hoa hồng'); $r['com']['adj'] = $patch['rateAdj'] === null || $patch['rateAdj'] === '' ? null : max(0, min(20, (float) $patch['rateAdj'])); }
                 unset($patch['src'], $patch['rateAdj']);
                 $s['d'] = array_replace_recursive($s['d'] ?? [], $patch);
-                if ($k === 'tt' && $part === 'vh') { $s['d']['rep'] = ['by' => $by, 'at' => $at]; }
+                if ($k === 'tt' && $part === 'vh') { $s['d']['rep'] = ['by' => 'Vận hành', 'u' => $by, 'at' => $at]; }
                 if ($op === 'done') {
                     if ($k === 'ky' || $k === 'rv') throw new RuntimeException('Bước này do cô bấm trên điện thoại');
                     if ($k === 'tt' && $part === 'vh') { /* chỉ là báo thu, chưa xong bước */ }
                     else {
                         if ($k === 'tt' && empty($s['d']['rep'])) throw new RuntimeException('Chờ Vận hành báo số tiền thu tại vườn');
-                        $s['done'] = true; $s['at'] = $at; $s['by'] = $by;
+                        $s['done'] = true; $s['at'] = $at; $s['by'] = CD_DEPT[$k] ?? $by; $s['u'] = $by;
                     }
                 }
                 if ($k === 'tt' && !empty($s['done'])) {
@@ -122,11 +122,10 @@ try {
             if ($op === 'done' && !empty($res[$k]['done'])) {
                 $m = $res['meta'] ?? []; $n = (string) ($m['name'] ?? $cid);
                 $owner = (string) ($m['owner'] ?? '') ?: 'Sale';
-                if ($k === 'hd') cd_notify('Tài chính', 'Tài chính', "Xác nhận tiền cọc đoàn $n", $m, $by, $cid);
-                if ($k === 'coc') cd_notify('Điều hành', 'Điều hành', "Chuẩn bị đoàn $n: checklist, hoạt náo viên, lịch hoạt động, nguyên vật liệu", $m, $by, $cid);
-                if ($k === 'tt') cd_notify('Sale', $owner, "Chăm sóc sau đoàn $n: cảm ơn, gửi link review, hẹn năm sau", $m, $by, $cid);
+                $nt = cd_next_task($k, $n, $owner);
+                if ($nt) cd_notify($nt[0], $nt[1], $nt[2], $m, $by, $cid, $nt[3]);
             }
-            if ($op === 'done' && $k === 'tt' && $part === 'vh') { $m = $res['meta'] ?? []; cd_notify('Tài chính', 'Tài chính', 'Đối soát tiền thu tại vườn, thu nốt phần còn lại đoàn ' . ($m['name'] ?? $cid), $m, $by, $cid); }
+            if ($op === 'done' && $k === 'tt' && $part === 'vh') { $m = $res['meta'] ?? []; cd_notify('Tài chính', 'Tài chính', 'Đối soát tiền thu tại vườn, thu nốt phần còn lại đoàn ' . ($m['name'] ?? $cid), $m, $by, $cid, ['Đối chiếu tiền Vận hành báo thu', 'Thu nốt phần còn lại nếu thiếu', 'Lập phiếu thu, tích "Thanh toán còn lại"']); }
             cd_out(['ok' => true, 'row' => cd_view($res, $roles)]);
 
         // Vận hành gửi link cho cô ký (sau khi tích xong ngày đón) hoặc Sale gửi link review
