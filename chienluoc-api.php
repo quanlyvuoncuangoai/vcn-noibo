@@ -4,6 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/app/lib.php';
 require __DIR__ . '/app/chienluoc.php';
 require_once __DIR__ . '/app/taichinh.php';
+require_once __DIR__ . '/app/sanpham.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
@@ -28,7 +29,7 @@ $b = json_decode((string) file_get_contents('php://input'), true) ?: [];
 $by = giver_name($u);
 
 try {
-    if ($post && !in_array($a, ['set', 'put', 'drop', 'sync', 'khoEnsure', 'permSave', 'voucherNew'], true)) cl_out(['ok' => false, 'error' => 'Thao tác không hợp lệ'], 400);
+    if ($post && !in_array($a, ['set', 'put', 'drop', 'sync', 'khoEnsure', 'khoUp', 'permSave', 'voucherNew', 'plink', 'wfAdd'], true)) cl_out(['ok' => false, 'error' => 'Thao tác không hợp lệ'], 400);
     switch ($a) {
         case 'data':
             start_session();
@@ -36,6 +37,10 @@ try {
             $d = [];
             foreach (['strategy', 'projects', 'tasks', 'ideas', 'dh', 'people', 'projMoney', 'depts', 'kho', 'projPerms'] as $k) $d[$k] = $sd[$k] ?? null;
             $d['vouchers'] = array_values(array_filter(jload('vouchers', ['list' => []])['list'] ?? [], fn($v) => !empty($v['proj'])));
+            // Sản phẩm gắn dự án: dùng chung với Phòng Sản phẩm (plinks: mã sản phẩm → các mã dự án)
+            $d['plinks'] = (sp_load()['state']['plinks'] ?? []) ?: new stdClass();
+            // Quy trình các phòng: dùng chung data/workflows.json (Phòng Sale, Vận hành… cùng đọc)
+            $d['workflows'] = jload('workflows', ['list' => []])['list'] ?? [];
             $s = cl_load();
             cl_out(['ok' => true, 'data' => $d, 'at' => (int) ($sd['_at'] ?? 0), 'stale' => $sd['_stale'] ?? '', 'demo' => !empty($sd['_demo']),
                 'store' => ['state' => $s['state'], 'queue' => $s['queue'], 'log' => array_slice($s['log'], 0, 20), 'last' => $s['last']],
@@ -56,6 +61,34 @@ try {
             if (!ob_on('thuchi')) cl_out(['ok' => false, 'error' => 'Chưa nối Apps Script'], 400);
             if (!$okCode($b['proj'] ?? '')) cl_out(['ok' => false, 'error' => 'Mã dự án không đúng'], 400);
             cl_out(['ok' => true, 'result' => qf_voucher_new($b, $by)]);
+
+        case 'plink':
+            // Gắn, bỏ sản phẩm khỏi dự án: ghi thẳng vào Phòng Sản phẩm (sanpham plinks), 2 phòng thấy cùng một chỗ
+            $prod = $cut($b['prod'] ?? '', 40); $pj = (string) ($b['proj'] ?? '');
+            if (!preg_match('/^[\w.:-]{1,40}$/u', $prod) || !$okCode($pj)) cl_out(['ok' => false, 'error' => 'Mã sản phẩm hoặc dự án không đúng'], 400);
+            $cur = sp_load()['state']['plinks'][$prod]['codes'] ?? [];
+            $cur = array_values(array_filter(is_array($cur) ? $cur : [], fn($c) => $c !== $pj));
+            if (!empty($b['on'])) $cur[] = $pj;
+            sp_write('plinks', $prod, ['codes' => $cur], $by);
+            cl_out(['ok' => true, 'codes' => $cur]);
+
+        case 'wfAdd':
+            // Quy trình mới: chỉ chị tạo (giống trang Quy trình Phòng Sale), lưu chung data/workflows.json
+            if (($u['role'] ?? '') !== 'chi') cl_out(['ok' => false, 'error' => 'Chỉ chị tạo quy trình'], 403);
+            $name = $cut($b['name'] ?? '', 120); $dept = $cut($b['dept'] ?? '', 30);
+            $steps = [];
+            foreach (array_slice(is_array($b['steps'] ?? null) ? $b['steps'] : [], 0, 40) as $st) {
+                $t = $cut($st['t'] ?? '', 200); if ($t === '') continue;
+                $steps[] = ['t' => $t, 'due' => max(0, min(365, (int) ($st['due'] ?? 0))), 'who' => $cut($st['who'] ?? '', 60)];
+            }
+            if (mb_strlen($name) < 3 || !$steps) cl_out(['ok' => false, 'error' => 'Ghi tên quy trình và ít nhất 1 bước'], 400);
+            $wf = jload('workflows', ['list' => []]); $list = is_array($wf['list'] ?? null) ? $wf['list'] : [];
+            if (count($list) >= 150) cl_out(['ok' => false, 'error' => 'Đã đủ 150 quy trình'], 400);
+            $n = 1; foreach ($list as $w) if (preg_match('/^WF-(\d+)$/', (string) ($w['id'] ?? ''), $m)) $n = max($n, (int) $m[1] + 1);
+            $item = ['id' => 'WF-' . $n, 'name' => $name, 'mode' => 'tasks', 'dept' => $dept, 'steps' => $steps];
+            $list[] = $item;
+            jsave('workflows', ['list' => $list, 'at' => ob_now()->format('Y-m-d H:i'), 'by' => $by]);
+            cl_out(['ok' => true, 'wf' => $item]);
 
         case 'mkt':
             cl_out(['ok' => true, 'mkt' => cfg('api_url') ? cl_mkt(!empty($_GET['refresh'])) : ['products' => [], 'camps' => [], 'reqs' => []]]);
@@ -151,6 +184,28 @@ try {
             $r = api_call('POST', [], ['action' => 'khoEnsure']);
             cache_stale();
             cl_out(['ok' => true, 'result' => $r]);
+
+        case 'khoUp':
+            // Ảnh, file, thư mục vào kho tư liệu trên Drive (thư mục riêng của chiến lược, dự án). Ghi lại trong danh sách kho trên web.
+            if (!cfg('api_url')) cl_out(['ok' => false, 'error' => 'Chưa nối Apps Script'], 400);
+            $code = (string) ($b['code'] ?? '');
+            if (!preg_match('/^\d{4}-[CS]\d{2,3}$/', $code)) cl_out(['ok' => false, 'error' => 'Mã chiến lược, dự án không đúng'], 400);
+            $args = ['action' => 'khoUp', 'code' => $code, 'sub' => $cut($b['sub'] ?? '', 60), 'by' => $by];
+            if (!empty($b['folder'])) $args['folder'] = $cut($b['folder'], 100);
+            else {
+                $f = (array) ($b['file'] ?? []);
+                $data = (string) ($f['data'] ?? '');
+                if ($data === '' || !preg_match('/^[A-Za-z0-9+\/=]+$/', $data)) cl_out(['ok' => false, 'error' => 'File không đọc được'], 400);
+                if (strlen($data) > 14 * 1024 * 1024) cl_out(['ok' => false, 'error' => 'File quá 10MB, chị chọn file nhỏ hơn'], 400);
+                $args['file'] = ['name' => $cut($f['name'] ?? 'file', 120), 'mime' => $cut($f['mime'] ?? '', 100), 'data' => $data];
+            }
+            @set_time_limit(120);
+            $r = api_call('POST', [], $args);
+            if (empty($r['url'])) cl_out(['ok' => false, 'error' => 'Drive chưa trả link'], 502);
+            $cur = cl_load()['state']['kho'][$code] ?? ['links' => []];
+            $cur['links'] = array_slice(array_merge((array) ($cur['links'] ?? []), [['n' => (string) $r['name'], 'u' => (string) $r['url'], 'k' => (string) ($r['kind'] ?? 'File'), 'sub' => (string) ($r['sub'] ?? ''), 'at' => date('d/m/Y'), 'by' => $by]]), -200);
+            cl_set('kho', $code, $cur);
+            cl_out(['ok' => true, 'result' => $r, 'kho' => $cur]);
 
         case 'drop':
             cl_drop((string) ($b['id'] ?? ''));

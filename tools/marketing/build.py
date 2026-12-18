@@ -40,9 +40,17 @@ for a, b in [
     ("'Đã lưu kế hoạch (trên bản thử).'", "'Đã lưu kế hoạch vào Marketing OS.'"),
 ]:
     app = rep(app, a, b)
+# Vòng 4 (17/12 tối): Công việc chỉ việc Marketing, kho dạng bảng, lịch theo chiến dịch có ô chọn, đổi chữ "cần để ý"
+app = rep(app, "if (t === 'kho') body = driveBox(c) + sec('cd-tl', 'Tư liệu', gallery(DB.assets.filter((a) => a.cd === id)));", "if (t === 'kho') body = khoTab(c);")
+app = rep(app, "if (t === 'viec') { const ts = tasksOf(id); body = sec('cd-viec', 'Công việc (Task OS)', taskTable(ts),", "if (t === 'viec') { const ts = mkTasks(id); body = sec('cd-viec', 'Công việc Marketing (Task OS)', taskTable(ts),")
+app = rep(app, "k === 'viec' ? ` <small>${tasksOf(id).length}</small>`", "k === 'viec' ? ` <small>${mkTasks(id).length}</small>`")
+app = rep(app, "\n  ${al.length ? `<button class=\"lnk warnlnk\" data-showal=\"${esc(id)}\">${al.length} điều cần để ý</button>` : ''}</div>", "</div>")
+app = rep(app, "return `<div class=\"crumb\"><a href=\"#tongquan\">‹ Tổng quan</a></div>", "return `<div class=\"crumb\"><a href=\"#chiendich\">‹ Chiến dịch</a></div>")
+app = rep(app, "v === 'camp' ? weekMatrix(mon, 'camp')", "v === 'camp' ? calCamp(mon)")
+app = rep(app, "return sec('bc', 'Bài & Clip', `${kinds}${filt}", "return sec('bc', 'Bài & Clip', `${bcScope()}${kinds}${filt}")
 # Cho live.js gọi lại app
 i = app.rstrip().rfind('render();')
-app = app[:i] + "window.MKAPP = { get DB() { return DB; }, save, rr, toast, camp };\n" + app[i:]
+app = app[:i] + open(os.path.join(here, 'v4.js'), encoding='utf-8').read() + open(os.path.join(here, 'v5.js'), encoding='utf-8').read() + "\nwindow.MKAPP = { get DB() { return DB; }, save, rr, toast, camp };\n" + app[i:]
 
 css += '''
 /* noibo: trang ngoài đã có thanh bên và tiêu đề */
@@ -51,6 +59,14 @@ css += '''
 body.notchi [data-apcamp],body.notchi [data-adok]{display:none!important}
 .mksync{font-size:12px;color:#8a6f62;margin:0 0 6px;min-height:16px}.mksync.err{color:#b3261e;font-weight:600}.mksync.warn{color:#9a6700}.mksync.ok{color:#2f6b3a}
 .bootmsg{padding:40px 20px;color:#6b5045}.bootmsg.err{color:#b3261e}
+.mkname{font-size:20px;font-weight:800;color:#6b2a2a;margin:14px 0 2px;padding:0 28px}
+.subh{font-size:14px;margin:16px 0 8px;color:#6b5045}.subh small{font-weight:400;color:#8a6f62}
+.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.pick{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;background:var(--card)}
+.pick input{margin-top:3px}.pick b{display:block;font-size:13px}.pick small{display:block;color:#8a6f62;font-size:12px}.pick.on{border-color:#6b2a2a;background:#fbf1ee}
+.pick>span{flex:1;min-width:0}
+.cs.wait{color:#b3261e;font-weight:700}
+.tplbox{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;font-family:inherit;font-size:13px;line-height:1.6;margin:0}
 '''
 logo = src('logo.b64').strip()
 html = f'''<!DOCTYPE html>
@@ -65,7 +81,7 @@ html = f'''<!DOCTYPE html>
 <div class="shell"><main class="main">
 <div class="head"><button class="btn gh" id="allNotes">Góp ý đã ghi</button><button class="btn" id="edBtn">✎</button></div>
 <div class="edbar"></div>
-<div class="stick"><div id="mkSync" class="mksync"></div><nav class="tabs" aria-label="Menu Phòng Marketing">{''.join(f'<a href="#{k}" data-t="{k}">{n}' + ('<span class="n" id="tabWait"></span>' if k == 'baiclip' else '') + '</a>' for k, n in [('tongquan','Tổng quan'),('chiendich','Chiến dịch'),('uudai','Ưu đãi'),('baimau','Bài mẫu'),('baiclip','Bài & Clip'),('kho','Kho tư liệu'),('lich','Kênh & Lịch'),('quangcao','Quảng cáo'),('trend','Trend'),('baocao','Báo cáo'),('caidat','Cài đặt')])}</nav></div>
+<div class="mkname">📣 Phòng Marketing</div><div class="stick"><div id="mkSync" class="mksync"></div><nav class="tabs" aria-label="Menu Phòng Marketing">{''.join(f'<a href="#{k}" data-t="{k}">{n}' + ('<span class="n" id="tabWait"></span>' if k == 'baiclip' else '') + '</a>' for k, n in [('tongquan','Tổng quan'),('chiendich','Chiến dịch'),('uudai','Ưu đãi'),('baimau','Bài mẫu'),('baiclip','Bài & Clip'),('kho','Kho tư liệu'),('lich','Kênh & Lịch'),('quangcao','Quảng cáo'),('trend','Trend'),('baocao','Báo cáo'),('caidat','Cài đặt')])}</nav></div>
 <div class="view" id="view"><p class="bootmsg">Đang mở Phòng Marketing…</p></div>
 </main></div>
 <div class="ov" id="ov"></div>

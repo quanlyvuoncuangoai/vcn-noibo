@@ -313,6 +313,7 @@ table.ft{width:100%;border-collapse:collapse;font-size:14px}
 .pnl tr.tot td{border-top:1px solid var(--line)}.pnl tr.big td{font-size:16px;background:#fdfbf7}
 .mix{display:grid;grid-template-columns:minmax(110px,1.1fr) 1fr 110px 38px 48px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line)}.mix .bar{height:10px;background:#f1ece3;border-radius:6px;overflow:hidden}.mix .bar i{display:block;height:100%;border-radius:6px}.mix b{text-align:right}.mix small{text-align:right}
 @media (max-width:640px){.mix{grid-template-columns:1fr 90px 42px;}.mix .bar{grid-column:1/-1;grid-row:2}}
+.vpk{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px;font-size:17px;text-align:left}.vpk small{font-size:12.5px;font-weight:500;opacity:.85}.vpk[data-vnew="PC"]{background:var(--red)}
 </style></head><body>
 <div class="wrap" id="app"><div class="box"><div class="skel" style="width:40%"></div><div class="skel"></div><div class="skel" style="width:70%"></div><p class="muted sm">Đang mở Phòng Tài chính…</p></div></div>
 <script>
@@ -605,25 +606,22 @@ function vLedger() {
   LEDGER_ROWS = a.filter((x) => x.src !== 'req').slice(0, 400);
   const thu = a.filter((x) => x.k === 'Thu').reduce((t, x) => t + x.v, 0), chi = a.filter((x) => x.k === 'Chi').reduce((t, x) => t + x.v, 0);
   const pids = [...new Set(ACT.map((x) => x.proj).filter(Boolean))];
-  return `<div class="box"><div class="sech"><h2>Thu chi · phiếu thu, phiếu chi</h2><div class="per">${UI.lm === 'month' ? `<div class="nav"><button data-m="-1" aria-label="Tháng trước">‹</button><b>${m.label}</b><button data-m="1" aria-label="Tháng sau">›</button></div>` : ''}${UI.lm === 'day' ? `<div class="nav"><button data-ldd="-1" aria-label="Ngày trước">‹</button><input type="date" id="ld" value="${UI.ld || isoOf(TODAY)}"><button data-ldd="1" aria-label="Ngày sau">›</button></div>` : ''}<div class="seg2"><button data-lm="day" class="${UI.lm === 'day' ? 'on' : ''}">Theo ngày</button><button data-lm="month" class="${UI.lm === 'month' ? 'on' : ''}">Theo tháng</button><button data-lm="all" class="${UI.lm === 'all' ? 'on' : ''}">Tất cả</button></div></div></div>
-    <div class="acts" style="margin:0 0 10px"><button class="btn sm" data-vnew="PT">＋ Phiếu thu</button><button class="btn sm" data-vnew="PC">＋ Phiếu chi</button><span class="muted sm">Phiếu mới vào Nhập nhanh chờ đối soát. Khoản đã có: bấm "Lập phiếu" ở cuối dòng để cấp số và in.</span></div>
+  return `<div class="box"><div class="sech"><h2>Thu chi <small>thu ${money(thu)} · chi ${money(chi)} · ${a.length} khoản</small></h2><div class="per"><button class="btn sm" data-vpick="1">＋ Lập phiếu</button>${UI.lm === 'month' ? `<div class="nav"><button data-m="-1" aria-label="Tháng trước">‹</button><b>${m.label}</b><button data-m="1" aria-label="Tháng sau">›</button></div>` : ''}${UI.lm === 'day' ? `<div class="nav"><button data-ldd="-1" aria-label="Ngày trước">‹</button><input type="date" id="ld" value="${UI.ld || isoOf(TODAY)}"><button data-ldd="1" aria-label="Ngày sau">›</button></div>` : ''}<div class="seg2"><button data-lm="day" class="${UI.lm === 'day' ? 'on' : ''}">Theo ngày</button><button data-lm="month" class="${UI.lm === 'month' ? 'on' : ''}">Theo tháng</button><button data-lm="all" class="${UI.lm === 'all' ? 'on' : ''}">Tất cả</button></div></div></div>
     <div class="filters"><select id="lk"><option value="">Thu và chi</option><option ${UI.lk === 'Thu' ? 'selected' : ''}>Thu</option><option ${UI.lk === 'Chi' ? 'selected' : ''}>Chi</option></select>
       <select id="lp"><option value="">Mọi dự án</option><option value="none" ${UI.lp === 'none' ? 'selected' : ''}>Chưa gắn dự án</option>${pids.map((x) => `<option value="${esc(x)}" ${UI.lp === x ? 'selected' : ''}>${esc(short(projName(x), 40))}</option>`).join('')}</select>
       <select id="vk"><option value="">Có phiếu và chưa</option><option value="miss" ${UI.vk === 'miss' ? 'selected' : ''}>Chưa lập phiếu</option><option value="has" ${UI.vk === 'has' ? 'selected' : ''}>Đã lập phiếu</option></select>
       <input id="lq" type="search" placeholder="Tìm nội dung, mã, số phiếu, người…" value="${esc(UI.lq)}">
       <button class="btn ${UI.bulk ? 'sun' : 'gh'} sm" data-bulk="1">${UI.bulk ? '✓ Đang gắn hàng loạt' : '☑ Gắn hàng loạt'}</button></div>
     ${UI.bulk ? bulkBar(a.filter((x) => x.src !== 'req').slice(0, 400)) : ''}
-    <div class="g3" style="margin-bottom:12px"><div class="kc"><div class="n">Thu</div><div class="v g money">${money(thu)}</div></div><div class="kc"><div class="n">Chi</div><div class="v r money">${money(chi)}</div></div><div class="kc"><div class="n">Thu trừ chi</div><div class="v money ${profitCls(thu - chi)}">${money(thu - chi)}</div><div class="u">${a.length} khoản</div></div></div>
-    ${a.length ? `<div class="tw"><table class="ft"><thead><tr>${UI.bulk ? '' : '<th class="l">Số phiếu</th>'}<th class="l">Ngày</th><th class="l">Nội dung</th><th class="l">Dự án · cấu phần</th><th>Thu</th><th>Chi</th>${UI.bulk ? '' : '<th></th>'}</tr></thead><tbody>${a.slice(0, 400).map((x) => UI.bulk ? bulkRow(x) : ledRow(x)).join('')}</tbody></table></div>${a.length > 400 ? '<p class="muted sm">Hiện 400 khoản mới nhất, lọc thêm để xem khoản cũ.</p>' : ''}` : '<div class="empty">Không có khoản nào khớp bộ lọc.</div>'}
-    <p class="muted sm" style="margin:12px 0 0">Một chỗ cho cả sổ và phiếu. Gồm sổ 06_DongTien (chính thức), Nhập nhanh chưa đối soát và phiếu đã trả chưa vào sổ. Gắn dự án, cấu phần chỉ ghi 2 ô Mã dự án, Danh mục của khoản đó, không sửa số tiền.</p></div>`;
+    ${a.length ? `<div class="tw"><table class="ft"><thead><tr><th class="l">Ngày</th><th class="l">Nội dung</th><th class="l">Dự án · cấu phần</th><th>Thu</th><th>Chi</th>${UI.bulk ? '' : '<th></th>'}</tr></thead><tbody>${a.slice(0, 400).map((x) => UI.bulk ? bulkRow(x) : ledRow(x)).join('')}</tbody></table></div>${a.length > 400 ? '<p class="muted sm">Hiện 400 khoản mới nhất, lọc thêm để xem khoản cũ.</p>' : ''}` : '<div class="empty">Không có khoản nào khớp bộ lọc.</div>'}
+    <p class="muted sm" style="margin:10px 0 0">Gồm sổ 06_DongTien, Nhập nhanh chờ đối soát và phiếu đã trả chưa vào sổ. Bấm 🖨 cuối dòng để lập hoặc in lại phiếu cho khoản đã có.</p></div>`;
 }
 
 /** Dòng sổ có số phiếu đầu dòng và nút Lập phiếu / In lại cuối dòng. */
 function ledRow(a) {
   const v = voOf(a), r = actRow(a, true);
-  const no = `<td class="l">${v ? `<b style="font-weight:700">${esc(v.no)}</b>` : a.src === 'req' ? '<span class="muted sm">phiếu đề nghị</span>' : '<span class="tag x">chưa lập</span>'}</td>`;
-  const btn = `<td>${a.src === 'req' ? '' : `<button class="btn ${v ? 'gh' : ''} sm" data-vprint="${a.src}|${esc(a.code)}">${v ? 'In lại' : 'Lập phiếu'}</button>`}</td>`;
-  return r.replace('<tr>', '<tr>' + no).replace(/<\/tr>$/, btn + '</tr>');
+  const btn = `<td>${a.src === 'req' ? '' : `<button class="btn gh sm" title="${v ? 'In lại phiếu' : 'Lập phiếu, in'}" data-vprint="${a.src}|${esc(a.code)}">🖨</button>`}</td>`;
+  return r.replace('<small>', `<small>${v ? '<b>' + esc(v.no) + '</b> · ' : ''}`).replace(/<\/tr>$/, btn + '</tr>');
 }
 
 /* ---------- hộp thoại ---------- */
@@ -747,6 +745,7 @@ document.addEventListener('click', async (e) => {
     if (d.unlater) return setLater(d.unlater, false);
     if (d.tdone) return taskDone(d.tdone, t);
     if (d.vk !== undefined) { UI.vk = d.vk; return render(); }
+    if (d.vpick) return modal('Lập phiếu', `<div class="g2"><button class="btn vpk" data-vnew="PT" data-x>↘ Phiếu thu<small>tiền vào: thu khách, thu đoàn, thu khác</small></button><button class="btn vpk" data-vnew="PC" data-x>↗ Phiếu chi<small>tiền ra: mua hàng, trả công, chi phí</small></button></div>`, null);
     if (d.vnew) return voucherNew(d.vnew, {});
     if (d.vnewp) { const [k, pj] = d.vnewp.split('|'); return voucherNew(k, { proj: pj }); }
     if (d.qo) { UI.qo = UI.qo || {}; UI.qo[d.qo] = !UI.qo[d.qo]; return render(); }
@@ -1051,7 +1050,7 @@ function vPnl() {
   const mx = Math.max(1, ...hist.map((x) => Math.max(x.thu, x.chi)));
   const estIn = live.reduce((t, b) => t + Math.max(0, b.rev - b.actThu), 0), estOut = live.reduce((t, b) => t + Math.max(0, b.cost - b.actChi), 0), estMore = estIn - estOut;
   const O = UI.rv || '';
-  const cmp = (a, b) => { if (!a && !b) return '<td></td>'; const d = a - b; return `<td class="money ${d ? (d > 0 ? 'pos' : 'neg') : ''}">${b ? (d > 0 ? '▲ ' : d < 0 ? '▼ ' : '') + pct(Math.abs(d), b) + '%' : a ? 'mới' : ''}</td>`; };
+  const cmp = (a, b) => { if (!a && !b) return '<td></td>'; const d = a - b; return `<td class="money ${d ? (d > 0 ? 'pos' : 'neg') : ''}">${b ? (d > 0 ? '▲ ' : d < 0 ? '▼ ' : '') + pct(Math.abs(d), Math.abs(b)) + '%' : a ? 'mới' : ''}</td>`; };
   const line = (key, label, a, b, list, o = {}) => {
     const open = O === key && list && list.length;
     return `<tr class="${o.cls || ''} ${list && list.length ? 'click' : ''}" ${list && list.length ? `data-rv="${esc(key)}"` : ''}><td class="l">${o.ind ? '<span style="display:inline-block;width:18px"></span>' : ''}${label}${list && list.length ? ` <small style="display:inline">· ${list.length} khoản ${open ? '▴' : '▾'}</small>` : ''}</td>
