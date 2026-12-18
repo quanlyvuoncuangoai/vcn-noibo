@@ -116,9 +116,9 @@ function shell() {
   const r = route(), waitN = REQ.filter((x) => x.st === 'wait').length + TASKS.filter(budWait).length, quickN = quickCount();
   const n = OB ? OB.pending || 0 : 0, failed = OB && OB.failed ? OB.failed.length : 0;
   const st = `<div class="stbar">${n ? `<span class="doty"></span> ${n} thay đổi trên web chờ gửi Sheets${OB.last && OB.last.at ? ' · đợt trước ' + new Date(OB.last.at * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : ''}${ME.chi ? ' · <button class="lnk" id="syncBtn">Gửi ngay</button>' : ''}` : '<span class="dotg"></span> Đã khớp với Financial OS'}${failed ? ` · <b class="red">${failed} dòng chưa gửi được (xem ở Quản trị)</b>` : ''} · số liệu lúc ${AT ? new Date(AT * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—'} · <button class="lnk" id="reloadBtn">Lấy số mới</button></div>`;
-  return `<div class="top"><div class="logo"><svg viewBox="0 0 24 24">${ICON}</svg></div><div><h1>Phòng Tài chính</h1><small>Tiền, lời lỗ, chi phí dự án, phiếu thu chi, công nợ, quỹ và thuế</small></div>
-    <div class="r"><a class="pill" href="${FIN_URL}" target="_blank" rel="noopener">Mở Financial OS ↗</a><button class="btn sun sm" data-plan="">＋ Lập dự toán</button></div></div>
-    <nav class="tabs">${TABS.map(([k, l]) => `<a href="#${k}" class="${r.v === k ? 'on' : ''}">${l}${k === 'cho' && quickN ? `<span class="n">${quickN}</span>` : ''}</a>`).join('')}</nav>
+  return `<div class="top vp-band"><div class="logo vp-name"><svg viewBox="0 0 24 24">${ICON}</svg></div><div class="vp-name"><h1>Phòng Tài chính</h1><small>Tiền, lời lỗ, chi phí dự án, phiếu thu chi, công nợ, quỹ và thuế</small></div>
+    <div class="r vp-keep"><a class="pill" href="${FIN_URL}" target="_blank" rel="noopener">Mở Financial OS ↗</a><button class="btn sun sm" data-plan="">＋ Lập dự toán</button></div></div>
+    <nav class="tabs vp-tabs">${TABS.map(([k, l]) => `<a href="#${k}" class="${r.v === k ? 'on' : ''}">${l}${k === 'cho' && quickN ? `<span class="n">${quickN}</span>` : ''}</a>`).join('')}</nav>
     ${st}<div id="view">${view(r)}</div>`;
 }
 function view(r) {

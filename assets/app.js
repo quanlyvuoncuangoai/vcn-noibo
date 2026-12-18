@@ -197,7 +197,9 @@
     // Khung Customer Sale đang mở: không vẽ lại trang (vẽ lại làm khung tải lại, nhảy về Hôm nay)
     const csf = document.querySelector('iframe.csframe');
     if (csf && csf.dataset.hash === location.hash && csf.isConnected) return;
-    $app.innerHTML = frame(p.name, VIEWS[p.id]());
+    // Trong một phòng thì đầu trang ghi tên phòng (Phòng Sale…), không ghi "Các phòng"
+    const rm = p.id === 'phong' && ROOMS.find((r) => r.key === location.hash.slice(1).split('-')[1]);
+    $app.innerHTML = frame(rm ? `${rm.ic} ${esc(rm.name)}` : p.name, VIEWS[p.id]());
     bindFrame();
     (BIND[p.id] || (() => {}))();
   }
@@ -1061,9 +1063,13 @@
     if (r.key === 'vanhanh') out.push([D.incOpen().length, 'sự cố mở', D.incOpen().length ? 'amber' : '']);
     return out;
   }
-  const roomHead = (r, extra = '') => `<div class="crumb"><a href="#phong">‹ Các phòng</a></div>
-    <div class="hero room-hero"><div style="position:relative;z-index:1"><small style="opacity:.8;letter-spacing:.06em">VƯỜN CỦA NGOẠI / ${esc(r.name.toUpperCase())}</small><h2 style="font-size:26px;margin-top:4px">${r.ic} ${esc(r.name)}</h2><p>${esc(r.desc)}</p></div>${extra}</div>`;
-  const statCards = (a) => `<div class="sum">${a.map(([n, l, c]) => `<div class="card"><b style="color:var(--${c || 'brand'})">${n}</b><span class="small muted">${esc(l)}</span></div>`).join('')}</div>`;
+  // 18/12: đầu trang đã ghi tên phòng, ở đây chỉ còn dòng mô tả (bỏ khối nâu trùng tên)
+  const roomHead = (r, extra = '') => `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><span class="small muted">${esc(r.desc)}</span></div>${extra}`;
+  // 18/12: ô chỉ số nền màu như Phòng Sale (assets/phong.css). [số, nhãn, màu red|amber|green|blue, biểu tượng]
+  const SC_C = { red: 9, amber: 8, green: 3, blue: 5, brand: 1 };
+  const SC_IC = [[/trễ|lệch/i, '⏰'], [/chưa có hạn|chưa hạn/i, '❓'], [/nghỉ/i, '🌴'], [/tới hạn|7 ngày/i, '📅'], [/dự án/i, '📁'], [/duyệt/i, '✍️'], [/thu\b|đã thu/i, '💵'], [/chi\b|đã chi/i, '💸'], [/thanh toán|chuyển/i, '🏦'], [/khách/i, '🤝'], [/sự cố/i, '⚠️'], [/việc/i, '📋']];
+  const statCards = (a) => `<div class="vp-tiles">${a.map(([n, l, c, ic], i) => { const k = ic || (SC_IC.find(([re]) => re.test(l)) || [])[1];
+    return `<div class="vp-tile vc${SC_C[c] || [1, 7, 5, 6][i % 4]}${k ? '' : ' noic'}" style="cursor:default">${k ? `<span class="ic">${k}</span>` : ''}<b>${n}</b><span class="tn">${esc(l)}</span></div>`; }).join('')}</div>`;
   function roomPage(r) {
     if(r.key==='vanhanh'){
       if(S.user.role==='chi'&&location.hash==='#phong-vanhanh-mau')return vhStyle+schoolDemo.view();
@@ -1105,7 +1111,7 @@
     const extra = [];
     if (r.key === 'marketing' && can('marketing')) {
       // Phòng Marketing: một khung trang đầy đủ, đọc ghi Marketing OS
-      return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><b class="csname">📣 Phòng Marketing</b><a href="marketing.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="marketing.php${subHash()}" data-hash="${esc(location.hash)}" title="Phòng Marketing"></iframe>`;
+      return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><a href="marketing.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="marketing.php${subHash()}" data-hash="${esc(location.hash)}" title="Phòng Marketing"></iframe>`;
     }
     if (r.key === 'taichinh' && can('taichinh')) {
       // Phòng Tài chính: một khung trang đầy đủ (dự toán dự án, thực chi, duyệt chi, sổ thu chi, công nợ)

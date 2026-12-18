@@ -181,3 +181,7 @@ details.camp>.kv,details.camp>table,details.camp>.acts{margin:12px 14px}
 details.camp.foc{border-color:#e0b64a}
 details.camp table.kt td,details.camp table.kt th{padding:4px 18px 4px 0}
 .plain{color:inherit;text-decoration:none}.plain:hover b{color:var(--brand,#7a2e2e)}.kpit td{vertical-align:top}
+/* 18/12: dải nâu đầu phòng, ô màu như Phòng Sale (assets/phong.css) */
+.wrap>.top.vp-band{margin-top:-18px}
+.kc[class*=vc] .v{color:var(--vf)}.kc[class*=vc] .n,.kc[class*=vc] .u{color:#5a4a42}
+.vp-tiles+.box{margin-top:0}

@@ -186,6 +186,10 @@ details.camp>.kv,details.camp>table,details.camp>.acts{margin:12px 14px}
 details.camp.foc{border-color:#e0b64a}
 details.camp table.kt td,details.camp table.kt th{padding:4px 18px 4px 0}
 .plain{color:inherit;text-decoration:none}.plain:hover b{color:var(--brand,#7a2e2e)}.kpit td{vertical-align:top}
+/* 18/12: dải nâu đầu phòng, ô màu như Phòng Sale (assets/phong.css) */
+.wrap>.top.vp-band{margin-top:-18px}
+.kc[class*=vc] .v{color:var(--vf)}.kc[class*=vc] .n,.kc[class*=vc] .u{color:#5a4a42}
+.vp-tiles+.box{margin-top:0}
 </style></head><body>
 <div class="wrap" id="app"><div class="box"><div class="skel" style="width:40%"></div><div class="skel"></div><div class="skel" style="width:70%"></div><p class="muted sm">Đang mở Phòng Chiến lược…</p></div></div>
 <script>
@@ -382,9 +386,9 @@ const route = () => { let [v, id] = (location.hash.slice(1) || 'tongquan').split
 function shell() {
   const r = route(), n = Q().length, er = Q().filter((q) => q.err).length;
   const waitN = TASKS.filter((t) => t.kind === 'Chờ duyệt' && !isDone(t)).length + PROJS.filter((p) => waitAp(p) && running(p)).length;
-  return `<div class="top"><div class="logo">${sv(0, ICON)}</div><div><h1>Phòng Chiến lược</h1><small>Chiến lược, dự án và ý tưởng của Vườn Của Ngoại</small></div>
-    <div class="r"><button class="btn sun sm" id="ideaBtn">💡 Ghi ý tưởng</button></div></div>
-    <nav class="tabs">${TABS.map(([k, l]) => `<a href="#${k}" class="${r.v === k ? 'on' : ''}">${l}${k === 'tongquan' && waitN ? `<span class="n">${waitN}</span>` : ''}</a>`).join('')}</nav>
+  return `<div class="top vp-band"><div class="logo vp-name">${sv(0, ICON)}</div><div class="vp-name"><h1>Phòng Chiến lược</h1><small>Chiến lược, dự án và ý tưởng của Vườn Của Ngoại</small></div>
+    <div class="r vp-keep"><button class="btn sun sm" id="ideaBtn">💡 Ghi ý tưởng</button></div></div>
+    <nav class="tabs vp-tabs">${TABS.map(([k, l]) => `<a href="#${k}" class="${r.v === k ? 'on' : ''}">${l}${k === 'tongquan' && waitN ? `<span class="n">${waitN}</span>` : ''}</a>`).join('')}</nav>
     <div id="view">${view(r)}</div>`;
 }
 function view(r) {
@@ -409,9 +413,15 @@ function vHome() {
   const byS = {}; ps.forEach((p) => (byS[p.sid || '—'] = byS[p.sid || '—'] || []).push(p));
   const open = TASKS.filter((t) => !isDone(t));
   const camps = (MKT.camps || []).filter((cp) => { const a = pdv(cp['Bắt đầu']), b = pdv(cp['Kết thúc']) || a; return a ? a <= r.b && b >= r.a : ps.some((p) => p.id === cp['Mã dự án']); });
-  return `<div class="box">
+  // 18/12: hàng ô chỉ số màu như Phòng Sale (assets/phong.css)
+  const yr = String(r.y || r.a.getFullYear());
+  const tiles = [['🧭', STRATS.filter((x) => String(x.year) === yr).length, 'Chiến lược năm ' + yr, '#chienluoc', 1], ['🚀', PROJS.filter(running).length, 'Dự án đang chạy', '#duan', 3],
+    ['✍️', waits.length + wp.length, 'Chờ chị duyệt', '#duan', 8], ['⏰', open.filter(isLate).length, 'Việc trễ hạn', '#duan', 9],
+    ['📣', camps.length, 'Chiến dịch trong ' + r.label.toLowerCase(), '#chienluoc', 5], ['💡', IDEAS.filter((i) => /Mới|Đang cân nhắc/.test(i.st)).length, 'Ý tưởng chờ xem', '#ytuong', 7]];
+  return `<div class="vp-tiles">${tiles.map(([ic, n, l, h, c]) => `<a class="vp-tile vc${c} ${n ? '' : 'zero'}" href="${h}"><span class="ic">${ic}</span><b>${n}</b><span class="tn">${esc(l)}</span></a>`).join('')}</div>
+  <div class="box">
     ${dir ? `<div class="dir"><div class="k">Định hướng năm</div><h3>${esc(dir['Tên'])}</h3>${dir['Ghi chú'] ? `<p>${esc(dir['Ghi chú'])}</p>` : ''}</div>` : ''}
-    ${kpis.length ? `<div class="sech"><h2>KPI chính</h2></div><div class="g4">${kpis.slice(0, 4).map((k) => `<div class="kc"><div class="n">${esc(k['Tên'])}</div><div class="v">${/^\d{7,}$/.test(String(k['Mục tiêu'] || '')) ? money(num(k['Mục tiêu'])) : esc(k['Mục tiêu'] || '—')}</div><div class="u">${esc(k['Đơn vị'] || '')}${k['Thực tế'] ? ` · <b class="green">đạt ${esc(k['Thực tế'])}</b>` : ' · chưa báo cáo'}</div></div>`).join('')}</div>` : ''}
+    ${kpis.length ? `<div class="sech"><h2>KPI chính</h2></div><div class="g4">${kpis.slice(0, 4).map((k) => `<div class="kc vc${[5, 3, 8, 7][kpis.indexOf(k) % 4]}"><div class="n">${esc(k['Tên'])}</div><div class="v">${/^\d{7,}$/.test(String(k['Mục tiêu'] || '')) ? money(num(k['Mục tiêu'])) : esc(k['Mục tiêu'] || '—')}</div><div class="u">${esc(k['Đơn vị'] || '')}${k['Thực tế'] ? ` · <b class="green">đạt ${esc(k['Thực tế'])}</b>` : ' · chưa báo cáo'}</div></div>`).join('')}</div>` : ''}
     ${focus.length ? `<div class="sech"><h2>★ Trọng tâm hiện tại</h2><span class="muted sm">Bấm ☆ ở chiến lược, dự án, chiến dịch để thêm, bỏ</span></div>${focus.map((f) => { const ids = String(f['Mã dự án'] || '').split(/[,;\s]+/).filter(Boolean); const cc = cnt(focusTasks(f, ids));
       return `<a class="row" href="${campOf(ids[0]) ? '#chienluoc' : '#' + (/-S\d+$/.test(ids[0] || '') ? 'chienluoc' : 'duan') + '/' + esc(ids[0] || '')}"><div class="ic">★</div><div class="t"><b>${esc(f['Tên'])}</b>${nums(cc)}</div>${f['Mốc'] ? `<span class="tag">${esc(f['Mốc'])}</span>` : ''}</a>`; }).join('')}` : ''}
   </div>

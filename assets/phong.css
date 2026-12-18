@@ -1,0 +1,39 @@
+/* Kiểu chung cho mọi phòng (18/12, theo Phòng Sale):
+   - .vp-band: dải nâu đầu phòng (tên phòng, nút), .vp-tabs: hàng tab trên dải nâu, tab đang mở màu kem
+   - .vp-tiles + .vp-tile.vc1…vc9: ô chỉ số nền màu, có biểu tượng, số to (cùng bảng màu ô của Phòng Sale)
+   - .vc1…vc9 dùng được cho ô có sẵn của từng phòng: đổi nền và màu số
+   Trang phòng nằm trong khung noibo (html.vp-embed): ẩn tên phòng trong dải nâu vì noibo đã ghi tên phòng ở trên. */
+:root{--vp-brand:#6e2b2b;--vp-sun:#f4ab1f;--vp-cream:#fbf8f3;--vp-ink:#2b1d1a}
+.vp-band,.vp-tabs{background:var(--vp-brand)!important;color:#fff;box-shadow:0 0 0 100vmax var(--vp-brand);clip-path:inset(0 -100vmax);border:0!important;border-radius:0!important}
+.vp-band{padding-top:14px!important;padding-bottom:4px!important;margin-bottom:0!important}
+.vp-band h1,.vp-band h1 *{color:#fff!important}
+.vp-band small,.vp-band .sub{color:rgba(255,255,255,.78)!important}
+.vp-band .logo{background:rgba(255,255,255,.14)!important}
+.vp-band .pill,.vp-band a.pill{background:rgba(255,255,255,.12)!important;color:#fff!important;border-color:rgba(255,255,255,.35)!important}
+.vp-tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;padding:10px 0 0!important;margin:0 0 16px!important;box-shadow:0 0 0 100vmax var(--vp-brand)!important}
+.vp-tabs::-webkit-scrollbar{display:none}
+.vp-tabs a,.vp-tabs button{flex:none;color:#fff!important;background:none!important;opacity:.85;text-decoration:none;font-weight:600;white-space:nowrap;font-size:14.5px;padding:9px 13px!important;border-radius:12px 12px 0 0!important;border:0!important;box-shadow:none!important}
+.vp-tabs a:hover{opacity:1;background:rgba(255,255,255,.08)!important}
+.vp-tabs a.on,.vp-tabs a[aria-current=page],.vp-tabs a.act,.vp-tabs button.on{background:var(--vp-cream)!important;color:var(--vp-brand)!important;opacity:1}
+.vp-tabs .n{background:var(--vp-sun)!important;color:var(--vp-brand)!important}
+html.vp-embed .vp-band .vp-name{display:none!important}
+html.vp-embed .vp-band:not(:has(.vp-keep)){display:none!important}
+
+/* ô chỉ số màu */
+.vp-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:10px;margin:0 0 16px}
+.vp-tile{position:relative;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;text-align:left;border:0;border-radius:16px;padding:14px 16px;min-height:84px;color:var(--vp-ink);text-decoration:none;font:inherit;cursor:pointer;transition:transform .12s;background:#f3e3d3}
+.vp-tile:hover{transform:translateY(-2px)}
+.vp-tile .ic{grid-row:1/3;font-size:24px;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.65)}
+.vp-tile b{font-size:28px;font-weight:800;line-height:1.05}
+.vp-tile .tn{font-size:14px;font-weight:600;line-height:1.25}
+.vp-tile .td{grid-column:2;font-size:12px;opacity:.75;line-height:1.3}
+.vp-tile .car{position:absolute;top:10px;right:12px;font-size:12px;opacity:.6}
+.vp-tile.sel{outline:3px solid var(--vp-brand);outline-offset:2px}
+.vp-tile.zero{opacity:.6}
+.vc1{--vb:#f3e3d3;--vf:#6e2b2b}.vc2{--vb:#fde2d8;--vf:#a8322c}.vc3{--vb:#e3efd9;--vf:#3d6b2a}.vc4{--vb:#fbecc4;--vf:#6e2b2b}.vc5{--vb:#dbe9f6;--vf:#245a8a}
+.vc6{--vb:#f7dcc0;--vf:#6e2b2b}.vc7{--vb:#e2e0f5;--vf:#4b3e9a}.vc8{--vb:#fbe3a8;--vf:#6e2b2b}.vc9{--vb:#f8d6d3;--vf:#a8322c}
+.vc1,.vc2,.vc3,.vc4,.vc5,.vc6,.vc7,.vc8,.vc9{background:var(--vb)!important;border-color:transparent!important;color:var(--vp-ink)}
+.vc1>b,.vc1 .big,.vc1 .num,.vc2>b,.vc2 .big,.vc2 .num,.vc3>b,.vc3 .big,.vc3 .num,.vc4>b,.vc4 .big,.vc4 .num,.vc5>b,.vc5 .big,.vc5 .num,.vc6>b,.vc6 .big,.vc6 .num,.vc7>b,.vc7 .big,.vc7 .num,.vc8>b,.vc8 .big,.vc8 .num,.vc9>b,.vc9 .big,.vc9 .num{color:var(--vf)!important}
+@media(prefers-color-scheme:dark){.vp-tile,.vc1,.vc2,.vc3,.vc4,.vc5,.vc6,.vc7,.vc8,.vc9{filter:brightness(.92)}}
+@media(max-width:600px){.vp-tile b{font-size:24px}.vp-tiles{grid-template-columns:1fr 1fr}}
+.vp-tile.noic{grid-template-columns:1fr}.vp-tile.noic>*{grid-column:1}
