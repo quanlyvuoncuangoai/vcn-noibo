@@ -109,15 +109,15 @@ function month(off) { const a = new Date(TODAY.getFullYear(), TODAY.getMonth() +
 const inR = (d, r) => d && d >= r.a && d <= r.b;
 
 /* ---------- khung trang ---------- */
-const TABS = [['tien', 'Tiền của chị'], ['loilo', 'Lời lỗ'], ['duan', 'Dự án'], ['duyet', 'Duyệt chi'], ['so', 'Sổ thu chi'], ['congno', 'Công nợ & quỹ']];
-const route = () => { const [v, id] = (location.hash.slice(1) || 'tien').split('/'); return { v: TABS.some((t) => t[0] === v) ? v : 'tien', id: id ? decodeURIComponent(id) : '' }; };
+const TABS = [['cho', 'Chờ quyết nhanh'], ['tien', 'Tiền của chị'], ['loilo', 'Lời lỗ'], ['duan', 'Dự án'], ['duyet', 'Phiếu chi'], ['so', 'Sổ thu chi'], ['congno', 'Công nợ & quỹ']];
+const route = () => { const [v, id] = (location.hash.slice(1) || 'cho').split('/'); return { v: TABS.some((t) => t[0] === v) ? v : 'cho', id: id ? decodeURIComponent(id) : '' }; };
 function shell() {
-  const r = route(), waitN = REQ.filter((x) => x.st === 'wait').length + TASKS.filter(budWait).length;
+  const r = route(), waitN = REQ.filter((x) => x.st === 'wait').length + TASKS.filter(budWait).length, quickN = quickCount();
   const n = OB ? OB.pending || 0 : 0, failed = OB && OB.failed ? OB.failed.length : 0;
   const st = `<div class="stbar">${n ? `<span class="doty"></span> ${n} thay đổi trên web chờ gửi Sheets${OB.last && OB.last.at ? ' · đợt trước ' + new Date(OB.last.at * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : ''}${ME.chi ? ' · <button class="lnk" id="syncBtn">Gửi ngay</button>' : ''}` : '<span class="dotg"></span> Đã khớp với Financial OS'}${failed ? ` · <b class="red">${failed} dòng chưa gửi được (xem ở Quản trị)</b>` : ''} · số liệu lúc ${AT ? new Date(AT * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—'} · <button class="lnk" id="reloadBtn">Lấy số mới</button></div>`;
   return `<div class="top"><div class="logo"><svg viewBox="0 0 24 24">${ICON}</svg></div><div><h1>Phòng Tài chính</h1><small>Tiền đang có, dòng tiền, lời lỗ từng đoàn, dự án và duyệt chi</small></div>
     <div class="r"><a class="pill" href="${FIN_URL}" target="_blank" rel="noopener">Mở Financial OS ↗</a><button class="btn sun sm" data-plan="">＋ Lập dự toán</button></div></div>
-    <nav class="tabs">${TABS.map(([k, l]) => `<a href="#${k}" class="${r.v === k ? 'on' : ''}">${l}${k === 'duyet' && waitN ? `<span class="n">${waitN}</span>` : ''}</a>`).join('')}</nav>
+    <nav class="tabs">${TABS.map(([k, l]) => `<a href="#${k}" class="${r.v === k ? 'on' : ''}">${l}${k === 'cho' && quickN ? `<span class="n">${quickN}</span>` : ''}</a>`).join('')}</nav>
     ${st}<div id="view">${view(r)}</div>`;
 }
 function view(r) {
@@ -126,6 +126,7 @@ function view(r) {
   if (r.v === 'so') return vLedger();
   if (r.v === 'congno') return vDebt();
   if (r.v === 'loilo') return vPnl();
+  if (r.v === 'cho') return vQuick();
   return vMoney();
 }
 function keepBulk() { const pj = ($('#bkProj') || {}).value || '', cat = ($('#bkCat') || {}).value || '', y = window.scrollY; render(); if ($('#bkProj')) { $('#bkProj').value = pj; $('#bkCat').value = cat; } window.scrollTo(0, y); }
@@ -406,6 +407,8 @@ document.addEventListener('click', async (e) => {
     if (d.go) { location.hash = d.go; return; }
     if (d.open) { UI.open[d.open] = !UI.open[d.open]; return render(); }
     if (d.m !== undefined) { UI.m = d.m === '0' ? 0 : UI.m + +d.m; return render(); }
+    if (d.coc) return cocDone(d.coc, t);
+    if (d.jump) { const x = document.getElementById(d.jump); if (x) x.scrollIntoView({ behavior: 'smooth' }); return; }
     if (d.bulk) { UI.bulk = !UI.bulk; SEL.clear(); if (UI.bulk) { UI.lp = 'none'; UI.lm = 'all'; } return render(); }
     if (d.bk) { t.disabled = true; return bulkApply(d.bk, LEDGER_ROWS); }
     if (d.pp) { UI.pp = d.pp; UI.po = 0; return render(); }

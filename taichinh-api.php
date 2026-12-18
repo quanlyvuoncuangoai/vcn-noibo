@@ -30,6 +30,12 @@ try {
             $sd = sheet_data(!empty($_GET['refresh']));
             $d = [];
             foreach (['fin', 'requests', 'projects', 'tasks', 'depts', 'bookings', 'walkins'] as $k) $d[$k] = $sd[$k] ?? null;
+            // Luồng chốt đoàn (Sale): bước cọc chờ Tài chính xác nhận. Tên khách theo mã Opportunity / CS-Customer ID.
+            $d['flow'] = jload('close_flow', [])['rows'] ?? new stdClass();
+            $names = [];
+            foreach (($sd['pipeline'] ?? []) as $p) if (!empty($p['Opportunity ID'])) $names[$p['Opportunity ID']] = ['n' => $p['Khách hàng'] ?? '', 'v' => $p['Giá trị dự kiến'] ?? '', 'who' => $p['Phụ trách'] ?? ''];
+            foreach (($sd['care'] ?? []) as $p) if (!empty($p['Customer ID'])) $names['CS-' . $p['Customer ID']] = ['n' => $p['Tên đơn vị'] ?? '', 'v' => '', 'who' => $p['Phụ trách'] ?? ''];
+            $d['names'] = $names ?: new stdClass();
             // Khách lẻ: chỉ cần tiền, không cần số điện thoại
             if (is_array($d['walkins'])) $d['walkins'] = array_map(fn($w) => array_diff_key((array) $w, ['SĐT' => 1, 'Ghi chú khách' => 1]), $d['walkins']);
             // Đề nghị chi đầy đủ (không lọc theo người) vì phòng này là của chị và người được giao Tài chính

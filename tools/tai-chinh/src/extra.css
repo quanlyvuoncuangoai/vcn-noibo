@@ -97,3 +97,4 @@ table.ft{width:100%;border-collapse:collapse;font-size:14px}
   .hero .pl{grid-template-columns:1fr 1fr}
 }
 @media (max-width:560px){ table.ft.wide{min-width:640px} .hero .pl{grid-template-columns:1fr} .ft .cell-bar{width:70px} .pj{grid-template-columns:1fr} .pj .pf{text-align:left} }
+.box.qk{margin-top:14px}

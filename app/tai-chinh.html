@@ -278,6 +278,7 @@ table.ft{width:100%;border-collapse:collapse;font-size:14px}
   .hero .pl{grid-template-columns:1fr 1fr}
 }
 @media (max-width:560px){ table.ft.wide{min-width:640px} .hero .pl{grid-template-columns:1fr} .ft .cell-bar{width:70px} .pj{grid-template-columns:1fr} .pj .pf{text-align:left} }
+.box.qk{margin-top:14px}
 </style></head><body>
 <div class="wrap" id="app"><div class="box"><div class="skel" style="width:40%"></div><div class="skel"></div><div class="skel" style="width:70%"></div><p class="muted sm">Đang mở Phòng Tài chính…</p></div></div>
 <script>
@@ -392,15 +393,15 @@ function month(off) { const a = new Date(TODAY.getFullYear(), TODAY.getMonth() +
 const inR = (d, r) => d && d >= r.a && d <= r.b;
 
 /* ---------- khung trang ---------- */
-const TABS = [['tien', 'Tiền của chị'], ['loilo', 'Lời lỗ'], ['duan', 'Dự án'], ['duyet', 'Duyệt chi'], ['so', 'Sổ thu chi'], ['congno', 'Công nợ & quỹ']];
-const route = () => { const [v, id] = (location.hash.slice(1) || 'tien').split('/'); return { v: TABS.some((t) => t[0] === v) ? v : 'tien', id: id ? decodeURIComponent(id) : '' }; };
+const TABS = [['cho', 'Chờ quyết nhanh'], ['tien', 'Tiền của chị'], ['loilo', 'Lời lỗ'], ['duan', 'Dự án'], ['duyet', 'Phiếu chi'], ['so', 'Sổ thu chi'], ['congno', 'Công nợ & quỹ']];
+const route = () => { const [v, id] = (location.hash.slice(1) || 'cho').split('/'); return { v: TABS.some((t) => t[0] === v) ? v : 'cho', id: id ? decodeURIComponent(id) : '' }; };
 function shell() {
-  const r = route(), waitN = REQ.filter((x) => x.st === 'wait').length + TASKS.filter(budWait).length;
+  const r = route(), waitN = REQ.filter((x) => x.st === 'wait').length + TASKS.filter(budWait).length, quickN = quickCount();
   const n = OB ? OB.pending || 0 : 0, failed = OB && OB.failed ? OB.failed.length : 0;
   const st = `<div class="stbar">${n ? `<span class="doty"></span> ${n} thay đổi trên web chờ gửi Sheets${OB.last && OB.last.at ? ' · đợt trước ' + new Date(OB.last.at * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : ''}${ME.chi ? ' · <button class="lnk" id="syncBtn">Gửi ngay</button>' : ''}` : '<span class="dotg"></span> Đã khớp với Financial OS'}${failed ? ` · <b class="red">${failed} dòng chưa gửi được (xem ở Quản trị)</b>` : ''} · số liệu lúc ${AT ? new Date(AT * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—'} · <button class="lnk" id="reloadBtn">Lấy số mới</button></div>`;
   return `<div class="top"><div class="logo"><svg viewBox="0 0 24 24">${ICON}</svg></div><div><h1>Phòng Tài chính</h1><small>Tiền đang có, dòng tiền, lời lỗ từng đoàn, dự án và duyệt chi</small></div>
     <div class="r"><a class="pill" href="${FIN_URL}" target="_blank" rel="noopener">Mở Financial OS ↗</a><button class="btn sun sm" data-plan="">＋ Lập dự toán</button></div></div>
-    <nav class="tabs">${TABS.map(([k, l]) => `<a href="#${k}" class="${r.v === k ? 'on' : ''}">${l}${k === 'duyet' && waitN ? `<span class="n">${waitN}</span>` : ''}</a>`).join('')}</nav>
+    <nav class="tabs">${TABS.map(([k, l]) => `<a href="#${k}" class="${r.v === k ? 'on' : ''}">${l}${k === 'cho' && quickN ? `<span class="n">${quickN}</span>` : ''}</a>`).join('')}</nav>
     ${st}<div id="view">${view(r)}</div>`;
 }
 function view(r) {
@@ -409,6 +410,7 @@ function view(r) {
   if (r.v === 'so') return vLedger();
   if (r.v === 'congno') return vDebt();
   if (r.v === 'loilo') return vPnl();
+  if (r.v === 'cho') return vQuick();
   return vMoney();
 }
 function keepBulk() { const pj = ($('#bkProj') || {}).value || '', cat = ($('#bkCat') || {}).value || '', y = window.scrollY; render(); if ($('#bkProj')) { $('#bkProj').value = pj; $('#bkCat').value = cat; } window.scrollTo(0, y); }
@@ -689,6 +691,8 @@ document.addEventListener('click', async (e) => {
     if (d.go) { location.hash = d.go; return; }
     if (d.open) { UI.open[d.open] = !UI.open[d.open]; return render(); }
     if (d.m !== undefined) { UI.m = d.m === '0' ? 0 : UI.m + +d.m; return render(); }
+    if (d.coc) return cocDone(d.coc, t);
+    if (d.jump) { const x = document.getElementById(d.jump); if (x) x.scrollIntoView({ behavior: 'smooth' }); return; }
     if (d.bulk) { UI.bulk = !UI.bulk; SEL.clear(); if (UI.bulk) { UI.lp = 'none'; UI.lm = 'all'; } return render(); }
     if (d.bk) { t.disabled = true; return bulkApply(d.bk, LEDGER_ROWS); }
     if (d.pp) { UI.pp = d.pp; UI.po = 0; return render(); }
@@ -809,9 +813,9 @@ function todoList() {
   const qWait = ACT.filter((a) => a.src === 'quick'), budW = TASKS.filter(budWait);
   const tu = ((RAW.fin || {}).tu || []).filter((x) => num(x['Còn theo sổ']) > 0);
   return [
-    [wait.length, `phiếu đề nghị chi chờ chị duyệt · ${vnd(sumV(wait))}`, '#duyet', 'y'],
-    [budW.length, 'đề xuất ngân sách dự án chờ duyệt', '#duyet', 'y'],
-    [okUnpaid.length, `phiếu đã duyệt chưa trả · ${vnd(sumV(okUnpaid))}`, '#duyet', 'b'],
+    [wait.length, `phiếu đề nghị chi chờ chị duyệt · ${vnd(sumV(wait))}`, '#cho', 'y'],
+    [budW.length, 'đề xuất ngân sách dự án chờ duyệt', '#cho', 'y'],
+    [okUnpaid.length, `phiếu đã duyệt chưa trả · ${vnd(sumV(okUnpaid))}`, '#cho', 'b'],
     [over.length, 'dự án chi vượt dự toán', '#duan', 'r'],
     [untag.length, `khoản thu chi chưa gắn dự án · ${vnd(sumV(untag))}`, '#so', 'x'],
     [qWait.length, 'khoản nhập nhanh chờ đối soát vào sổ', '#so', 'x'],
@@ -840,7 +844,7 @@ function vMoney() {
   <div class="g4" style="margin-top:14px">
     <div class="kc click" data-go="#congno"><div class="n">VCN đang nợ chị</div><div class="v r money">${money(owe30)}</div><div class="u">${owe.length} khoản chị chi hộ, ứng hộ chưa hoàn</div></div>
     <div class="kc click" data-go="#congno"><div class="n">VCN nợ người khác</div><div class="v money">${money(other.reduce((t, x) => t + x.rest, 0))}</div><div class="u">${other.length} khoản phải trả nhà cung cấp</div></div>
-    <div class="kc click" data-go="#duyet"><div class="n">Đã duyệt, chưa trả</div><div class="v b money">${money(sumV(okUnpaid))}</div><div class="u">${okUnpaid.length} phiếu chi</div></div>
+    <div class="kc click" data-go="#cho"><div class="n">Đã duyệt, chưa trả</div><div class="v b money">${money(sumV(okUnpaid))}</div><div class="u">${okUnpaid.length} phiếu chi</div></div>
     <div class="kc click" data-go="#loilo"><div class="n">Đoàn sắp tới · 30 ngày</div><div class="v g money">${BK.filter((b) => !b.test && !b.cancel && b.d >= TODAY && days30(b.d)).length}</div><div class="u">${BK.filter((b) => b.test && b.d >= TODAY).length ? BK.filter((b) => b.test && b.d >= TODAY).length + ' đoàn thử không tính' : 'đoàn trường, đoàn khách'}</div></div>
   </div>
   <div class="box" style="margin-top:14px"><div class="sech"><h2>Dòng tiền 30 ngày tới</h2><div class="leg"><span><i style="background:var(--green)"></i>Tiền vào</span><span><i style="background:var(--red)"></i>Tiền ra</span><span><i style="background:var(--sun)"></i>Nếu duyệt phiếu chờ</span></div></div>
@@ -975,6 +979,54 @@ async function bulkApply(mode, rows) {
   SEL.clear(); SUG = null;
   toast(`Đã gắn ${r.done || 0} khoản · Financial OS nhận ở đợt gửi tới${r.errors && r.errors.length ? ' · ' + r.errors.length + ' khoản lỗi' : ''}`, r.errors && r.errors.length);
   await load(false, false);
+}
+
+/* ---------- Chờ quyết nhanh (18/12): mọi việc chờ chị bấm, một chỗ ---------- */
+function cocWait() {
+  const F = RAW.flow || {}, N = RAW.names || {};
+  return Object.entries(F).filter(([cid, r]) => r && !(r.coc && r.coc.done) && ((r.hd && r.hd.done) || (r.coc && r.coc.info)))
+    .map(([cid, r]) => { const i = (r.coc && r.coc.info) || (r.hd && r.hd.info) || {}; const n = N[cid] || {};
+      return { cid, name: n.n || cid, who: n.who || (r.hd && r.hd.by) || '', amt: num(i.amt), code: i.code || '', how: i.how || '', due: pdx(i.due), hdAt: r.hd && r.hd.at, total: num(n.v) }; });
+}
+function finTasks() {
+  return (RAW.tasks || []).filter((t) => (t['Bộ phận'] === 'Tài chính' || /tài chính/i.test(t['Người làm'] || '')) && !/hoàn thành|đã hủy/i.test(t['Trạng thái'] || ''))
+    .map((t) => ({ id: t['Mã'], text: t['Công việc'], due: pdv(t['Hạn']), st: t['Trạng thái'] || '', who: t['Người làm'] || '', proj: t['Mã dự án'] || '' }));
+}
+function quickCount() {
+  return REQ.filter((r) => r.st === 'wait').length + TASKS.filter(budWait).length + cocWait().length + REQ.filter((r) => r.st === 'ok').length + finTasks().length;
+}
+function vQuick() {
+  const wait = REQ.filter((r) => r.st === 'wait').sort((a, b) => (a.due || a.d || 0) - (b.due || b.d || 0));
+  const budW = TASKS.filter(budWait), coc = cocWait(), ok = REQ.filter((r) => r.st === 'ok').sort((a, b) => (a.due || a.d || 0) - (b.due || b.d || 0)), tk = finTasks();
+  const qWait = ACT.filter((a) => a.src === 'quick'), untag = ACT.filter((a) => !a.proj && a.src !== 'req');
+  const tu = ((RAW.fin || {}).tu || []).filter((x) => num(x['Còn theo sổ']) > 0);
+  const sec = (title, n, sum, body, note) => n ? `<div class="box qk"><div class="sech"><h2>${title} <small>${n}${sum ? ' · ' + vnd(sum) : ''}</small></h2>${note || ''}</div>${body}</div>` : '';
+  const total = wait.length + budW.length + coc.length + ok.length + tk.length;
+  return `<div class="g4">
+      <div class="kc click" data-jump="q-chi"><div class="n">Phiếu chi chờ duyệt</div><div class="v money" style="color:var(--amber)">${wait.length}</div><div class="u">${vnd(sumV(wait))}</div></div>
+      <div class="kc click" data-jump="q-coc"><div class="n">Cọc đoàn chờ xác nhận</div><div class="v money" style="color:var(--amber)">${coc.length}</div><div class="u">${vnd(coc.reduce((t, c) => t + c.amt, 0))}</div></div>
+      <div class="kc click" data-jump="q-bud"><div class="n">Ngân sách dự án chờ duyệt</div><div class="v money">${budW.length}</div><div class="u">${vnd(budW.reduce((t, x) => t + budAmt(x), 0))}</div></div>
+      <div class="kc click" data-jump="q-tra"><div class="n">Đã duyệt, chờ chuyển tiền</div><div class="v b money">${ok.length}</div><div class="u">${vnd(sumV(ok))}</div></div>
+    </div>
+    ${total ? '' : '<div class="box" style="margin-top:14px"><div class="warn g">✓ Không còn gì chờ chị quyết. Chị xem tiền ở tab "Tiền của chị".</div></div>'}
+    <div id="q-chi">${sec('Phiếu đề nghị chi, tạm ứng chờ duyệt', wait.length, sumV(wait), wait.map(reqCard).join(''))}</div>
+    <div id="q-coc">${sec('Cọc đoàn chờ Tài chính xác nhận', coc.length, coc.reduce((t, c) => t + c.amt, 0), coc.map((c) => `<div class="req wait"><div><b>${esc(c.name)}</b><div class="meta">${c.code ? esc(c.code) + ' · ' : ''}${esc(c.how || 'chưa ghi hình thức')}${c.due ? ' · hạn cọc ' + dm(c.due) : ''}${c.who ? ' · Sale ' + esc(c.who) : ''}${c.hdAt ? ' · gửi hợp đồng ' + esc(String(c.hdAt).slice(5, 10).split('-').reverse().join('/')) : ''}</div>
+        <div class="meta">Kiểm sao kê thấy tiền về thì bấm xác nhận: Sale được báo bước tiếp (gửi chính sách, báo Điều hành).${c.total ? ' Giá trị đoàn dự kiến ' + vnd(c.total) + '.' : ''}</div></div>
+        <div class="amt">${c.amt ? vnd(c.amt) : '<span class="muted sm">chưa ghi số</span>'}</div>${ME.chi ? `<div class="acts"><button class="btn sm" data-coc="${esc(c.cid)}">✓ Đã nhận cọc${c.amt ? ' ' + vnd(c.amt) : ''}</button><a class="btn gh sm" href="customer-sale.php#khach" target="_blank" rel="noopener">Mở Phòng Sale ↗</a></div>` : ''}</div>`).join(''), '<span class="muted sm">từ checklist chốt đoàn của Sale</span>')}</div>
+    <div id="q-bud">${sec('Đề xuất ngân sách dự án', budW.length, budW.reduce((t, x) => t + budAmt(x), 0), budW.map((t) => { const p = PROJ[t.pj]; return `<div class="req wait"><div><b>${esc(t.title)}</b><div class="meta">${projLink(t.pj)}${p && p.budget ? ' · đang duyệt ' + vnd(p.budget) : ''}${t.due ? ' · cần trước ' + dm(t.due) : ''}</div><div class="meta">${esc(t.out)}</div></div><div class="amt">${vnd(budAmt(t))}</div>${ME.chi ? `<div class="acts"><button class="btn sm" data-bud="${esc(t.id)}|ok">Duyệt ngân sách</button><button class="btn gh sm" data-bud="${esc(t.id)}|no">Không duyệt</button></div>` : ''}</div>`; }).join(''))}</div>
+    <div id="q-tra">${sec('Đã duyệt, chờ chuyển tiền', ok.length, sumV(ok), ok.map(reqCard).join(''))}</div>
+    ${sec('Việc của Tài chính trong Task OS', tk.length, 0, tk.map((t) => `<div class="row"><div class="ic">📌</div><div class="t"><b>${esc(t.text)}</b><small>${esc(t.id)} · ${esc(t.who)} · ${esc(t.st)}${t.due ? ' · hạn ' + dm(t.due) : ''}${t.proj ? ' · ' + esc(t.proj) : ''}</small></div>${t.due && t.due < TODAY ? '<span class="tag r">Trễ</span>' : ''}</div>`).join(''))}
+    <div class="box qk"><div class="sech"><h2>Việc sổ sách (không gấp)</h2></div>
+      <a class="row" href="#so" data-go="#so" data-lp="none"><div class="ic"><span class="dot">${untag.length}</span></div><div class="t"><b>Khoản thu chi chưa gắn dự án · ${vnd(sumV(untag))}</b><small>Gắn hàng loạt, có gợi ý</small></div><span class="muted">›</span></a>
+      <a class="row" href="#so"><div class="ic"><span class="dot">${qWait.length}</span></div><div class="t"><b>Khoản nhập nhanh chờ đối soát vào sổ 06</b><small>Đối soát trong Financial OS</small></div><span class="muted">›</span></a>
+      <a class="row" href="#congno"><div class="ic"><span class="dot">${tu.length}</span></div><div class="t"><b>Khoản tạm ứng chưa quyết toán</b></div><span class="muted">›</span></a>
+    </div>`;
+}
+async function cocDone(cid, btn) {
+  const c = cocWait().find((x) => x.cid === cid); if (!c) return;
+  if (!confirm(`Xác nhận đã nhận cọc ${c.amt ? vnd(c.amt) : ''} của ${c.name}?`)) return;
+  btn.disabled = true;
+  try { await papi('closeFlow', { cid, step: 'coc', done: true }); toast('Đã xác nhận cọc · Sale thấy ngay ở checklist chốt đoàn'); await load(false, false); } catch (err) { btn.disabled = false; toast(err.message, 1); }
 }
 
 </script></body></html>
