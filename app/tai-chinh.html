@@ -681,6 +681,9 @@ document.addEventListener('click', async (e) => {
     if (d.open) { UI.open[d.open] = !UI.open[d.open]; return render(); }
     if (d.m !== undefined) { UI.m = d.m === '0' ? 0 : UI.m + +d.m; return render(); }
     if (d.coc) return cocDone(d.coc, t);
+    if (d.later) return setLater(d.later, true);
+    if (d.unlater) return setLater(d.unlater, false);
+    if (d.tdone) return taskDone(d.tdone, t);
     if (d.vk !== undefined) { UI.vk = d.vk; return render(); }
     if (d.vnew) return voucherNew(d.vnew, {});
     if (d.vprint) { const [src, code] = d.vprint.split('|'); return voucherIssue(src, code); }
@@ -988,43 +991,81 @@ function cocWait() {
 }
 function finTasks() {
   return (RAW.tasks || []).filter((t) => (t['Bộ phận'] === 'Tài chính' || /tài chính/i.test(t['Người làm'] || '')) && !/hoàn thành|đã hủy/i.test(t['Trạng thái'] || ''))
-    .map((t) => ({ id: t['Mã'], text: t['Công việc'], due: pdv(t['Hạn']), st: t['Trạng thái'] || '', who: t['Người làm'] || '', proj: t['Mã dự án'] || '' }));
+    .map((t) => ({ id: t['Mã'], row: t._row, text: t['Công việc'], due: pdv(t['Hạn']), st: t['Trạng thái'] || '', who: t['Người làm'] || '', proj: t['Mã dự án'] || '',
+      dept: t['Bộ phận'] || 'Tài chính', out: t['Kết quả cần đạt'] || '', note: t['Ghi chú'] || '', from: t['Người giao'] || '' }));
 }
 function quickCount() {
-  return REQ.filter((r) => r.st === 'wait').length + TASKS.filter(budWait).length + cocWait().length + REQ.filter((r) => r.st === 'ok').length + finTasks().length;
+  const L = later();
+  return REQ.filter((r) => r.st === 'wait' && !L['r:' + r.code]).length + TASKS.filter((t) => budWait(t) && !L['b:' + t.id]).length + cocWait().filter((c) => !L['c:' + c.cid]).length
+    + REQ.filter((r) => r.st === 'ok' && !L['r:' + r.code]).length + finTasks().filter((t) => !L['t:' + t.id]).length;
+}
+/* "Để sau": ẩn khỏi danh sách tới sáng mai (lưu trên máy này), mục vẫn còn ở cuối trang. */
+const later = () => { try { const o = JSON.parse(localStorage.getItem('tcLater') || '{}'), now = Date.now(); Object.keys(o).forEach((k) => { if (o[k] < now) delete o[k]; }); return o; } catch (e) { return {}; } };
+function setLater(k, on) { const o = later(); if (on) { const t = new Date(TODAY); t.setDate(t.getDate() + 1); t.setHours(7); o[k] = +t; } else delete o[k]; localStorage.setItem('tcLater', JSON.stringify(o)); render(); toast(on ? 'Để sau · sáng mai nhắc lại' : 'Đã đưa lại vào danh sách'); }
+const deptOf = (name) => { const P = RAW.ppl || {}; if (P[name] !== undefined) return P[name]; const k = fold(name).split(' ').pop(); const hit = Object.keys(P).find((n) => fold(n).split(' ').pop() === k); return hit ? P[hit] : ''; };
+const dueTag = (d) => { if (!d) return '<span class="tag x">chưa có hạn</span>'; const n = Math.round((d - TODAY) / 864e5); return `<span class="tag ${n < 0 ? 'r' : n <= 2 ? 'y' : 'x'}">hạn ${dm(d)} · ${n < 0 ? 'trễ ' + -n + ' ngày' : n === 0 ? 'hôm nay' : 'còn ' + n + ' ngày'}</span>`; };
+/** Một thẻ việc: loại, việc gì, phòng nào, ai, hạn, ghi chú, số tiền, nút. */
+function qCard(o) {
+  return `<div class="req ${o.cls || 'wait'} qc"><div><div class="meta" style="margin:0 0 3px"><span class="tag ${o.tagc || 'y'}">${esc(o.kind)}</span> ${dueTag(o.due)}</div>
+    <b>${esc(o.title)}</b> ${o.pend ? pendTag(o.pend) : ''}
+    <div class="meta">${[o.dept ? 'Phòng ' + esc(o.dept) : '', o.who ? esc(o.who) : '', o.proj ? projLink(o.proj) : '', o.code ? esc(o.code) : ''].filter(Boolean).join(' · ')}</div>
+    ${o.note ? `<div class="meta">📝 ${o.note}</div>` : ''}</div>
+    <div class="amt">${o.amt ? vnd(o.amt) : o.amt === 0 ? '<span class="muted sm">chưa ghi số</span>' : ''}</div>
+    <div class="acts">${o.btns || ''}${o.noLater ? '' : `<button class="btn gh sm" data-later="${esc(o.key)}">Để sau</button>`}</div></div>`;
+}
+function reqQ(r) {
+  const isUrl = /^https?:\/\//.test(r.proof || '');
+  const note = [r.ref ? 'Mã booking / mua hàng: ' + esc(r.ref) : '', isUrl ? `<a href="${esc(r.proof)}" target="_blank" rel="noopener">Xem chứng từ</a>` : r.proof ? 'Chứng từ: ' + esc(r.proof) : 'Chưa có chứng từ', r.check ? esc(r.check) : '', r.st === 'ok' && r.decD ? 'Chị duyệt ' + esc(r.decD) : ''].filter(Boolean).join(' · ');
+  const btns = r.st === 'wait' ? (can('duyetchi') ? `<button class="btn sm" data-dec="${esc(r.code)}|Đồng ý">Đồng ý chi</button><button class="btn gh sm" data-dec="${esc(r.code)}|Từ chối">Không duyệt</button>` : '')
+    : (can('thanhtoan') ? `<button class="btn sm" data-paid="${esc(r.code)}">Đã chuyển tiền</button>` : '');
+  return qCard({ key: 'r:' + r.code, kind: r.st === 'ok' ? 'Đã duyệt · chờ chuyển tiền' : r.type + ' · chờ duyệt', tagc: r.st === 'ok' ? 'b' : 'y', cls: r.st, title: r.text, dept: deptOf(r.who), who: r.who, proj: r.proj, code: r.code, due: r.due, note, amt: r.v, btns, pend: r.code });
 }
 function vQuick() {
-  const wait = REQ.filter((r) => r.st === 'wait').sort((a, b) => (a.due || a.d || 0) - (b.due || b.d || 0));
-  const budW = TASKS.filter(budWait), coc = cocWait(), ok = REQ.filter((r) => r.st === 'ok').sort((a, b) => (a.due || a.d || 0) - (b.due || b.d || 0)), tk = finTasks();
-  const qWait = ACT.filter((a) => a.src === 'quick'), untag = ACT.filter((a) => !a.proj && a.src !== 'req');
-  const tu = ((RAW.fin || {}).tu || []).filter((x) => num(x['Còn theo sổ']) > 0);
-  const sec = (title, n, sum, body, note) => n ? `<div class="box qk"><div class="sech"><h2>${title} <small>${n}${sum ? ' · ' + vnd(sum) : ''}</small></h2>${note || ''}</div>${body}</div>` : '';
-  const total = wait.length + budW.length + coc.length + ok.length + tk.length;
+  const L = later(), by = (a, b) => (a.due || a.d || 9e15) - (b.due || b.d || 9e15);
+  const coc = cocWait(), ok = REQ.filter((r) => r.st === 'ok').sort(by), wait = REQ.filter((r) => r.st === 'wait').sort(by), budW = TASKS.filter(budWait), tk = finTasks().sort(by);
+  const on = (k) => !L[k];
+  const cards = [];
+  coc.forEach((c) => cards.push({ k: 'c:' + c.cid, g: 0, html: qCard({ key: 'c:' + c.cid, kind: 'Cọc đoàn · chờ Tài chính xác nhận', tagc: 'g', title: 'Cọc ' + c.name, dept: 'Sale', who: c.who, code: c.code, due: c.due, amt: c.amt,
+    note: [esc(c.how || 'chưa ghi hình thức'), c.total ? 'giá trị đoàn dự kiến ' + vnd(c.total) : '', 'kiểm sao kê thấy tiền về thì bấm xác nhận, Sale và Vận hành được báo'].filter(Boolean).join(' · '),
+    btns: ME.chi ? `<button class="btn sm" data-coc="${esc(c.cid)}">✓ Đã nhận cọc</button><button class="btn gh sm" data-later="${esc('c:' + c.cid)}">Chưa thấy tiền</button>` : '', noLater: ME.chi }) }));
+  ok.forEach((r) => cards.push({ k: 'r:' + r.code, g: 1, html: reqQ(r) }));
+  wait.forEach((r) => cards.push({ k: 'r:' + r.code, g: 2, html: reqQ(r) }));
+  budW.forEach((t) => { const p = PROJ[t.pj]; cards.push({ k: 'b:' + t.id, g: 3, html: qCard({ key: 'b:' + t.id, kind: 'Ngân sách dự án · chờ duyệt', title: t.title, dept: 'Chiến lược', who: t.who, proj: t.pj, code: t.id, due: t.due, amt: budAmt(t),
+    note: [esc(t.out), p && p.budget ? 'ngân sách đang duyệt ' + vnd(p.budget) : ''].filter(Boolean).join(' · '), btns: ME.chi ? `<button class="btn sm" data-bud="${esc(t.id)}|ok">Duyệt ngân sách</button><button class="btn gh sm" data-bud="${esc(t.id)}|no">Không duyệt</button>` : '' }) }); });
+  tk.forEach((t) => cards.push({ k: 't:' + t.id, g: 4, html: qCard({ key: 't:' + t.id, kind: 'Việc Tài chính · Task OS', tagc: 'x', cls: 'ok', title: t.text, dept: t.dept, who: t.who, proj: t.proj, code: t.id + ' · ' + t.st, due: t.due,
+    note: [t.out ? 'Cần đạt: ' + esc(t.out) : '', t.note ? esc(t.note) : '', t.from ? 'Người giao: ' + esc(t.from) : ''].filter(Boolean).join(' · '), btns: `<button class="btn sm" data-tdone="${esc(t.id)}">✓ Xong</button>` }) }));
+  const G = [['q-coc', 'Tiền cọc đoàn cần xác nhận', 'Tiền vào trước: xác nhận cọc để Vận hành bắt đầu chuẩn bị'], ['q-tra', 'Đã duyệt, chờ chuyển tiền', 'Chị đã đồng ý, Tài chính chuyển tiền rồi bấm Đã chuyển tiền'],
+    ['q-chi', 'Phiếu chi, tạm ứng chờ chị duyệt', ''], ['q-bud', 'Ngân sách dự án chờ duyệt', ''], ['q-tk', 'Việc của Tài chính trong Task OS', '']];
+  const sum = (g) => [coc.reduce((t, c) => t + c.amt, 0), sumV(ok), sumV(wait), budW.reduce((t, x) => t + budAmt(x), 0), 0][g];
+  const live = cards.filter((c) => on(c.k)), lat = cards.filter((c) => !on(c.k));
+  const qwait = ACT.filter((a) => a.src === 'quick'), untag = ACT.filter((a) => !a.proj && a.src !== 'req'), tu = ((RAW.fin || {}).tu || []).filter((x) => num(x['Còn theo sổ']) > 0);
   return `<div class="g4">
-      <div class="kc click" data-jump="q-chi"><div class="n">Phiếu chi chờ duyệt</div><div class="v money" style="color:var(--amber)">${wait.length}</div><div class="u">${vnd(sumV(wait))}</div></div>
-      <div class="kc click" data-jump="q-coc"><div class="n">Cọc đoàn chờ xác nhận</div><div class="v money" style="color:var(--amber)">${coc.length}</div><div class="u">${vnd(coc.reduce((t, c) => t + c.amt, 0))}</div></div>
-      <div class="kc click" data-jump="q-bud"><div class="n">Ngân sách dự án chờ duyệt</div><div class="v money">${budW.length}</div><div class="u">${vnd(budW.reduce((t, x) => t + budAmt(x), 0))}</div></div>
-      <div class="kc click" data-jump="q-tra"><div class="n">Đã duyệt, chờ chuyển tiền</div><div class="v b money">${ok.length}</div><div class="u">${vnd(sumV(ok))}</div></div>
+      <div class="kc click" data-jump="q-coc"><div class="n">Cọc đoàn chờ xác nhận</div><div class="v g money">${money(sum(0))}</div><div class="u">${coc.length} đoàn</div></div>
+      <div class="kc click" data-jump="q-tra"><div class="n">Đã duyệt, chờ chuyển tiền</div><div class="v b money">${money(sum(1))}</div><div class="u">${ok.length} phiếu</div></div>
+      <div class="kc click" data-jump="q-chi"><div class="n">Chờ chị duyệt</div><div class="v money" style="color:var(--amber)">${money(sum(2))}</div><div class="u">${wait.length} phiếu chi, tạm ứng</div></div>
+      <div class="kc click" data-jump="q-bud"><div class="n">Ngân sách dự án chờ duyệt</div><div class="v money">${money(sum(3))}</div><div class="u">${budW.length} đề xuất</div></div>
     </div>
-    ${total ? '' : '<div class="box" style="margin-top:14px"><div class="warn g">✓ Không còn gì chờ chị quyết. Chị xem tiền ở tab "Tiền của chị".</div></div>'}
-    <div id="q-chi">${sec('Phiếu đề nghị chi, tạm ứng chờ duyệt', wait.length, sumV(wait), wait.map(reqCard).join(''))}</div>
-    <div id="q-coc">${sec('Cọc đoàn chờ Tài chính xác nhận', coc.length, coc.reduce((t, c) => t + c.amt, 0), coc.map((c) => `<div class="req wait"><div><b>${esc(c.name)}</b><div class="meta">${c.code ? esc(c.code) + ' · ' : ''}${esc(c.how || 'chưa ghi hình thức')}${c.due ? ' · hạn cọc ' + dm(c.due) : ''}${c.who ? ' · Sale ' + esc(c.who) : ''}${c.hdAt ? ' · gửi hợp đồng ' + esc(String(c.hdAt).slice(5, 10).split('-').reverse().join('/')) : ''}</div>
-        <div class="meta">Kiểm sao kê thấy tiền về thì bấm xác nhận: Sale được báo bước tiếp (gửi chính sách, báo Điều hành).${c.total ? ' Giá trị đoàn dự kiến ' + vnd(c.total) + '.' : ''}</div></div>
-        <div class="amt">${c.amt ? vnd(c.amt) : '<span class="muted sm">chưa ghi số</span>'}</div>${ME.chi ? `<div class="acts"><button class="btn sm" data-coc="${esc(c.cid)}">✓ Đã nhận cọc${c.amt ? ' ' + vnd(c.amt) : ''}</button><a class="btn gh sm" href="customer-sale.php#khach" target="_blank" rel="noopener">Mở Phòng Sale ↗</a></div>` : ''}</div>`).join(''), '<span class="muted sm">từ checklist chốt đoàn của Sale</span>')}</div>
-    <div id="q-bud">${sec('Đề xuất ngân sách dự án', budW.length, budW.reduce((t, x) => t + budAmt(x), 0), budW.map((t) => { const p = PROJ[t.pj]; return `<div class="req wait"><div><b>${esc(t.title)}</b><div class="meta">${projLink(t.pj)}${p && p.budget ? ' · đang duyệt ' + vnd(p.budget) : ''}${t.due ? ' · cần trước ' + dm(t.due) : ''}</div><div class="meta">${esc(t.out)}</div></div><div class="amt">${vnd(budAmt(t))}</div>${ME.chi ? `<div class="acts"><button class="btn sm" data-bud="${esc(t.id)}|ok">Duyệt ngân sách</button><button class="btn gh sm" data-bud="${esc(t.id)}|no">Không duyệt</button></div>` : ''}</div>`; }).join(''))}</div>
-    <div id="q-tra">${sec('Đã duyệt, chờ chuyển tiền', ok.length, sumV(ok), ok.map(reqCard).join(''))}</div>
-    ${sec('Việc của Tài chính trong Task OS', tk.length, 0, tk.map((t) => `<div class="row"><div class="ic">📌</div><div class="t"><b>${esc(t.text)}</b><small>${esc(t.id)} · ${esc(t.who)} · ${esc(t.st)}${t.due ? ' · hạn ' + dm(t.due) : ''}${t.proj ? ' · ' + esc(t.proj) : ''}</small></div>${t.due && t.due < TODAY ? '<span class="tag r">Trễ</span>' : ''}</div>`).join(''))}
+    ${live.length ? '' : '<div class="box" style="margin-top:14px"><div class="warn g">✓ Không còn gì chờ quyết hôm nay.</div></div>'}
+    ${G.map(([id, t, sub], g) => { const c = live.filter((x) => x.g === g); return c.length ? `<div class="box qk" id="${id}"><div class="sech"><h2>${t} <small>${c.length}${sum(g) ? ' · ' + vnd(sum(g)) : ''}</small></h2>${sub ? `<span class="muted sm">${sub}</span>` : ''}</div>${c.map((x) => x.html).join('')}</div>` : ''; }).join('')}
+    ${lat.length ? `<div class="box qk"><div class="sech"><h2>Để sau <small>${lat.length} mục · sáng mai tự hiện lại</small></h2><button class="lnk" data-open="qlater">${UI.open.qlater ? 'Thu gọn' : 'Xem'}</button></div>${UI.open.qlater ? lat.map((x) => x.html.replace(/data-later="([^"]+)">[^<]+/, 'data-unlater="$1">Đưa lại')).join('') : ''}</div>` : ''}
     <div class="box qk"><div class="sech"><h2>Việc sổ sách (không gấp)</h2></div>
       <a class="row" href="#so" data-go="#so" data-lp="none"><div class="ic"><span class="dot">${untag.length}</span></div><div class="t"><b>Khoản thu chi chưa gắn dự án · ${vnd(sumV(untag))}</b><small>Gắn hàng loạt, có gợi ý</small></div><span class="muted">›</span></a>
-      <a class="row" href="#so"><div class="ic"><span class="dot">${qWait.length}</span></div><div class="t"><b>Khoản nhập nhanh chờ đối soát vào sổ 06</b><small>Đối soát trong Financial OS</small></div><span class="muted">›</span></a>
+      <a class="row" href="#so"><div class="ic"><span class="dot">${qwait.length}</span></div><div class="t"><b>Khoản nhập nhanh chờ đối soát vào sổ 06</b><small>Đối soát trong Financial OS</small></div><span class="muted">›</span></a>
       <a class="row" href="#congno"><div class="ic"><span class="dot">${tu.length}</span></div><div class="t"><b>Khoản tạm ứng chưa quyết toán</b></div><span class="muted">›</span></a>
     </div>`;
+}
+async function taskDone(id, btn) {
+  const t = finTasks().find((x) => x.id === id); if (!t) return;
+  if (!confirm('Báo xong việc: ' + t.text + '?')) return;
+  btn.disabled = true;
+  try { await papi('task', { row: t.row, code: t.id, status: 'Hoàn thành', report: 'Xong · Phòng Tài chính ' + new Date().toLocaleDateString('vi-VN') }); toast('Đã báo xong'); await load(true, false); } catch (err) { btn.disabled = false; toast(err.message, 1); }
 }
 async function cocDone(cid, btn) {
   const c = cocWait().find((x) => x.cid === cid); if (!c) return;
   if (!confirm(`Xác nhận đã nhận cọc ${c.amt ? vnd(c.amt) : ''} của ${c.name}?`)) return;
   btn.disabled = true;
-  try { await papi('closeFlow', { cid, step: 'coc', done: true }); toast('Đã xác nhận cọc · Sale thấy ngay ở checklist chốt đoàn'); await load(false, false); } catch (err) { btn.disabled = false; toast(err.message, 1); }
+  try { await papi('closeFlow', { cid, step: 'coc', done: true }); toast('Đã xác nhận cọc · Sale, Vận hành thấy ngay'); await load(false, false); } catch (err) { btn.disabled = false; return toast(err.message, 1); }
+  if (confirm('Lập phiếu thu tiền cọc luôn? (ghi vào Nhập nhanh để Tài chính đối soát với sao kê)')) voucherNew('PT', { amount: c.amt, person: c.name, reason: 'Thu tiền cọc đoàn ' + c.name + (c.code ? ' (' + c.code + ')' : ''), cat: 'Doanh thu đoàn' });
 }
 
 /* Phòng Tài chính · phần sổ sách (18/12 trưa): Phiếu thu chi, Công nợ, Quỹ, Thuế.

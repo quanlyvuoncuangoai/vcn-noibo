@@ -36,6 +36,10 @@ try {
             foreach (($sd['pipeline'] ?? []) as $p) if (!empty($p['Opportunity ID'])) $names[$p['Opportunity ID']] = ['n' => $p['Khách hàng'] ?? '', 'v' => $p['Giá trị dự kiến'] ?? '', 'who' => $p['Phụ trách'] ?? ''];
             foreach (($sd['care'] ?? []) as $p) if (!empty($p['Customer ID'])) $names['CS-' . $p['Customer ID']] = ['n' => $p['Tên đơn vị'] ?? '', 'v' => '', 'who' => $p['Phụ trách'] ?? ''];
             $d['names'] = $names ?: new stdClass();
+            // Bộ phận của từng người (để Chờ quyết nhanh ghi phiếu của phòng nào)
+            $ppl = [];
+            foreach (users() as $x) if (!empty($x['name'])) $ppl[$x['name']] = ($x['role'] ?? '') === 'chi' ? 'Quản lý' : implode(', ', depts_of($x));
+            $d['ppl'] = $ppl ?: new stdClass();
             // Phiếu thu chi đã cấp số, cài đặt thuế (lưu trên web)
             $d['vouchers'] = jload('vouchers', ['list' => []])['list'] ?: new stdClass();
             $d['tax'] = jload('tax', []) ?: new stdClass();
