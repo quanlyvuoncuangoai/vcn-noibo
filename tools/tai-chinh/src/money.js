@@ -1,4 +1,4 @@
-/* Phòng Tài chính · phần "Tiền của chị" và "Lời lỗ" (18/12).
+/* Phòng Tài chính · phần "Tiền của vườn" và "Lời lỗ" (18/12).
  * Không cần nhập tay: số lấy từ sổ 06, Nhập nhanh, AP/AR, phiếu chi, KeHoach, lịch đoàn (Sales OS),
  * vé khách lẻ (Đặt vé Web) và giá, vốn từng gói (Product OS · Gói & Combo). */
 
@@ -60,68 +60,65 @@ function flow30() {
   return weeks;
 }
 
-/* ---------- trang Tiền của chị ---------- */
-/** Ô số bấm vào xổ đúng danh sách của ô đó ngay bên dưới; khung "Tiền thật của VCN" trừ rõ nợ, cộng phải thu, tạm ứng. */
+/* ---------- trang Tiền của vườn (18/12 12:39: đổi từ "Tiền của chị") ---------- */
+/** Ô số bấm vào xổ đúng danh sách của ô đó ngay bên dưới: vườn đang nợ ai, nợ chị, cần duyệt, sắp thu, sắp trả, tạm ứng. */
+const mRow = (ic, title, sub, v, cls, btn) => `<div class="row"><div class="ic">${ic}</div><div class="t"><b>${title}</b><small>${sub}</small></div><b class="money ${cls || ''}">${vnd(v)}</b>${btn || ''}</div>`;
+const debtBtn = (k, code, label) => `<button class="btn gh sm" data-debt="${k}|${esc(code)}">${label}</button>`;
 function moneyTiles(cash, hasCash) {
   const ap = apRows(), owe = ap.filter(isOwner), ncc = ap.filter((x) => !isOwner(x)), ar = arRows();
-  const tu = debtList('tu').filter((x) => x.rest > 0), okU = REQ.filter((r) => r.st === 'ok');
-  const bk = BK.filter((b) => !b.test && !b.cancel && b.d >= TODAY && days30(b.d));
+  const oweFull = debtList('ap').filter((x) => x.rest > 0 && isOwner(x));
+  const tu = debtList('tu').filter((x) => x.rest > 0), okU = REQ.filter((r) => r.st === 'ok'), wait = REQ.filter((r) => r.st === 'wait');
+  const bk = BK.filter((b) => !b.test && !b.cancel && b.d >= TODAY && days30(b.d) && b.rev > b.actThu);
+  const wk = WALK.filter((w) => !w.test && w.d >= TODAY && days30(w.d) && (w.rest || (!w.paid && w.total)));
+  const by = (a, b) => (a.due || a.d || 9e15) - (b.due || b.d || 9e15);
+  const due = (x) => x.due ? ' · hạn ' + dm(x.due) + (x.due < TODAY ? ' (quá hạn)' : '') : '';
+  const thu = [].concat(ar.map((x) => ({ d: x.due, v: x.rest, h: mRow('↘', esc(x.who || 'Phải thu'), esc(short(x.text, 90)) + ' · ' + esc(x.code) + due(x), x.rest, 'pos', debtBtn('dar', x.code, 'Thu')) })),
+    bk.map((b) => ({ d: b.d, v: b.rev - b.actThu, h: mRow('🚌', 'Đoàn ' + esc(b.name), `${dmy(b.d)} · ${b.kids} bé · ${esc(b.prog || '')}${b.actThu ? ' · đã thu ' + vnd(b.actThu) : ''} · tạm tính theo giá gói`, b.rev - b.actThu, 'pos') })),
+    wk.map((w) => ({ d: w.d, v: w.rest || w.total, h: mRow('🎟️', 'Khách lẻ ' + esc(w.name || w.id), `${dmy(w.d)} · vé web${w.paid ? ' · đã cọc ' + vnd(w.paid) : ''} · phần còn lại`, w.rest || w.total, 'pos') })));
+  const tra = [].concat(okU.map((r) => ({ d: r.due, v: r.v, h: mRow('💸', esc(short(r.text, 80)), `Chị đã duyệt, chưa chuyển · ${esc(r.who || '')} · ${esc(r.code)}${due(r)}`, r.v, 'neg', can('thanhtoan') ? `<button class="btn sm" data-paid="${esc(r.code)}">Báo đã trả</button>` : '') })),
+    ncc.map((x) => ({ d: x.due, v: x.rest, h: mRow('↗', esc(x.who || 'Phải trả'), esc(short(x.text, 90)) + ' · ' + esc(x.code) + due(x), x.rest, 'neg', debtBtn('dncc', x.code, 'Trả')) })));
+  // Vườn đang nợ ai: gom theo người
+  const grp = {}; ap.forEach((x) => { const k = isOwner(x) ? 'Chị Thương' : (x.who || 'Chưa ghi người'); (grp[k] = grp[k] || []).push(x); });
+  const noHtml = Object.entries(grp).sort((a, b) => b[1].reduce((t, x) => t + x.rest, 0) - a[1].reduce((t, x) => t + x.rest, 0))
+    .map(([who, xs]) => `<div class="row grp"><div class="ic">👤</div><div class="t"><b>${esc(who)}</b><small>${xs.length} khoản${xs.some((x) => x.due && x.due < TODAY) ? ' · có khoản quá hạn' : ''}</small></div><b class="money neg">${vnd(xs.reduce((t, x) => t + x.rest, 0))}</b></div>`
+      + xs.slice().sort(by).map((x) => `<div class="row sub"><div class="t"><small>${esc(short(x.text, 100))} · ${esc(x.code)}${due(x)}</small></div><span class="money">${vnd(x.rest)}</span></div>`).join('')).join('');
+  const oweHtml = oweFull.length ? `<div class="tw"><table class="ft"><thead><tr><th class="l">Ngày</th><th class="l">Khoản</th><th>Số gốc</th><th>Còn nợ</th><th class="l">Hạn</th><th></th></tr></thead><tbody>
+    ${oweFull.slice().sort((a, b) => (a.d || 0) - (b.d || 0)).map((x) => `<tr><td class="l">${dmy(x.d)}</td><td class="l">${esc(short(x.text, 110))}<small>${esc(x.code)}${x.st ? ' · ' + esc(x.st) : ''}</small></td><td class="money">${vnd(x.orig)}</td><td class="money neg"><b>${vnd(x.rest)}</b></td><td class="l">${x.due ? dmy(x.due) : '—'}</td><td>${debtBtn('downer', x.code, 'Hoàn chị')}</td></tr>`).join('')}
+    <tr class="tot"><td class="l" colspan="2">Tổng vườn còn nợ chị · ${oweFull.length} khoản</td><td class="money">${vnd(oweFull.reduce((t, x) => t + x.orig, 0))}</td><td class="money neg">${vnd(oweFull.reduce((t, x) => t + x.rest, 0))}</td><td></td><td></td></tr></tbody></table></div>` : '';
   const S = (a) => a.reduce((t, x) => t + (x.rest !== undefined ? x.rest : x.v || 0), 0);
   const T = [
-    ['owe', 'VCN đang nợ chị', owe, 'r', 'khoản chị chi hộ, ứng hộ chưa hoàn'],
-    ['ncc', 'VCN nợ nhà cung cấp', ncc, 'r', 'khoản phải trả'],
-    ['ok', 'Đã duyệt, chưa chuyển', okU, 'b', 'phiếu chi chờ chuyển tiền'],
-    ['ar', 'Người khác nợ VCN', ar, 'g', 'khoản phải thu'],
-    ['tu', 'Tạm ứng đang giữ', tu, '', 'tiền VCN ở người được ứng'],
-    ['bk', 'Đoàn 30 ngày tới', bk, 'g', 'đoàn, tiền tạm tính theo giá gói'],
+    ['no', 'Vườn đang nợ', ap.length, S(ap), 'r', `${Object.keys(grp).length} người, nơi`, noHtml],
+    ['owe', 'Nợ chị', owe.length, S(owe), 'r', 'vườn còn nợ chị', oweHtml],
+    ['duyet', 'Cần chị duyệt', wait.length, S(wait), 'y', 'phiếu chi, tạm ứng', wait.slice().sort(by).map(reqQ).join('')],
+    ['thu', 'Sắp thu · 30 ngày', thu.length, S(thu), 'g', 'phải thu, đoàn, vé web', thu.sort((a, b) => (a.d || 9e15) - (b.d || 9e15)).map((x) => x.h).join('')],
+    ['tra', 'Sắp trả', tra.length, S(tra), 'r', 'đã duyệt chưa chuyển, nhà cung cấp', tra.sort((a, b) => (a.d || 9e15) - (b.d || 9e15)).map((x) => x.h).join('')],
+    ['tu', 'Tạm ứng đang giữ', tu.length, S(tu), '', 'tiền vườn ở người được ứng', tu.slice().sort(by).map((x) => mRow('👜', esc(x.who || ''), esc(short(x.text, 90)) + ' · ' + esc(x.code) + due(x), x.rest, 'pos', debtBtn('dtu', x.code, 'Thu hoàn'))).join('')],
   ];
-  const sel = UI.mo || '';
-  const li = (k, x) => k === 'ok' ? reqCard(x) : k === 'bk' ? `<div class="row"><div class="ic">🚌</div><div class="t"><b>${esc(x.name)}</b><small>${dmy(x.d)} · ${x.kids} bé · ${esc(x.prog || '')}${x.who ? ' · Sale ' + esc(x.who) : ''}</small></div><b class="money pos">${x.rev ? vnd(x.rev) : '—'}</b></div>`
-    : `<div class="row"><div class="ic">${k === 'ar' ? '↘' : k === 'tu' ? '👜' : '↗'}</div><div class="t"><b>${esc(x.who || '')}</b><small>${esc(short(x.text, 90))} · ${esc(x.code)}${x.due ? ' · hạn ' + dm(x.due) : ''}</small></div><b class="money ${k === 'ar' || k === 'tu' ? 'pos' : 'neg'}">${vnd(x.rest)}</b><button class="btn gh sm" data-debt="${k === 'owe' ? 'downer' : k === 'ncc' ? 'dncc' : k === 'ar' ? 'dar' : 'dtu'}|${esc(x.code)}">${k === 'owe' ? 'Hoàn chị' : k === 'ncc' ? 'Trả' : 'Thu'}</button></div>`;
-  const cur = T.find((t) => t[0] === sel);
+  const sel = UI.mo || '', cur = T.find((t) => t[0] === sel);
   const net = cash + S(ar) + S(tu) - S(owe) - S(ncc) - S(okU);
-  return `<div class="g3" style="margin-top:14px">${T.map(([k, n, a, c, u]) => `<div class="kc click ${sel === k ? 'sel' : ''}" data-mo="${k}"><div class="n">${n}</div><div class="v ${c} money">${k === 'bk' ? a.length + ' đoàn' : money(S(a))}</div><div class="u">${k === 'bk' ? money(a.reduce((t, b) => t + b.rev, 0)) + ' · ' : a.length + ' '}${u} ${sel === k ? '▴' : '▾'}</div></div>`).join('')}</div>
-  ${cur ? `<div class="box" style="margin-top:10px"><div class="sech"><h2>${cur[1]} <small>${cur[2].length}</small></h2><button class="lnk" data-mo="${sel}">Thu gọn</button></div>${cur[2].length ? cur[2].slice().sort((a, b) => (a.due || a.d || 9e15) - (b.due || b.d || 9e15)).map((x) => li(sel, x)).join('') : '<div class="empty">Không có khoản nào.</div>'}</div>` : ''}
-  <div class="box net" style="margin-top:14px"><div class="sech"><h2>Tiền thật của VCN nếu trả hết, thu hết</h2></div>
-    <div class="row"><div class="t"><b>Tiền đang có trong các tài khoản, quỹ</b><small>${hasCash ? 'theo số dư đầu kỳ + sổ' : 'chưa chốt số dư đầu kỳ, tạm tính 0đ (chốt ở tab Quỹ)'}</small></div><b class="money">${vnd(cash)}</b></div>
-    <div class="row"><div class="t"><b>+ Người khác nợ VCN</b></div><b class="money pos">${vnd(S(ar))}</b></div>
-    <div class="row"><div class="t"><b>+ Tạm ứng chưa quyết toán</b><small>tiền VCN đang nằm ở người được ứng</small></div><b class="money pos">${vnd(S(tu))}</b></div>
-    <div class="row"><div class="t"><b>− VCN nợ nhà cung cấp</b></div><b class="money neg">${vnd(S(ncc))}</b></div>
-    <div class="row"><div class="t"><b>− VCN nợ chị</b></div><b class="money neg">${vnd(S(owe))}</b></div>
+  return `<div class="g3" style="margin-top:14px">${T.map(([k, n, c, v, cl, u]) => `<div class="kc click ${sel === k ? 'sel' : ''}" data-mo="${k}"><div class="n">${n}</div><div class="v ${cl} money">${money(v)}</div><div class="u">${c} khoản · ${u} ${sel === k ? '▴' : '▾'}</div></div>`).join('')}</div>
+  ${cur ? `<div class="box" style="margin-top:10px"><div class="sech"><h2>${cur[1]} <small>${cur[2]} khoản · ${vnd(cur[3])}</small></h2><button class="lnk" data-mo="${sel}">Thu gọn</button></div>${cur[6] || '<div class="empty">Không có khoản nào.</div>'}</div>` : ''}
+  <div class="box net" style="margin-top:14px"><div class="sech"><h2>Tiền thật của vườn nếu trả hết, thu hết</h2></div>
+    <div class="row"><div class="t"><b>Tiền đang có trong các tài khoản, quỹ</b><small>${hasCash ? 'theo số dư đầu kỳ + sổ' : 'chưa chốt số dư đầu kỳ, tạm tính 0đ (chốt ở tab Quỹ & tài khoản)'}</small></div><b class="money">${vnd(cash)}</b></div>
+    <div class="row"><div class="t"><b>+ Phải thu</b></div><b class="money pos">${vnd(S(ar))}</b></div>
+    <div class="row"><div class="t"><b>+ Tạm ứng chưa quyết toán</b><small>tiền vườn đang nằm ở người được ứng</small></div><b class="money pos">${vnd(S(tu))}</b></div>
+    <div class="row"><div class="t"><b>− Nợ nhà cung cấp, người khác</b></div><b class="money neg">${vnd(S(ncc))}</b></div>
+    <div class="row"><div class="t"><b>− Nợ chị</b></div><b class="money neg">${vnd(S(owe))}</b></div>
     <div class="row"><div class="t"><b>− Phiếu đã duyệt chưa chuyển</b></div><b class="money neg">${vnd(S(okU))}</b></div>
-    <div class="row tot"><div class="t"><b>= Tiền thật của VCN</b><small>chưa tính tiền đoàn sắp vào</small></div><b class="money ${profitCls(net)}" style="font-size:19px">${vndS(net)}</b></div></div>
+    <div class="row tot"><div class="t"><b>= Tiền thật của vườn</b><small>chưa tính tiền đoàn sắp vào</small></div><b class="money ${profitCls(net)}" style="font-size:19px">${vndS(net)}</b></div></div>
 `;
-}
-function todoList() {
-  const wait = REQ.filter((r) => r.st === 'wait'), okUnpaid = REQ.filter((r) => r.st === 'ok');
-  const sums = Object.keys(PROJ).map(projSum).filter((s) => s.has);
-  const untag = ACT.filter((a) => !a.proj && a.src !== 'req'), over = sums.filter((s) => s.over.length || (s.planChi && s.forecast > s.planChi));
-  const qWait = ACT.filter((a) => a.src === 'quick'), budW = TASKS.filter(budWait);
-  const tu = ((RAW.fin || {}).tu || []).filter((x) => num(x['Còn theo sổ']) > 0);
-  return [
-    [wait.length, `phiếu đề nghị chi chờ chị duyệt · ${vnd(sumV(wait))}`, '#cho', 'y'],
-    [budW.length, 'đề xuất ngân sách dự án chờ duyệt', '#cho', 'y'],
-    [okUnpaid.length, `phiếu đã duyệt chưa trả · ${vnd(sumV(okUnpaid))}`, '#cho', 'b'],
-    [over.length, 'dự án chi vượt dự toán', '#duan', 'r'],
-    [untag.length, `khoản thu chi chưa gắn dự án · ${vnd(sumV(untag))}`, '#so', 'x'],
-    [qWait.length, 'khoản nhập nhanh chờ đối soát vào sổ', '#so', 'x'],
-    [tu.length, 'khoản tạm ứng chưa quyết toán', '#congno', 'x'],
-  ].filter((x) => x[0]);
 }
 function vMoney() {
   const vcnAcc = ACC.filter((a) => a.vcn), known = vcnAcc.filter((a) => a.openD), cash = known.reduce((t, a) => t + (accState(a).bal || 0), 0);
-  const ap = apRows(), owe = ap.filter(isOwner), other = ap.filter((x) => !isOwner(x));
-  const okUnpaid = REQ.filter((r) => r.st === 'ok');
+  const owe = apRows().filter(isOwner);
   const weeks = flow30();
   const inn = weeks.reduce((t, w) => t + sumV(w.inn), 0), out = weeks.reduce((t, w) => t + sumV(w.out), 0), maybe = weeks.reduce((t, w) => t + sumV(w.maybe), 0);
   const owe30 = owe.reduce((t, x) => t + x.rest, 0);
   const mx = Math.max(1, ...weeks.map((w) => Math.max(sumV(w.inn), sumV(w.out) + sumV(w.maybe))));
   let run = known.length ? cash : 0;
-  const todo = todoList();
-  const movAcc = (id) => { const a = ACT.filter((x) => x.acc === id && x.src === 'ledger'); return sumV(a, 'Thu') - sumV(a, 'Chi'); };
-  return `<div class="hero"><div class="k">TIỀN CỦA CHỊ · HÔM NAY ${dmy(TODAY)}</div>
-      <h2>${known.length ? `VCN đang có ${money(cash)}` : 'Chưa chốt số dư đầu kỳ cho tài khoản VCN'}</h2>
-      <div class="tags">${known.length < vcnAcc.length ? `<span class="tag y">${vcnAcc.length - known.length}/${vcnAcc.length} tài khoản chưa có số dư đầu kỳ</span>` : ''}${owe.length ? `<span class="tag">VCN còn nợ chị ${money(owe30)}</span>` : ''}</div>
+  return `<div class="hero"><div class="k">TIỀN CỦA VƯỜN · HÔM NAY ${dmy(TODAY)}</div>
+      <h2>${known.length ? `Vườn đang có ${money(cash)}` : 'Chưa chốt số dư đầu kỳ cho tài khoản của vườn'}</h2>
+      <div class="tags">${known.length < vcnAcc.length ? `<a class="tag y" href="#quy">${vcnAcc.length - known.length}/${vcnAcc.length} tài khoản chưa có số dư đầu kỳ ›</a>` : ''}${owe.length ? `<span class="tag">Vườn còn nợ chị ${money(owe30)}</span>` : ''}</div>
       <div class="pl">
         <div><small>Tiền sắp vào · 30 ngày</small><b>${money(inn)}</b></div>
         <div><small>Tiền phải ra · 30 ngày</small><b>${money(out)}</b>${maybe ? `<small>+ ${money(maybe)} nếu chị duyệt hết phiếu chờ</small>` : ''}</div>
@@ -136,18 +133,7 @@ function vMoney() {
         <td class="money pos">${a ? money(a) : '—'}</td><td class="money neg">${b ? money(b) : '—'}${m2 ? `<small>+${money(m2)} chờ duyệt</small>` : ''}</td><td class="money ${profitCls(a - b)}">${a || b ? msign(a - b) : '—'}</td><td class="money ${run < 0 ? 'neg' : ''}"><b>${money(run)}</b></td></tr>
         ${open ? w.inn.map((x) => flowRow(x, 'Thu')).concat(w.out.map((x) => flowRow(x, 'Chi')), w.maybe.map((x) => flowRow(x, 'Chờ'))).join('') || '<tr class="sr"><td colspan="6" class="l muted">Không có khoản nào.</td></tr>' : ''}`; }).join('')}
     </tbody></table></div>
-    <p class="muted sm" style="margin:8px 0 0">Tiền đoàn tạm tính bằng giá gói × số bé (Product OS · Gói & Combo), trừ phần đã thu trong sổ. Khoản quá hạn dồn vào tuần này. Bấm một tuần để xem từng khoản.</p></div>
-  <div class="two3" style="margin-top:14px">
-    <div class="box"><div class="sech"><h2>Chị chi hộ, ứng hộ VCN <small>${owe.length} khoản · ${vnd(owe30)}</small></h2><a class="lnk" href="#congno">Xem hết</a></div>
-      ${owe.length ? owe.slice().sort((a, b) => b.rest - a.rest).slice(0, 6).map((x) => `<div class="row"><div class="ic">🤝</div><div class="t"><b>${esc(short(x.text, 70))}</b><small>${esc(x.code)} · ${dmy(x.d)} · ${esc(x.st)}</small></div><b class="money neg">${vnd(x.rest)}</b></div>`).join('') : '<div class="warn g">✓ VCN không còn nợ chị khoản nào.</div>'}
-    </div>
-    <div class="box"><div class="sech"><h2>Cần xử lý</h2></div>
-      ${todo.length ? todo.map(([n, l, h, c]) => `<a class="row" href="${h}" ${h === '#so' && /gắn dự án/.test(l) ? 'data-go="#so" data-lp="none"' : ''}><div class="ic"><span class="dot ${c === 'r' ? 'r' : ''}">${n}</span></div><div class="t"><b>${esc(l)}</b></div><span class="muted">›</span></a>`).join('') : '<div class="warn g">✓ Không có gì tồn đọng.</div>'}
-    </div>
-  </div>
-  <div class="box" style="margin-top:14px"><div class="sech"><h2>Tài khoản & quỹ của VCN</h2><a class="lnk" href="#quy">Chốt số dư, kiểm quỹ</a></div>
-    ${vcnAcc.map((a) => { const mv = movAcc(a.id); return `<div class="row"><div class="ic">${/tiền mặt/i.test(a.type) ? '💵' : '🏦'}</div><div class="t"><b>${esc(a.name)}</b><small>${esc([a.bank, a.holder].filter(Boolean).join(' · '))}${mv ? ` · sổ ghi ${vndS(mv)} qua tài khoản này` : ''}</small></div><div style="text-align:right">${a.openD ? `<b class="money">${vnd(accState(a).bal || 0)}</b>` : '<span class="tag y">Chưa có số dư đầu kỳ</span>'}</div></div>`; }).join('') || '<div class="empty">Chưa đọc được tab 04_TaiKhoan.</div>'}
-    ${known.length < vcnAcc.length ? '<p class="muted sm" style="margin:8px 0 0">Chốt số dư đầu kỳ từng tài khoản ở tab Quỹ, trang này tự tính tiền đang có và số dư từng tuần.</p>' : ''}</div>`;
+    <p class="muted sm" style="margin:8px 0 0">Tiền đoàn tạm tính bằng giá gói × số bé (Product OS · Gói & Combo), trừ phần đã thu trong sổ. Khoản quá hạn dồn vào tuần này. Bấm một tuần để xem từng khoản. Số dư từng tài khoản xem ở tab <a href="#quy">Quỹ & tài khoản</a>.</p></div>`;
 }
 const msign = (n) => (n > 0 ? '+' : '') + money(n);
 const days30 = (d) => { const e = new Date(TODAY); e.setDate(e.getDate() + 30); return d <= e; };
@@ -319,7 +305,7 @@ function reqQ(r) {
   const isUrl = /^https?:\/\//.test(r.proof || '');
   const note = [r.ref ? 'Mã booking / mua hàng: ' + esc(r.ref) : '', isUrl ? `<a href="${esc(r.proof)}" target="_blank" rel="noopener">Xem chứng từ</a>` : r.proof ? 'Chứng từ: ' + esc(r.proof) : 'Chưa có chứng từ', r.check ? esc(r.check) : '', r.st === 'ok' && r.decD ? 'Chị duyệt ' + esc(r.decD) : ''].filter(Boolean).join(' · ');
   const btns = r.st === 'wait' ? (can('duyetchi') ? `<button class="btn sm" data-dec="${esc(r.code)}|Đồng ý">Đồng ý chi</button><button class="btn gh sm" data-dec="${esc(r.code)}|Từ chối">Không duyệt</button>` : '')
-    : (can('thanhtoan') ? `<button class="btn sm" data-paid="${esc(r.code)}">Đã chuyển tiền</button>` : '');
+    : (can('thanhtoan') ? `<button class="btn sm" data-paid="${esc(r.code)}">Báo đã trả</button>` : '');
   return qCard({ key: 'r:' + r.code, kind: r.st === 'ok' ? 'Đã duyệt · chờ chuyển tiền' : r.type + ' · chờ duyệt', tagc: r.st === 'ok' ? 'b' : 'y', cls: r.st, title: r.text, dept: deptOf(r.who), who: r.who, proj: r.proj, code: r.code, due: r.due, note, amt: r.v, btns, pend: r.code });
 }
 function vQuick() {
@@ -346,7 +332,7 @@ function vQuick() {
   const actLi = (a) => `<div class="row"><div class="ic">${a.k === 'Thu' ? '↘' : '↗'}</div><div class="t"><b>${esc(short(a.text, 90))}</b><small>${dmy(a.d)} · ${esc(a.code)} · ${esc(a.who || '')}${a.proj ? ' · ' + esc(short(projName(a.proj), 30)) : ''}</small></div><b class="money ${a.k === 'Thu' ? 'pos' : ''}">${vnd(a.v)}</b></div>`;
   const G = [
     ['coc', '💵', 'Tiền cọc đoàn cần xác nhận', LV(0).length, sum(0), live.filter((x) => x.g === 0).map((x) => x.html).join(''), 'Tiền vào trước: xác nhận cọc để Vận hành bắt đầu chuẩn bị'],
-    ['tra', '💸', 'Đã duyệt, chờ chuyển tiền', LV(1).length, sum(1), live.filter((x) => x.g === 1).map((x) => x.html).join(''), 'Chị đã đồng ý, Tài chính chuyển tiền rồi bấm Đã chuyển tiền'],
+    ['tra', '💸', 'Đã duyệt, chờ chuyển tiền', LV(1).length, sum(1), live.filter((x) => x.g === 1).map((x) => x.html).join(''), 'Chị đã đồng ý, Tài chính chuyển tiền rồi bấm Báo đã trả'],
     ['chi', '📝', 'Phiếu chi, tạm ứng chờ chị duyệt', LV(2).length, sum(2), live.filter((x) => x.g === 2).map((x) => x.html).join(''), ''],
     ['bud', '📊', 'Ngân sách dự án chờ duyệt', LV(3).length, sum(3), live.filter((x) => x.g === 3).map((x) => x.html).join(''), ''],
     ['nobud', '⚠️', 'Dự án đang chạy chưa có ngân sách, dự toán', noBud.length, 0, noBud.map((p) => `<div class="row"><div class="ic">📁</div><div class="t"><b>${esc(p.name)}</b><small>${esc(p.id)} · ${esc(p.status)}${p.owner ? ' · ' + esc(p.owner) : ''}</small></div><div class="acts"><button class="btn sm" data-plan="${esc(p.id)}|Chi">＋ Lập dự toán</button><a class="btn gh sm" href="#duan/${encodeURIComponent(p.id)}">Mở dự án</a></div></div>`).join(''), 'Chưa có số thì không so được thực chi'],
@@ -361,8 +347,9 @@ function vQuick() {
       <a class="row" href="#congno"><div class="ic"><span class="dot">${tu.length}</span></div><div class="t"><b>Khoản tạm ứng chưa quyết toán</b></div><span class="muted">›</span></a>`, 'Không gấp'],
   ];
   const Q = UI.qo || (UI.qo = {});
-  return `<div class="box"><div class="sech"><h2>Chờ quyết nhanh</h2><span class="muted sm">Bấm từng dòng để xổ xuống</span></div>
-    ${G.map(([k, ic, t, n, sm, body, sub]) => { const open = Q[k] && n; return `<div class="acc ${n ? '' : 'zero'} ${open ? 'on' : ''}"><button class="acch" data-qo="${k}" ${n ? '' : 'disabled'}><span class="ic">${ic}</span><span class="t"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="n">${n}</span><b class="money">${sm ? money(sm) : ''}</b><span class="chev">${n ? (open ? '▴' : '▾') : '✓'}</span></button>${open ? `<div class="accb">${body || '<div class="empty">Đã để sau hết, xem ở mục Để sau.</div>'}</div>` : ''}</div>`; }).join('')}</div>
+  const tot = G.reduce((t, g) => t + g[3], 0);
+  return `<div class="sech" style="margin:2px 0 10px"><h2>Tổng quan <small>${tot ? tot + ' việc' : 'không có gì tồn'}</small></h2><span class="muted sm">Bấm từng ô để xổ chi tiết, bấm lại để thu gọn</span></div>
+    <div class="gal">${G.slice().sort((a, b) => !b[3] - !a[3]).map(([k, ic, t, n, sm, body, sub]) => { const open = Q[k] && n; return `<div class="gt ${n ? '' : 'zero'} ${open ? 'on' : ''}"><button class="gth" data-qo="${k}" ${n ? '' : 'disabled'}><span class="ic">${ic}</span><span class="tt">${t}</span><b class="big">${n ? (sm ? money(sm) : n + ' mục') : '✓'}</b><small>${n ? (sm ? n + ' mục' : '') : 'không có gì'}${sub && n ? (sm ? ' · ' : '') + sub : ''}</small><span class="chev">${n ? (open ? 'Thu gọn ▴' : 'Xem ▾') : ''}</span></button>${open ? `<div class="accb">${body || '<div class="empty">Đã để sau hết, xem ở mục Để sau.</div>'}</div>` : ''}</div>`; }).join('')}</div>
     ${lat.length ? `<div class="box qk"><div class="sech"><h2>Để sau <small>${lat.length} mục · sáng mai tự hiện lại</small></h2><button class="lnk" data-open="qlater">${UI.open.qlater ? 'Thu gọn' : 'Xem'}</button></div>${UI.open.qlater ? lat.map((x) => x.html.replace(/data-later="([^"]+)">[^<]+/, 'data-unlater="$1">Đưa lại')).join('') : ''}</div>` : ''}`;
 }
 async function taskDone(id, btn) {
