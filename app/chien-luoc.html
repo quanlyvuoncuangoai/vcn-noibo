@@ -531,9 +531,9 @@ function phBox(key, ts, ps, only) {
   if (cur === NS) return tiles + nsBox(id);
   const a = ts.filter((t) => t.ph === cur);
   const extra = cur === 'Supply' ? `<button class="btn gh sm" data-task="${esc(key)}|Supply" data-pre="Mua: ">📦 Mua hàng, vật tư</button>`
-    : cur === 'Tài chính' ? `<button class="btn gh sm" data-budget="${esc(id)}">💰 Đề xuất ngân sách</button>${p && !p.isNew ? `<button class="btn gh sm" data-vch="PT|${esc(id)}">🧾 Phiếu thu</button><button class="btn gh sm" data-vch="PC|${esc(id)}">🧾 Phiếu chi</button>` : ''}`
+    : cur === 'Tài chính' ? `<button class="btn gh sm" data-budget="${esc(id)}">💰 Đề xuất ngân sách</button>${(p && !p.isNew) || (strat(id) && !strat(id).isNew) ? `<button class="btn gh sm" data-vch="PT|${esc(id)}">🧾 Phiếu thu</button><button class="btn gh sm" data-vch="PC|${esc(id)}">🧾 Phiếu chi</button>` : ''}`
     : cur === 'Marketing' ? `<button class="btn gh sm" data-mkreq="${esc(sid)}" data-mkpj="${esc(p && !p.isNew ? id : '')}">📣 Gửi yêu cầu Marketing</button>` : '';
-  return `${tiles}<div class="sech"><h2>${PH_IC[cur]} ${cur} <small>${a.length} việc</small></h2><div class="acts" style="margin:0">${extra}<button class="btn sm" data-task="${esc(key)}|${cur}">+ Tạo việc cho ${cur}</button></div></div>${taskList(a, true)}${cur === 'Tài chính' && p ? vchList(id) : ''}`;
+  return `${tiles}<div class="sech"><h2>${PH_IC[cur]} ${cur} <small>${a.length} việc</small></h2><div class="acts" style="margin:0">${extra}<button class="btn sm" data-task="${esc(key)}|${cur}">+ Tạo việc cho ${cur}</button></div></div>${taskList(a, true)}${cur === 'Tài chính' ? vchList(id) : ''}`;
 }
 /* ---------- Nhân sự trong dự án, chiến lược: ai làm, nhiệm vụ trọng yếu, mục tiêu, quyền (Strategy OS · Dashboard, Phân quyền) ---------- */
 const NS = 'Nhân sự';
@@ -575,24 +575,30 @@ async function permSave(id, r, f) {
 }
 /* ---------- Phiếu thu, phiếu chi của dự án (số phiếu như Phòng Tài chính, khoản vào Nhập nhanh chờ đối soát) ---------- */
 function vchForm(kind, id) {
-  const p = proj(id); if (!p || p.isNew) return toast('Dự án cần có mã trước mới lập phiếu', 1);
+  const st = strat(id), p = proj(id);
+  if (!st && (!p || p.isNew)) return toast('Dự án cần có mã trước mới lập phiếu', 1);
+  if (st && st.isNew) return toast('Chiến lược cần có mã trước mới lập phiếu', 1);
+  const opts = st ? [[st.id, 'Chiến lược ' + st.id + ' · ' + short(st.name, 36)]].concat(projsOf(st.id).filter((x) => !x.isNew).map((x) => [x.id, x.id + ' · ' + short(x.name, 40)])) : [[p.id, p.id + ' · ' + short(p.name, 40)]];
   const pt = kind === 'PT';
   modal((pt ? 'Phiếu thu' : 'Phiếu chi') + ' · ' + esc(id), `<div class="two"><label>Số tiền (đồng)<input name="amount" inputmode="numeric" placeholder="1500000"></label><label>Ngày<input type="date" name="date" value="${iso(TODAY.toLocaleDateString('en-GB'))}"></label></div>
+    ${opts.length > 1 ? `<label>Gắn với<select name="pj">${opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select></label>` : ''}
     <label>Họ tên người ${pt ? 'nộp' : 'nhận'} tiền<input name="person" list="ppl"></label>
     <label>Lý do ${pt ? 'thu' : 'chi'}<textarea name="reason" rows="2" placeholder="${pt ? 'Ví dụ: Trường MN Hoa Sen đặt cọc đoàn 19/12' : 'Ví dụ: Mua vật tư workshop gốm'}"></textarea></label>
     <div class="two"><label>Hình thức<select name="acc"><option>Tiền mặt</option><option>Chuyển khoản</option></select></label><label>Kèm theo<input name="attach" placeholder="1 hoá đơn"></label></div>
-    <p class="muted sm" style="margin:0">Số phiếu cấp như Phòng Tài chính (${pt ? 'PT' : 'PC'}-năm-số). Khoản ghi vào Nhập nhanh, gắn mã ${esc(id)}, chờ Tài chính đối soát rồi chuyển sổ 06. In phiếu ở Phòng Tài chính.</p>`, async (el) => {
+    <p class="muted sm" style="margin:0">Số phiếu cấp như Phòng Tài chính (${pt ? 'PT' : 'PC'}-năm-số). Khoản ghi vào Nhập nhanh, gắn mã đã chọn, chờ Tài chính đối soát rồi chuyển sổ 06. In phiếu ở Phòng Tài chính.</p>`, async (el) => {
     const amount = num(fv(el, 'amount')); if (!amount) throw new Error('Ghi số tiền');
     const dt = fv(el, 'date'), date = dt ? dt.split('-').reverse().join('/') : '';
-    const j = await api('voucherNew', { kind, amount, date, person: fv(el, 'person'), reason: fv(el, 'reason'), acc: fv(el, 'acc'), attach: fv(el, 'attach'), proj: id });
-    RAW.vouchers = (RAW.vouchers || []).concat([{ ...j.result, kind, amount, date, proj: id }]);
+    const pj = fv(el, 'pj') || id;
+    const j = await api('voucherNew', { kind, amount, date, person: fv(el, 'person'), reason: fv(el, 'reason'), acc: fv(el, 'acc'), attach: fv(el, 'attach'), proj: pj });
+    RAW.vouchers = (RAW.vouchers || []).concat([{ ...j.result, kind, amount, date, proj: pj }]);
     render(); toast('Đã lập ' + (j.result.no || (pt ? 'phiếu thu' : 'phiếu chi')));
   }, 'Lập phiếu');
 }
 function vchList(id) {
-  const a = (RAW.vouchers || []).filter((v) => v.proj === id);
+  const ids = new Set([id].concat(strat(id) ? projsOf(id).map((x) => x.id) : []));
+  const a = (RAW.vouchers || []).filter((v) => ids.has(v.proj));
   if (!a.length) return '';
-  return `<div class="sech"><h2>Phiếu đã lập <small>${a.length}</small></h2><a class="lnk" href="taichinh.php" target="_blank" rel="noopener">In ở Phòng Tài chính ↗</a></div>${a.slice().reverse().map((v) => `<div class="row"><div class="ic">🧾</div><div class="t"><b>${esc(v.no || '')} · ${v.kind === 'PT' ? 'Thu' : 'Chi'} ${money(num(v.amount))}</b><small>${esc(v.reason || '')} · ${esc(v.person || '')}${v.date ? ' · ' + esc(v.date) : ''}</small></div><span class="tag ${v.kind === 'PT' ? 'g' : 'y'}">${v.kind === 'PT' ? 'Phiếu thu' : 'Phiếu chi'}</span></div>`).join('')}`;
+  return `<div class="sech"><h2>Phiếu đã lập <small>${a.length}</small></h2><a class="lnk" href="taichinh.php" target="_blank" rel="noopener">In ở Phòng Tài chính ↗</a></div>${a.slice().reverse().map((v) => `<div class="row"><div class="ic">🧾</div><div class="t"><b>${esc(v.no || '')} · ${v.kind === 'PT' ? 'Thu' : 'Chi'} ${money(num(v.amount))}</b><small>${esc(v.reason || '')} · ${esc(v.person || '')}${v.date ? ' · ' + esc(v.date) : ''}</small></div><span class="tag ${v.kind === 'PT' ? 'g' : 'y'}">${v.kind === 'PT' ? 'Phiếu thu' : 'Phiếu chi'}${v.proj !== id ? ' · ' + esc(v.proj) : ''}</span></div>`).join('')}`;
 }
 /** Công việc: tab theo phòng. */
 function cvBox(id, ts) {
@@ -667,7 +673,7 @@ function finBox(ps, key) {
   const props = Q().filter((q) => q.type === 'addTask' && /^Đề xuất ngân sách/.test(q.body.fields['Công việc'] || '') && ps.some((p) => p.id === q.body.fields['Mã dự án']));
   const sent = TASKS.filter((t) => /^Đề xuất ngân sách/.test(t.title) && !t.isNew && ps.some((p) => p.id === t.pj));
   const total = ps.reduce((a, p) => a + p.budget, 0);
-  const one = ps.length === 1 && !ps[0].isNew ? ps[0].id : '';
+  const one = strat(key) && !strat(key).isNew ? key : ps.length === 1 && !ps[0].isNew ? ps[0].id : '';
   return `<div class="sech"><h2>Ngân sách dự án <small>đã duyệt ${money(total)}</small></h2><div class="acts" style="margin:0">${one ? `<button class="btn gh sm" data-vch="PT|${esc(one)}">🧾 Phiếu thu</button><button class="btn gh sm" data-vch="PC|${esc(one)}">🧾 Phiếu chi</button>` : ''}<button class="btn sm" data-budget="${esc(key)}">+ Đề xuất ngân sách</button></div></div>
     ${ps.length ? `<table class="mx"><thead><tr><th>Dự án</th><th>Được duyệt</th><th>Đã chi</th><th>Đã thu</th></tr></thead><tbody>${ps.map((p) => { const m = pm.filter((x) => x.p === p.id); const chi = m.filter((x) => /chi/i.test(x.k)).reduce((a, x) => a + num(x.v), 0), thu = m.filter((x) => /thu/i.test(x.k)).reduce((a, x) => a + num(x.v), 0);
       return `<tr><td>${esc(short(p.name, 44))}</td><td>${money(p.budget)}</td><td class="${p.budget && chi > p.budget ? 'red' : ''}">${money(chi)}</td><td>${money(thu)}</td></tr>`; }).join('')}</tbody></table>` : '<div class="empty">Chưa có dự án.</div>'}
