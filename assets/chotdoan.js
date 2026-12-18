@@ -88,7 +88,28 @@
   const hm = (x) => String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0');
   const startMin = (r) => { const m = /(\d{1,2}):(\d\d)/.exec((r.meta || {}).from || ''); return m ? +m[1] * 60 + +m[2] : 480; };
   const hName = (id) => (st.hnv.find((h) => h.id === id) || {}).name || id;
+  function bepText(r) {
+    const m = r.meta || {}, x = money(r), d = D(r, 'cb'); let t = startMin(r), eat = '';
+    sched(r).forEach((s) => { if (!eat && /ăn|trưa|xế/i.test(s.t)) eat = hm(t); t += +s.m || 0; });
+    const L = ['PHIẾU GỬI BẾP · VƯỜN CỦA NGOẠI', 'Đoàn: ' + (m.name || r._cid), 'Ngày: ' + (m.date ? dmy(m.date) : '…') + (eat ? ' · ra món lúc ' + eat : m.from ? ' · đoàn đến ' + m.from : ''),
+      'Suất bé: ' + (x.kids || m.kids || 0) + (m.kidMeal ? ' × ' + m.kidMeal : ''), 'Suất thầy cô: ' + (m.teachers || 0) + (m.adultMeal ? ' × ' + m.adultMeal : '')];
+    if (+m.parents) L.push('Suất phụ huynh: ' + m.parents);
+    if (m.diet) L.push('Ăn riêng (chay, dị ứng): ' + m.diet);
+    if (m.special) L.push('Yêu cầu riêng: ' + m.special);
+    if (d.bepNote) L.push('Ghi thêm: ' + d.bepNote);
+    L.push('Nhớ lấy mẫu lưu, niêm phong 24 giờ.');
+    return L.join('\n');
+  }
+  function bepImg(r) {
+    const lines = bepText(r).split('\n'), c = document.createElement('canvas'), W = 900, lh = 46;
+    c.width = W; c.height = 120 + lines.length * lh; const g = c.getContext('2d');
+    g.fillStyle = '#fffaf0'; g.fillRect(0, 0, W, c.height); g.fillStyle = '#6e2b2b'; g.fillRect(0, 0, W, 90);
+    g.fillStyle = '#fff'; g.font = 'bold 34px Arial'; g.fillText(lines[0], 32, 58);
+    g.fillStyle = '#2b1d1a'; lines.slice(1).forEach((l, i) => { g.font = (i < 4 ? 'bold ' : '') + '28px Arial'; g.fillText(l, 32, 140 + i * lh, W - 64); });
+    const a = document.createElement('a'); a.download = 'phieu-bep-' + String((r.meta || {}).name || 'doan').replace(/\s+/g, '-') + '.png'; a.href = c.toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove();
+  }
   const PRINTS = {
+    bep: ['Phiếu gửi bếp', (r) => '<pre style="font:16px/1.6 Arial,sans-serif;white-space:pre-wrap">' + esc(bepText(r).split('\n').slice(1).join('\n')) + '</pre>'],
     lich: ['Lịch hoạt động', (r) => { let t = startMin(r); return '<table><tr><th>Giờ</th><th>Hoạt động</th><th>Hoạt náo viên</th></tr>' + sched(r).map((s) => { const a = t; t += +s.m || 0; return `<tr><td>${hm(a)}</td><td>${esc(s.t)}</td><td>${esc((s.h || []).map(hName).join(', ') || '—')}</td></tr>`; }).join('') + '</table>'; }],
     pc: ['Phân công hoạt náo viên', (r) => { const ids = D(r, 'cb').hnv || []; return ids.length ? '<table><tr><th>Mã</th><th>Tên</th><th>SĐT</th><th>Dẫn hoạt động</th></tr>' + ids.map((id) => { const h = st.hnv.find((x) => x.id === id) || {}; return `<tr><td>${esc(id)}</td><td>${esc(h.name || '')}</td><td>${esc(h.phone || '')}</td><td>${esc(sched(r).filter((s) => (s.h || []).includes(id)).map((s) => s.t).join(', ') || 'Chưa giao')}</td></tr>`; }).join('') + '</table>' : '<p>Chưa xếp hoạt náo viên.</p>'; }],
     nvl: ['Phiếu xuất nguyên vật liệu', (r) => { const L = D(r, 'cb').mat || []; return L.length ? '<table><tr><th>Hoạt động</th><th>Nguyên vật liệu</th><th>Số lượng</th></tr>' + L.map((x) => `<tr><td>${esc(x.a || '')}</td><td>${esc(x.n || '')}</td><td>${esc(x.q || '')} ${esc(x.u || '')}</td></tr>`).join('') + '</table>' : '<p>Chưa có danh sách nguyên vật liệu.</p>'; }],
@@ -123,8 +144,11 @@
       const T = st.tool[cid] || '';
       let h = `<p class="cd-sm">Đoàn ${x.kids} bé, ${esc(m.teachers || 0)} thầy cô · cọc đã đóng <b>${vnd(x.dep)}</b>${m.special ? ' · <b>Yêu cầu riêng:</b> ' + esc(m.special) : ''}</p>`
         + PREP.map(([q, t, due]) => box(cid, 'cb', 'prep.' + q, q === 'hnv' ? ids.length >= need : (d.prep || {})[q], `${esc(t)} <span class="cd-tag">${due}</span>`, lock || q === 'hnv')).join('')
-        + '<div class="cd-tools">' + [['hnv', 'Điều chỉnh hoạt náo viên (' + ids.length + '/' + need + ')'], ['lich', 'Lịch hoạt động'], ['nvl', 'Nguyên vật liệu'], ['in', 'Bản in có logo']].map(([t, n]) => `<button class="cd-btn${T === t ? '' : ' ghost'}" data-cd="tool" data-c="${esc(cid)}" data-t="${t}">${n}</button>`).join('') + '</div>';
-      if (T === 'hnv') h += `<div class="cd-panel"><p class="cd-sm">Cần ít nhất <b>${need}</b> người (1 hoạt náo viên cho 15 bé). Vận hành chỉ thấy tên, SĐT, kỹ năng. Hồ sơ, lương nằm ở Phòng Nhân sự.</p>`
+        + (has('vh') ? '<div class="cd-tools">' + [['hnv', 'Điều chỉnh hoạt náo viên (' + ids.length + '/' + need + ')'], ['lich', 'Lịch hoạt động'], ['bep', 'Phiếu gửi bếp'], ['nvl', 'Nguyên vật liệu'], ['in', 'Bản in có logo']].map(([t, n]) => `<button class="cd-btn${T === t ? '' : ' ghost'}" data-cd="tool" data-c="${esc(cid)}" data-t="${t}">${n}</button>`).join('') + '</div>' : '<p class="cd-sm cd-mut">Lịch hoạt động, hoạt náo viên, phiếu bếp, nguyên vật liệu do Vận hành làm.</p>');
+      if (!has('vh') && T) { /* Sale, Tài chính không mở công cụ Vận hành */ }
+      else if (T === 'bep') h += `<div class="cd-panel"><p class="cd-sm">Phiếu gửi bếp tự lấy từ báo giá Sale chốt và lịch hoạt động. Ghi thêm nếu cần, rồi chép tin nhắn gửi Zalo bếp, tải ảnh phiếu hoặc in.</p><pre class="cd-bep">${esc(bepText(Object.assign({ _cid: cid }, r)))}</pre><div class="cd-f"><label>Ghi thêm cho bếp<input data-cd="val" data-c="${esc(cid)}" data-k="cb" data-key="bepNote" value="${esc(d.bepNote || '')}" placeholder="Ví dụ: dọn ở nhà lá, ra món lúc 11:00"></label></div><div class="cd-tools"><button class="cd-btn" data-cd="bepCopy" data-c="${esc(cid)}">Chép tin nhắn</button><button class="cd-btn ghost" data-cd="bepImg" data-c="${esc(cid)}">Tải ảnh phiếu</button><button class="cd-btn ghost" data-cd="print" data-p="bep" data-c="${esc(cid)}">🖨 In phiếu bếp</button></div></div>`;
+      if (!has('vh')) {}
+      else if (T === 'hnv') h += `<div class="cd-panel"><p class="cd-sm">Cần ít nhất <b>${need}</b> người (1 hoạt náo viên cho 15 bé). Vận hành chỉ thấy tên, SĐT, kỹ năng. Hồ sơ, lương nằm ở Phòng Nhân sự.</p>`
         + (st.hnv.length ? '<div class="cd-scroll"><table><tr><th>Mã</th><th>Tên</th><th>Kỹ năng</th><th>SĐT</th><th>Xếp</th></tr>' + st.hnv.filter((y) => y.active !== false).map((y) => `<tr><td>${esc(y.id)}</td><td>${esc(y.name)}</td><td>${esc(y.skill)}</td><td>${esc(y.phone)}</td><td><input type="checkbox" data-cd="hnv" data-c="${esc(cid)}" data-id="${esc(y.id)}"${ids.includes(y.id) ? ' checked' : ''}${lock ? ' disabled' : ''} aria-label="Xếp ${esc(y.name)}"></td></tr>`).join('') + '</table></div>' : '<div class="cd-empty">Kho hoạt náo viên còn trống. Thêm người ở dưới.</div>')
         + (has('vh') ? `<div class="cd-f cd-g3"><label>Tên<input id="cdHn" type="text"></label><label>SĐT<input id="cdHp" type="tel"></label><label>Kỹ năng<input id="cdHs" type="text"></label></div><button class="cd-btn ghost" data-cd="hnvAdd" data-c="${esc(cid)}">+ Thêm vào kho hoạt náo viên</button>` : '') + '</div>';
       if (T === 'lich') { let t0 = startMin(r); const L = sched(r);
@@ -255,6 +279,8 @@
     const a = b.dataset.cd, cid = b.dataset.c; e.preventDefault(); e.stopPropagation();
     if (a === 'mode') { const l = b.closest('[data-chotdoan-list]'); if (l) l.dataset.mode = b.dataset.m; return paint(); }
     if (a === 'pick') { st.pick = st.pick === cid ? '' : cid; return paint(); }
+    if (a === 'bepCopy') { const t = bepText(Object.assign({ _cid: cid }, st.rows[cid])); try { await navigator.clipboard.writeText(t); flash('Đã chép tin nhắn, dán vào Zalo bếp'); } catch (e) { flash('Máy chưa cho chép, chị bôi đen phiếu để chép', true); } return; }
+    if (a === 'bepImg') return bepImg(Object.assign({ _cid: cid }, st.rows[cid]));
     if (a === 'tool') { st.tool[cid] = st.tool[cid] === b.dataset.t ? '' : b.dataset.t; return paint(); }
     if (a === 'print') return printDoc(PRINTS[b.dataset.p][0], PRINTS[b.dataset.p][1](Object.assign({ _cid: cid }, st.rows[cid])), st.rows[cid]);
     if (a === 'copy') { try { await navigator.clipboard.writeText(b.dataset.v); flash('Đã chép link'); } catch (x) { flash('Chưa chép được, chị bấm vào ô link rồi chép tay', true); } return; }
@@ -315,9 +341,12 @@
 .cd-mv{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.cd-mv button,.cd-mv select,.cd-mv input{min-height:34px;border:1px solid var(--line,#e5d9cc);border-radius:8px;background:#fff;padding:2px 8px;font-size:14px}.cd-mv input{width:72px}
 .cd-qr{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:8px 0}.cd-qr svg{width:170px;height:170px;background:#fff;flex:none}.cd-big{font-size:20px;font-weight:800}
 .cd-money{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0}.cd-money div{background:var(--bg,#fbf8f3);border-radius:10px;padding:8px}.cd-money small{display:block;font-size:12px;color:var(--muted,#7a6b63)}@media(max-width:600px){.cd-money{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cd-bep{white-space:pre-wrap;background:#fff;border:1px solid var(--line,#efe7dc);border-radius:10px;padding:12px;font:15px/1.6 inherit;margin:8px 0}
 .cd-empty{padding:14px;border:1.5px dashed var(--line,#e5d9cc);border-radius:12px;color:var(--muted,#7a6b63);font-size:14px}
 .cd-lh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.cd-li{border-top:1px solid var(--line,#efe7dc)}.cd-lb{width:100%;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;text-align:left;background:none;border:0;padding:10px 4px;cursor:pointer;font:inherit;color:inherit;min-height:48px}@media(max-width:600px){.cd-lb{grid-template-columns:1fr}}
 #cdFlash{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2b1d1a;color:#fff;padding:10px 16px;border-radius:12px;z-index:9999;display:none;max-width:90vw;font-size:14px}#cdFlash.bad{background:#b23a35}`;
   const sEl = document.createElement('style'); sEl.textContent = css; document.head.appendChild(sEl);
-  window.ChotDoan = { reload: () => ensure(true), state: st };
+  // Phòng Vận hành mở thẳng một công cụ của bước Vận hành chuẩn bị (lịch HNV, phiếu bếp, NVL, bản in)
+  function openTool(cid, t) { st.tool[cid] = t; st.open[cid + ':cb'] = true; paint(); const el = document.querySelector('[data-cdo="' + CSS.escape(cid + ':cb') + '"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  window.ChotDoan = { reload: () => ensure(true), state: st, openTool };
 })();
