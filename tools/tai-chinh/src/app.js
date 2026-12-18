@@ -110,7 +110,7 @@ function month(off) { const a = new Date(TODAY.getFullYear(), TODAY.getMonth() +
 const inR = (d, r) => d && d >= r.a && d <= r.b;
 
 /* ---------- khung trang ---------- */
-const TABS = [['cho', 'Chờ quyết nhanh'], ['tien', 'Tiền của chị'], ['loilo', 'Lời lỗ'], ['duan', 'Chi phí dự án'], ['duyet', 'Duyệt chi'], ['so', 'Thu chi · phiếu'], ['kiot', 'Quầy KiotViet'], ['congno', 'Công nợ'], ['quy', 'Quỹ'], ['thue', 'Thuế']];
+const TABS = [['cho', 'Chờ quyết nhanh'], ['tien', 'Tiền của chị'], ['loilo', 'Lời lỗ'], ['duan', 'Chi phí dự án'], ['duyet', 'Duyệt chi'], ['so', 'Thu chi · phiếu'], ['kiot', 'Quầy bán hàng'], ['congno', 'Công nợ'], ['quy', 'Quỹ'], ['thue', 'Thuế']];
 const route = () => { let [v, id] = (location.hash.slice(1) || 'cho').split('/'); if (v === 'phieu') v = 'so'; return { v: TABS.some((t) => t[0] === v) ? v : 'cho', id: id ? decodeURIComponent(id) : '' }; };
 function shell() {
   const r = route(), waitN = REQ.filter((x) => x.st === 'wait').length + TASKS.filter(budWait).length, quickN = quickCount();

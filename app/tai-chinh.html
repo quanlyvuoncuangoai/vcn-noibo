@@ -412,7 +412,7 @@ function month(off) { const a = new Date(TODAY.getFullYear(), TODAY.getMonth() +
 const inR = (d, r) => d && d >= r.a && d <= r.b;
 
 /* ---------- khung trang ---------- */
-const TABS = [['cho', 'Chờ quyết nhanh'], ['tien', 'Tiền của chị'], ['loilo', 'Lời lỗ'], ['duan', 'Chi phí dự án'], ['duyet', 'Duyệt chi'], ['so', 'Thu chi · phiếu'], ['kiot', 'Quầy KiotViet'], ['congno', 'Công nợ'], ['quy', 'Quỹ'], ['thue', 'Thuế']];
+const TABS = [['cho', 'Chờ quyết nhanh'], ['tien', 'Tiền của chị'], ['loilo', 'Lời lỗ'], ['duan', 'Chi phí dự án'], ['duyet', 'Duyệt chi'], ['so', 'Thu chi · phiếu'], ['kiot', 'Quầy bán hàng'], ['congno', 'Công nợ'], ['quy', 'Quỹ'], ['thue', 'Thuế']];
 const route = () => { let [v, id] = (location.hash.slice(1) || 'cho').split('/'); if (v === 'phieu') v = 'so'; return { v: TABS.some((t) => t[0] === v) ? v : 'cho', id: id ? decodeURIComponent(id) : '' }; };
 function shell() {
   const r = route(), waitN = REQ.filter((x) => x.st === 'wait').length + TASKS.filter(budWait).length, quickN = quickCount();
@@ -1158,7 +1158,9 @@ function vQuick() {
     ['pchi', '🧾', 'Phiếu chi chờ đối soát vào sổ', qChi.length, sumV(qChi), qChi.map(actLi).join(''), ''],
     ['quy', '🏦', 'Quỹ, tài khoản cần chốt hoặc lệch', accBad.length, 0, accBad.map((x) => `<div class="row"><div class="ic">🏦</div><div class="t"><b>${esc(x.name)}</b><small>${x.openD ? 'Kiểm quỹ ' + dmy(x.checkD) + ' lệch ' + vndS(accState(x).diff) : 'Chưa chốt số dư đầu kỳ'}</small></div><button class="btn sm" data-acc="${x.openD ? 'check' : 'open'}|${esc(x.id)}">${x.openD ? 'Kiểm lại' : 'Chốt đầu kỳ'}</button></div>`).join(''), ''],
     ['tk', '📌', 'Việc của Tài chính trong Task OS', LV(4).length, 0, live.filter((x) => x.g === 4).map((x) => x.html).join(''), ''],
-    ['kiot', '🧾', 'Quầy KiotViet: hoá đơn bị sửa, xoá, huỷ', kiotUnseen().length, kiotUnseen().reduce((t, x) => t + Math.abs(num(x['Chênh tiền'])), 0), kiotUnseen().slice(0, 6).map(kiotLogRow).join('') + `<a class="row" href="#kiot"><div class="t"><b>Mở Quầy KiotViet</b><small>Xem đủ nhật ký, đối chiếu tiền quầy</small></div><span class="muted">›</span></a>`, 'Mỗi lần thu ngân sửa món, xoá món, huỷ hoá đơn sau khi đã lấy về là có dòng ở đây'],
+    ['kiot', '🧾', 'Quầy bán hàng: hoá đơn huỷ, ngày chưa chốt quầy', kiotUnseen().length + posOpenDays().length, kiotUnseen().reduce((t, x) => t + Math.abs(num(x['Chênh tiền'])), 0),
+      posOpenDays().map((d) => `<a class="row" href="#kiot" data-kd="${d}"><div class="ic"><span class="dot r">!</span></div><div class="t"><b>Quầy chưa chốt ngày ${dmy(new Date(d + 'T00:00'))}</b><small>Chưa đếm két, doanh thu chưa vào sổ</small></div><span class="muted">›</span></a>`).join('')
+      + kiotUnseen().slice(0, 6).map(kiotLogRow).join('') + `<a class="row" href="#kiot"><div class="t"><b>Mở Quầy bán hàng</b><small>Xem đủ hoá đơn, nhật ký huỷ, đối chiếu tiền két</small></div><span class="muted">›</span></a>`, 'Mỗi hoá đơn bị huỷ (có lý do, ai huỷ) và mỗi ngày quầy quên chốt là có dòng ở đây'],
     ['so', '📒', 'Việc sổ sách', untag.length + tu.length, 0, `<a class="row" href="#so" data-go="#so" data-lp="none"><div class="ic"><span class="dot">${untag.length}</span></div><div class="t"><b>Khoản thu chi chưa gắn dự án · ${vnd(sumV(untag))}</b><small>Gắn hàng loạt, có gợi ý</small></div><span class="muted">›</span></a>
       <a class="row" href="#congno"><div class="ic"><span class="dot">${tu.length}</span></div><div class="t"><b>Khoản tạm ứng chưa quyết toán</b></div><span class="muted">›</span></a>`, 'Không gấp'],
   ];
@@ -1559,7 +1561,33 @@ async function taxRowSet(key, g, sel) {
 }
 
 /* ---------- Quầy KiotViet: hoá đơn bán tại quầy, tiền mặt / chuyển khoản, nhật ký sửa món, xoá món, huỷ hoá đơn, quầy đếm tiền ---------- */
-const KV = () => (RAW && RAW.kiot) || { inv: [], log: [], days: [] };
+/* Quầy bán hàng: hoá đơn từ quầy noibo (RAW.pos, cập nhật ngay) ghép với dữ liệu KiotViet cũ ở Financial OS (Kiot_HoaDon). */
+const POS = () => (RAW && RAW.pos) || { bills: [], close: {}, seen: {} };
+const posDmy = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
+function posRows() {
+  const P = POS(), seen = P.seen || {}, inv = [], log = [], days = [];
+  (P.bills || []).forEach((b) => {
+    const dead = b.st === 'void', items = b.items.map((x) => x.name + ' × ' + x.qty).join('; ');
+    inv.push({ 'Mã hoá đơn': b.no, 'Ngày bán': posDmy(b.day), 'Giờ bán': b.at, 'Trạng thái': dead ? 'Đã huỷ' : 'Hoàn thành', 'Món': items, 'Thu ngân': b.by, 'Bàn / phòng': [b.table, b.cust && b.cust.name].filter(Boolean).join(' · '),
+      'Khách cần trả': String(b.total), 'Tiền mặt': b.pay === 'TM' ? String(b.total) : '0', 'Chuyển khoản': b.pay === 'CK' ? String(b.total) : '0', 'Thẻ / khác': '0', 'Giảm giá': String(b.disc + b.pre), _pos: 1 });
+    if (dead) log.push({ 'Loại': 'Huỷ hoá đơn ở quầy', 'Mã hoá đơn': b.no, 'Ngày bán': posDmy(b.day) + ' ' + b.at, 'Thu ngân': b.by, 'Lúc phát hiện': b.void.at + ' · ' + b.void.by,
+      'Trước': items + ' · ' + vnd(b.total) + (b.pay === 'CK' ? ' chuyển khoản' : ' tiền mặt'), 'Sau': 'Lý do: ' + b.void.why, 'Chênh tiền': '-' + b.total, 'Tài chính xem': seen[b.no] || '', _row: 'pos:' + b.no });
+  });
+  Object.entries(P.close || {}).forEach(([d, c]) => { if (c && c.at) days.push({ 'Ngày thu/chốt': posDmy(d), 'TM kiểm đếm': String(c.count), 'Tiền mặt đầu ngày': String(c.start), 'Người chốt': c.by + ' · ' + c.at + (c.note ? ' · ' + c.note : ''), _pos: 1 }); });
+  return { inv, log, days };
+}
+let KVC = null, KVR = null;
+const KV = () => {
+  if (KVC && KVR === RAW) return KVC;
+  const K = (RAW && RAW.kiot) || { inv: [], log: [], days: [] }, p = posRows(), mine = new Set(p.inv.map((o) => o['Mã hoá đơn']));
+  // Hoá đơn quầy đã chốt cũng nằm ở Kiot_HoaDon (bản lưu): lấy bản trên web, không cộng trùng
+  KVC = Object.assign({}, K, { inv: (K.inv || []).filter((o) => !mine.has(o['Mã hoá đơn'])).concat(p.inv), log: (K.log || []).filter((x) => !mine.has(x['Mã hoá đơn'])).concat(p.log), days: (K.days || []).concat(p.days) });
+  KVR = RAW; return KVC;
+};
+/** Ngày đã qua có bán ở quầy mà chưa chốt (chưa đếm két). */
+const posOpenDays = () => { const P = POS(), t = P.today || isoOf(TODAY), c = P.close || {}; return [...new Set((P.bills || []).map((b) => b.day))].filter((d) => d < t && !(c[d] && c[d].at)).sort(); };
+/** Chi trong ngày theo sổ (06 + Nhập nhanh chờ đối soát), để xem ngày bán hàng lời hay lỗ. */
+function chiByDay() { const m = {}; (ACT || []).forEach((a) => { if (a.k !== 'Chi' || !a.d) return; const k = isoOf(a.d); m[k] = (m[k] || 0) + a.v; }); return m; }
 const kDead = (st) => /huỷ|hủy|xoá|xóa/i.test(st || '');
 const kIso = (s) => { const m = String(s || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; const n = String(s || '').match(/^\d{4}-\d{2}-\d{2}/); return n ? n[0] : ''; };
 const kiotUnseen = () => (KV().log || []).filter((x) => !String(x['Tài chính xem'] || '').trim());
@@ -1583,7 +1611,8 @@ function kiotDays() {
   (KV().days || []).forEach((o) => {
     const d = kIso(o['Ngày thu/chốt']) || (String(o['Mã chốt ngày'] || '').match(/^KIOT-(\d{4})(\d{2})(\d{2})/) || []).slice(1).join('-'); if (!d) return;
     const s = by[d] || (by[d] = { d, n: 0, rev: 0, tm: 0, ck: 0, dead: 0, deadV: 0 });
-    s.count = o['TM kiểm đếm'] !== '' && o['TM kiểm đếm'] !== undefined ? num(o['TM kiểm đếm']) : null; s.start = num(o['Tiền mặt đầu ngày']); s.who = o['Người chốt'] || '';
+    if (s.pos && !o._pos) return; // ngày chốt ở quầy noibo: lấy số trên web
+    s.count = o['TM kiểm đếm'] !== '' && o['TM kiểm đếm'] !== undefined ? num(o['TM kiểm đếm']) : null; s.start = num(o['Tiền mặt đầu ngày']); s.who = o['Người chốt'] || ''; if (o._pos) s.pos = 1;
   });
   return by;
 }
@@ -1601,20 +1630,26 @@ function vKiot() {
   const top = Object.entries(items).sort((a, b) => b[1] - a[1]);
   const lech = s.count !== null && s.count !== undefined ? s.count - (s.start || 0) - s.tm : null;
   const res = K.result || null;
-  const conn = K.connected ? `<span class="dotg"></span> Đã nối API KiotViet${K.last ? ' · lấy lần cuối ' + esc(K.last) : ''}${res && !res.ok ? ` · <b class="red">lỗi: ${esc(res.error)}</b>` : ''}`
-    : `<span class="doty"></span> Chưa nối API (chờ KiotViet mở quyền). Đang nhập bằng file Excel${K.last ? ' · lần cuối ' + esc(K.last) : ''}`;
-  return `<div class="box"><div class="sech"><h2>Quầy KiotViet</h2><div class="per"><div class="nav"><button data-kdd="-1" aria-label="Ngày trước">‹</button><input type="date" id="kdate" value="${day}"><button data-kdd="1" aria-label="Ngày sau">›</button></div></div></div>
+  const chi = chiByDay(), dchi = chi[day] || 0, open = posOpenDays();
+  const conn0 = K.connected ? `<span class="dotg"></span> Đã nối API KiotViet${K.last ? ' · lấy lần cuối ' + esc(K.last) : ''}${res && !res.ok ? ` · <b class="red">lỗi: ${esc(res.error)}</b>` : ''}`
+    : '';
+  const conn = `<span class="dotg"></span> Hoá đơn từ Quầy bán hàng noibo hiện ngay khi bán, không cần chờ Sheets${conn0 ? ' · ' + conn0 : ''}`;
+  return `<div class="box"><div class="sech"><h2>Quầy bán hàng</h2><div class="per"><div class="nav"><button data-kdd="-1" aria-label="Ngày trước">‹</button><input type="date" id="kdate" value="${day}"><button data-kdd="1" aria-label="Ngày sau">›</button></div></div></div>
     <div class="stbar" style="margin:0 0 10px">${conn}</div>
-    <div class="acts" style="margin:0 0 12px"><label class="btn sm" style="cursor:pointer">📥 Nhập file Excel KiotViet<input type="file" id="kfile" accept=".xlsx,.csv" hidden></label>
-      ${K.connected ? '<button class="btn gh sm" id="kiotSync">Lấy ngay từ KiotViet</button>' : ''}<button class="btn gh sm" data-kcount="${day}">💵 Quầy đếm tiền ngày ${dm(new Date(day + 'T00:00'))}</button>
-      <button class="btn gh sm" data-open="kguide">${UI.open.kguide ? 'Ẩn hướng dẫn' : 'Cách xuất file'}</button></div>
+    <div class="acts" style="margin:0 0 12px"><a class="btn sm" href="quay.php" target="_blank" rel="noopener" style="text-decoration:none">🧾 Mở quầy bán hàng ↗</a>
+      ${s.pos ? '' : `<button class="btn gh sm" data-kcount="${day}">💵 Quầy đếm tiền ngày ${dm(new Date(day + 'T00:00'))}</button>`}
+      <label class="btn gh sm" style="cursor:pointer">📥 Nhập file KiotViet cũ<input type="file" id="kfile" accept=".xlsx,.csv" hidden></label>
+      ${K.connected ? '<button class="btn gh sm" id="kiotSync">Lấy ngay từ KiotViet</button>' : ''}<button class="btn gh sm" data-open="kguide">${UI.open.kguide ? 'Ẩn hướng dẫn' : 'Cách xuất file'}</button></div>
+    ${open.length ? `<div class="warn blk" style="margin-bottom:12px"><b>Quầy chưa chốt ${open.length} ngày:</b> ${open.map((d) => `<button class="lnk" data-kd="${d}">${dmy(new Date(d + 'T00:00'))}</button>`).join(', ')}. Chưa đếm két thì chưa biết lệch tiền mặt; doanh thu ngày đó cũng chưa vào sổ.</div>` : ''}
     ${UI.open.kguide ? `<div class="note" style="margin-bottom:12px"><b>Xuất file mỗi tối (khoảng 1 phút):</b><br>1. KiotViet → <b>Đơn hàng</b> → <b>Hóa đơn</b>. Chọn thời gian (hôm nay, hoặc cả tuần để soát lại).<br>2. Bấm <b>Xuất file</b> → chọn <b>File chi tiết</b> (có từng món).<br>3. Bấm "📥 Nhập file Excel KiotViet" ở đây, chọn file vừa tải.<br>Web so với lần trước: hoá đơn nào đổi món, đổi số lượng, đổi tiền, bị huỷ, hoặc biến mất khỏi file của ngày đó đều ghi vào nhật ký bên dưới, kèm thu ngân. Xuất lại ngày cũ cũng được, không bị cộng trùng.</div>` : ''}
     <div class="g4" style="margin-bottom:12px">
       <div class="kc"><div class="n">Doanh thu quầy</div><div class="v g money">${money(s.rev)}</div><div class="u">${s.n} hoá đơn${s.dead ? ` · ${s.dead} huỷ/xoá ${money(s.deadV)}` : ''}</div></div>
-      <div class="kc"><div class="n">Tiền mặt theo Kiot</div><div class="v money">${money(s.tm)}</div><div class="u">Chuyển khoản, thẻ ${money(s.ck)}</div></div>
+      <div class="kc"><div class="n">Tiền mặt bán được</div><div class="v money">${money(s.tm)}</div><div class="u">Chuyển khoản, thẻ ${money(s.ck)}</div></div>
       <div class="kc"><div class="n">Quầy đếm được</div><div class="v money">${s.count !== null && s.count !== undefined ? money(s.count) : '—'}</div><div class="u">${s.count !== null && s.count !== undefined ? 'đầu ngày ' + money(s.start || 0) : 'chưa đếm: bấm Quầy đếm tiền'}</div></div>
-      <div class="kc"><div class="n">Lệch quỹ</div><div class="v money ${lech === null ? '' : lech === 0 ? 'g' : 'r'}">${lech === null ? '—' : vndS(lech)}</div><div class="u">đếm − đầu ngày − tiền mặt Kiot</div></div></div>
-    ${unseen.length ? `<div class="warn blk" style="margin-bottom:12px"><b>${unseen.length} thay đổi trên KiotViet chưa ai xem.</b> Mỗi lần sửa món, xoá món, huỷ hoá đơn sau khi đã lấy về đều có ở đây.</div>` : ''}
+      <div class="kc"><div class="n">Lệch két</div><div class="v money ${lech === null ? '' : lech === 0 ? 'g' : 'r'}">${lech === null ? '—' : vndS(lech)}</div><div class="u">đếm − đầu ngày − tiền mặt bán được${s.who ? '<br>chốt: ' + esc(s.who) : ''}</div></div></div>
+    <div class="g4" style="margin-bottom:12px"><div class="kc"><div class="n">Chi trong ngày (theo sổ)</div><div class="v money">${money(dchi)}</div><div class="u">sổ 06 + Nhập nhanh chờ đối soát</div></div>
+      <div class="kc"><div class="n">Bán hàng − chi trong ngày</div><div class="v money ${s.rev - dchi < 0 ? 'r' : 'g'}">${vndS(s.rev - dchi)}</div><div class="u">chưa trừ giá vốn món, lương</div></div></div>
+    ${unseen.length ? `<div class="warn blk" style="margin-bottom:12px"><b>${unseen.length} hoá đơn bị huỷ, sửa chưa ai xem.</b> Mỗi lần quầy huỷ hoá đơn (có lý do, ai huỷ) đều có ở đây.</div>` : ''}
     <div class="sech"><h2 style="font-size:16px">Nhật ký sửa, xoá, huỷ <small>${dlog.length} ngày này · ${unseen.length} chưa xem</small></h2><div class="seg2"><button data-kl="day" class="${UI.kl !== 'all' ? 'on' : ''}">Ngày này</button><button data-kl="all" class="${UI.kl === 'all' ? 'on' : ''}">Tất cả chưa xem</button></div></div>
     ${(UI.kl === 'all' ? unseen.slice().reverse() : dlog).slice(0, 60).map(kiotLogRow).join('') || '<div class="empty">Không có hoá đơn nào bị sửa, xoá hay huỷ.</div>'}
     <div class="g2" style="gap:18px;margin-top:14px"><div><div class="sech"><h2 style="font-size:16px">Hoá đơn <small>${inv.length}</small></h2><div class="seg2"><button data-kf="" class="${UI.kf !== 'dead' ? 'on' : ''}">Tất cả</button><button data-kf="dead" class="${UI.kf === 'dead' ? 'on' : ''}">Huỷ, xoá</button></div></div>
@@ -1624,8 +1659,8 @@ function vKiot() {
       <div><div class="sech"><h2 style="font-size:16px">Món bán trong ngày <small>${top.length}</small></h2></div>
       ${top.length ? `<div class="tw"><table class="ft"><thead><tr><th class="l">Món</th><th>Số lượng</th></tr></thead><tbody>${top.slice(0, 60).map(([n, q]) => `<tr><td class="l">${esc(n)}</td><td>${q.toLocaleString('vi-VN')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Chưa có món.</div>'}</div></div>
     <div class="sech" style="margin-top:16px"><h2 style="font-size:16px">Các ngày gần đây</h2></div>
-    ${list.length ? `<div class="tw"><table class="ft"><thead><tr><th class="l">Ngày</th><th>Hoá đơn</th><th>Doanh thu</th><th>Tiền mặt Kiot</th><th>CK, thẻ</th><th>Quầy đếm</th><th>Lệch</th></tr></thead><tbody>${list.slice(0, 31).map((x) => { const l = x.count !== null && x.count !== undefined ? x.count - (x.start || 0) - x.tm : null; return `<tr class="click" data-kd="${x.d}"><td class="l">${dmy(new Date(x.d + 'T00:00'))}</td><td>${x.n}${x.dead ? ` <span class="red sm">(${x.dead} huỷ)</span>` : ''}</td><td class="money">${vnd(x.rev)}</td><td class="money">${vnd(x.tm)}</td><td class="money">${vnd(x.ck)}</td><td class="money">${l === null ? '<span class="muted">chưa đếm</span>' : vnd(x.count)}</td><td class="money ${l ? 'neg' : 'pos'}">${l === null ? '' : vndS(l)}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">Chưa có dữ liệu quầy.</div>'}
-    <p class="muted sm" style="margin:12px 0 0">Hoá đơn lưu ở Financial OS · Kiot_HoaDon, nhật ký ở Kiot_NhatKy, tổng ngày và tiền đếm ở 13_ChotNgay (dòng KIOT-ngày). Doanh thu quầy chưa tự vào sổ 06: Tài chính đối soát rồi ghi như mọi khoản khác.</p></div>`;
+    ${list.length ? `<div class="tw"><table class="ft"><thead><tr><th class="l">Ngày</th><th>Hoá đơn</th><th>Doanh thu</th><th>Tiền mặt</th><th>CK, thẻ</th><th>Quầy đếm</th><th>Lệch két</th><th>Chi trong ngày</th><th>Bán − chi</th></tr></thead><tbody>${list.slice(0, 31).map((x) => { const l = x.count !== null && x.count !== undefined ? x.count - (x.start || 0) - x.tm : null; return `<tr class="click" data-kd="${x.d}"><td class="l">${dmy(new Date(x.d + 'T00:00'))}</td><td>${x.n}${x.dead ? ` <span class="red sm">(${x.dead} huỷ)</span>` : ''}</td><td class="money">${vnd(x.rev)}</td><td class="money">${vnd(x.tm)}</td><td class="money">${vnd(x.ck)}</td><td class="money">${l === null ? '<span class="muted">chưa đếm</span>' : vnd(x.count)}</td><td class="money ${l ? 'neg' : 'pos'}">${l === null ? '' : vndS(l)}</td><td class="money">${vnd(chi[x.d] || 0)}</td><td class="money ${x.rev - (chi[x.d] || 0) < 0 ? 'neg' : 'pos'}">${vndS(x.rev - (chi[x.d] || 0))}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">Chưa có dữ liệu quầy.</div>'}
+    <p class="muted sm" style="margin:12px 0 0">Hoá đơn quầy lưu trên web ngay khi bán. Khi quầy chốt ngày: hoá đơn gửi Financial OS · Kiot_HoaDon, tiền đếm vào 13_ChotNgay (dòng KIOT-ngày), và doanh thu vào Nhập nhanh thành MỘT dòng tổng tiền mặt + MỘT dòng tổng chuyển khoản (NN-ngày-QTM / -QCK) chờ Tài chính đối soát.</p></div>`;
 }
 function kiotCountForm(day) {
   const s = kiotDays()[day] || { tm: 0 };
@@ -1640,6 +1675,7 @@ function kiotCountForm(day) {
 }
 async function kiotSeen(v, btn) {
   const [row, code] = v.split('|'); btn.disabled = true;
+  if (row.startsWith('pos:')) { try { const j = await api('posSeen', { no: code }); RAW.pos.seen = Object.assign({}, RAW.pos.seen, { [code]: j.seen }); KVR = null; toast('Đã đánh dấu đã xem'); render(); } catch (err) { btn.disabled = false; throw err; } return; }
   try { await api('kiotSeen', { row, code }); toast('Đã đánh dấu đã xem'); await load(false, false); } catch (err) { btn.disabled = false; throw err; }
 }
 async function kiotSyncNow(btn) {

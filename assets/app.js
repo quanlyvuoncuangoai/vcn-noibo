@@ -15,6 +15,7 @@
     viec: svg('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'),
     nghi: svg('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 15l2 2 4-4"/>'),
     thuchi: svg('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>'),
+    quay: svg('<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>'),
     taichinh: svg('<path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/>'),
     suco: svg('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'),
     gopy: svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>'),
@@ -30,6 +31,7 @@
     { id: 'viec', name: 'Việc', perm: 'viec' },
     { id: 'nghi', name: 'Lịch nghỉ' },
     { id: 'taichinh', name: 'Phòng Tài chính', perm: 'taichinh', nav: false }, // nằm trong Các phòng (menu xổ), giữ đường #taichinh
+    { id: 'quay', name: 'Quầy bán hàng', perm: 'quay_ban' },
     { id: 'thuchi', name: 'Thu chi', perm: ['thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan'] },
     { id: 'suco', name: 'Sự cố', perm: ['suco', 'suco_all'] },
     { id: 'gopy', name: 'Góp ý', perm: ['gopy', 'gopy_all'] },
@@ -922,6 +924,12 @@
     taichinh() {
       const x = location.hash.slice(1).split('-')[1];
       return `<div class="crumb csbar"><span class="muted small">Chờ quyết nhanh, tiền, lời lỗ, dự án, phiếu chi, sổ thu chi, công nợ</span><a href="taichinh.php${x ? '#' + esc(x) : ''}" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="taichinh.php${x ? '#' + esc(x) : ''}" data-hash="${esc(location.hash)}" title="Phòng Tài chính"></iframe>`;
+    },
+
+    // Quầy bán hàng (thay KiotViet, chị chốt 18/12): bán món, QR chuyển khoản, in bill 80mm, chốt quầy
+    quay() {
+      const x = location.hash.slice(1).split('-')[1];
+      return `<div class="crumb csbar"><span class="muted small">Bán món, thu tiền mặt hoặc QR, in bill, chốt quầy cuối ngày</span><a href="quay.php${x ? '#' + esc(x) : ''}" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="quay.php${x ? '#' + esc(x) : ''}" data-hash="${esc(location.hash)}" title="Quầy bán hàng"></iframe>`;
     },
 
     phong() {
