@@ -70,7 +70,7 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 - Ghi vào Sheets chỉ qua các thao tác: cập nhật trạng thái/báo cáo task (Task OS · Giao việc) và thêm dòng Nhập nhanh (Financial OS, trạng thái Chờ đối soát).
 
 ## Phòng Vận hành (vanhanh-bang-api.php)
-- Chị chốt 18/12: phòng của bộ phận Làm vườn + Hoạt náo viên. 7 tab: Hôm nay, Lịch & chốt đoàn, Điều phối nhân sự, Supply, Khu & sự cố, Thu chi, Kết ca.
+- Chị chốt 18/12: trưởng Vận hành điều phối mọi nhân sự vườn (xem lịch, khu, lịch nghỉ). Hồ sơ đoàn dùng chung với Sale (meta khung chốt đoàn: món bé, suất cô, ăn riêng, phụ huynh, HNV). Supply dùng chung kho quầy (phiếu nhập, xuất, kiểm kho qua `a=kho`). 7 tab: Hôm nay, Lịch & chốt đoàn, Điều phối nhân sự, Supply, Khu & sự cố, Thu chi, Kết ca.
 - Bấm một đoàn (Hôm nay hoặc Lịch) mở trang đoàn: thông tin, Sale bàn giao, hoạt động, định lượng bếp, nguyên vật liệu tự tính (công thức Product OS × sĩ số, so kho quầy), khung chốt đoàn 8 bước, việc Task OS, sự cố.
 - Lưu web trước: `data/vhb_YYYY-MM-DD.json` (việc hằng ngày đã tích, kiểm khu, xếp người vào khu/trạm, HNV kết ca từng đoàn, Làm vườn cuối ngày, khoá ca) và `data/vhb_glob.json` (chiến dịch, báo cáo kết ca gửi chị). Chưa đẩy về Sheets.
 - Nhân sự chỉ có tên: HNV từ kho HNV (`data/hnv.json`), Làm vườn từ bộ phận Chăm vườn. Không lương, không hồ sơ.
