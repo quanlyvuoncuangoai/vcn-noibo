@@ -4,6 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/app/lib.php';
 require __DIR__ . '/app/taichinh.php';
 require __DIR__ . '/app/kiot.php';
+require __DIR__ . '/app/pos.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
@@ -44,6 +45,8 @@ try {
             // Phiếu thu chi đã cấp số, cài đặt thuế (lưu trên web)
             $d['vouchers'] = jload('vouchers', ['list' => []])['list'] ?: new stdClass();
             $d['tax'] = jload('tax', []) ?: new stdClass();
+            // Quầy bán hàng trên web (thay KiotViet): hoá đơn 40 ngày, chốt quầy, Tài chính đã xem hoá đơn huỷ nào
+            $d['pos'] = pos_recent() + ['seen' => jload('pos_seen', []) ?: new stdClass(), 'today' => pos_now()->format('Y-m-d')];
             // Khách lẻ: chỉ cần tiền, không cần số điện thoại
             if (is_array($d['walkins'])) $d['walkins'] = array_map(fn($w) => array_diff_key((array) $w, ['SĐT' => 1, 'Ghi chú khách' => 1]), $d['walkins']);
             // Đề nghị chi đầy đủ (không lọc theo người) vì phòng này là của chị và người được giao Tài chính
@@ -85,6 +88,13 @@ try {
             }
             $ku = 0;
             foreach (($sd['kiot']['log'] ?? []) as $l) if (trim((string) ($l['Tài chính xem'] ?? '')) === '') $ku++;
+            // Quầy noibo: hoá đơn huỷ chưa ai xem + ngày đã qua có bán mà chưa chốt quầy
+            $pr = pos_recent(); $pc = pos_closes(); $ps = jload('pos_seen', []); $open = []; $today = pos_now()->format('Y-m-d');
+            foreach ($pr['bills'] as $pb) {
+                if (($pb['st'] ?? '') === 'void' && empty($ps[$pb['no']])) $ku++;
+                if (($pb['day'] ?? '') < $today && empty($pc[$pb['day']]['at'])) $open[$pb['day']] = 1;
+            }
+            $ku += count($open);
             tc_out(['ok' => true, 'data' => ['coc' => $coc, 'req' => $req, 'bud' => $bud, 'tasks' => $ft, 'kiot' => $ku]]);
 
         case 'plan':
@@ -136,6 +146,14 @@ try {
             if (!$post) break;
             if (!ob_on('taichinh')) tc_out(['ok' => false, 'error' => 'Chưa nối Apps Script'], 400);
             tc_out(['ok' => true, 'result' => kiot_count($b, $by)]);
+
+        case 'posSeen':
+            // Tài chính đánh dấu đã xem một hoá đơn quầy bị huỷ
+            if (!$post) tc_out(['ok' => false, 'error' => 'Sai cách gọi'], 405);
+            $no = (string) ($b['no'] ?? '');
+            if (!preg_match('/^HD-\d{6}-\d{3}$/', $no)) tc_out(['ok' => false, 'error' => 'Số hoá đơn không đúng'], 400);
+            $seen = pos_lock(function () use ($no, $by) { $x = jload('pos_seen', []); $x[$no] = $by . ' · ' . pos_now()->format('d/m/Y H:i'); jsave('pos_seen', $x); return $x[$no]; });
+            tc_out(['ok' => true, 'seen' => $seen]);
 
         case 'kiotSeen':
             if (!$post) break;
