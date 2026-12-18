@@ -108,6 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             try { qv_add(['Bộ phận' => 'Quản lý', 'Người làm' => 'Chị Thương', 'Công việc' => 'Sự cố từ review ' . $s . ' sao: ' . ($row['meta']['name'] ?? $cid), 'Ghi chú' => $t, 'Hạn' => ob_now()->format('d/m/Y'), 'Loại khách' => 'Đoàn trường', 'Mã khách' => $cid], 'Review khách'); } catch (Throwable $e) {}
         }
     }
+    try { $rr = jload('close_flow', [])['rows'][$cid] ?? null; if (is_array($rr)) cd_sheet($cid, $rr, 'Cô (ký, đánh giá)'); } catch (Throwable $e) {}
     echo json_encode(['ok' => true]); exit;
 }
 
