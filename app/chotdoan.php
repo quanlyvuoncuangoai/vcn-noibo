@@ -104,3 +104,47 @@ function cd_notify(string $dept, string $who, string $text, array $meta, string 
 
 function cd_token(string $kind, string $cid): string { return substr(hash_hmac('sha256', $kind . '|' . $cid . '|' . bin2hex(random_bytes(8)), (string) cfg('api_key', 'vcn')), 0, 32); }
 
+
+/**
+ * Gửi tình trạng khung chốt đoàn về Booking Calendar (Sales OS), khớp theo mã khách (Customer ID).
+ * Mỗi bộ phận một cột: bước nào đã tích (giờ), bước nào đang làm (đã tích mấy mục). Chị dặn 18/12 21:24.
+ * Đi qua hàng chờ phòng Sale (gửi theo đợt, ghi đè cùng một dòng nên gửi nhiều lần vẫn đúng).
+ */
+const CD_CKS = ['hd' => 3, 'coc' => 2];
+function cd_sheet_lines(array $r, string $dept): string
+{
+    $own = ['sale' => ['hd', 'csk', 'rv'], 'tc' => ['coc', 'tt'], 'vh' => ['cb', 'ngay', 'ky', 'tt']][$dept];
+    $cur = cd_current($r); $n = 0; $out = [];
+    foreach (CD_STEPS as $k => $s) {
+        $n++;
+        if (!in_array($k, $own, true)) continue;
+        $d = $r[$k]['d'] ?? [];
+        if ($k === 'tt' && $dept === 'vh') { // Vận hành chỉ báo thu, Tài chính tích xong bước
+            if (!empty($d['rep'])) $out[] = '✓ B' . $n . ' Báo thu tại vườn' . (isset($d['paid']) ? ' ' . number_format((float) $d['paid'], 0, ',', '.') . 'đ' : '') . ' · ' . ($d['rep']['at'] ?? '');
+            elseif ($cur === 'tt') $out[] = '⏳ B' . $n . ' Báo thu tại vườn';
+            continue;
+        }
+        if ($k === 'rv' && !empty($d['iss'])) $out[] = '⚠ ' . count($d['iss']) . ' vấn đề kết ca';
+        if (cd_done($r, $k)) { $out[] = '✓ B' . $n . ' ' . $s['t'] . ' · ' . ($r[$k]['at'] ?? ''); continue; }
+        if ($k === $cur) {
+            $ck = array_filter((array) ($d['ck'] ?? []));
+            $out[] = '⏳ B' . $n . ' ' . $s['t'] . (isset(CD_CKS[$k]) ? ' · đã tích ' . count($ck) . '/' . CD_CKS[$k] . ' mục' : '');
+        }
+    }
+    return $out ? implode("\n", $out) : 'Chưa tới lượt';
+}
+function cd_sheet(string $cid, array $r, string $by): void
+{
+    if ($cid === '' || !function_exists('ob_on') || !ob_on('sale')) return;
+    if (!array_filter(array_keys(CD_STEPS), fn($k) => !empty($r[$k]))) return; // chưa vào bước cọc
+    try {
+        $cur = cd_current($r); $i = array_search($cur, array_keys(CD_STEPS), true);
+        $m = $r['meta'] ?? [];
+        $args = ['action' => 'cdBook', 'code' => $cid, 'by' => $by,
+            'step' => $cur === '' ? 'Xong 8 bước' : 'Bước ' . ($i + 1) . '/8 · ' . CD_STEPS[$cur]['t'],
+            'sale' => cd_sheet_lines($r, 'sale'), 'tc' => cd_sheet_lines($r, 'tc'), 'vh' => cd_sheet_lines($r, 'vh'),
+            'dep' => cd_done($r, 'coc') ? 'Đã cọc' : '',
+            'meta' => ['name' => $m['name'] ?? '', 'date' => $m['date'] ?? '', 'from' => $m['from'] ?? '', 'to' => $m['to'] ?? '', 'prog' => $m['prog'] ?? '', 'kids' => $m['kids'] ?? '', 'owner' => $m['owner'] ?? '']];
+        ob_push('sale', $args, [], $by);
+    } catch (Throwable $e) { /* không chặn việc tích trên web */ }
+}

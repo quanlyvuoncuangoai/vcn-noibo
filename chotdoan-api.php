@@ -127,6 +127,7 @@ try {
                 if ($nt) cd_notify($nt[0], $nt[1], $nt[2], $m, $by, $cid, $nt[3]);
             }
             if ($op === 'done' && $k === 'tt' && $part === 'vh') { $m = $res['meta'] ?? []; cd_notify('Tài chính', 'Tài chính', 'Đối soát tiền thu tại vườn, thu nốt phần còn lại đoàn ' . ($m['name'] ?? $cid), $m, $by, $cid, ['Đối chiếu tiền Vận hành báo thu', 'Thu nốt phần còn lại nếu thiếu', 'Lập phiếu thu, tích "Thanh toán còn lại"']); }
+            cd_sheet($cid, $res, $by);
             cd_out(['ok' => true, 'row' => cd_view($res, $roles)]);
 
         // Vận hành gửi link cho cô ký (sau khi tích xong ngày đón) hoặc Sale gửi link review
@@ -200,6 +201,7 @@ try {
                 try { $sc = qc_incident(['kind' => $kind, 'content' => "Đoàn $name ($cid) · kết ca: $t", 'booking' => $cid, 'role' => ['sale' => 'Sale', 'vh' => 'Vận hành', 'tc' => 'Tài chính'][$dept], 'level' => 'Thường'], $by); }
                 catch (Throwable $e) { $sc = null; }
             }
+            cd_sheet($cid, $row, $by);
             cd_out(['ok' => true, 'row' => cd_view($row, $roles), 'sc' => $sc['code'] ?? '']);
 
         // Chị mở lại một bước đã tích (bỏ tích), các bước sau giữ nguyên dữ liệu
@@ -213,6 +215,7 @@ try {
                 unset($r[$k]['done'], $r[$k]['at'], $r[$k]['by']);
                 $d['rows'][$cid] = $r; jsave('close_flow', $d); return $r;
             });
+            cd_sheet($cid, $row, $by);
             cd_out(['ok' => true, 'row' => cd_view($row, $roles)]);
 
         // Kho hoạt náo viên trên web: Vận hành chỉ nhập tên, SĐT, kỹ năng. Hồ sơ, lương nằm ở People OS, Vận hành không xem.

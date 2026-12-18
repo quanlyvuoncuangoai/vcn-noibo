@@ -323,6 +323,7 @@ try {
                 });
                 // Khung chốt đoàn: Tài chính xác nhận cọc thì Vận hành nhận việc chuẩn bị ngay
                 if ($step === 'coc' && !empty($body['done'])) { require_once __DIR__ . '/app/chotdoan.php'; $m = $row['meta'] ?? []; cd_notify('Điều hành', 'Điều hành', 'Chuẩn bị đoàn ' . ($m['name'] ?? $cid) . ': checklist, hoạt náo viên, lịch hoạt động, nguyên vật liệu', $m, $by, $cid); }
+                require_once __DIR__ . '/app/chotdoan.php'; cd_sheet($cid, $row, $by);
                 out(['ok' => true, 'row' => $row]);
             }
             out(['ok' => true, 'rows' => jload('close_flow', [])['rows'] ?? new stdClass()]);

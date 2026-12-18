@@ -122,6 +122,7 @@ function doPost(e) {
     if (body.action === 'mktFolder') return mktFolder_(body);
     if (body.action === 'mktAI') return mktAI_(body);
     if (body.action === 'nsSave') return nsSave_(body);
+    if (body.action === 'cdBook') return cdBook_(body);
     throw new Error('Thao tác không hợp lệ');
   });
 }
@@ -2736,5 +2737,47 @@ function nsSave_(b) {
       });
     }
     return { row, code: keys.map((k) => kv[k]).join('|'), added: isNew };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- Khung chốt đoàn → Booking Calendar (Sales OS, tiêu đề hàng 5) ----------
+ * Chị dặn 18/12 21:24: việc chốt đoàn nối theo mã khách, Booking Calendar có cột riêng của Sale, Tài chính, Vận hành
+ * để thấy từng bộ phận đã xác nhận việc gì; web tích là cột tự cập nhật. Khớp dòng theo Customer ID, rồi Booking ID.
+ * Chưa có dòng thì thêm một dòng mới (Booking ID = Customer ID = mã khách). */
+const CD_BOOK_COLS = ['Chốt đoàn', 'Sale xác nhận', 'Tài chính xác nhận', 'Vận hành xác nhận', 'Chốt đoàn cập nhật'];
+function cdBook_(b) {
+  const code = String(b.code || '').trim();
+  if (!/^[A-Za-z0-9_-]{3,60}$/.test(code)) throw new Error('Mã khách chưa đúng');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.SALES).getSheetByName('Booking Calendar');
+    let idx = headerIndex_(sh, 5);
+    let col = sh.getLastColumn();
+    CD_BOOK_COLS.forEach((h) => { if (!idx[h]) { col += 1; if (col > sh.getMaxColumns()) sh.insertColumnAfter(sh.getMaxColumns()); sh.getRange(5, col).setValue(h); } });
+    idx = headerIndex_(sh, 5);
+    const n = Math.max(sh.getLastRow() - 5, 0);
+    const ids = n ? sh.getRange(6, 1, n, 2).getDisplayValues() : [];
+    let at = ids.findIndex((r) => String(r[1]).trim() === code);
+    if (at < 0) at = ids.findIndex((r) => String(r[0]).trim() === code);
+    let row;
+    if (at >= 0) row = 6 + at;
+    else {
+      let last = 5; ids.forEach((r, i) => { if (String(r[0]).trim()) last = 6 + i; });
+      row = last + 1;
+      const set0 = (k, v) => { if (idx[k] && v !== undefined && v !== '') sh.getRange(row, idx[k]).setValue(v); };
+      const m = b.meta || {};
+      set0('Booking ID', code); set0('Customer ID', code); set0('Khách / đoàn', String(m.name || '').slice(0, 120));
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(m.date || ''))) set0('Ngày trải nghiệm', String(m.date).split('-').reverse().join('/'));
+      set0('Giờ đến', String(m.from || '').slice(0, 10)); set0('Giờ rời', String(m.to || '').slice(0, 10));
+      set0('Chương trình', String(m.prog || '').slice(0, 120));
+      if (m.kids) set0('Trẻ em', Number(m.kids) || ''); set0('Phụ trách', String(m.owner || '').slice(0, 60));
+      set0('Kênh booking', 'Khung chốt đoàn noibo'); set0('Ghi chú', 'Thêm từ khung chốt đoàn trên noibo');
+    }
+    const set = (k, v) => { if (idx[k]) sh.getRange(row, idx[k]).setValue(String(v || '').slice(0, 1500)); };
+    set('Chốt đoàn', b.step); set('Sale xác nhận', b.sale); set('Tài chính xác nhận', b.tc); set('Vận hành xác nhận', b.vh);
+    set('Chốt đoàn cập nhật', stampOf_(b) + (b.by ? ' · ' + b.by : ''));
+    if (b.dep === 'Đã cọc' && idx['Tình trạng cọc']) { try { sh.getRange(row, idx['Tình trạng cọc']).setValue('Đã cọc'); } catch (err) { /* ô có kiểm dữ liệu thì để nguyên */ } }
+    return { code, row };
   } finally { lock.releaseLock(); }
 }
