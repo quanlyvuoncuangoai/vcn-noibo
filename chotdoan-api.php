@@ -33,10 +33,27 @@ if ($op === 'list') {
     start_session();
     $rows = jload('close_flow', [])['rows'] ?? [];
     $outRows = [];
+    // Menu món cho phiếu gửi bếp: đoàn Sale chưa mở lại hồ sơ thì lấy từ báo giá mới nhất lưu trên web
+    $qLast = [];
+    foreach ((jload('quotes', [])['rows'] ?? []) as $q) {
+        if (!is_array($q) || empty($q['cid']) || !is_array($q['snap'] ?? null) || preg_match('/Huỷ|Đã thay/u', (string) ($q['state'] ?? ''))) continue;
+        if (!isset($qLast[$q['cid']]) || (int) $q['v'] > (int) $qLast[$q['cid']]['v']) $qLast[$q['cid']] = $q;
+    }
     foreach ($rows as $cid => $r) {
         if (!is_array($r)) continue;
         // Danh sách chỉ gồm đoàn đã vào bước cọc (có phiếu cọc hoặc đã tích)
         if (empty($r['hd']) && empty($r['coc'])) continue;
+        $m = $r['meta'] ?? [];
+        if (is_array($m) && empty($m['kidMeal']) && empty($m['menu']) && isset($qLast[$cid])) {
+            $sn = $qLast[$cid]['snap'];
+            $m['kidMeal'] = (string) ($sn['kidMeal'] ?? '');
+            if (empty($m['adultMeal']) && (int) ($sn['teachers'] ?? 0) > 0) $m['adultMeal'] = (string) ($sn['adultMeal'] ?? '');
+            if (empty($m['diet'])) $m['diet'] = (string) ($sn['diet'] ?? '');
+            $m['menu'] = [];
+            foreach (array_slice(is_array($sn['items'] ?? null) ? $sn['items'] : [], 0, 30) as $it)
+                if (is_array($it) && (float) ($it['qty'] ?? 0) > 0) $m['menu'][] = trim(($it['name'] ?? '') . ' × ' . ($it['qty'] ?? '') . ' ' . ($it['unit'] ?? ''));
+            $r['meta'] = $m;
+        }
         $outRows[$cid] = cd_view($r, $roles);
     }
     // Lượt chốt đoàn đã khoá (xong 8 bước, chị bấm Khoá hồ sơ): chỉ Sale và chị xem lại
@@ -49,6 +66,19 @@ if ($op === 'list') {
 }
 // SOS đang mở: ô SOS ở Hôm nay của chị và Phòng Vận hành
 if ($op === 'sos' && !$post) { start_session(); cd_out(['ok' => true, 'sos' => array_values(array_filter(jload('sos', [])['rows'] ?? [], fn($x) => ($x['st'] ?? '') !== 'Đã xử lý')), 'csrf' => $_SESSION['csrf'] ?? '']); }
+// Đoàn mới cọc chờ Vận hành nhận (số đỏ trên Phòng Vận hành, chị dặn 19/12). Đoàn đến sớm nhất lên đầu.
+if ($op === 'vhnew' && !$post) {
+    start_session();
+    $L = [];
+    foreach ((jload('close_flow', [])['rows'] ?? []) as $c => $r) {
+        if (!is_array($r) || !cd_has_dep($r) || cd_done($r, 'cb')) continue;
+        $m = $r['meta'] ?? [];
+        $L[] = ['cid' => (string) $c, 'name' => (string) ($m['name'] ?? $c), 'date' => (string) ($m['date'] ?? ''), 'kids' => (int) ($m['kids'] ?? 0), 'owner' => (string) ($m['owner'] ?? ''),
+            'coc' => cd_done($r, 'coc'), 'at' => (string) ($r['vhAlert']['at'] ?? $r['hd']['at'] ?? ''), 'ack' => $r['vhAck'] ?? null];
+    }
+    usort($L, fn($a, $b) => strcmp($a['date'] ?: '9999', $b['date'] ?: '9999'));
+    cd_out(['ok' => true, 'rows' => $L]);
+}
 if (!$post) cd_fail('Sai cách gọi');
 
 $cid = mb_substr(trim((string) ($b['cid'] ?? '')), 0, 80);
@@ -138,6 +168,7 @@ try {
                 if ($nt) cd_notify($nt[0], $nt[1], $nt[2], $m, $by, $cid, $nt[3], CD_TASK_FOR[$k] ?? '');
             }
             if ($op === 'done' && $k === 'tt' && $part === 'vh') { $m = $res['meta'] ?? []; cd_notify('Tài chính', 'Tài chính', 'Đối soát tiền thu tại vườn, thu nốt phần còn lại đoàn ' . ($m['name'] ?? $cid), $m, $by, $cid, ['Đối chiếu tiền Vận hành báo thu', 'Thu nốt phần còn lại nếu thiếu', 'Lập phiếu thu, tích "Thanh toán còn lại"'], 'tt'); }
+            if ($op === 'done' && in_array($k, ['hd', 'coc'], true)) cd_vh_alert($cid, $by);
             cd_sheet($cid, $res, $by);
             if ($k === 'cb' && array_intersect(array_keys($patch), ['sched', 'hnv', 'planNote', 'plan'])) cd_plan($cid, $res, $by);
             cd_out(['ok' => true, 'row' => cd_view($res, $roles)]);
@@ -399,6 +430,37 @@ try {
                 $d['rows'][] = $x; jsave('hnv', $d); return $x;
             });
             cd_out(['ok' => true, 'h' => $row, 'hnv' => cd_hnv_all()]);
+
+        // Vận hành bấm "Đã nhận" đoàn mới cọc: hết số đỏ, vẫn nằm trong danh sách tới khi chuẩn bị xong
+        case 'vhAck':
+            if (!$chi && !in_array('vh', $roles, true)) cd_fail('Vận hành nhận đoàn', 403);
+            ob_locked(function () use ($cid, $by) {
+                $d = jload('close_flow', []); if (!isset($d['rows'][$cid])) throw new RuntimeException('Không thấy đoàn');
+                $d['rows'][$cid]['vhAck'] = ['by' => $by, 'at' => ob_now()->format('Y-m-d H:i')]; jsave('close_flow', $d);
+            });
+            cd_out(['ok' => true]);
+
+        // Vận hành sửa thông tin, cho nghỉ / dùng lại hoạt náo viên (chị dặn 19/12)
+        case 'hnvEdit':
+            if (!$chi && !in_array('vh', $roles, true)) cd_fail('Vận hành sửa hoạt náo viên', 403);
+            $id = (string) ($b['id'] ?? '');
+            if (!preg_match('/^[A-Za-z0-9_-]{1,30}$/', $id)) cd_fail('Thiếu mã hoạt náo viên');
+            $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 80);
+            if (mb_strlen($name) < 2) cd_fail('Ghi tên hoạt náo viên');
+            $f = ['name' => $name, 'phone' => preg_replace('/[^\d+ ]/', '', mb_substr((string) ($b['phone'] ?? ''), 0, 20)),
+                'skill' => mb_substr(trim((string) ($b['skill'] ?? '')), 0, 120), 'active' => !empty($b['active'])];
+            ob_locked(function () use ($id, $f, $by) {
+                $d = jload('hnv', []); $d['rows'] = $d['rows'] ?? []; $hit = false;
+                foreach ($d['rows'] as &$x) if (($x['id'] ?? '') === $id) { $x = array_merge($x, $f, ['eby' => $by, 'eat' => ob_now()->format('Y-m-d H:i')]); $hit = true; }
+                unset($x);
+                if (!$hit) {
+                    $known = false; foreach (cd_hnv_all() as $y) if (($y['id'] ?? '') === $id) $known = true;
+                    if (!$known) cd_fail('Không thấy hoạt náo viên ' . $id);
+                    $d['ov'][$id] = $f + ['eby' => $by, 'eat' => ob_now()->format('Y-m-d H:i')];
+                }
+                jsave('hnv', $d);
+            });
+            cd_out(['ok' => true, 'hnv' => cd_hnv_all()]);
 
         // Thông tin vườn in trên mọi phiếu và dùng cho mã QR chuyển khoản (chị điền)
         case 'vuon':

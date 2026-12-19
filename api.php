@@ -359,6 +359,7 @@ try {
                 // Khung chốt đoàn: Tài chính xác nhận cọc thì Vận hành nhận việc chuẩn bị ngay
                 if ($step === 'coc' && !empty($body['done'])) { require_once __DIR__ . '/app/chotdoan.php'; $m = $row['meta'] ?? []; cd_task_done($cid, 'coc', $by); }
                 require_once __DIR__ . '/app/chotdoan.php'; cd_sheet($cid, $row, $by);
+                if (in_array($step, ['hd', 'coc'], true)) cd_vh_alert($cid, $by);
                 out(['ok' => true, 'row' => $row]);
             }
             out(['ok' => true, 'rows' => jload('close_flow', [])['rows'] ?? new stdClass()]);
