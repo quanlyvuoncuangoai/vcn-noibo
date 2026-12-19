@@ -1141,11 +1141,12 @@
       if (r) {
         // 19/12: mỗi phòng có tab Quy trình riêng (#phong-<phòng>-quytrinh), nút tab nằm cạnh "‹ Các phòng"
         // Phòng Sale, Chiến lược đã có tab Quy trình riêng phía trên nên không thêm tab (chị dặn 19/12 10:24)
-        const own = QT_OWN.includes(r.key), qt = !own && location.hash.slice(1).split('-')[2] === 'quytrinh', back = '<a href="#phong">‹ Các phòng</a>';
-        if (qt) return `<div class="crumb csbar"><span class="rtwrap">${back}${roomTabs(r, true)}</span><span class="small muted">${esc(r.desc)}</span></div>` + qtView(r);
+        const own = QT_OWN.includes(r.key), tab = location.hash.slice(1).split('-')[2], back = '<a href="#phong">‹ Các phòng</a>';
+        const qt = !own && tab === 'quytrinh', ls = isChiLs() && tab === 'lichsu';
+        if (qt || ls) return `<div class="crumb csbar"><span class="rtwrap">${back}${roomTabs(r, qt ? 'qt' : 'ls')}</span><span class="small muted">${esc(r.desc)}</span></div>` + (qt ? qtView(r) : lsView(r.key));
         const h = r.key === 'chienluoc' ? strategyRoom() : roomPage(r);
-        if (own) return h;
-        return h.includes(back) ? h.replace(back, `<span class="rtwrap">${back}${roomTabs(r, false)}</span>`) : `<div class="crumb csbar"><span class="rtwrap">${back}${roomTabs(r, false)}</span></div>` + h;
+        if (own && !isChiLs()) return h;
+        return h.includes(back) ? h.replace(back, `<span class="rtwrap">${back}${roomTabs(r, 'p')}</span>`) : `<div class="crumb csbar"><span class="rtwrap">${back}${roomTabs(r, 'p')}</span></div>` + h;
       }
       return `<p class="muted" style="margin-top:-6px">Mỗi phòng một trang riêng: việc của phòng, số liệu chính, dự án và KPI. Dữ liệu lấy thẳng từ các OS.</p>
         <div class="grid g3 rooms">${rooms.map((x) => { const st = roomStats(x);
@@ -1154,7 +1155,7 @@
     },
 
     quantri() {
-      return `${S.user.role === 'chi' ? `<div class="sec" style="margin-top:0">🔄 Lịch sử gửi về Google Sheets</div><div id="synclog" class="card" style="margin-bottom:18px"><div class="empty">Đang tải…</div></div><div class="sec">Người dùng</div>` : ''}<div class="filters"><span class="muted" style="flex:1">Ai được vào hệ thống, vai trò gì. Bấm vào một người để sửa, đặt lại PIN hoặc khoá.</span><button class="btn sun" id="add">＋ Thêm người</button></div>
+      return `${S.user.role === 'chi' ? `<div class="sec" style="margin-top:0">🔄 Lịch sử gửi về Google Sheets</div><div id="synclog" class="card" style="margin-bottom:18px"><div class="empty">Đang tải…</div></div><div class="sec">🕘 Lịch sử sửa · tất cả các phòng</div><div style="margin-bottom:18px">${lsView('all')}</div><div class="sec">Người dùng</div>` : ''}<div class="filters"><span class="muted" style="flex:1">Ai được vào hệ thống, vai trò gì. Bấm vào một người để sửa, đặt lại PIN hoặc khoá.</span><button class="btn sun" id="add">＋ Thêm người</button></div>
         <div id="ul" class="users"><div class="card empty">Đang tải…</div></div>
         <div class="sec">Ai thuộc bộ phận nào, vào được phòng nào</div>
         <div id="roommap" class="card" style="overflow-x:auto"><div class="empty">Đang tải…</div></div>
@@ -1394,7 +1395,79 @@
       .finally(() => { if (/-quytrinh$/.test(location.hash)) render(); });
     return S.qtP;
   }
-  const roomTabs = (r, qt) => `<span class="rtabs"><a href="#phong-${r.key}" class="${qt ? '' : 'on'}">${r.ic} Trang phòng</a><a href="#phong-${r.key}-quytrinh" class="${qt ? 'on' : ''}">📋 Quy trình</a></span>`;
+  // Tab phòng: Trang phòng · 📋 Quy trình (trừ Sale, Chiến lược đã có sẵn) · 🕘 Lịch sử (chỉ chị thấy, chị dặn 19/12)
+  const isChiLs = () => S.user && S.user.role === 'chi';
+  const roomTabs = (r, m) => `<span class="rtabs"><a href="#phong-${r.key}" class="${m === 'p' ? 'on' : ''}">${r.ic} Trang phòng</a>${QT_OWN.includes(r.key) ? '' : `<a href="#phong-${r.key}-quytrinh" class="${m === 'qt' ? 'on' : ''}">📋 Quy trình</a>`}${isChiLs() ? `<a href="#phong-${r.key}-lichsu" class="${m === 'ls' ? 'on' : ''}">🕘 Lịch sử</a>` : ''}</span>`;
+
+  /* ---------- Lịch sử sửa (chị dặn 19/12) ----------
+   * Mọi lần lưu, sửa, xoá trên noibo máy tự ghi một dòng (app/lichsu.php). Mỗi phòng một tab Lịch sử, chỉ chị thấy.
+   * Chị tích ô từng dòng hoặc "Chọn hết" để xoá bớt; xoá trên web thôi, tab ẩn "Lịch sử" trong từng OS vẫn giữ bản lưu trữ. */
+  function lsLoad(room, force) {
+    if (S.ls && S.ls.room === room && !force) return;
+    if (S.lsBusy === room) return;
+    S.lsBusy = room;
+    if (!S.ls || S.ls.room !== room) { S.lsSel = {}; S.lsQ = ''; S.lsMore = 0; }
+    api('lichsu', null, '&room=' + room)
+      .then((j) => { S.ls = { room, rows: j.rows, total: j.total, names: j.names, sync: j.sync, at: Date.now() }; })
+      .catch((e) => { S.ls = { room, rows: [], total: 0, names: {}, err: e.message }; })
+      .finally(() => { S.lsBusy = ''; if (/-lichsu$|^#quantri/.test(location.hash)) render(); });
+  }
+  function lsView(room) {
+    if (!S.ls || S.ls.room !== room) { lsLoad(room); return '<div class="card empty">Đang tải lịch sử…</div>'; }
+    // Trang tự làm mới mỗi phút: lấy lại lịch sử mới (giữ ô đã tích)
+    if (Date.now() - (S.ls.at || 0) > 60000) lsLoad(room, true);
+    const L = S.ls, sel = S.lsSel || (S.lsSel = {}), q = (S.lsQ || '').toLowerCase();
+    const rows = L.rows.filter((x) => !q || (x.what + ' ' + x.by + ' ' + (x.detail || '')).toLowerCase().includes(q));
+    const nSel = rows.filter((x) => sel[x.id]).length, allOn = rows.length && nSel === rows.length;
+    const today = new Date().toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const nToday = L.rows.filter((x) => String(x.at).startsWith(today)).length, wait = L.rows.filter((x) => !x.s).length;
+    const ago = (t) => { const d = Math.round((Date.now() / 1000 - t) / 60); return d < 1 ? 'vừa xong' : d < 60 ? d + ' phút trước' : d < 1440 ? Math.round(d / 60) + ' giờ trước' : Math.round(d / 1440) + ' ngày trước'; };
+    return `${statCards([[L.total, 'lần sửa đang lưu', 'brand', '🕘'], [nToday, 'lần sửa hôm nay', 'green', '📅'], [wait, 'chờ gửi về Sheets', wait ? 'amber' : 'blue', '⏳']])}
+      <div class="card ls"><h2>🕘 Lịch sử sửa${room === 'all' ? ' · tất cả các phòng' : ''}</h2>
+        <p class="small muted" style="margin-top:0">Mỗi lần ai đó lưu, sửa, xoá, duyệt trên noibo, máy ghi một dòng ở đây. Mỗi OS trên Google Sheets có tab ẩn "Lịch sử" nhận các dòng này mỗi 30 phút${L.sync && L.sync.at ? ' (lần gửi gần nhất ' + ago(L.sync.at) + ')' : ''}. Xoá ở đây chỉ xoá trên web, tab Lịch sử trong Sheets vẫn giữ.</p>
+        ${L.err ? `<div class="msg err">${esc(L.err)}</div>` : ''}${L.sync && L.sync.err ? `<div class="msg err">Gửi về Sheets chưa được: ${esc(L.sync.err)}</div>` : ''}
+        <div class="row ls-bar" style="flex-wrap:wrap;gap:8px;margin:8px 0">
+          <label class="ls-all"><input type="checkbox" data-lsall="1" ${allOn ? 'checked' : ''}> Chọn hết${q ? ' (đang lọc)' : ''}</label>
+          <button type="button" class="btn sm" data-lsdel="sel" ${nSel ? '' : 'disabled'}>🗑 Xoá ${nSel || ''} dòng đã chọn</button>
+          <button type="button" class="btn sm ghost" data-lsdel="old">Xoá dòng cũ hơn 30 ngày</button>
+          <input type="search" data-lsq="1" placeholder="Tìm: người, việc, mã…" value="${esc(S.lsQ || '')}" style="flex:1;min-width:160px">
+          <a href="#" data-lsre="1" class="small">Tải lại</a>
+        </div>
+        ${rows.length ? `<div class="tscroll"><table class="ttable ls-t"><thead><tr><th style="width:28px"></th><th>Lúc</th><th>Ai</th>${room === 'all' || (L.rows.some((x) => x.room !== L.rows[0].room)) ? '<th>Nhóm</th>' : ''}<th>Sửa gì</th><th>Sheets</th></tr></thead><tbody>
+          ${rows.slice(0, S.lsMore || 300).map((x) => `<tr><td><input type="checkbox" data-lsid="${esc(x.id)}" ${sel[x.id] ? 'checked' : ''}></td><td class="small" style="white-space:nowrap">${esc(x.at)}</td><td>${esc(x.by)}</td>${room === 'all' || (L.rows.some((y) => y.room !== L.rows[0].room)) ? `<td class="small">${esc((L.names || {})[x.room] || x.room)}</td>` : ''}
+            <td><div>${esc(x.what)}</div>${x.detail && x.detail !== '[]' && x.detail !== '{}' ? `<details class="small muted"><summary>Chi tiết</summary><code style="white-space:pre-wrap;word-break:break-word">${esc(x.detail)}</code></details>` : ''}</td>
+            <td>${x.s ? '<span class="chip green">Đã lưu</span>' : '<span class="chip amber">Chờ gửi</span>'}</td></tr>`).join('')}</tbody></table></div>
+          ${rows.length > (S.lsMore || 300) ? `<div style="text-align:center;margin-top:8px"><button type="button" class="btn sm ghost" data-lsmore="1">Xem thêm (${rows.length - (S.lsMore || 300)} dòng)</button></div>` : ''}`
+        : `<div class="empty">${q ? 'Không có dòng nào khớp.' : 'Chưa có lần sửa nào được ghi.'}</div>`}</div>`;
+  }
+  const lsRoom = () => (/^#quantri/.test(location.hash) ? 'all' : location.hash.slice(1).split('-')[1]);
+  document.addEventListener('change', (e) => {
+    const t = e.target; if (!t.closest || !t.closest('.card.ls') || !S.ls) return;
+    const sel = S.lsSel || (S.lsSel = {});
+    if (t.dataset.lsid) { if (t.checked) sel[t.dataset.lsid] = 1; else delete sel[t.dataset.lsid]; render(); }
+    else if (t.dataset.lsall) { const q = (S.lsQ || '').toLowerCase(); S.ls.rows.filter((x) => !q || (x.what + ' ' + x.by + ' ' + (x.detail || '')).toLowerCase().includes(q)).forEach((x) => { if (t.checked) sel[x.id] = 1; else delete sel[x.id]; }); render(); }
+  });
+  document.addEventListener('input', (e) => {
+    const t = e.target; if (!t.dataset || !t.dataset.lsq) return;
+    S.lsQ = t.value; clearTimeout(S.lsQt);
+    S.lsQt = setTimeout(() => { render(); const i = document.querySelector('[data-lsq]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 300);
+  });
+  document.addEventListener('click', async (e) => {
+    const t = e.target.closest && e.target.closest('[data-lsdel],[data-lsre],[data-lsmore]'); if (!t || !t.closest('.card.ls')) return;
+    e.preventDefault();
+    const room = lsRoom();
+    if (t.dataset.lsre) { S.ls = null; S.lsSel = {}; lsLoad(room, true); render(); return; }
+    if (t.dataset.lsmore) { S.lsMore = (S.lsMore || 300) + 300; render(); return; }
+    const ids = Object.keys(S.lsSel || {});
+    const body = t.dataset.lsdel === 'old' ? { room, days: 30 } : { room, ids };
+    if (t.dataset.lsdel === 'sel' && !ids.length) return;
+    t.disabled = true;
+    try {
+      const j = await api('lichsuDel', body);
+      S.ls = { room, rows: j.rows, total: j.total, names: j.names, sync: S.ls && S.ls.sync, at: Date.now() };
+      S.lsSel = {}; S.toast = j.deleted ? 'Đã xoá ' + j.deleted + ' dòng lịch sử' : 'Không có dòng nào để xoá'; toast(); render();
+    } catch (err) { t.disabled = false; S.toast = err.message; toast(); }
+  });
   function qtView(r) {
     if (!S.qt) { qtLoad(); return '<div class="card empty">Đang tải quy trình của phòng…</div>'; }
     const dept = QT_DEPT[r.key], boss = qtCan(dept), all = S.qt.list || [];
