@@ -79,4 +79,11 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 - Danh mục kho = nguyên vật liệu Product OS (pos_bom) + hàng Vận hành tự thêm (`data/kho_items.json`: items K0001…, over = loại/nhóm/giá ghi đè cho mã Product OS, alerts = giá đổi). Hàm `pos_items()` trong app/pos.php; Quầy (pos-api kho) dùng chung.
 - Loại: `nvl` Nguyên vật liệu, `hh` Hàng hoá. Nhóm: KHO_CATS.
 - Phiếu `pos_stock_act`: số phiếu PN/PX/PK-yymmdd-nn, lưu giá từng dòng (p), số máy trước kiểm (was). Giá nhập khác giá cũ thì cập nhật giá, ghi alerts và tạo việc Task OS cho chị.
-- `vanhanh-bang-api.php` POST a=item thêm/sửa hàng; a=kho kind in/out/check/min; nhập có `paid` thì ghi chi Nhập nhanh chờ Tài chính đối soát.
+- `vanhanh-bang-api.php` POST a=item thêm/sửa hàng; a=kho kind in/out/huy/check/min; nhập có `paid` thì ghi chi Nhập nhanh chờ Tài chính đối soát.
+- 19/12: trang **Kho (Supply)** (`#kho`) là cùng trang kho của Phòng Vận hành, mở cho người có quyền `quay_kho` (Quầy nhập, xuất, huỷ, kiểm như Vận hành). Phiếu ghi `src` quay/vh. Huỷ hàng là phiếu riêng PH-.
+- Ghi về Supply OS: `app/supply.php`, mỗi phiếu có số thứ tự `id` (`pos_log_id`), 30 phút một đợt (app/auto.php) gửi Apps Script `supplyLog` → Supply OS tab **Nhật ký kho noibo** (mỗi hàng một dòng, khoá Mã dòng = số phiếu|mã hàng). Không gửi dòng bán tự trừ. Đi riêng, không chặn hàng chờ chung; trạng thái ở data/supply_sync.json.
+
+## Cọc vé web (coc.php, app/vecoc.php)
+- Link cho khách `coc.php?b=MÃ&k=chữ ký` (Sale bấm "🔗 Link gửi khách" ở trang đơn): khách thấy QR cọc đúng số tiền, gửi ảnh chuyển khoản (nén ~1400px). Ảnh ở data/vecoc/, trạng thái data/ve_coc.json.
+- Lịch khách › Quầy hôm nay có thẻ "Cọc vé web chờ xác nhận"; Sale / Tài chính / chị xem ảnh, bấm Đúng (ghi số tiền) hoặc Chưa đúng (lý do). `vc_overlay` ghép trạng thái vào walkins ngay; Apps Script `veCoc` ghi Sales OS · Đặt vé Web (Đã trả, Còn lại, Thanh toán = Đã cọc, cột Ảnh cọc, Xác nhận cọc).
+- Quầy: số tiền trừ trước chỉ lấy "Đã trả" hoặc cọc đã xác nhận (không trừ số cọc yêu cầu khi khách chưa cọc). Quầy có nút 📷 Quét đơn (QR vé, mã vạch món), check-in ngay ở quầy, gắn đoàn trường hôm nay vào hoá đơn.

@@ -20,6 +20,7 @@
     suco: svg('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'),
     gopy: svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>'),
     phong: svg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
+    kho: svg('<path d="M21 8 12 3 3 8v13h18z"/><path d="M7 21v-8h10v8M7 17h10"/>'),
     quet: svg('<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><path d="M13 7h4v4M7 13h4v4M13 13h4v4h-4z"/>'),
     toi: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 14 0v1"/>'),
     quantri: svg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'),
@@ -33,6 +34,7 @@
     { id: 'nghi', name: 'Lịch nghỉ' },
     { id: 'taichinh', name: 'Phòng Tài chính', perm: 'taichinh', nav: false }, // nằm trong Các phòng (menu xổ), giữ đường #taichinh
     { id: 'quay', name: 'Quầy bán hàng', perm: 'quay_ban' },
+    { id: 'kho', name: 'Kho (Supply)', perm: ['quay_kho', 'phong_vanhanh'] }, // 19/12: Quầy và Vận hành nhập, xuất, huỷ, kiểm chung một kho
     { id: 'thuchi', name: 'Thu chi', perm: ['thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan'] },
     { id: 'suco', name: 'Sự cố', perm: ['suco', 'suco_all'] },
     { id: 'gopy', name: 'Góp ý', perm: ['gopy', 'gopy_all'] },
@@ -570,6 +572,49 @@
     return `<div class="card approve" style="margin-bottom:14px"><h2>🗳 Chờ chị duyệt · ${total}</h2>${seg}<div class="apbody">${body}</div></div>`;
   }
   /* ---------- các trang ---------- */
+  /* ---------- cọc vé web: khách gửi ảnh chuyển khoản qua link, Sale / Tài chính / chị xác nhận (19/12) ---------- */
+  const cocMay = () => S.user.role === 'chi' || can('khach') || can('taichinh');
+  function cocBlock(w) {
+    const code = w['Mã đặt chỗ'], st = w._coc || '', paid = /^đã/i.test(w['Thanh toán'] || '');
+    const img = `<a href="coc.php?img=${encodeURIComponent(code)}" target="_blank" rel="noopener"><img src="coc.php?img=${encodeURIComponent(code)}" alt="Ảnh chuyển khoản cọc" style="max-width:100%;max-height:420px;border-radius:12px;border:1px solid var(--line);margin-top:8px"></a>`;
+    if (st === 'cho') return `<div class="banner" style="margin:10px 0 0"><b>📸 Khách đã gửi ảnh cọc lúc ${esc(w._cocAt || '')}</b>${w._cocAmt ? ' · khách ghi ' + money(w._cocAmt) : ''}<div class="small">Mở app ngân hàng xem tiền đã vào chưa, đúng số tiền thì xác nhận.</div>${img}
+      ${cocMay() ? `<div class="row" style="margin-top:8px;gap:8px"><button class="btn sun" data-cocok="${esc(code)}">✓ Đúng, xác nhận cọc</button><button class="btn ghost" data-cocbad="${esc(code)}">Chưa đúng</button></div>` : '<div class="small muted">Sale, Tài chính hoặc chị xác nhận.</div>'}</div>`;
+    if (st === 'ok') return `<div class="row" style="margin-top:8px"><span class="chip green">✓ Vườn đã xác nhận cọc ${w._cocAmt ? money(w._cocAmt) : ''}</span><a class="small" href="coc.php?img=${encodeURIComponent(code)}" target="_blank" rel="noopener">Xem ảnh cọc</a></div>`;
+    return (st === 'sai' ? `<div class="msg err" style="margin-top:10px">Ảnh cọc trước chưa đúng: ${esc(w._cocWhy || '')}. Chờ khách gửi lại.</div>` : '') +
+      (!paid && (cocMay() || can('quet_don')) ? `<div class="row" style="margin-top:10px;gap:8px"><button class="btn ghost" data-coclink="${esc(code)}">🔗 Link gửi khách: quét QR cọc + gửi ảnh chuyển khoản</button></div>` : '');
+  }
+  async function cocLoad(force) {
+    if (!(cocMay() || can('quet_don')) || (S.cocAt && !force && Date.now() - S.cocAt < 60000)) return;
+    S.cocAt = Date.now();
+    try { const j = await api('veCocList'); S.cocList = j.list; if (['lich', 'homnay'].includes(route())) render(); } catch (e) { /* phụ */ }
+  }
+  function cocPending() {
+    cocLoad();
+    const L = (S.cocList || []).filter((x) => x.st === 'cho');
+    if (!L.length) return '';
+    return `<div class="card" style="margin-bottom:14px;border-left:5px solid var(--sun)"><h2>📸 Cọc vé web chờ xác nhận · ${L.length}</h2><ul class="list">${L.map((x) => `<li class="click" data-don="${esc(x.code)}"><div class="body"><b>${esc(x.name || x.code)}</b> · ${esc(x.code)}<div class="s">Gửi ảnh ${esc(x.at)}${x.amt ? ' · ghi ' + money(x.amt) : ''}${x.want ? ' · cọc cần ' + money(x.want) : ''}${x.day ? ' · ngày đến ' + esc(x.day) : ''}</div></div><span class="chip amber">Xem ảnh</span></li>`).join('')}</ul></div>`;
+  }
+  function cocBind() {
+    document.querySelectorAll('[data-coclink]').forEach((b) => (b.onclick = async () => {
+      try { const j = await api('veCocLink', null, '&code=' + encodeURIComponent(b.dataset.coclink));
+        try { await navigator.clipboard.writeText(j.link); } catch (e) { /* máy không cho chép */ }
+        const el = sheet(`<h2>Link gửi khách</h2><p class="small muted">Đã chép link. Dán vào Zalo / tin nhắn cho khách. Khách mở link thấy mã QR cọc đúng số tiền, chuyển xong gửi ảnh, vườn xác nhận ở đây.</p><input readonly value="${esc(j.link)}" style="width:100%" onclick="this.select()">`);
+        const i = el.querySelector('input'); if (i) i.select();
+      } catch (e) { alertMsg(e.message); }
+    }));
+    document.querySelectorAll('[data-cocok]').forEach((b) => (b.onclick = () => {
+      const code = b.dataset.cocok, w = (S.don && S.don.rows || []).find((x) => x['Mã đặt chỗ'] === code) || {};
+      const el = sheet(`<h2>Xác nhận cọc ${esc(code)}</h2><form class="form"><label>Số tiền cọc đã vào tài khoản<input name="amt" inputmode="numeric" value="${num(w._cocAmt) || num(w['Cọc']) || ''}"></label><p class="small muted">Chỉ bấm khi app ngân hàng báo tiền đã vào. Xác nhận xong vé chuyển "Đã cọc", ghi về Sales OS · Đặt vé Web.</p><button class="btn">Xác nhận đã nhận cọc</button></form>`);
+      el.querySelector('form').onsubmit = async (e) => { e.preventDefault(); const f = new FormData(e.target);
+        try { await api('veCoc', { code, ok: 1, amt: f.get('amt') }); el.remove(); S.toast = 'Đã xác nhận cọc ' + code; S.cocAt = 0; await cocLoad(true); donLookup(code); toast(); } catch (er) { alertMsg(er.message); } };
+    }));
+    document.querySelectorAll('[data-cocbad]').forEach((b) => (b.onclick = () => {
+      const code = b.dataset.cocbad;
+      const el = sheet(`<h2>Ảnh cọc chưa đúng</h2><form class="form"><label>Lý do (khách sẽ thấy khi mở lại link)<input name="why" placeholder="Chưa thấy tiền vào / sai số tiền / ảnh mờ"></label><button class="btn">Lưu</button></form>`);
+      el.querySelector('form').onsubmit = async (e) => { e.preventDefault(); const f = new FormData(e.target);
+        try { await api('veCoc', { code, ok: 0, why: f.get('why') }); el.remove(); S.toast = 'Đã báo khách gửi lại'; S.cocAt = 0; await cocLoad(true); donLookup(code); toast(); } catch (er) { alertMsg(er.message); } };
+    }));
+  }
   /* ---------- quét QR đơn khách (vé web: vuoncuangoai.com/quay/?b=VCN-…) ---------- */
   async function donLookup(raw) {
     const q = String(raw || '').trim(); if (!q) return;
@@ -596,6 +641,7 @@
       <h2 style="margin-top:8px;font-size:20px">${esc(w['Họ tên'])}</h2>
       <div class="s"><b>${esc(w['Mã đặt chỗ'])}</b> · ${esc(fdate(d))}${n === 0 ? ' · <b>hôm nay</b>' : ''}</div>
       ${warn ? `<div class="msg err" style="margin-top:10px">⚠️ ${esc(warn)}</div>` : ''}
+      ${huy ? '' : cocBlock(w)}
       <div class="sec">Khách gồm</div>
       <div class="donppl"><span><b>${num(w['Người lớn'])}</b> người lớn</span><span><b>${num(w['Bé 3-12'])}</b> bé 3–12</span><span><b>${num(w['Bé dưới 3'])}</b> bé dưới 3</span></div>
       <div class="sec">Đơn gồm</div>
@@ -700,6 +746,7 @@
         </div></div>
       ${shortcuts()}
       ${ap ? apCard(ap) : ''}
+      ${cocMay() ? (cocLoad(), (S.cocList || []).filter((x) => x.st === 'cho').length ? `<a class="banner" style="display:block;margin-bottom:14px" href="#quet">📸 <b>${(S.cocList || []).filter((x) => x.st === 'cho').length} ảnh cọc vé web</b> khách đã gửi, chờ xác nhận. Bấm để xem.</a>` : '') : ''}
       <div class="grid g2">
         ${can('lich_doan') ? `<div class="card"><h2>🚌 Đoàn<a class="more" href="#lich">Mở lịch</a></h2>
           <div class="sec" style="margin-top:0">Hôm nay</div>${list(doanToday, evLi, 'Hôm nay không có đoàn.')}
@@ -724,7 +771,7 @@
       const v = S.calView;
       // Ô quét đơn nằm luôn đầu Lịch khách: quét QR hoặc gõ mã vé, SĐT là ra ngay đơn của khách đó, check-in tại chỗ
       const scan = can('quet_don') ? VIEWS.quet() : '';
-      if (v === 'quay') return scan + `<div class="filters">${seg}</div>` + quayDay();
+      if (v === 'quay') return scan + `<div class="filters">${seg}</div>` + cocPending() + quayDay();
       if (v === 'doan' || v === 'le') return scan + `<div class="filters">${seg}</div>` + calendar(v);
       const filt = scan + `<div class="filters">${seg}<input id="q" placeholder="Tìm tên khách, trường, chương trình…" value="${esc(S.q)}"></div>`;
       if (v === 'list') {
@@ -933,6 +980,12 @@
     // Của tôi: phần của mình trong Phòng Nhân sự (hồ sơ, đánh giá, lương đã duyệt, chấm công, đào tạo, đơn nghỉ việc)
     toi() {
       return `<div class="crumb csbar"><span class="muted small">Hồ sơ, đánh giá, lương đã duyệt, chấm công, đào tạo, xin nghỉ việc</span><a href="nhansu.php#toi" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="nhansu.php#toi" data-hash="${esc(location.hash)}" title="Của tôi"></iframe>`;
+    },
+
+    // Kho chung (Supply): cùng trang kho trong Phòng Vận hành. Người Quầy có quyền kho cũng nhập, xuất, huỷ, kiểm như nhau (chị dặn 19/12)
+    kho() {
+      vb.src = can('phong_vanhanh') ? '' : 'quay';
+      return vhStyle + `<div id="vh"><div class="crumb csbar"><span class="muted small">Kho chung của Quầy và Vận hành. Mỗi phiếu nhập, xuất, huỷ, kiểm tự ghi về Supply OS · Nhật ký kho noibo.</span>${can('quay_ban') ? '<a href="#quay">‹ Về quầy</a>' : ''}</div>` + vbSupplyView() + '</div>';
     },
 
     // Quầy bán hàng (thay KiotViet, chị chốt 18/12): bán món, QR chuyển khoản, in bill 80mm, chốt quầy
@@ -2538,6 +2591,7 @@
       document.querySelectorAll('[data-don]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); donLookup(b.dataset.don); window.scrollTo(0, 0); }));
       document.querySelectorAll('[data-qday]').forEach((b) => (b.onclick = () => { S.qOff = b.dataset.qday === '0' ? 0 : (S.qOff || 0) + +b.dataset.qday; render(); }));
       document.querySelectorAll('[data-qci]').forEach((b) => (b.onclick = () => quayCheckin(b.dataset.qci, b)));
+      cocBind();
     },
     vuon() {
       document.querySelectorAll('[data-area]').forEach((r) => (r.onclick = () => openArea(r.dataset.area)));
@@ -2584,6 +2638,7 @@
       document.querySelectorAll('[data-fbv]').forEach((b) => (b.onclick = () => { S.fbView = b.dataset.fbv; render(); }));
       document.querySelectorAll('[data-fbx]').forEach((b) => (b.onclick = (e) => { if (!e.target.closest('a')) openFbFix(b.dataset.fbx); }));
     },
+    kho() { const r = document.getElementById('vh'); if (r) vbBind(r); },
     phong() {
       if(document.getElementById('vh')){
         if(S.user.role==='chi'&&location.hash==='#phong-vanhanh-mau')return schoolDemo.bind();
@@ -3034,8 +3089,8 @@
       '<tr><td><input id="vbCn" placeholder="Tết trong vườn"></td><td><input id="vbCf" type="date"></td><td><input id="vbCt" type="date"></td><td><input id="vbCh" type="number" min="0" inputmode="numeric"></td><td><input id="vbCv" type="number" min="0" inputmode="numeric"></td><td colspan="2"><button type="button" class="btn" data-vbcamp="1">Thêm</button></td></tr></tbody></table></div></div>';
   }
   // Supply (chị dặn 18/12: làm như KiotViet nhưng dễ hơn): tồn kho, nhập, xuất, kiểm kho lẻ hoặc hàng loạt, lịch sử phiếu, tách NVL và hàng hoá, báo chị khi giá đổi
-  const VB_KS=[['ton','Tồn kho'],['in','Nhập hàng'],['out','Xuất kho'],['check','Kiểm kho'],['log','Lịch sử phiếu'],['doan','Cần cho đoàn'],['tem','In tem mã']];
-  const VB_KN={in:'Phiếu nhập kho',out:'Phiếu xuất kho',check:'Phiếu kiểm kho',ban:'Quầy bán',hoan:'Quầy hoàn',min:'Mức tối thiểu'};
+  const VB_KS=[['ton','Tồn kho'],['in','Nhập hàng'],['out','Xuất kho'],['huy','Huỷ hàng'],['check','Kiểm kho'],['log','Lịch sử phiếu'],['doan','Cần cho đoàn'],['tem','In tem mã']];
+  const VB_KN={in:'Phiếu nhập kho',out:'Phiếu xuất kho',huy:'Phiếu huỷ hàng',check:'Phiếu kiểm kho',ban:'Quầy bán',hoan:'Quầy hoàn',min:'Mức tối thiểu'};
   const vbVnd=n=>Math.round(+n||0).toLocaleString('vi-VN')+'đ';
   const vbF=k=>{vb.forms=vb.forms||{};return vb.forms[k]||(vb.forms[k]={lines:[]});};
   const vbType=x=>x.type==='hh'?'<span class="chip blue">Hàng hoá</span>':'<span class="chip green">NVL</span>';
@@ -3071,10 +3126,10 @@
         '<td><input data-vbl="'+i+'|qty" type="number" min="0" step="any" inputmode="decimal" value="'+esc(l.qty)+'" placeholder="'+(k==='check'?'Đếm được':'Số lượng')+'"></td>'+
         (k==='in'?'<td><input data-vbl="'+i+'|price" type="number" min="0" step="any" inputmode="decimal" value="'+esc(l.price??'')+'" placeholder="'+esc(x.price||'Đơn giá')+'">'+pw+'</td><td class="num">'+(q>0&&pr?vbVnd(q*pr):'')+'</td>':'')+
         (k==='check'?'<td class="num">'+(isNaN(q)?'':'<b style="color:var(--'+(q-have<0?'red':q-have>0?'green':'muted')+')">'+(q-have>0?'+':'')+vbQ(q-have)+'</b>')+'</td>':'')+
-        (k==='out'?'<td class="num">'+(q>have?'<span style="color:var(--red)">Kho chỉ còn '+vbQ(have)+'</span>':'còn '+vbQ(have-(q||0)))+'</td>':'')+
+        (k==='out'||k==='huy'?'<td class="num">'+(q>have?'<span style="color:var(--red)">Kho chỉ còn '+vbQ(have)+'</span>':'còn '+vbQ(have-(q||0)))+'</td>':'')+
         '<td><button type="button" class="btn ghost" data-vblx="'+i+'" aria-label="Bỏ dòng">×</button></td></tr>';}).join('');
-    const head='<tr><th>Hàng</th><th>Tồn máy</th><th>'+(k==='check'?'Đếm thực tế':'Số lượng')+'</th>'+(k==='in'?'<th>Đơn giá</th><th>Thành tiền</th>':'')+(k==='check'?'<th>Lệch</th>':'')+(k==='out'?'<th>Sau xuất</th>':'')+'<th></th></tr>';
-    const hint={in:'Mua gì cũng nhập kho ở đây. Nhập lẻ: gõ tên hoặc quét mã. Nhập hàng loạt: dán danh sách. Giá khác lần trước thì máy báo chị.',out:'Xuất cho đoàn, chuyển quầy, hư hỏng, hết hạn. Ghi lý do để Tài chính đối chiếu.',check:'Chọn nhóm cần kiểm (vật tư workshop, nước uống, bánh kẹo, NVL món), đếm thực tế, máy tính phần lệch và chỉnh tồn.'}[k];
+    const head='<tr><th>Hàng</th><th>Tồn máy</th><th>'+(k==='check'?'Đếm thực tế':'Số lượng')+'</th>'+(k==='in'?'<th>Đơn giá</th><th>Thành tiền</th>':'')+(k==='check'?'<th>Lệch</th>':'')+(k==='out'||k==='huy'?'<th>Sau xuất</th>':'')+'<th></th></tr>';
+    const hint={in:'Mua gì cũng nhập kho ở đây. Nhập lẻ: gõ tên hoặc quét mã. Nhập hàng loạt: dán danh sách. Giá khác lần trước thì máy báo chị.',out:'Xuất cho đoàn, chuyển quầy, workshop. Ghi lý do để Tài chính đối chiếu.',huy:'Hàng hư, hết hạn, đổ vỡ, mất. Ghi rõ lý do, phiếu tự ghi về Supply OS.',check:'Chọn nhóm cần kiểm (vật tư workshop, nước uống, bánh kẹo, NVL món), đếm thực tế, máy tính phần lệch và chỉnh tồn.'}[k];
     return '<div class="card"><h2>'+VB_KN[k]+'</h2><p class="small muted">'+hint+'</p>'+
       '<div class="vb-form"><label>Thêm hàng (gõ tên hoặc mã)<input id="vbAdd" list="vbDl" autocomplete="off" placeholder="Gõ để tìm…"><datalist id="vbDl">'+opts+'</datalist></label>'+
       '<label>Quét mã (máy quét rồi Enter)<input id="vbScan" autocomplete="off" placeholder="NVL:…"></label><button type="button" class="btn ghost" data-vbcam="1">'+(vb.cam?'■ Tắt camera':'📷 Camera')+'</button></div>'+(vb.cam?'<div class="vb-vid"><video id="vbVid" playsinline muted></video></div>':'')+
@@ -3084,14 +3139,15 @@
       (vb.inew&&vb.inewFor===k?'<div class="vb-box"><b>Hàng mới</b>'+vbItemForm(vb.inew)+'</div>':'<p><button type="button" class="btn ghost" data-vbinew="'+k+'">＋ Hàng chưa có mã? Thêm hàng mới</button></p>')+
       (f.lines.length?'<div class="scroll"><table class="vbt"><thead>'+head+'</thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty">Chưa có dòng nào.</div>')+
       (k==='in'?'<div class="vb-form"><label>Nhà cung cấp<input id="vbSup" value="'+esc(f.sup||'')+'"></label><label>Tổng tiền<input id="vbCost" inputmode="numeric" value="'+esc(f.cost||'')+'" placeholder="'+esc(tot?Math.round(tot):'')+'"></label><label class="vb-ck2"><input type="checkbox" id="vbPaid" '+(f.paid?'checked':'')+'> Đã trả tiền (ghi chi chờ Tài chính đối soát)</label></div>':'')+
-      (k==='out'?'<div class="vb-form"><label>Lý do<select id="vbWhy">'+['Dùng cho đoàn','Chuyển ra quầy','Dùng cho workshop khách lẻ','Hư hỏng, hết hạn','Khác'].map(x=>'<option '+(f.why===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label></div>':'')+
-      '<label class="vb-lb">'+(k==='out'?'Ghi rõ (đoàn nào, hư gì…)':k==='check'?'Ai kiểm, kiểm khu nào':'Ghi chú (đơn mua, cho đoàn nào)')+'<input id="vbNote" value="'+esc(f.note||'')+'"></label>'+
+      (k==='out'||k==='huy'?'<div class="vb-form"><label>Lý do<select id="vbWhy">'+(k==='huy'?['Hư hỏng','Hết hạn','Đổ vỡ','Mất, thiếu','Khác']:['Dùng cho đoàn','Chuyển ra quầy','Dùng cho workshop khách lẻ','Khác']).map(x=>'<option '+(f.why===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label></div>':'')+
+      '<label class="vb-lb">'+(k==='out'||k==='huy'?'Ghi rõ (đoàn nào, hư gì…)':k==='check'?'Ai kiểm, kiểm khu nào':'Ghi chú (đơn mua, cho đoàn nào)')+'<input id="vbNote" value="'+esc(f.note||'')+'"></label>'+
       '<p class="vh-row"><button type="button" class="btn" data-vbkho="'+k+'" '+(f.lines.length?'':'disabled')+'>Lưu '+VB_KN[k].toLowerCase()+'</button>'+(k==='in'&&tot?'<span class="small muted">Tạm tính '+vbVnd(tot)+'</span>':'')+(f.lines.length?'<button type="button" class="btn ghost" data-vbclr="'+k+'">Xoá hết dòng</button>':'')+'</p>'+
       (s.last&&vb.saved===k?'<p class="small" style="color:var(--green)">✓ Đã lưu '+esc(s.last)+'. Xem ở Lịch sử phiếu.</p>':'')+'</div>';}
   function vbLog(){const s=vb.sup,M=s.mats,f=vb.lf||'';const q=fold(vb.lq||'');
     const L=(s.log||[]).filter(x=>(!f||x.k===f||(f==='quay'&&(x.k==='ban'||x.k==='hoan')))&&(!q||fold([x.code,x.by,x.ref,x.sup,...Object.keys(x.d||{}).map(m=>(M[m]||{}).name||m)].join(' ')).includes(q)));
-    return '<div class="card"><h2>Lịch sử nhập, xuất, kiểm kho</h2><div class="vb-form"><label>Loại phiếu<select id="vbLf">'+[['','Tất cả'],['in','Nhập'],['out','Xuất'],['check','Kiểm kho'],['quay','Quầy bán, hoàn']].map(([k,t])=>'<option value="'+k+'" '+(f===k?'selected':'')+'>'+t+'</option>').join('')+'</select></label><label>Tìm (số phiếu, hàng, người)<input id="vbLq" value="'+esc(vb.lq||'')+'"></label></div>'+
-      (L.length?L.slice(0,150).map((x,i)=>{const d=Object.entries(x.d||{});return '<details class="vb-slip"><summary class="click"><b>'+esc(x.code||VB_KN[x.k]||x.k)+'</b> <span class="chip '+({in:'green',out:'red',check:'blue'}[x.k]||'')+'">'+esc(VB_KN[x.k]||x.k)+'</span> · '+esc(x.at)+' · '+esc(x.by)+' · '+d.length+' dòng'+(x.cost?' · '+vbVnd(x.cost):'')+'<div class="small muted">'+esc([x.sup,x.ref].filter(Boolean).join(' · '))+'</div></summary>'+
+    const sy=s.sync||{};
+    return '<div class="card"><h2>Lịch sử nhập, xuất, huỷ, kiểm kho</h2><p class="small muted">Mỗi phiếu tự ghi về Supply OS · tab <b>Nhật ký kho noibo</b> (mỗi hàng một dòng: ai làm, ở Quầy hay Vận hành, lúc nào, lý do). '+(sy.err?'<span style="color:var(--red)">Chưa ghi được: '+esc(sy.err)+'</span>':sy.ok?'Lần ghi gần nhất '+new Date(sy.ok*1000).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})+'.':'')+(sy.left?' Còn '+sy.left+' phiếu chờ ghi (30 phút một đợt).':'')+'</p><div class="vb-form"><label>Loại phiếu<select id="vbLf">'+[['','Tất cả'],['in','Nhập'],['out','Xuất'],['huy','Huỷ'],['check','Kiểm kho'],['quay','Quầy bán, hoàn']].map(([k,t])=>'<option value="'+k+'" '+(f===k?'selected':'')+'>'+t+'</option>').join('')+'</select></label><label>Tìm (số phiếu, hàng, người)<input id="vbLq" value="'+esc(vb.lq||'')+'"></label></div>'+
+      (L.length?L.slice(0,150).map((x,i)=>{const d=Object.entries(x.d||{});return '<details class="vb-slip"><summary class="click"><b>'+esc(x.code||VB_KN[x.k]||x.k)+'</b> <span class="chip '+({in:'green',out:'red',huy:'red',check:'blue'}[x.k]||'')+'">'+esc(VB_KN[x.k]||x.k)+'</span> · '+esc(x.at)+' · '+esc(x.by)+' · '+d.length+' dòng'+(x.cost?' · '+vbVnd(x.cost):'')+'<div class="small muted">'+esc([x.sup,x.ref].filter(Boolean).join(' · '))+'</div></summary>'+
         '<div class="scroll"><table class="vbt"><thead><tr><th>Hàng</th><th>'+(x.k==='check'?'Máy ghi':'')+'</th><th>'+(x.k==='check'?'Lệch':'Số lượng')+'</th>'+(x.p?'<th>Đơn giá</th>':'')+'</tr></thead><tbody>'+d.map(([m,v])=>{const it=M[m]||{name:m,u:''};return '<tr><td>'+esc(it.name)+'</td><td>'+(x.was&&x.was[m]!==undefined?vbQ(x.was[m]):'')+'</td><td class="num" style="color:var(--'+(v<0?'red':'green')+')">'+(v>0?'+':'')+vbQ(v)+' '+esc(it.u)+'</td>'+(x.p?'<td class="num">'+(x.p[m]?vbVnd(x.p[m]):'')+'</td>':'')+'</tr>';}).join('')+'</tbody></table></div><p><button type="button" class="btn ghost" data-vbprint="'+i+'">🖨 In phiếu</button></p></details>';}).join(''):'<div class="empty">Chưa có phiếu nào.</div>')+'</div>';}
   function vbDoan(){const d=vbDate(),evs=vbDayEv(d),s=vb.sup,need=vbNeeds(evs,1),low=Object.entries(s.mats).filter(([m])=>s.min[m]!==undefined&&+(s.qty[m]||0)<+s.min[m]);
     return '<div class="sec">Chọn ngày đoàn đến</div>'+vbWeek('Supply')+'<div class="vb-g2"><div class="card"><h2>Nguyên vật liệu hoạt động ngày '+esc(ddmm(d))+'</h2><p class="small muted">'+evs.filter(e=>e.kind==='doan').length+' đoàn. Cấu phần hoạt động trong Product OS × sĩ số.</p>'+vbNeedTable(evs,1)+
@@ -3164,7 +3220,7 @@
     const s=vb.sup;if(!s)return;const raw=String(t||'').trim(),id=raw.replace(/^NVL:/i,'');
     const m=s.mats[id]?id:Object.keys(s.mats).find(k=>fold(s.mats[k].name)===fold(raw));
     if(!m){S.toast='Không thấy mã '+raw+' trong kho';toast();return;}
-    if(!['in','out','check'].includes(vb.ks))vb.ks='in';
+    if(!['in','out','huy','check'].includes(vb.ks))vb.ks='in';
     const f=vbF(vb.ks),l=f.lines.find(x=>x.m===m);
     if(l)l.qty=String((+l.qty||0)+1);else f.lines.push({m,qty:'1',price:''});
     if(navigator.vibrate)navigator.vibrate(60);S.toast='+1 '+s.mats[m].name;toast();render();
@@ -3284,7 +3340,7 @@
     on('[data-vbgiao]',()=>openTaskForm());
     on('[data-vbreq]',()=>openRequest());
     on('[data-vbsupday]',el=>{const[y,m,d]=el.dataset.vbsupday.split('-');vh.day=new Date(+y,m-1,+d);vb.tab='Supply';vb.ks='doan';vb.open='';render();scrollTo(0,0);});
-    const SK=()=>['in','out','check'].includes(vb.ks)?vb.ks:'in';
+    const SK=()=>['in','out','huy','check'].includes(vb.ks)?vb.ks:'in';
     const F=()=>vbF(SK());
     const keep=()=>{const f=F(),g=id=>root.querySelector(id);if(g('#vbSup'))f.sup=g('#vbSup').value;if(g('#vbCost'))f.cost=g('#vbCost').value;if(g('#vbNote'))f.note=g('#vbNote').value;if(g('#vbPaid'))f.paid=g('#vbPaid').checked;if(g('#vbWhy'))f.why=g('#vbWhy').value;
       root.querySelectorAll('[data-vbl]').forEach(el=>{const[i,k]=el.dataset.vbl.split('|');if(f.lines[+i])f.lines[+i][k]=el.value;});};
@@ -3322,7 +3378,7 @@
     on('[data-vbkho]',async el=>{keep();const k=el.dataset.vbkho,f=vbF(k);if(vb.busy)return;
       if(f.lines.some(l=>l.qty===''||isNaN(+l.qty))){S.toast=k==='check'?'Ghi số đếm thực tế cho mọi dòng (đếm 0 thì ghi 0)':'Ghi số lượng cho mọi dòng';toast();return;}
       vb.busy=true;
-      try{await post({a:'kho',kind:k,lines:f.lines,note:k==='out'?[f.why,f.note].filter(Boolean).join(' · '):f.note||'',sup:f.sup||'',cost:f.cost||'',paid:!!f.paid});vb.forms[k]={lines:[]};vb.saved=k;vb.bulkMiss=[];S.toast='Đã lưu '+(vb.sup.last||'phiếu');toast();}
+      try{await post({a:'kho',kind:k,src:vb.src||'',lines:f.lines,note:k==='out'||k==='huy'?[f.why||(k==='huy'?'Hư hỏng':'Dùng cho đoàn'),f.note].filter(Boolean).join(' · '):f.note||'',sup:f.sup||'',cost:f.cost||'',paid:!!f.paid});vb.forms[k]={lines:[]};vb.saved=k;vb.bulkMiss=[];S.toast='Đã lưu '+(vb.sup.last||'phiếu');toast();}
       catch(e){S.toast=e.message;toast();}finally{vb.busy=false;render();}});
     on('[data-vbprint]',el=>{const s=vb.sup,M=s.mats,L=(s.log||[]).filter(x=>(!vb.lf||x.k===vb.lf||(vb.lf==='quay'&&(x.k==='ban'||x.k==='hoan')))&&(!vb.lq||fold([x.code,x.by,x.ref,x.sup,...Object.keys(x.d||{}).map(m=>(M[m]||{}).name||m)].join(' ')).includes(fold(vb.lq))));const x=L[+el.dataset.vbprint];if(!x)return;
       const w=window.open('','_blank');if(!w)return;w.document.write('<!DOCTYPE html><meta charset="utf-8"><title>'+esc(x.code||'Phiếu kho')+'</title><style>body{font:13px Arial;margin:16mm}table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:4px 6px;text-align:left}</style><h2>'+esc(VB_KN[x.k]||x.k)+' '+esc(x.code||'')+'</h2><p>Vườn Của Ngoại · '+esc(x.at)+' · '+esc(x.by)+(x.sup?' · NCC: '+esc(x.sup):'')+'</p><p>'+esc(x.ref||'')+'</p><table><tr><th>Hàng</th><th>Số lượng</th><th>Đơn giá</th></tr>'+Object.entries(x.d||{}).map(([m,v])=>'<tr><td>'+esc((M[m]||{}).name||m)+'</td><td>'+vbQ(v)+' '+esc((M[m]||{}).u||'')+'</td><td>'+(x.p&&x.p[m]?vbVnd(x.p[m]):'')+'</td></tr>').join('')+'</table>'+(x.cost?'<p>Tổng: <b>'+vbVnd(x.cost)+'</b></p>':'')+'<p style="margin-top:40px">Người lập ký: ____________ &nbsp; Người nhận/giao ký: ____________</p><script>onload=()=>print()<\/script>');w.document.close();});

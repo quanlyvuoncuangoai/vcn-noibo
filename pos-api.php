@@ -26,18 +26,36 @@ $b = json_decode((string) file_get_contents('php://input'), true) ?: [];
 $by = giver_name($u);
 $may = ['kho' => $chi || can($u, 'quay_kho'), 'bc' => $chi || can($u, 'taichinh') || can($u, 'quay_chot'), 'ban' => can($u, 'quay_ban'), 'huy' => can($u, 'quay_huy'), 'chot' => can($u, 'quay_chot'), 'menu' => $chi || can($u, 'taichinh'), 'chi' => $chi];
 
+/** Một đơn vé web cho quầy. Cọc chỉ trừ khi đã trả thật (Thanh toán "Đã…" hoặc vườn xác nhận ảnh cọc), không trừ số cọc yêu cầu. */
+function pos_wk(array $w): array
+{
+    $d = (string) ($w['Ngày đến'] ?? '');
+    if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})/', $d, $m)) $d = sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]);
+    $money = fn($k) => (int) preg_replace('/\D/', '', (string) ($w[$k] ?? '0'));
+    $paid = $money('Đã trả');
+    if (!$paid && (preg_match('/^đã/iu', (string) ($w['Thanh toán'] ?? '')) || ($w['_coc'] ?? '') === 'ok')) $paid = max($money('Cọc'), (int) ($w['_cocAmt'] ?? 0));
+    return ['code' => (string) ($w['Mã đặt chỗ'] ?? ''), 'name' => (string) ($w['Họ tên'] ?? ''), 'phone' => preg_replace('/\D/', '', (string) ($w['SĐT'] ?? '')), 'day' => substr($d, 0, 10), 'pkg' => (string) ($w['Gói'] ?? ''), 'items' => (string) ($w['Món đặt trước'] ?? ''),
+        'paid' => $paid, 'pay' => (string) ($w['Thanh toán'] ?? ''), 'total' => $money('Tổng'), 'coc' => (string) ($w['_coc'] ?? ''), 'kind' => 'le',
+        'n' => (int) ($w['Người lớn'] ?? 0) + (int) ($w['Bé 3-12'] ?? 0) + (int) ($w['Bé dưới 3'] ?? 0), 'in' => (string) ($w['Check-in lúc'] ?? ''), 'huy' => (bool) preg_match('/huỷ|hủy/iu', (string) ($w['Trạng thái'] ?? ''))];
+}
 /** Khách đặt vé web đến hôm nay: để quầy gắn hoá đơn với đơn đặt, trừ tiền khách đã trả trước. */
 function pos_walkins(string $day): array
 {
     $out = [];
-    foreach ((sheet_data(false)['walkins'] ?? []) as $w) {
-        $d = (string) ($w['Ngày đến'] ?? '');
+    foreach ((sheet_data(false)['walkins'] ?? []) as $w) { $x = pos_wk($w); if ($x['day'] === $day && !$x['huy']) $out[] = $x; }
+    return $out;
+}
+/** Đoàn trường đến hôm nay (Booking Calendar): quầy gắn hoá đơn bán thêm cho đoàn (cô, phụ huynh mua nước, quà). */
+function pos_groups(string $day): array
+{
+    $out = [];
+    foreach ((sheet_data(false)['bookings'] ?? []) as $b) {
+        $d = (string) ($b['Ngày trải nghiệm'] ?? '');
         if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})/', $d, $m)) $d = sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]);
-        if (substr($d, 0, 10) !== $day) continue;
-        $out[] = ['code' => (string) ($w['Mã đặt chỗ'] ?? ''), 'name' => (string) ($w['Họ tên'] ?? ''), 'pkg' => (string) ($w['Gói'] ?? ''), 'items' => (string) ($w['Món đặt trước'] ?? ''),
-            'paid' => max((int) preg_replace('/\D/', '', (string) ($w['Đã trả'] ?? '0')), (int) preg_replace('/\D/', '', (string) ($w['Cọc'] ?? '0'))),
-            'pay' => (string) ($w['Thanh toán'] ?? ''), 'total' => (int) preg_replace('/\D/', '', (string) ($w['Tổng'] ?? '0')),
-            'n' => (int) ($w['Người lớn'] ?? 0) + (int) ($w['Bé 3-12'] ?? 0) + (int) ($w['Bé dưới 3'] ?? 0), 'in' => (string) ($w['Check-in lúc'] ?? '')];
+        if (substr($d, 0, 10) !== $day || preg_match('/huỷ|hủy|mất/iu', ($b['Giai đoạn'] ?? '') . ($b['Tình trạng cọc'] ?? ''))) continue;
+        $id = (string) ($b['Booking ID'] ?? ($b['Customer ID'] ?? ''));
+        $out[] = ['code' => mb_substr(preg_replace('/[^A-Za-z0-9-]/', '', $id), 0, 30), 'name' => (string) ($b['Khách / đoàn'] ?? ''), 'kind' => 'doan',
+            'n' => (int) ($b['Trẻ em'] ?? 0) + (int) ($b['Người lớn'] ?? 0), 'pkg' => (string) ($b['Phần ăn'] ?? ''), 'time' => trim(($b['Giờ đến'] ?? '') . ' ' . ($b['Ca'] ?? ''))];
     }
     return $out;
 }
@@ -51,7 +69,7 @@ try {
             if ($q !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $q) && $q <= $day) $day = $q;
             $bills = pos_bills($day);
             pos_out(['ok' => true, 'day' => $day, 'today' => pos_now()->format('Y-m-d'), 'menu' => pos_menu(), 'cats' => POS_CATS, 'bills' => $bills, 'sum' => pos_sum($bills),
-                'close' => pos_closes()[$day] ?? null, 'open' => pos_open_list() ?: new stdClass(), 'offers' => array_values(pos_offers()), 'cfg' => pos_cfg(), 'products' => $may['menu'] ? array_values(pos_products()) : [], 'walkins' => pos_walkins($day), 'vuon' => vuon_info(),
+                'close' => pos_closes()[$day] ?? null, 'open' => pos_open_list() ?: new stdClass(), 'offers' => array_values(pos_offers()), 'cfg' => pos_cfg(), 'products' => $may['menu'] ? array_values(pos_products()) : [], 'walkins' => pos_walkins($day), 'groups' => pos_groups($day), 'vuon' => vuon_info(),
                 'csrf' => $_SESSION['csrf'] ?? '', 'name' => $u['name'], 'by' => $by, 'may' => $may]);
 
         case 'bill':
@@ -84,8 +102,8 @@ try {
         case 'khoAct':
             if (!$post || !$may['kho']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền nhập, kiểm kho'], 403);
             $kind = (string) ($b['kind'] ?? '');
-            if (!in_array($kind, ['in', 'out', 'check', 'min'], true)) pos_out(['ok' => false, 'error' => 'Thao tác kho không đúng'], 400);
-            $st = pos_stock_act($kind, $b, $by);
+            if (!in_array($kind, ['in', 'out', 'check', 'huy', 'min'], true)) pos_out(['ok' => false, 'error' => 'Thao tác kho không đúng'], 400);
+            $st = pos_stock_act($kind, $b, 'Quầy · ' . $by, 'quay');
             // nhập hàng đã trả tiền: ghi một dòng chi vào Nhập nhanh để Tài chính đối soát
             if ($kind === 'in' && !empty($b['paid']) && ($cost = (int) preg_replace('/\D/', '', (string) ($b['cost'] ?? '0'))) > 0 && function_exists('ob_on') && ob_on('thuchi')) {
                 $now = pos_now(); $code = 'NN-' . $now->format('ymd-His') . '-KHO'; $dmy = $now->format('d/m/Y');
@@ -95,6 +113,33 @@ try {
                     [['op' => 'add', 'list' => 'quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => $row], ['op' => 'add', 'list' => 'fin.quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => $row]], $by);
             }
             pos_out(['ok' => true, 'qty' => $st['qty'] ?: new stdClass(), 'min' => $st['min'] ?: new stdClass(), 'log' => array_slice(array_reverse($st['log']), 0, 200)]);
+
+        case 'don':
+            // quét QR vé / gõ mã / SĐT: tìm đơn vé web mọi ngày (gần nhất trước)
+            $q = strtoupper(trim((string) ($_GET['q'] ?? '')));
+            if (preg_match('/[?&]B=([A-Z0-9-]+)/', $q, $m)) $q = $m[1];
+            $ph = preg_replace('/\D/', '', $q); $list = [];
+            foreach ((sheet_data(false)['walkins'] ?? []) as $w) {
+                $x = pos_wk($w);
+                if (strtoupper($x['code']) === $q || (strlen($ph) >= 6 && !preg_match('/^VCN/', $q) && str_ends_with($x['phone'], substr($ph, -9)))) $list[] = $x;
+            }
+            usort($list, fn($a, $b) => strcmp($b['day'], $a['day']));
+            pos_out(['ok' => true, 'list' => array_slice($list, 0, 10), 'today' => pos_now()->format('Y-m-d')]);
+
+        case 'checkin':
+            // check-in khách vé web ngay ở quầy (cùng cách trang Lịch khách: lưu web trước, đợt sau ghi Sales OS · Đặt vé Web)
+            if (!$post || !$may['ban']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
+            require_once __DIR__ . '/app/outbox.php';
+            $code = strtoupper(trim((string) ($b['code'] ?? '')));
+            if (!preg_match('/^VCN-[A-Z0-9]{2,8}-[A-Z0-9]{2,8}$/', $code)) pos_out(['ok' => false, 'error' => 'Mã đặt chỗ không đúng'], 400);
+            $w = null; foreach ((sheet_data(false)['walkins'] ?? []) as $x) if (strtoupper((string) ($x['Mã đặt chỗ'] ?? '')) === $code) { $w = $x; break; }
+            if (!$w) pos_out(['ok' => false, 'error' => 'Không thấy đơn ' . $code], 404);
+            if (($w['Check-in lúc'] ?? '') !== '') pos_out(['ok' => true, 'at' => $w['Check-in lúc'], 'already' => true]);
+            $at = ob_now()->format('d/m/Y H:i');
+            if (ob_on('sale')) ob_push('sale', ['action' => 'checkin', 'code' => $code, 'row' => (int) ($w['_row'] ?? 0), 'by' => $by],
+                [['op' => 'set', 'list' => 'walkins', 'key' => 'Mã đặt chỗ', 'id' => $code, 'cols' => ['Check-in lúc' => $at, 'Nhân viên check-in' => $by]]], $by);
+            else throw new RuntimeException('Chưa nối Google Sheets');
+            pos_out(['ok' => true, 'at' => $at]);
 
         case 'cust':
             // tìm khách tích điểm theo số điện thoại hoặc tên

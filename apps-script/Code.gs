@@ -25,6 +25,7 @@ const IDS = {
   PEOPLE: '19M3mFaq-9XAl7w0pP-NCs2-8eGt3DwMtXeCrxiyKX5g', // VCN People OS (tab Lịch nghỉ)
   MKT: '13LpPoNJDCXUig1JhU17ctvfCb4AMD5pr_xYN4IDLU1c', // Marketing OS (tab Mã ưu đãi)
   PRODUCT: '1Nj2j6bpiSQYIVGTrzz0tK2kfxNaOhk-ZTDDNSU7TXtg', // Product OS (01_Master)
+  SUPPLY: '135zXL2tSqNqWfUlmMbGO2uV4b0utDiS-fy7Px5LpNMk', // VCN · Supply OS (tab Nhật ký kho noibo)
 };
 
 const TASK_STATUS = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành', 'Cần làm lại', 'Đã hủy', 'Tạm cất'];
@@ -125,6 +126,8 @@ function doPost(e) {
     if (body.action === 'cdBook') return cdBook_(body);
     if (body.action === 'hnvPlan') return hnvPlan_(body);
     if (body.action === 'cdFile') return cdFile_(body);
+    if (body.action === 'supplyLog') return supplyLog_(body);
+    if (body.action === 'veCoc') return veCoc_(body);
     throw new Error('Thao tác không hợp lệ');
   });
 }
@@ -2841,5 +2844,74 @@ function hnvPlan_(b) {
     const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 80).map((r) => [String(r.date || ''), code, String(b.name || '').slice(0, 120), String(r.time || ''), String(r.act || '').slice(0, 200), Number(r.min) || '', String(r.codes || '').slice(0, 300), String(r.names || '').slice(0, 300), String(r.note || '').slice(0, 500), String(b.note || '').slice(0, 500), stamp]);
     if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, HNV_PLAN_COLS.length).setValues(rows);
     return { code, rows: rows.length };
+  } finally { lock.releaseLock(); }
+}
+
+
+/* ---------- Kho noibo → Supply OS · Nhật ký kho noibo (19/12) ----------
+ * Mỗi lần Quầy hoặc Vận hành nhập, xuất, huỷ, kiểm kho trên noibo: mỗi hàng hoá một dòng. Khoá theo "Mã dòng" (số phiếu|mã hàng),
+ * gửi lại không trùng. Tab chưa có thì tạo, tiêu đề hàng 1. Chỉ thêm dòng, không sửa dòng cũ. */
+const SUPPLY_LOG_TAB = 'Nhật ký kho noibo';
+const SUPPLY_LOG_COLS = ['Mã dòng', 'Mã phiếu', 'Ngày giờ', 'Loại phiếu', 'Nơi làm', 'Người làm', 'Mã hàng', 'Tên hàng', 'Loại hàng', 'Nhóm', 'ĐVT',
+  'Số lượng', 'Máy ghi trước kiểm', 'Đơn giá', 'Thành tiền', 'Nhà cung cấp', 'Tổng tiền phiếu', 'Lý do / ghi chú', 'Ghi về Sheets lúc'];
+function supplyLog_(b) {
+  const rows = Array.isArray(b.rows) ? b.rows.slice(0, 2000) : [];
+  if (!rows.length) return { added: 0 };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = SpreadsheetApp.openById(IDS.SUPPLY);
+    let sh = ss.getSheetByName(SUPPLY_LOG_TAB);
+    if (!sh) {
+      sh = ss.insertSheet(SUPPLY_LOG_TAB);
+      sh.getRange(1, 1, 1, SUPPLY_LOG_COLS.length).setValues([SUPPLY_LOG_COLS]).setFontWeight('bold').setBackground('#6e2b2b').setFontColor('#ffffff');
+      sh.setFrozenRows(1);
+    }
+    let idx = headerIndex_(sh, 1);
+    const miss = SUPPLY_LOG_COLS.filter((c) => !idx[c]);
+    if (miss.length) { sh.getRange(1, sh.getLastColumn() + 1, 1, miss.length).setValues([miss]).setFontWeight('bold'); idx = headerIndex_(sh, 1); }
+    const last = sh.getLastRow();
+    const have = new Set(last >= 2 ? sh.getRange(2, idx['Mã dòng'], last - 1, 1).getDisplayValues().map((v) => v[0]) : []);
+    const width = sh.getLastColumn(), now = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
+    const out = [];
+    rows.forEach((r) => {
+      const key = String(r['Mã dòng'] || ''); if (!key || have.has(key)) return; have.add(key);
+      const line = new Array(width).fill('');
+      Object.keys(idx).forEach((h) => { if (r[h] !== undefined && r[h] !== null) line[idx[h] - 1] = typeof r[h] === 'string' ? r[h].slice(0, 300) : r[h]; });
+      line[idx['Ghi về Sheets lúc'] - 1] = now;
+      out.push(line);
+    });
+    if (out.length) sh.getRange(sh.getLastRow() + 1, 1, out.length, width).setValues(out);
+    return { added: out.length };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- Cọc vé web đã xác nhận trên noibo → Sales OS · Đặt vé Web (19/12) ----------
+ * Khách gửi ảnh chuyển khoản cọc qua link noibo, Sale / Tài chính / chị xác nhận. Ghi Đã trả, Còn lại, Thanh toán = Đã cọc,
+ * thêm cột Ảnh cọc, Xác nhận cọc (tạo cột cuối nếu chưa có). */
+function veCoc_(b) {
+  const code = String(b.code || '').trim();
+  if (!/^VCN-[A-Z0-9]{2,8}-[A-Z0-9]{2,8}$/i.test(code)) throw new Error('Mã đặt chỗ không đúng');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.SALES).getSheetByName('Đặt vé Web');
+    let idx = headerIndex_(sh, 1);
+    const add = ['Ảnh cọc', 'Xác nhận cọc'].filter((c) => !idx[c]);
+    if (add.length) { sh.getRange(1, sh.getLastColumn() + 1, 1, add.length).setValues([add]).setFontWeight('bold'); idx = headerIndex_(sh, 1); }
+    const row = rowByCode_(sh, idx, b.row, code, 'Mã đặt chỗ', 2);
+    if (!row) throw new Error('Không tìm thấy đơn ' + code);
+    const num = (c) => Number(String(sh.getRange(row, idx[c]).getDisplayValue() || '0').replace(/[^\d]/g, '')) || 0;
+    const amt = Math.max(0, Number(b.amt) || 0);
+    const paid = Math.max(idx['Đã trả'] ? num('Đã trả') : 0, amt);
+    const set = (c, v) => { if (idx[c]) sh.getRange(row, idx[c]).setValue(v); };
+    set('Đã trả', paid);
+    if (idx['Tổng']) set('Còn lại', Math.max(0, num('Tổng') - paid));
+    const pay = idx['Thanh toán'] ? sh.getRange(row, idx['Thanh toán']).getDisplayValue() : '';
+    if (!/^đã/i.test(pay)) set('Thanh toán', 'Đã cọc');
+    set('Ảnh cọc', String(b.img || '').slice(0, 200));
+    set('Xác nhận cọc', (String(b.by || '').slice(0, 60) + ' · ' + String(b.at || '')).trim());
+    set('Cập nhật lúc', stampOf_(b));
+    return { code, paid };
   } finally { lock.releaseLock(); }
 }

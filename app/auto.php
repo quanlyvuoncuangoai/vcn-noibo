@@ -51,6 +51,16 @@ function auto_run(string $by = 'Tự động'): array
         try {
             if (function_exists('mk_due') && mk_due()) { $r = mk_sync($by); $log[] = 'marketing gửi ' . ($r['n'] ?? 0) . ', còn ' . ($r['left'] ?? 0) . (!empty($r['err']) ? ' lỗi: ' . $r['err'] : ''); }
         } catch (Throwable $e) { $log[] = 'marketing lỗi: ' . $e->getMessage(); }
+        // Kho → Supply OS (nhập, xuất, huỷ, kiểm), đi riêng, không chặn hàng chờ chung
+        try {
+            require_once __DIR__ . '/supply.php';
+            if (sup_due()) { $r = sup_sync(); $log[] = 'supply ' . ($r['err'] ? 'lỗi: ' . $r['err'] : 'đã gửi tới phiếu ' . $r['sent']); }
+        } catch (Throwable $e) { $log[] = 'supply lỗi: ' . $e->getMessage(); }
+        // Cọc vé web đã xác nhận → Sales OS · Đặt vé Web
+        try {
+            require_once __DIR__ . '/vecoc.php';
+            if (vc_due()) { $r = vc_sync(); $log[] = 'cọc vé gửi ' . $r['n'] . ($r['err'] ? ' lỗi: ' . $r['err'] : ''); }
+        } catch (Throwable $e) { $log[] = 'cọc vé lỗi: ' . $e->getMessage(); }
         try {
             if (ob_due()) { $r = ob_sync($by); $log[] = 'hàng chờ gửi ' . ($r['n'] ?? 0) . ', còn ' . ($r['left'] ?? 0) . (!empty($r['err']) ? ' lỗi: ' . $r['err'] : ''); }
             ob_cleanup();

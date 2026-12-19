@@ -31,7 +31,9 @@ function vb_view(array $d): array
 
 $u = current_user();
 if (!$u) vb_fail('Cần đăng nhập', 401);
-if (!can($u, 'phong_vanhanh')) vb_fail('Bạn chưa có quyền vào Phòng Vận hành', 403);
+// Kho (Supply) dùng chung: Quầy có quyền kho cũng nhập, xuất, huỷ, kiểm như Vận hành (chị dặn 19/12)
+$khoOnly = !can($u, 'phong_vanhanh');
+if ($khoOnly && !can($u, 'quay_kho')) vb_fail('Bạn chưa có quyền vào Phòng Vận hành', 403);
 $chi = ($u['role'] ?? '') === 'chi';
 $by = giver_name($u);
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
@@ -39,6 +41,7 @@ if ($post && !csrf_ok()) vb_fail('Phiên đã cũ, tải lại trang', 403);
 $b = $post ? (json_decode((string) file_get_contents('php://input'), true) ?: []) : $_GET;
 $a = (string) ($b['a'] ?? 'day');
 $date = (string) ($b['date'] ?? '');
+if ($khoOnly && !in_array($a, ['supply', 'kho', 'item'], true)) vb_fail('Bạn chỉ có quyền kho', 403);
 if (!in_array($a, ['supply', 'kho', 'item'], true) && (!preg_match('/^20\d\d-\d\d-\d\d$/D', $date) || date('Y-m-d', strtotime($date) ?: 0) !== $date)) vb_fail('Ngày không hợp lệ');
 
 $glob = fn() => jload('vhb_glob', []) + ['camps' => [], 'reports' => []];
@@ -71,6 +74,7 @@ $reply = function (array $d) use ($glob, $hnv, $staff, $leaves, $date) {
 };
 $supply = function () use ($chi) {
     require_once __DIR__ . '/app/pos.php';
+    require_once __DIR__ . '/app/supply.php';
     try { $bm = pos_bom(); } catch (Throwable $e) { $bm = ['bom' => [], 'mats' => [], 'err' => $e->getMessage()]; }
     $st = pos_stock(); $k = jload('kho_items', []);
     $names = [];
@@ -78,7 +82,7 @@ $supply = function () use ($chi) {
     vb_out(['ok' => true, 'bom' => $bm['bom'] ?: new stdClass(), 'mats' => pos_items() ?: new stdClass(), 'names' => $names ?: new stdClass(),
         'types' => KHO_TYPES, 'cats' => KHO_CATS,
         'qty' => $st['qty'] ?: new stdClass(), 'min' => $st['min'] ?: new stdClass(), 'log' => array_slice(array_reverse($st['log']), 0, 400),
-        'alerts' => array_slice(array_reverse($k['alerts'] ?? []), 0, 40), 'last' => $st['last'] ?? '', 'err' => $bm['err'] ?? '']);
+        'alerts' => array_slice(array_reverse($k['alerts'] ?? []), 0, 40), 'last' => $st['last'] ?? '', 'err' => $bm['err'] ?? '', 'sync' => sup_status()]);
 };
 
 if (!$post) {
@@ -90,14 +94,15 @@ if (!$post) {
 if ($a === 'kho') {
     require_once __DIR__ . '/app/pos.php';
     $k = (string) ($b['kind'] ?? '');
-    if (!in_array($k, ['in', 'out', 'check', 'min'], true)) vb_fail('Chọn nhập, xuất hay kiểm kho');
-    try { pos_stock_act($k, ['lines' => (array) ($b['lines'] ?? []), 'note' => (string) ($b['note'] ?? ''), 'sup' => (string) ($b['sup'] ?? ''), 'cost' => (string) ($b['cost'] ?? '')], 'Vận hành · ' . $by); }
+    if (!in_array($k, ['in', 'out', 'check', 'huy', 'min'], true)) vb_fail('Chọn nhập, xuất, huỷ hay kiểm kho');
+    $src = ($b['src'] ?? '') === 'quay' || $khoOnly ? 'quay' : 'vh';
+    try { pos_stock_act($k, ['lines' => (array) ($b['lines'] ?? []), 'note' => (string) ($b['note'] ?? ''), 'sup' => (string) ($b['sup'] ?? ''), 'cost' => (string) ($b['cost'] ?? '')], ($src === 'quay' ? 'Quầy · ' : 'Vận hành · ') . $by, $src); }
     catch (RuntimeException $e) { vb_fail($e->getMessage(), 409); }
     // Nhập hàng đã trả tiền: ghi một dòng chi vào Nhập nhanh để Tài chính đối soát (giống Quầy)
     $cost = (int) preg_replace('/\D/', '', (string) ($b['cost'] ?? '0'));
     if ($k === 'in' && !empty($b['paid']) && $cost > 0 && ob_on('thuchi')) {
-        $n = ob_now(); $code = 'NN-' . $n->format('ymd-His') . '-VH'; $dmy = $n->format('d/m/Y');
-        $txt = 'Vận hành nhập kho' . (!empty($b['sup']) ? ' · ' . mb_substr((string) $b['sup'], 0, 60) : '') . (!empty($b['note']) ? ' · ' . mb_substr((string) $b['note'], 0, 80) : '');
+        $n = ob_now(); $code = 'NN-' . $n->format('ymd-His') . ($src === 'quay' ? '-KHO' : '-VH'); $dmy = $n->format('d/m/Y');
+        $txt = ($src === 'quay' ? 'Quầy nhập kho' : 'Vận hành nhập kho') . (!empty($b['sup']) ? ' · ' . mb_substr((string) $b['sup'], 0, 60) : '') . (!empty($b['note']) ? ' · ' . mb_substr((string) $b['note'], 0, 80) : '');
         $row = ['Thời điểm nhập' => $n->format('d/m/Y H:i'), 'Ngày giao dịch' => $dmy, 'Thu / Chi' => 'Chi', 'Số tiền' => (string) $cost, 'Nội dung' => $txt, 'Mã dự án' => '', 'Danh mục' => 'Nguyên vật liệu', 'Người nhập' => $by, 'Trạng thái' => 'Chờ đối soát'];
         ob_push('thuchi', ['action' => 'quickEntry', 'code' => $code, 'type' => 'Chi', 'amount' => (string) $cost, 'content' => $txt, 'project' => '', 'cat' => 'Nguyên vật liệu', 'method' => (string) ($b['method'] ?? 'Tiền mặt'), 'date' => $dmy, 'by' => $by, 'raw' => $txt],
             [['op' => 'add', 'list' => 'quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => $row], ['op' => 'add', 'list' => 'fin.quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => $row]], $by);

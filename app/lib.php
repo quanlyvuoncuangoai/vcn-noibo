@@ -327,7 +327,12 @@ function sheet_fetch(?array $cache = null): array
         $res = api_call('GET', ['what' => 'all']);
         $res['_at'] = time();
         // Ghép các thay đổi còn chờ gửi (hàng chờ chung) lên bản vừa lấy, dưới khoá để không lỡ thay đổi vừa lưu
-        return ob_locked(function () use ($res) { ob_overlay($res); jsave('cache', $res); return $res; });
+        return ob_locked(function () use ($res) {
+            ob_overlay($res);
+            // Cọc vé web khách gửi ảnh: chờ xác nhận / đã xác nhận (app/vecoc.php)
+            if (is_file(__DIR__ . '/vecoc.php')) { require_once __DIR__ . '/vecoc.php'; try { vc_overlay($res); } catch (Throwable $e) { /* phụ */ } }
+            jsave('cache', $res); return $res;
+        });
     } catch (Throwable $e) {
         if ($cache) { $cache['_stale'] = $e->getMessage(); return $cache; }
         throw $e;
