@@ -1508,6 +1508,14 @@ function appendLike_(sh, idx, codeHead) {
   v.forEach((x, i) => { if (!f[i] && x !== '' && x !== null) d.getCell(1, i + 1).setValue(typeof x === 'boolean' ? false : ''); });
   return dst;
 }
+/** Lượt trước ghi dở (lỗi giữa chừng, chưa có dòng "Lịch sử sửa web"): dùng lại dòng và mã đó, không thêm dòng trùng khi hàng chờ gửi lại. */
+function halfRow_(sh, idx, codeHead, nameHead, name, year, letter) {
+  if (!idx[nameHead] || !idx['Lịch sử sửa web']) return null;
+  const n = Math.max(1, sh.getLastRow() - 6), re = new RegExp('^' + year + '-' + letter + '\\d+$');
+  const codes = sh.getRange(7, idx[codeHead], n, 1).getDisplayValues(), names = sh.getRange(7, idx[nameHead], n, 1).getDisplayValues(), logs = sh.getRange(7, idx['Lịch sử sửa web'], n, 1).getDisplayValues();
+  for (let i = n - 1; i >= 0; i--) if (re.test(String(codes[i][0]).trim()) && String(names[i][0]).trim() === String(name).trim() && !String(logs[i][0]).trim()) return { row: 7 + i, code: String(codes[i][0]).trim() };
+  return null;
+}
 function nextCode_(sh, idx, codeHead, year, letter) {
   const re = new RegExp('^' + year + '-' + letter + '(\\d+)$');
   let max = 0;
@@ -1523,6 +1531,14 @@ function setNew_(sh, idx, row, map, b) {
     sh.getRange(row, idx[map[k]]).setValue(v);
   });
 }
+/** Ghi giá trị đầu tiên mà ô cho phép (ô có danh sách kiểm dữ liệu). Lỗi 19/12: cột Duyệt của Strategy OS chỉ nhận
+ *  "Chờ xác nhận, Dự thảo, Đã duyệt", ghi "Chờ duyệt" làm hỏng cả lượt tạo chiến lược, dự án mới. */
+function setFit_(rg, wants) {
+  const dv = rg.getDataValidation();
+  const list = dv && dv.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST ? dv.getCriteriaValues()[0].map(String) : null;
+  const v = !list ? wants[0] : wants.find((x) => list.indexOf(x) >= 0);
+  if (v) rg.setValue(v);
+}
 function stratAdd_(b) {
   const year = String(b.year || '').trim();
   if (!/^20\d\d$/.test(year)) throw new Error('Năm không hợp lệ');
@@ -1533,13 +1549,14 @@ function stratAdd_(b) {
     const sh = SpreadsheetApp.openById(IDS.STRAT).getSheetByName('Chiến lược năm');
     const idx = headerIndex_(sh, 6);
     if (!idx['Lịch sử sửa web']) { const c = sh.getLastColumn() + 1; sh.getRange(6, c).setValue('Lịch sử sửa web'); idx['Lịch sử sửa web'] = c; }
-    const code = nextCode_(sh, idx, 'Mã', year, 'S');
-    const row = appendLike_(sh, idx, 'Mã');
+    const half = halfRow_(sh, idx, 'Mã', 'Chiến lược', b.name, year, 'S');
+    const code = half ? half.code : nextCode_(sh, idx, 'Mã', year, 'S');
+    const row = half ? half.row : appendLike_(sh, idx, 'Mã');
     sh.getRange(row, idx['Năm']).setValue(Number(year));
     sh.getRange(row, idx['Mã']).setValue(code);
     setNew_(sh, idx, row, { name: 'Chiến lược', goal: 'Nội dung và mục tiêu', target: 'KPI • Mức cần đạt', owner: 'Người phụ trách', quarters: 'Outcome • mốc quý' }, b);
     sh.getRange(row, idx['Trạng thái']).setValue('Dự thảo');
-    if (idx['Duyệt']) sh.getRange(row, idx['Duyệt']).setValue('Chờ duyệt');
+    if (idx['Duyệt']) setFit_(sh.getRange(row, idx['Duyệt']), ['Chờ duyệt', 'Chờ xác nhận', 'Dự thảo']);
     const ns = b.owner ? nsOf_(b.owner) : '';
     if (ns && idx['Mã chủ trì']) sh.getRange(row, idx['Mã chủ trì']).setValue(ns);
     sh.getRange(row, idx['Lịch sử sửa web']).setValue(Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm') + ' · ' + (b.by || '') + ' tạo trên web');
@@ -1560,14 +1577,15 @@ function projAdd_(b) {
     const sh = ss.getSheetByName('Dự án chiến lược');
     const idx = headerIndex_(sh, 6);
     ['Người chủ trì', 'Lịch sử sửa web'].forEach((h) => { if (!idx[h]) { const c = sh.getLastColumn() + 1; sh.getRange(6, c).setValue(h); idx[h] = c; } });
-    const code = nextCode_(sh, idx, 'Mã dự án', year, 'C');
-    const row = appendLike_(sh, idx, 'Mã dự án');
+    const half = halfRow_(sh, idx, 'Mã dự án', 'Tên dự án', b.name, year, 'C');
+    const code = half ? half.code : nextCode_(sh, idx, 'Mã dự án', year, 'C');
+    const row = half ? half.row : appendLike_(sh, idx, 'Mã dự án');
     sh.getRange(row, idx['Năm']).setValue(Number(year));
     sh.getRange(row, idx['Mã dự án']).setValue(code);
     setNew_(sh, idx, row, { strategy: 'Mã chiến lược', name: 'Tên dự án', out: 'Mục tiêu và đầu ra', start: 'Bắt đầu dự kiến', end: 'Kết thúc dự kiến',
       budget: 'Ngân sách được duyệt (VND)', owner: 'Người chủ trì', kpi: 'KPI · Đo bằng gì?', target: 'KPI • Mức cần đạt', depts: 'Bộ phận đã phân công' }, b);
     sh.getRange(row, idx['Trạng thái']).setValue('Dự thảo');
-    if (idx['Duyệt']) sh.getRange(row, idx['Duyệt']).setValue('Chờ duyệt');
+    if (idx['Duyệt']) setFit_(sh.getRange(row, idx['Duyệt']), ['Chờ duyệt', 'Chờ xác nhận', 'Dự thảo']);
     const ns = b.owner ? nsOf_(b.owner) : '';
     if (ns && idx['Mã chủ trì']) sh.getRange(row, idx['Mã chủ trì']).setValue(ns);
     sh.getRange(row, idx['Lịch sử sửa web']).setValue(Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm') + ' · ' + (b.by || '') + ' tạo trên web');
