@@ -23,7 +23,7 @@ $v = @filemtime(__DIR__ . '/assets/app.js') ?: 1;
 <body>
 <div id="app"><div class="boot">Đang mở…</div></div>
 <script src="assets/app.js?v=<?= $v ?>"></script>
-<script src="assets/chotdoan.js?v=<?= $v ?>"></script>
+<script src="assets/chotdoan.js?v=<?= @filemtime(__DIR__ . '/assets/chotdoan.js') ?: $v ?>"></script>
 <script src="assets/gopy-chi.js?v=<?= @filemtime(__DIR__ . '/assets/gopy-chi.js') ?: 1 ?>"></script>
 </body>
 </html>
