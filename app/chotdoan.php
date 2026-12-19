@@ -119,6 +119,29 @@ function cd_task_done(string $cid, string $k, string $by): void
 }
 const CD_TASK_FOR = ['hd' => 'coc', 'coc' => 'cb', 'tt' => 'csk'];
 
+/** Đoàn đã cọc (Sale tích bước 1, tạo phiếu cọc hoặc Tài chính nhận cọc). */
+function cd_has_dep(array $r): bool { return cd_done($r, 'hd') || cd_done($r, 'coc') || !empty($r['coc']['info']); }
+/**
+ * Chị dặn 19/12: Sale nhận cọc là báo liền Vận hành: số đỏ trên Phòng Vận hành (op vhnew) + một việc GẤP cho Điều hành.
+ * Mỗi lượt chỉ báo một lần (r.vhAlert).
+ */
+function cd_vh_alert(string $cid, string $by): void
+{
+    try {
+        $r = ob_locked(function () use ($cid) {
+            $d = jload('close_flow', []); $r = $d['rows'][$cid] ?? null;
+            if (!is_array($r) || !empty($r['vhAlert']) || !cd_has_dep($r) || cd_done($r, 'cb')) return null;
+            $r['vhAlert'] = ['at' => ob_now()->format('Y-m-d H:i')]; $d['rows'][$cid] = $r; jsave('close_flow', $d); return $r;
+        });
+        if (!$r) return;
+        $m = $r['meta'] ?? []; $n = (string) ($m['name'] ?? $cid);
+        $date = (string) ($m['date'] ?? '');
+        $when = preg_match('/^(\d{4})-(\d\d)-(\d\d)$/', $date, $x) ? " (đến $x[3]/$x[2])" : '';
+        cd_notify('Điều hành', 'Điều hành', "GẤP · Đoàn $n đã cọc$when: Vận hành nhận và chuẩn bị ngay", ['date' => ob_now()->format('Y-m-d')], $by, $cid,
+            ['Bấm "Đã nhận" ở ô Đoàn mới cọc trên Phòng Vận hành', 'Gửi phiếu bếp (có menu món)', 'Xếp đủ hoạt náo viên, lịch xen kẽ', 'Tính nguyên vật liệu hoạt động', 'Gọi cô chốt sĩ số, giờ đến']);
+    } catch (Throwable $e) { /* báo là phụ */ }
+}
+
 function cd_token(string $kind, string $cid): string { return substr(hash_hmac('sha256', $kind . '|' . $cid . '|' . bin2hex(random_bytes(8)), (string) cfg('api_key', 'vcn')), 0, 32); }
 
 
@@ -153,15 +176,18 @@ function cd_sheet_lines(array $r, string $dept): string
 // Hoạt náo viên: kho trên web (data/hnv.json) + hoạt náo viên trong People OS (bản đã đọc về, mã HNV-…)
 function cd_hnv_all(): array
 {
-    $out = []; $seen = [];
-    foreach ((jload('hnv', [])['rows'] ?? []) as $x) { $out[] = $x; $seen[(string) ($x['id'] ?? '')] = 1; }
+    $out = []; $seen = []; $H = jload('hnv', []); $ov = $H['ov'] ?? [];
+    foreach (($H['rows'] ?? []) as $x) { $out[] = $x; $seen[(string) ($x['id'] ?? '')] = 1; }
     $c = jload('nhansu-cache', [])['d'] ?? [];
     foreach (array_merge($c['hnv'] ?? [], $c['staff'] ?? []) as $p) {
         $id = trim((string) ($p['Mã nhân sự'] ?? ''));
         if ($id === '' || isset($seen[$id]) || !(str_starts_with($id, 'HNV-') || ($p['Mã vị trí chính'] ?? '') === 'VT05')) continue;
         if (preg_match('/nghỉ|thôi/iu', (string) ($p['Trạng thái'] ?? ''))) continue;
         $seen[$id] = 1;
-        $out[] = ['id' => $id, 'name' => (string) ($p['Họ và tên'] ?? $id), 'phone' => (string) ($p['Số điện thoại'] ?? ''), 'skill' => (string) ($p['Ghi chú cần thiết'] ?? ''), 'active' => true, 'src' => 'People OS'];
+        $x = ['id' => $id, 'name' => (string) ($p['Họ và tên'] ?? $id), 'phone' => (string) ($p['Số điện thoại'] ?? ''), 'skill' => (string) ($p['Ghi chú cần thiết'] ?? ''), 'active' => true, 'src' => 'People OS'];
+        // Vận hành sửa bạn People OS trên web: lưu bản sửa riêng (ov), không ghi đè People OS
+        if (isset($ov[$id]) && is_array($ov[$id])) $x = array_merge($x, array_intersect_key($ov[$id], array_flip(['name', 'phone', 'skill', 'active'])));
+        $out[] = $x;
     }
     return $out;
 }

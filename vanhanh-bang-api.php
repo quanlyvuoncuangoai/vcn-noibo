@@ -9,6 +9,7 @@ declare(strict_types=1);
  */
 require __DIR__ . '/app/lib.php';
 require_once __DIR__ . '/app/outbox.php';
+require_once __DIR__ . '/app/chotdoan.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: private, no-store');
@@ -45,8 +46,10 @@ if ($khoOnly && !in_array($a, ['supply', 'kho', 'item'], true)) vb_fail('Bạn c
 if (!in_array($a, ['supply', 'kho', 'item'], true) && (!preg_match('/^20\d\d-\d\d-\d\d$/D', $date) || date('Y-m-d', strtotime($date) ?: 0) !== $date)) vb_fail('Ngày không hợp lệ');
 
 $glob = fn() => jload('vhb_glob', []) + ['camps' => [], 'reports' => []];
-$hnv = fn() => array_values(array_map(fn($x) => ['id' => (string) ($x['id'] ?? ''), 'name' => (string) ($x['name'] ?? ''), 'skill' => (string) ($x['skill'] ?? '')],
-    array_filter(jload('hnv', [])['rows'] ?? [], fn($x) => !empty($x['active']) && !empty($x['name']))));
+// Mọi hoạt náo viên (web + People OS), kể cả bạn đã nghỉ để Vận hành sửa, dùng lại
+$hnv = fn() => array_values(array_map(fn($x) => ['id' => (string) ($x['id'] ?? ''), 'name' => (string) ($x['name'] ?? ''), 'skill' => (string) ($x['skill'] ?? ''),
+    'phone' => (string) ($x['phone'] ?? ''), 'active' => ($x['active'] ?? true) !== false, 'src' => (string) ($x['src'] ?? 'web')],
+    array_filter(cd_hnv_all(), fn($x) => !empty($x['name']))));
 // Mọi nhân sự vườn (Vận hành điều phối): chỉ tên và bộ phận
 $staff = function () {
     $o = [];

@@ -60,7 +60,9 @@ function metric(k) {
   const tasks = S.data.tasks.filter((t) => !t.done && vis(t));
   const tks = S.data.tickets.filter((t) => openTk(t) && vis(t));
   const bks = S.data.bookings.filter((b) => vis(b));
-  const qs = S.data.quotes.filter((q) => vis(q));
+  const qsAll = S.data.quotes.filter((q) => vis(q));
+  const qTop = {}; qsAll.forEach((q) => { const k = q.id; if (!qTop[k] || (+q.v || 0) > (+qTop[k].v || 0)) qTop[k] = q; });
+  const qs = qsAll.filter((q) => qTop[q.id] === q); // chỉ bản mới nhất mỗi báo giá; bản cũ xem trong lịch sử báo giá
   const aps = S.data.approvals.filter((a) => a.st === 'Chờ duyệt' && vis(a));
   switch (k) {
     case 'mine': return visC().filter((c) => c.stage !== 'Không tiếp tục').map((o) => ['c', o]);

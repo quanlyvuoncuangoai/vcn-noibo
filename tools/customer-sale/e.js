@@ -179,7 +179,9 @@ const bkLi = (b) => itemLi(['b', b]).replace('</li>', `<button class="btn sm gho
 V.baogia = () => {
   if (S.q) return quoteView();
   const ty = S.bkType || (S.seg || 'truong');
-  const qs = S.data.quotes.filter((q) => segOf(cust(q.cid)) === ty && !/Đã thay/.test(q.state));
+  const qAll = S.data.quotes.filter((q) => segOf(cust(q.cid)) === ty), qTop = {};
+  qAll.forEach((q) => { if (!qTop[q.id] || (+q.v || 0) > (+qTop[q.id].v || 0)) qTop[q.id] = q; });
+  const qs = qAll.filter((q) => qTop[q.id] === q && !/Đã thay/.test(q.state)), qOld = qAll.filter((q) => qTop[q.id] !== q).sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : b.v - a.v));
   const qLi = (o) => itemLi(['q', o]).replace('</li>', `<button class="btn sm ${o.locked ? 'sun' : 'ghost'}" data-qedit="${esc(o.id)}" data-qv="${o.v}">✎ Sửa${o.locked ? ' (bản mới)' : ''}</button></li>`);
   const TY = [['truong', '🏫 Trường học', 'Báo giá theo bé, chọn gói có sẵn, kiểm tra Xanh Vàng Đỏ, rồi giữ chỗ'], ['khach', '👥 Đoàn khách', 'Công ty, đoàn người lớn, khách nước ngoài: thiết kế chương trình riêng, ngôn ngữ, món, chị duyệt giá'], ['le', '🏡 Khách lẻ', 'Tối giản: ngày, gói vé, số người, cọc. Không cần báo giá']];
   const cs = S.data.customers.filter((c) => segOf(c) === ty && !/Không tiếp tục/.test(c.stage));
@@ -195,7 +197,7 @@ V.baogia = () => {
   return picker + `<div class="card" style="margin-bottom:14px"><h2>${ty === 'truong' ? 'Lập báo giá trường' : 'Lập báo giá đoàn khách'}</h2>
     <div class="row"><select id="qcust" aria-label="Chọn khách" style="flex:1 1 260px"><option value="">Chọn ${ty === 'truong' ? 'trường' : 'đoàn'}…</option>${cs.map((c) => `<option value="${esc(c.id)}">${esc(c.id)} · ${esc(c.name)}</option>`).join('')}</select><button class="btn sun" data-qstart="1">＋ Lập báo giá</button><button class="btn ghost" data-newc="doan">＋ Khách mới</button></div>
     <p class="sm muted">${ty === 'truong' ? 'Giá theo sĩ số lấy từ VCN Bảng báo giá trường. Đủ Xanh thì gửi trường, rồi chuyển giữ chỗ.' : 'Chọn mẫu Người lớn hoặc Nước ngoài. Có ô ngôn ngữ, phiên dịch, ăn uống. Chương trình thiết kế riêng, máy tính vốn và giá đề xuất, chị duyệt giá.'}</p></div>
-    <div class="card"><h2>Báo giá ${ty === 'truong' ? 'trường' : 'đoàn khách'} · ${qs.length}</h2>${qs.length ? `<ul class="list">${qs.map(qLi).join('')}</ul>` : '<p class="muted">Chưa có báo giá.</p>'}<p class="sm muted">Sửa sau khi gửi là bản mới (v2, v3…), bản cũ ẩn đi. Giữ chỗ và booking xem ở <a href="#lich">Lịch khách</a>.</p></div>`;
+    <div class="card"><h2>Báo giá ${ty === 'truong' ? 'trường' : 'đoàn khách'} · ${qs.length}</h2>${qs.length ? `<ul class="list">${qs.map(qLi).join('')}</ul>` : '<p class="muted">Chưa có báo giá.</p>'}${qOld.length ? `<details class="sec"><summary class="sm" style="cursor:pointer">Lịch sử bản cũ · ${qOld.length}</summary><ul class="list">${qOld.map((o) => itemLi(['q', o])).join('')}</ul></details>` : ''}<p class="sm muted">Sửa sau khi gửi là bản mới (v2, v3…), bản cũ ẩn đi. Giữ chỗ và booking xem ở <a href="#lich">Lịch khách</a>.</p></div>`;
 };
 
 /* ---------- Hồ sơ 360 ---------- */

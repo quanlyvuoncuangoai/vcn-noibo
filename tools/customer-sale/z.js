@@ -43,8 +43,10 @@ function zMeta(cid) { const c = cust(cid) || {}, lq = zLastQ(cid), q = lq && lq.
   return { name: c.name || '', contact: c.contact || '', phone: c.phone || '', owner: c.owner === AIO ? 'AI chăm sóc' : (c.owner || ''),
     date: q?.date || b?.date || '', from: q?.from || '', to: q?.to || '', kids: q ? +q.kids || 0 : +b?.kids || 0, teachers: aQty,
     prog: k ? k.name : (b?.prog || ''), acts: q ? yActs(q).slice(0, 30) : [], total: lq ? (q ? calc(q).total : +lq.r.total || 0) : 0,
-    special: [q?.special, b?.special].filter(Boolean).join(' · '), src: typeof zdSrc === 'function' ? zdSrc(c) : '', money: q && typeof zdMoneyTxt === 'function' ? zdMoneyTxt(q) : null }; }
-function zLoadKit() { if (window.ChotDoan || document.getElementById('cdjs')) return; const s = document.createElement('script'); s.id = 'cdjs'; s.src = 'assets/chotdoan.js?v=20261219b'; document.head.appendChild(s); }
+    special: [q?.special, b?.special].filter(Boolean).join(' · '),
+    kidMeal: q?.kidMeal || '', adultMeal: aQty && q?.adultMeal ? q.adultMeal : '', parents: q ? +q.parents || 0 : 0, diet: q?.diet || '',
+    menu: q && typeof qItems === 'function' ? qItems(q).filter((x) => +x.qty > 0).slice(0, 30).map((x) => x.name + ' × ' + x.qty + (x.unit ? ' ' + x.unit : '')) : [], src: typeof zdSrc === 'function' ? zdSrc(c) : '', money: q && typeof zdMoneyTxt === 'function' ? zdMoneyTxt(q) : null }; }
+function zLoadKit() { if (window.ChotDoan || document.getElementById('cdjs')) return; const s = document.createElement('script'); s.id = 'cdjs'; s.src = 'assets/chotdoan.js?v=20261219c'; document.head.appendChild(s); }
 function zCard(cid) { const c = cust(cid); if (!c || c.ws !== 'doan') return '';
   const r = zRow(cid);
   const started = /Đồng ý đặt đoàn|Đã đến/.test(c.stage) || Object.keys(r).length || c.dep || S.data.tasks.some((t) => t.key === 'close:' + cid);

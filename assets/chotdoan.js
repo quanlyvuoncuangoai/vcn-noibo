@@ -147,6 +147,12 @@
     const L = ['PHIẾU GỬI BẾP · VƯỜN CỦA NGOẠI', 'Đoàn: ' + (m.name || r._cid), 'Ngày: ' + (m.date ? dmy(m.date) : '…') + (eat ? ' · ra món lúc ' + eat : m.from ? ' · đoàn đến ' + m.from : ''),
       'Suất bé: ' + (x.kids || m.kids || 0) + (m.kidMeal ? ' × ' + m.kidMeal : ''), 'Suất thầy cô: ' + (m.teachers || 0) + (m.adultMeal ? ' × ' + m.adultMeal : '')];
     if (+m.parents) L.push('Suất phụ huynh: ' + m.parents);
+    // Menu món theo báo giá Sale chốt (chị dặn 19/12: phiếu bếp phải có menu món)
+    L.push('MENU MÓN:');
+    if (m.kidMeal) L.push('- Thực đơn bé: ' + m.kidMeal + ' × ' + (x.kids || m.kids || 0) + ' suất');
+    if (m.adultMeal) L.push('- Suất thầy cô: ' + m.adultMeal + ' × ' + (m.teachers || 0) + ' suất');
+    (m.menu || []).forEach((t) => L.push('- ' + t));
+    if (!m.kidMeal && !m.adultMeal && !(m.menu || []).length) L.push('- Sale chưa chọn món: mở hồ sơ đoàn ở Phòng Sale để cập nhật món.');
     if (m.diet) L.push('Ăn riêng (chay, dị ứng): ' + m.diet);
     if (m.special) L.push('Yêu cầu riêng: ' + m.special);
     if (d.bepNote) L.push('Ghi thêm: ' + d.bepNote);
@@ -162,7 +168,13 @@
     const a = document.createElement('a'); a.download = 'phieu-bep-' + String((r.meta || {}).name || 'doan').replace(/\s+/g, '-') + '.png'; a.href = c.toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove();
   }
   const timed = (r) => { let t = startMin(r); return sched(r).map((s) => { const a = t; t += +s.m || 0; return { ...s, at: hm(a) }; }); };
-  const planT = (r, id) => { let t = startMin(r); return (((D(r, 'cb').plan || {})[id]) || sched(r).map((y) => ({ t: y.t, m: y.m }))).map((y) => { const a0 = t; t += +y.m || 0; return { ...y, at: hm(a0) }; }); };
+  // Lịch HNV xen kẽ (chị dặn 19/12: lịch giống nhau 100% thì không chạy chương trình được). Giữ cố định đón đoàn, ăn, nghỉ, tổng kết;
+  // các hoạt động còn lại xoay vòng theo thứ tự bạn trong đoàn: bạn 1 bắt đầu hoạt động 1, bạn 2 bắt đầu hoạt động 2…
+  const FIXED = /^(đón|chào|khai mạc|ăn|nghỉ|tổng kết|bế mạc|chơi tự do|tập trung|lên xe|về)/i;
+  const rot = (r, k) => { const L = sched(r).map((y) => ({ t: y.t, m: +y.m || 30, ...(y.n ? { n: y.n } : {}) })), mv = L.map((y, i) => (FIXED.test(y.t) ? -1 : i)).filter((i) => i >= 0);
+    if (mv.length < 2 || !k) return L; const pick = mv.map((_, j) => L[mv[(j + k) % mv.length]]), out = L.slice(); mv.forEach((i, j) => { out[i] = pick[j]; }); return out; };
+  const hIdx = (r, id) => Math.max(0, (D(r, 'cb').hnv || []).indexOf(id));
+  const planT = (r, id) => { let t = startMin(r); return (((D(r, 'cb').plan || {})[id]) || rot(r, hIdx(r, id))).map((y) => { const a0 = t; t += +y.m || 0; return { ...y, at: hm(a0) }; }); };
   function schedTable(r, only) {
     const d = D(r, 'cb'), ids = only ? [only] : (d.hnv || []), nm = (id) => id + (hName(id) !== id ? ' · ' + hName(id) : '');
     let h = ids.length ? ids.map((id) => { const L = planT(r, id); return `<h3 style="font-size:15px;margin:14px 0 6px">${esc(nm(id))}</h3><table><tr><th>Giờ</th><th>Hoạt động</th><th>Phút</th><th>Nội dung, lưu ý</th></tr>` + L.map((y) => `<tr><td>${esc(y.at)}</td><td><b>${esc(y.t)}</b></td><td>${+y.m || 0}</td><td>${esc(y.n || '')}</td></tr>`).join('') + '</table>'; }).join('')
@@ -307,9 +319,12 @@
         const P = d.plan || {}, pick = ids.includes(st.tool['pt:' + cid]) ? st.tool['pt:' + cid] : ids[0] || '', free = st.hnv.filter((y) => y.active !== false && !ids.includes(y.id));
         h += `<div class="cd-panel"><p class="cd-sm">Cần ít nhất <b>${need}</b> hoạt náo viên (1 bạn cho 20 bé). Mỗi bạn một tab: bấm tab để xem, chỉnh lịch hoạt động của riêng bạn đó (tên hoạt động, số phút, nội dung, lưu ý). Lịch tự ghi về Operation OS tab “Phân công HNV”.</p>`
           + `<div class="cd-ptabs">${ids.map((id) => `<button class="cd-ptab${id === pick ? ' on' : ''}" data-cd="ptab" data-c="${esc(cid)}" data-id="${esc(id)}">${esc(id)} · ${esc(hName(id))}<small>${(P[id] || []).length || sched(r).length} hoạt động</small></button>`).join('')}`
+          + (() => { const sig = ids.map((id) => planSig(P[id] || rot(r, ids.indexOf(id)))), dup = ids.filter((id, i) => sig.indexOf(sig[i]) !== i);
+            return (dup.length ? `<p class="cd-sm" style="color:#b23a35;font-weight:700">⚠ ${dup.map((id) => esc(hName(id))).join(', ')} có lịch giống hệt bạn khác, các nhóm sẽ dồn cùng một trạm.</p>` : '')
+              + (ids.length > 1 && !lock ? `<p style="margin:4px 0"><button class="cd-btn" data-cd="prot" data-c="${esc(cid)}">🔄 Xếp lịch xen kẽ cho cả ${ids.length} bạn</button> <span class="cd-sm cd-mut">Mỗi bạn bắt đầu ở một hoạt động khác, xoay vòng; giữ nguyên giờ đón, ăn, tổng kết.</span></p>` : ''); })()
           + (lock ? '' : `<span class="cd-padd"><select id="cdPh-${esc(cid)}" aria-label="Chọn hoạt náo viên"><option value="">＋ Thêm hoạt náo viên…</option>${free.map((y) => `<option value="${esc(y.id)}">${esc(y.id)} · ${esc(y.name)}${y.skill ? ' · ' + esc(y.skill) : ''}</option>`).join('')}</select><button class="cd-btn" data-cd="padd" data-c="${esc(cid)}">Thêm</button></span>`) + '</div>'
           + (free.length || lock ? '' : '<p class="cd-sm cd-mut">Đã xếp hết hoạt náo viên trong danh sách. Thêm người mới ở Phòng Nhân sự (tab Hoạt náo viên) hoặc ô bên dưới.</p>');
-        if (pick) { const L = P[pick] || sched(r).map((y) => ({ t: y.t, m: y.m })); let t0 = startMin(r); const hv = st.hnv.find((y) => y.id === pick) || {};
+        if (pick) { const L = P[pick] || rot(r, ids.indexOf(pick)); let t0 = startMin(r); const hv = st.hnv.find((y) => y.id === pick) || {};
           h += `<div class="cd-pbox"><div class="cd-ph-h"><b>${esc(pick)} · ${esc(hv.name || '')}</b>${hv.phone ? ' · ' + esc(hv.phone) : ''}${P[pick] ? '' : ' <span class="cd-tag">đang theo lịch chương trình</span>'}${lock ? '' : ` <button class="cd-x" data-cd="prm" data-c="${esc(cid)}" data-id="${esc(pick)}">Bỏ bạn này khỏi đoàn</button>`}</div>`
             + L.map((y, i) => { const a0 = t0; t0 += +y.m || 0; return `<div class="cd-sr cd-sr2"><span class="cd-t">${hm(a0)}<small>${+y.m || 0} phút</small></span><div>`
               + (lock ? `<b>${esc(y.t)}</b>${y.n ? `<p class="cd-sm">${esc(y.n)}</p>` : ''}` : `<input class="cd-an" value="${esc(y.t)}" data-cd="pname" data-c="${esc(cid)}" data-id="${esc(pick)}" data-i="${i}" aria-label="Tên hoạt động"><input class="cd-an" style="font-weight:400;margin-top:4px" value="${esc(y.n || '')}" data-cd="pnote" data-c="${esc(cid)}" data-id="${esc(pick)}" data-i="${i}" placeholder="Nội dung, cần lưu ý gì" aria-label="Nội dung, lưu ý">`
@@ -469,7 +484,8 @@
   function cb(cid) { return D(st.rows[cid] || {}, 'cb'); }
   // Lịch riêng từng hoạt náo viên: cb.d.plan[mã] = [{t, m, n}], chưa chỉnh thì theo lịch chương trình
   const planAll = (cid) => { const r = st.rows[cid] || {}, P = JSON.parse(JSON.stringify(D(r, 'cb').plan || {})); return P; };
-  const planOf = (cid, id) => { const P = planAll(cid); if (!P[id]) P[id] = sched(st.rows[cid] || {}).map((y) => ({ t: y.t, m: +y.m || 30 })); return P; };
+  const planOf = (cid, id) => { const P = planAll(cid), r = st.rows[cid] || {}, ids = D(r, 'cb').hnv || []; if (!P[id]) P[id] = rot(r, ids.includes(id) ? ids.indexOf(id) : ids.length); return P; };
+  const planSig = (L) => (L || []).map((y) => y.t).join('|');
   const savePlan = (cid, P, ids) => save(cid, 'cb', ids ? { plan: P, hnv: ids } : { plan: P });
   function saveSched(cid, L) { return save(cid, 'cb', { sched: L }); }
 
@@ -517,6 +533,7 @@
     if (a === 'mv') { const L = sched(st.rows[cid]).map((x) => ({ ...x })), i = +b.dataset.i, j = i + +b.dataset.d; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; return saveSched(cid, L).catch(() => {}); }
     if (a === 'adel') { const L = sched(st.rows[cid]).filter((_, i) => i !== +b.dataset.i); return saveSched(cid, L).catch(() => {}); }
     if (a === 'aadd') { const L = sched(st.rows[cid]).map((x) => ({ ...x })); L.splice(Math.max(0, L.length - 1), 0, { t: 'Hoạt động mới', m: 30, h: [] }); return saveSched(cid, L).catch(() => {}); }
+    if (a === 'prot') { const r = st.rows[cid] || {}, ids = cb(cid).hnv || [], P = planAll(cid); ids.forEach((id, i) => { P[id] = rot(r, i); }); return savePlan(cid, P).then(() => flash('Đã xếp lịch xen kẽ cho ' + ids.length + ' bạn')).catch(() => {}); }
     if (a === 'ptab') { st.tool['pt:' + cid] = b.dataset.id; return paint(); }
     if (a === 'padd') { const v = (document.getElementById('cdPh-' + cid) || {}).value; if (!v) return flash('Chọn hoạt náo viên trong danh sách', true); const ids = (cb(cid).hnv || []).concat([v]); st.tool['pt:' + cid] = v; return savePlan(cid, planOf(cid, v), ids).catch(() => {}); }
     if (a === 'prm') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Bấm lần nữa để bỏ'; return; } const P = planAll(cid); delete P[b.dataset.id]; return savePlan(cid, P, (cb(cid).hnv || []).filter((x) => x !== b.dataset.id)).catch(() => {}); }
