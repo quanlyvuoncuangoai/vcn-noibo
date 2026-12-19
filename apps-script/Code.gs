@@ -1653,9 +1653,10 @@ function productAdd_(b) {
     const code = 'VCN-MOI-' + String(n + 1).padStart(3, '0');
     const row = new Array(37).fill('');
     const stamp = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy');
-    row[0] = code; row[1] = name; row[2] = 'Dịch vụ'; row[3] = unit; row[4] = price; if (cost) row[6] = cost;
-    row[16] = 'Sale ' + String(b.by || '') + ' thêm trong báo giá ' + String(b.quote || '') + ' ngày ' + stamp + '. Chờ chị duyệt giá.';
-    row[23] = 'Thêm từ báo giá noibo ' + stamp; row[36] = 'Chờ chị duyệt';
+    row[0] = code; row[1] = name; row[2] = String(b.kind || 'Dịch vụ').slice(0, 60); row[3] = unit; row[4] = price; if (cost) row[6] = cost;
+    // b.note, b.status: Phòng Sản phẩm đưa món đã duyệt giá từ R&D vào (19/12); không có thì như Sale thêm trong báo giá
+    row[16] = b.note ? String(b.note).slice(0, 500) : 'Sale ' + String(b.by || '') + ' thêm trong báo giá ' + String(b.quote || '') + ' ngày ' + stamp + '. Chờ chị duyệt giá.';
+    row[23] = (b.note ? 'Thêm từ Phòng Sản phẩm noibo ' : 'Thêm từ báo giá noibo ') + stamp; row[36] = String(b.status || 'Chờ chị duyệt').slice(0, 40);
     sh.getRange(last + 1, 1, 1, 37).setValues([row]);
     return { code, row: last + 1 };
   } finally { lock.releaseLock(); }

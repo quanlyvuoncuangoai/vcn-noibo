@@ -266,14 +266,16 @@ const SPV2={
 let cur2={},lastSp2=null;
 const route=keepScroll=>{const h=decodeURIComponent(location.hash.slice(1)),[a,b,c]=h.split('/'),pg=$('page'),y=scrollY;let tab=a||'tong';
  if(a==='sp'){tab='sanpham';pg.innerHTML=vSp5(b,c)}
+ else if(a==='sanpham'&&b==='hoatdong'){pg.innerHTML=vHoatDong()}
  else if(a==='sanpham'){pg.innerHTML=vSanpham5(b)+delList();drawGrid5(b)}
  else if(a==='ban')pg.innerHTML=vBan7(b||'');
  else if(a==='duan')pg.innerHTML=vDuan5(b);
  else if(a==='ptrien')pg.innerHTML=b==='moi'?vIdeaNew():vPtrien6(b);
  else if(a==='mkt'||a==='day'){tab='mkt';pg.innerHTML=vMkt()+mkLink()+vVoucher9()}
  else if(a==='luu'){tab='luu';pg.innerHTML=vLuu()}
- else if(a==='duyet'||a==='xuly'||a==='audit'){tab='xuly';pg.innerHTML=vXuly(b)}
- else if(a==='sop'){tab='xuly';pg.innerHTML=vSop(b)}
+ else if(a==='cv'){tab='cv';pg.innerHTML=vCongViec(b)}
+ else if(a==='duyet'||a==='xuly'||a==='audit'){tab='cv';pg.innerHTML=(b?'':cvTabs('xuly'))+vXuly(b)}
+ else if(a==='sop'){tab='cv';pg.innerHTML=vSop(b)}
  else if(a==='audit'||a&&a.startsWith('a-')){tab='audit';pg.innerHTML=viewAudit();if(a!=='audit'){drawTabs2(tab);$(a)?.scrollIntoView();return}}
  else{tab='tong';pg.innerHTML=vTong()}
  cur2={a,b,c};drawTabs2(tab);

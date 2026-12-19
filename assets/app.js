@@ -339,7 +339,7 @@
     return `<div class="due">${chip(late ? 'Trễ hạn' : t['Trạng thái'])}${t._d ? `<b class="${late ? 'late' : ''}">${ddmm(t._d)}</b><span class="small muted">${open ? rel(t._d) : ''}</span>` : '<span class="small muted">chưa có hạn</span>'}</div>`;
   }
   const taskLi = (t) => `<li class="click task${inFocus(t['Mã dự án']) ? ' focus' : ''}" data-task="${esc(t['Mã'])}"><div class="body">
-      <div class="t">${inFocus(t['Mã dự án']) ? '<span class="tstar" title="Việc thuộc trọng tâm chị đánh dấu">★</span> ' : ''}${t['Loại khách'] ? `<span class="ckind k-${{ 'Đoàn trường': 'tr', 'Đoàn khách': 'dk', 'Khách lẻ': 'le' }[t['Loại khách']] || 'x'}">${esc(t['Loại khách'])}</span> ` : ''}${esc(t['Công việc'])}</div>
+      <div class="t">${inFocus(t['Mã dự án']) ? '<span class="tstar" title="Việc thuộc trọng tâm chị đánh dấu">★</span> ' : ''}${t['Loại khách'] ? `<span class="ckind k-${{ 'Đoàn trường': 'tr', 'Đoàn khách': 'dk', 'Khách lẻ': 'le' }[t['Loại khách']] || 'x'}">${esc(t['Loại khách'])}</span> ` : ''}${(String(t['Ghi chú'] || '').match(/(^|\n)Bên ngoài:\s*([^\n]*)/) || [])[2] !== undefined ? `<span class="chip amber" title="Việc chờ bên ngoài">⏳ ${esc(String(t['Ghi chú']).match(/(^|\n)Bên ngoài:\s*([^\n]*)/)[2].slice(0, 30))}</span> ` : ''}${esc(t['Công việc'])}</div>
       <div class="s">${esc(t['Người làm'] || '')}${t['Người làm'] && t['Kết quả cần đạt'] ? ' · ' : ''}${t['Kết quả cần đạt'] ? '🎯 ' + esc(String(t['Kết quả cần đạt']).slice(0, 90)) : ''}${t['Trạng thái'] === 'Chờ duyệt' ? ' · <i>chờ chị duyệt</i>' : ''}</div>
     </div>${dueBox(t)}</li>`;
   /** Hạn chót: việc giao lấy cột Hạn; việc lặp lại là ngày cuối của kỳ hiện tại. */
@@ -2405,7 +2405,9 @@
     const cur = t ? t['Mã dự án'] : (preProj || '');
     const projs = (S.data.projects || []).filter((p) => /^\d{4}-C\d+$/.test(p['Project ID'] || '') && (/Đã duyệt|Đang/i.test(p['Trạng thái kế hoạch'] || '') || p['Project ID'] === cur))
       .concat((((S.data.strategy || {}).years) || []).filter((x) => String(x.year) === dhYear() || x.id === cur).map((x) => ({ 'Project ID': x.id, 'Tên dự án chiến lược': 'Chiến lược · ' + shortName(x.name) })));
-    const cl0 = checksOf(t ? t['Ghi chú'] : '');
+    // 19/12 chị dặn: việc có loại nội bộ và bên ngoài; bên ngoài ghi dòng "Bên ngoài: ai" ở Ghi chú Task OS
+    const xm = String(t ? t['Ghi chú'] || '' : '').match(/(^|\n)Bên ngoài:\s*([^\n]*)/), xw0 = xm ? xm[2].trim() : '';
+    const cl0 = checksOf(t ? String(t['Ghi chú'] || '').replace(/(^|\n)Bên ngoài:[^\n]*/, '') : '');
     let combo = cl0.items.length > 0;
     const el = sheet(`<form class="form" id="nf"><h2>${t ? 'Sửa việc ' + esc(t['Mã']) : 'Thêm việc mới'}</h2>
       <div class="status-pick" id="kind"><button type="button" data-k="0" class="${combo ? '' : 'on'}">Việc đơn</button><button type="button" data-k="1" class="${combo ? 'on' : ''}">Tổ hợp việc (có danh sách)</button></div>
@@ -2414,6 +2416,8 @@
       <label id="tbox" style="${combo ? 'display:none' : ''}">Công việc<input name="title" ${combo ? '' : 'required'} maxlength="300" value="${v('Công việc')}" placeholder="Ví dụ: Tưới luống rau mới gieo khu B"></label>
       <label>Người làm<input name="who" required list="ppl" value="${v('Người làm')}" placeholder="Một người là rõ nhất"><datalist id="ppl">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></label>
       <label id="itemsBox" style="${combo ? '' : 'display:none'}">Danh sách việc (mỗi dòng một việc)<textarea name="items" rows="6" placeholder="Tưới khu A\nNhổ cỏ luống rau B\nCho gà ăn\nChụp ảnh báo cáo">${esc(cl0.items.map((x) => x.t).join('\n'))}</textarea><span class="small muted">Lưu thành một việc trong Task OS, danh sách nằm ở cột Ghi chú. Người làm tick từng dòng, tick đủ thì việc tự hoàn thành.</span></label>
+      <div class="row2"><label>Nội bộ hay bên ngoài<select name="xk"><option value="">Việc nội bộ</option><option value="1" ${xw0 ? 'selected' : ''}>Chờ bên ngoài (NCC, đối tác…)</option></select></label>
+      <label id="xwbox" style="${xw0 ? '' : 'display:none'}">Chờ ai<input name="xw" maxlength="80" value="${esc(xw0)}" placeholder="Xưởng gốm, nhà in, đối tác…"></label></div>
       <label>Kết quả cần đạt<textarea name="result" placeholder="Làm xong thì thấy gì, nộp gì (ảnh, số liệu…)">${v('Kết quả cần đạt')}</textarea></label>
       <label>Hạn<input name="due" type="date" value="${t ? toISO(t['Hạn']) : ''}"></label>
       ${projs.length ? `<label>Thuộc dự án / chiến lược<select name="proj"><option value="">Không thuộc dự án nào</option>${projs.map((p) => `<option value="${esc(p['Project ID'])}" ${p['Project ID'] === cur ? 'selected' : ''}>${esc(p['Project ID'] + ' · ' + p['Tên dự án chiến lược'])}</option>`).join('')}</select></label>` : ''}
@@ -2430,6 +2434,7 @@
         if (!items.length) { el.querySelector('#nmsg').innerHTML = '<div class="msg err">Ghi ít nhất một việc trong danh sách</div>'; btn.disabled = false; return; }
         note = joinChecks(items.map((x) => ({ t: x, done: cl0.items.some((o) => o.t === x && o.done) })), note);
         f.title.value = wfPick ? wfPick.name + ' (' + items.length + ' bước)' : 'Tổ hợp ' + items.length + ' việc: ' + items.slice(0, 2).join(', ') + (items.length > 2 ? '…' : ''); }
+      if (f.xk.value === '1') { if (!f.xw.value.trim()) { el.querySelector('#nmsg').innerHTML = '<div class="msg err">Ghi bên ngoài là ai</div>'; btn.disabled = false; return; } note = 'Bên ngoài: ' + f.xw.value.trim() + (note ? '\n' + note : ''); }
       if (wfPick) note = (note ? note + '\n' : '') + 'Theo quy trình ' + wfPick.id + ' · ' + wfPick.name + (wfPick.sop && wfPick.sop !== wfPick.id ? ' · SOP Operation OS ' + wfPick.sop : '');
       const fields = { 'Bộ phận': f.dept.value, 'Công việc': f.title.value, 'Kết quả cần đạt': f.result.value, 'Người làm': f.who.value, 'Hạn': toDMY(f.due.value), 'Ghi chú': note };
       if (f.proj) fields['Mã dự án'] = f.proj.value;
@@ -2444,6 +2449,7 @@
       el.querySelectorAll('#kind [data-k]').forEach((x) => x.classList.toggle('on', x === b));
       el.querySelector('#itemsBox').style.display = combo ? '' : 'none'; el.querySelector('#tbox').style.display = combo ? 'none' : ''; el.querySelector('#nf').title.required = !combo; }));
     el.querySelector('#nf').onsubmit = (e) => { e.preventDefault(); send(false); };
+    { const f0 = el.querySelector('#nf'); f0.xk.onchange = () => { el.querySelector('#xwbox').style.display = f0.xk.value ? '' : 'none'; }; }
     // Chọn quy trình: chuyển sang tổ hợp việc, các bước vào danh sách, bộ phận theo phòng của quy trình
     let wfPick = null;
     const wsel = el.querySelector('#nfwf');
