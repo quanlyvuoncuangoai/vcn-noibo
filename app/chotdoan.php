@@ -80,7 +80,7 @@ function cd_next_task(string $k, string $n, string $owner): ?array
     return match ($k) {
         'hd' => ['Tài chính', 'Tài chính', "Xác nhận tiền cọc đoàn $n", ['Đối chiếu sao kê ngân hàng', 'Ghi sổ thu cọc, gắn mã đoàn', 'Tích "Tài chính nhận cọc" trong khung chốt đoàn']],
         // 22:18 chị dặn: Task OS chỉ giữ việc quan trọng (tiền: Tài chính); việc Vận hành, Sale làm ngay trên khung, cần nhớ gì thì tự ghi
-        'coc_off' => ['Điều hành', 'Điều hành', "Chuẩn bị đoàn $n", ['Đặt đồ ăn với bếp (gửi phiếu bếp)', 'Book đủ hoạt náo viên', 'Tính và xuất kho nguyên vật liệu hoạt động', 'Gọi cô chốt sĩ số, giờ đến, dị ứng', 'Kiểm tra máy móc, dụng cụ', 'Báo bảo vệ bãi xe, lối vào', 'Phương án mưa']],
+        'coc_off' => ['Điều hành', 'Điều hành', "Chuẩn bị đoàn $n", ['Đặt đồ ăn với bếp (gửi phiếu bếp)', 'Book đủ hoạt náo viên', 'Tính và xuất kho nguyên vật liệu hoạt động', 'Gọi cô chốt sĩ số, giờ đến, dị ứng', 'Kiểm tra máy móc, dụng cụ', 'Báo nhà xe đường vào, phương án vào vườn']],
         // Chị dặn 18/12 21:58: chỉ tạo việc Task OS cho quy trình cần (cọc, chuẩn bị, chăm sóc sau đoàn); ngày đón, cô ký Vận hành làm ngay trên khung
         'cb_off' => ['Điều hành', 'Điều hành', "Đón đoàn $n", ['Đón đoàn, điểm danh, nhập số bé thực tế', 'Niêm phong mẫu thức ăn (lưu 24 giờ)', 'Chia suất ăn, đối chiếu suất riêng', 'Kết thúc, thu hồi vật tư, đếm bé lên xe']],
         'ngay_off' => ['Điều hành', 'Điều hành', "Mời cô ký biên bản đoàn $n", ['Bấm "Gửi link cho cô ký" trong khung chốt đoàn', 'Cô quét QR, đọc biên bản, nhập số điện thoại', 'Cô ký xong thì báo thu tiền còn lại']],
