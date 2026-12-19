@@ -804,6 +804,12 @@ try {
             require_once __DIR__ . '/app/sanpham.php';
             out(['ok' => true, 'history' => ob_history()]);
 
+        // Dọn dữ liệu thử đợt 2 (chị dặn 19/12): xem trước, rồi chạy (chỉ chị)
+        case 'donThu2':
+            if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị dọn được'], 403);
+            require_once __DIR__ . '/app/don-thu-2.php';
+            out(['ok' => true, 'run' => !empty($body['run']), 'removed' => dt2_run(!empty($body['run']))]);
+
         case 'obDrop':
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị bỏ được'], 403);
             $id = (string) ($body['id'] ?? '');
