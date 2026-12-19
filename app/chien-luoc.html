@@ -243,7 +243,7 @@ const API = 'chienluoc-api.php';
 const SHEET = 'https://docs.google.com/spreadsheets/d/1g1CBB5bW-XRzz4LMAOZchw2-w5eqjiw5M7Y0EUawMmA/edit#gid=';
 const GID = { strat: 1531606414, proj: 605953742, idea: 2026121601 };
 const TASKSHEET = 'https://docs.google.com/spreadsheets/d/1mg4gyCZ2GtAM0qPh2VRbarT777HjBY8k8R1nAKLaYuY/edit';
-let CSRF = '', ME = { name: '', by: '' };
+let CSRF = '', ME = { name: '', by: '', chi: false };
 let RAW = null, STORE = { state: {}, queue: [], log: [], last: null }, MKT = { products: [], camps: [], reqs: [] }, AT = 0;
 const UI = { per: 'm', off: 0, sub: {}, ph: {}, pjf: 'run', idf: 'open', open: {} };
 
@@ -321,7 +321,8 @@ function build() {
   const yrs = ((RAW.strategy || {}).years || []);
   STRATS = yrs.map((s) => { const q = qOf('stratEdit', s.id); return { ...s, ...(q ? q.body : {}), pend: q ? Object.keys(q.body).filter((k) => k !== 'code') : [] }; });
   Q().filter((q) => q.type === 'stratAdd').forEach((q) => STRATS.push({ id: q.id, year: q.body.year, name: q.body.name, goal: q.body.goal, target: q.body.target, owner: q.body.owner, quarters: q.body.quarters, status: 'Dự thảo', isNew: true, pend: ['all'], err: q.err }));
-  PROJS = (RAW.projects || []).filter((p) => /^\d{4}-C\d+$/.test(p['Project ID'] || '')).map((p) => {
+  const PDEL = (STORE.state || {}).pdel || {};
+  PROJS = (RAW.projects || []).filter((p) => /^\d{4}-C\d+$/.test(p['Project ID'] || '') && !PDEL[p['Project ID']]).map((p) => {
     const o = { id: p['Project ID'], sid: p['Mã chiến lược'], name: p['Tên dự án chiến lược'], out: p['Mục đích và đầu ra'], kpi: p['KPI'], target: p['Mức mục tiêu'], actual: p['Kết quả thực tế'],
       start: p['Bắt đầu dự kiến'], end: p['Kết thúc dự kiến'], status: p['Trạng thái kế hoạch'], depts: p['Bộ phận đã phân công'], budget: num(p['Ngân sách']), approve: p['Duyệt'], owner: p['Người chủ trì'], pend: [],
       aud: p['Đối tượng'] || '', insight: p['Insight'] || '', msg: p['Thông điệp'] || '', kw: p['Từ khoá'] || '', cta: p['CTA'] || '' };
@@ -595,7 +596,7 @@ function phBox(key, ts, ps, only) {
   const shown = phShown(key, ts), hid = PH.length - shown.length;
   const tiles = only ? '' : `<div class="tiles">${shown.map((ph) => { const c = cnt(ts.filter((t) => t.ph === ph)); return `<button class="tile ${cur === ph ? 'on' : ''}" data-ph="${esc(key)}|${ph}"><b>${PH_IC[ph]} ${ph}</b><small>${c.n ? `${c.x}/${c.n} xong${c.l ? ` · ${c.l} trễ` : ''}` : 'chưa có việc'}</small></button>`; }).join('')}
     <button class="tile ${cur === NS ? 'on' : ''}" data-ph="${esc(key)}|${NS}"><b>👥 ${NS}</b><small>${perms.length ? `${perms.length} người${nsWait ? ` · ${nsWait} chờ duyệt` : ''}` : 'chưa giao người'}</small></button>
-    ${key[0] === 'p' && p && !p.isNew ? `<button class="tile add" data-rooms="${esc(id)}"><b>＋ Phòng</b><small>${hid ? `ẩn ${hid} phòng không liên quan` : 'chọn phòng liên quan'}</small></button>` : ''}</div>`;
+    ${key[0] === 'p' && p && !p.isNew && ME.chi ? `<button class="tile add" data-rooms="${esc(id)}"><b>＋ Phòng</b><small>${hid ? `ẩn ${hid} phòng không liên quan` : 'chọn phòng liên quan'}</small></button>` : ''}</div>`;
   if (!cur) return `${tiles}<div class="sech"><h2>Tất cả việc <small>${ts.length}</small></h2><div class="acts" style="margin:0"><select id="newTaskPh" aria-label="Phòng">${shown.map((ph) => `<option>${ph}</option>`).join('')}</select><button class="btn sm" data-taskph="${esc(key)}">+ Tạo việc</button></div></div>${cvBox(id, ts)}<p class="muted sm">Bấm một phòng ở trên để xem riêng việc của phòng đó, gửi yêu cầu, đề xuất, lập phiếu.</p>`;
   if (cur === NS) return tiles + nsBox(id);
   const a = ts.filter((t) => t.ph === cur);
@@ -795,7 +796,7 @@ function mkDir(own) {
     <div class="acts"><button class="btn">Lưu</button><button type="button" class="btn gh" data-cancel>Thôi</button></div>
     <p class="muted sm">Lưu vào Strategy OS. Chiến dịch Marketing thuộc ${isS ? 'chiến lược' : 'dự án'} này đọc chung định hướng này.</p></form>`;
   const miss = MKF.filter(([k]) => !String(own[k] || '').trim()).length;
-  return `<div class="sech"><h2>Định hướng Marketing ${pendTag(MKF.some(([k]) => (own.pend || []).includes(k)), own.err)}${miss ? ` <span class="tag r">thiếu ${miss}/5</span>` : ''}</h2><button class="btn gh sm" data-edit="${esc(key)}">Sửa</button></div>
+  return `<div class="sech"><h2>Định hướng Marketing ${pendTag(MKF.some(([k]) => (own.pend || []).includes(k)), own.err)}${miss ? ` <span class="tag r">thiếu ${miss}/5</span>` : ''}</h2>${isS || ME.chi ? `<button class="btn gh sm" data-edit="${esc(key)}">Sửa</button>` : ''}</div>
     <dl class="kv">${all.map(([k, l]) => `<dt>${l}</dt><dd>${own[k] ? esc(own[k]) : '<span class="muted">Chưa ghi</span>'}</dd>`).join('')}</dl>
     <p class="muted sm">Dùng chung với Phòng Marketing: sửa ở đây hay ở chiến dịch đều ghi về một chỗ trong Strategy OS.</p>`;
 }
@@ -920,8 +921,8 @@ function vProj(id) {
         : k === 'owner' ? `<label>${l}<input name="owner" list="ppl" value="${esc(p.owner || '')}"></label>` : `<label>${l}<textarea name="${k}" rows="${k === 'name' ? 1 : 2}">${esc(p[k] || '')}</textarea></label>`).join('')}
       <div class="two"><label>Bắt đầu<input type="date" name="start" value="${iso(p.start)}"></label><label>Kết thúc<input type="date" name="end" value="${iso(p.end)}"></label></div>
       <div class="acts"><button class="btn">Lưu</button><button type="button" class="btn gh" data-cancel>Thôi</button></div><p class="muted sm">Ngân sách và Duyệt chị sửa trong Strategy OS.</p></form>`
-    : `<div class="sech"><h2>Thông tin ${pendTag(p.pend.length, p.err)}</h2>${p.isNew ? '' : `<button class="btn gh sm" data-edit="${esc(id)}">Sửa</button>`}</div>
-      <dl class="kv">${F_P.slice(1).map(([k, l]) => `<dt>${l}</dt><dd>${k === 'sid' ? esc(s ? s.id + ' · ' + s.name : '—') : esc(p[k] || '—')}</dd>`).join('')}<dt>Phòng liên quan</dt><dd>${roomChips(p)} ${p.isNew ? '' : `<button class="lnk" data-rooms="${esc(id)}">Sửa</button>`}</dd><dt>Ngân sách duyệt</dt><dd>${money(p.budget)}</dd><dt>Duyệt</dt><dd>${esc(p.approve || '—')}</dd></dl>`;
+    : `<div class="sech"><h2>Thông tin ${pendTag(p.pend.length, p.err)}</h2>${ME.chi ? `<div class="acts" style="margin:0">${p.isNew ? '' : `<button class="btn gh sm" data-edit="${esc(id)}">Sửa</button>`}<button class="btn gh sm" data-pjdel="${esc(id)}" style="color:#b3261e">🗑 Xoá dự án</button></div>` : ''}</div>
+      <dl class="kv">${F_P.slice(1).map(([k, l]) => `<dt>${l}</dt><dd>${k === 'sid' ? esc(s ? s.id + ' · ' + s.name : '—') : esc(p[k] || '—')}</dd>`).join('')}<dt>Phòng liên quan</dt><dd>${roomChips(p)} ${p.isNew || !ME.chi ? '' : `<button class="lnk" data-rooms="${esc(id)}">Sửa</button>`}</dd><dt>Ngân sách duyệt</dt><dd>${money(p.budget)}</dd><dt>Duyệt</dt><dd>${esc(p.approve || '—')}</dd></dl>`;
   if (t === 'pb') body = phBox('p:' + id, ts, [p]);
   if (t === 'mk') body = mkBox(p.sid, [p], p);
   if (t === 'sp') body = pprodBox(p);
@@ -1033,6 +1034,19 @@ async function put(type, body, msg) { const j = await api('put', { type, body })
 async function setState(col, id, data) { await api('set', { col, id, data }); STORE.state[col] = STORE.state[col] || {}; if (data === null) delete STORE.state[col][id]; else STORE.state[col][id] = data; }
 const pplList = () => `<datalist id="ppl">${peopleOf('').map((n) => `<option value="${esc(n)}">`).join('')}</datalist>`;
 
+/** 19/12 chị dặn: chỉ chị xoá dự án. Bấm 2 lần cho chắc; dự án ẩn ngay ở mọi phòng, Sheets chép sang tab ẩn "Dự án đã xoá". */
+async function projDel(id, btn) {
+  const p = proj(id); if (!p || !ME.chi) return;
+  if (!btn.dataset.sure) { btn.dataset.sure = 1; btn.textContent = 'Bấm lần nữa để xoá'; return; }
+  btn.disabled = true;
+  try {
+    await api('put', { type: 'projDel', body: { code: id, name: p.name || '' } });
+    if (p.isNew) STORE.queue = Q().filter((q) => q.id !== id && (q.body || {}).code !== id);
+    else { STORE.state.pdel = STORE.state.pdel || {}; STORE.state.pdel[id] = { at: '', by: ME.by, name: p.name }; STORE.queue = Q().filter((q) => !(q.type === 'projEdit' && q.body.code === id)).concat({ id: 'Q-del', type: 'projDel', body: { code: id, name: p.name }, at: '', by: ME.by }); }
+    build(); location.hash = p.sid && strat(p.sid) ? 'chienluoc/' + p.sid : 'duan'; render(); toast('Đã xoá dự án ' + (p.name || id));
+  } catch (err) { btn.disabled = false; toast(err.message, 1); }
+}
+
 /** Tạo việc: key "s:ID" (chiến lược) hoặc "p:ID" (dự án), ph = phòng. */
 function taskForm(key, ph, preset = {}) {
   const [kind, id] = key.split(':'), ps = kind === 's' ? projsOf(id) : [proj(id)].filter(Boolean);
@@ -1134,7 +1148,7 @@ function queueBox() {
     q.length ? async () => { const j = await api('sync', {}); STORE.queue = j.queue; STORE.log = j.log; toast(`Đã gửi ${j.result.n} dòng${j.result.err ? `, ${j.result.err} lỗi` : ''}`); await load(true); } : null, 'Gửi ngay');
   el.addEventListener('click', async (e) => { const b = e.target.closest('[data-drop]'); if (!b) return; await api('drop', { id: b.dataset.drop }); STORE.queue = Q().filter((x) => x.id !== b.dataset.drop); el.remove(); render(); queueBox(); });
 }
-function cl_what(q) { const b = q.body; return { stratEdit: 'Sửa chiến lược ' + b.code, projEdit: 'Sửa dự án ' + b.code, projAdd: 'Tạo dự án: ' + b.name, addTask: 'Việc: ' + (b.fields || {})['Công việc'], idea: 'Ý tưởng: ' + short(b.text, 60), ideaUpdate: 'Cập nhật ý tưởng ' + b.code, mktReq: 'Yêu cầu Marketing: ' + short(b['Cần Marketing làm gì'], 60) }[q.type] || q.type; }
+function cl_what(q) { const b = q.body; return { stratEdit: 'Sửa chiến lược ' + b.code, projEdit: 'Sửa dự án ' + b.code, projAdd: 'Tạo dự án: ' + b.name, projDel: 'Xoá dự án ' + b.code + (b.name ? ': ' + b.name : ''), addTask: 'Việc: ' + (b.fields || {})['Công việc'], idea: 'Ý tưởng: ' + short(b.text, 60), ideaUpdate: 'Cập nhật ý tưởng ' + b.code, mktReq: 'Yêu cầu Marketing: ' + short(b['Cần Marketing làm gì'], 60) }[q.type] || q.type; }
 function ideaModal() {
   modal('💡 Ghi ý tưởng', `<label>Ý tưởng<textarea name="text" rows="3"></textarea></label><div class="route" id="mR">Phân loại tự động theo nội dung.</div><label>Vì sao, cơ hội gì<input name="why"></label>
     <label>Loại<select name="kind">${['Ý tưởng', 'Emergent', 'Chiến lược mới', 'Quyết định'].map((x) => `<option>${x}</option>`).join('')}</select></label>`, async (el) => saveIdea(fv(el, 'text'), fv(el, 'why'), fv(el, 'kind')));
@@ -1163,6 +1177,7 @@ document.addEventListener('click', async (e) => {
     if (d.perm) { const [id, row] = d.perm.split('|'); return permForm(id, +row); }
     if (d.permok) { const r = (RAW.projPerms || []).find((x) => x.row === +d.permok); if (!r) return; t.disabled = true; return permSave(r.code, r, { ns: r.ns, area: r.area, allow: r.allow, ask: r.ask, review: r.review, status: 'Đã giao' }).catch((err) => { t.disabled = false; toast(err.message, 1); }); }
     if (d.rooms) return roomForm(d.rooms);
+    if (d.pjdel) return projDel(d.pjdel, t);
     if (d.taskph) { const sel = $('#newTaskPh'); return taskForm(d.taskph, sel ? sel.value : 'Kế hoạch'); }
     if (d.kph) { UI.kph = UI.kph === d.kph ? '' : d.kph; return render(); }
     if (d.cph) { UI.cph = UI.cph === d.cph ? '' : d.cph; UI.cpj = ''; render(); const c = $('#cedit'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
@@ -1245,7 +1260,7 @@ async function load(refresh, quiet) {
   const j = await api('data', null, refresh ? '&refresh=1' : '');
   const sig = (x) => x ? x.at + '|' + JSON.stringify(x.store && x.store.queue || []).length + '|' + JSON.stringify((x.data || {}).dh || []).length : '';
   const same = quiet && RAW && sig({ at: AT, store: STORE, data: RAW }) === sig(j);
-  CSRF = j.csrf || CSRF; ME = { name: j.name, by: j.by }; RAW = j.data; STORE = j.store; AT = j.at; LOADED = Date.now();
+  CSRF = j.csrf || CSRF; ME = { name: j.name, by: j.by, chi: !!j.chi }; RAW = j.data; STORE = j.store; AT = j.at; LOADED = Date.now();
   if (!same) render();
   if (!$('#ppl')) document.body.insertAdjacentHTML('beforeend', pplList());
   if (j.stale) toast('Đang xem bản lưu cũ: ' + j.stale, 1);

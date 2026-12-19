@@ -9,7 +9,7 @@ SPV2.review=p=>oldReview8(p)+`<details class="sec"${st.d4?.id===p.id?' open':''}
 /* --- Dự án & task: dự án thật bên Định hướng, việc thật bên Task OS --- */
 const oldDuan8=SPV2.duan;
 let LNK=null,lnkBusy=false;
-const loadLinks=async(force)=>{if(!window.SPLIVE||lnkBusy||(LNK&&!force))return;lnkBusy=true;try{LNK=await window.SPLIVE.links()}catch(e){LNK={err:e.message||String(e),projects:[],tasks:[],depts:[]}}lnkBusy=false;if(!busy())route(true)};
+const loadLinks=async(force)=>{if(!window.SPLIVE||lnkBusy||(LNK&&!force))return;lnkBusy=true;try{LNK=await window.SPLIVE.links()}catch(e){LNK={err:e.message||String(e),projects:[],tasks:[],depts:[]}}lnkBusy=false;if(window.spProjSync)window.spProjSync();if(!busy())route(true)};
 const plOf=id=>{const v=S.plinks[id];if(v&&Array.isArray(v.codes))return v.codes;const pr=projOf2(id);return pr?.code?[pr.code]:[]};
 const hasSP=(n,id)=>new RegExp('SP: '+id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\w-])').test(n||'');
 const ddmy=v=>v?v.split('-').reverse().join('/'):'';

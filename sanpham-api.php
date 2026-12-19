@@ -5,6 +5,7 @@ require __DIR__ . '/app/lib.php';
 require __DIR__ . '/app/viec.php';
 require __DIR__ . '/app/sanpham.php';
 require __DIR__ . '/app/marketing.php';
+require_once __DIR__ . '/app/chienluoc.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
@@ -43,10 +44,25 @@ try {
             sp_write($col, $id, $data, (string) $u['name']);
             sp_out(['ok' => true]);
 
+        case 'projEdit':
+        case 'projDel':
+            // 19/12 chị dặn: chỉ chị (founder) sửa và xoá dự án, ở mọi phòng. Đi chung hàng chờ Phòng Chiến lược → Strategy OS.
+            if (!$isChi) sp_out(['ok' => false, 'error' => 'Chỉ chị sửa, xoá được dự án'], 403);
+            $code = (string) ($body['code'] ?? '');
+            if ($a === 'projDel') { cl_proj_del($code, mb_substr(trim((string) ($body['name'] ?? '')), 0, 200), giver_name($u)); sp_out(['ok' => true]); }
+            if (!preg_match('/^\d{4}-C\d{2,3}$/', $code)) sp_out(['ok' => false, 'error' => 'Mã dự án không đúng'], 400);
+            $in = is_array($body['fields'] ?? null) ? $body['fields'] : [];
+            $pb = ['code' => $code];
+            foreach (['name', 'out', 'kpi', 'owner', 'status'] as $k) if (isset($in[$k])) $pb[$k] = mb_substr(trim((string) $in[$k]), 0, 3000);
+            foreach (['start', 'end'] as $k) if (isset($in[$k])) { $v = trim((string) $in[$k]); $pb[$k] = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m) ? "$m[3]/$m[2]/$m[1]" : (preg_match('/^\d{2}\/\d{2}\/\d{4}$/', $v) ? $v : ''); }
+            if (count($pb) < 2) sp_out(['ok' => false, 'error' => 'Chưa có gì thay đổi'], 400);
+            sp_out(['ok' => true, 'item' => cl_put('projEdit', $pb, giver_name($u))]);
+
         case 'links':
             // Dự án thật (Strategy OS) và việc Task OS gắn sản phẩm (ghi chú có "SP: mã") hoặc gắn mã dự án, đọc từ bộ đệm chung
-            $sd = sheet_data(false);
-            $pj = array_values(array_filter(array_map(fn($p) => ['code' => (string) ($p['Project ID'] ?? ''), 'name' => (string) ($p['Tên dự án chiến lược'] ?? ''), 'st' => (string) ($p['Trạng thái kế hoạch'] ?? ''), 'end' => (string) ($p['Kết thúc dự kiến'] ?? ''), 'rooms' => (string) ($p['Bộ phận đã phân công'] ?? '')], $sd['projects'] ?? []), fn($p) => $p['code'] !== ''));
+            $sd = cl_overlay(sheet_data(false)); // ghép phần chị vừa sửa còn chờ gửi Sheets
+            $pj = array_values(array_filter(array_map(fn($p) => ['code' => (string) ($p['Project ID'] ?? ''), 'name' => (string) ($p['Tên dự án chiến lược'] ?? ''), 'st' => (string) ($p['Trạng thái kế hoạch'] ?? ''), 'end' => (string) ($p['Kết thúc dự kiến'] ?? ''), 'rooms' => (string) ($p['Bộ phận đã phân công'] ?? ''),
+                'start' => (string) ($p['Bắt đầu dự kiến'] ?? ''), 'goal' => (string) ($p['Mục đích và đầu ra'] ?? ''), 'kpi' => (string) ($p['KPI'] ?? ''), 'owner' => (string) ($p['Người chủ trì'] ?? '')], $sd['projects'] ?? []), fn($p) => $p['code'] !== ''));
             $tk = [];
             foreach (($sd['tasks'] ?? []) as $t) {
                 $note = (string) ($t['Ghi chú'] ?? '');

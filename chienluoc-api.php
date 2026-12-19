@@ -44,7 +44,7 @@ try {
             $s = cl_load();
             cl_out(['ok' => true, 'data' => $d, 'at' => (int) ($sd['_at'] ?? 0), 'stale' => $sd['_stale'] ?? '', 'demo' => !empty($sd['_demo']),
                 'store' => ['state' => $s['state'], 'queue' => $s['queue'], 'log' => array_slice($s['log'], 0, 20), 'last' => $s['last']],
-                'csrf' => $_SESSION['csrf'] ?? '', 'name' => $u['name'], 'by' => $by]);
+                'csrf' => $_SESSION['csrf'] ?? '', 'name' => $u['name'], 'by' => $by, 'chi' => ($u['role'] ?? '') === 'chi']);
 
         case 'permSave':
             // Nhân sự trong dự án, chiến lược: ghi Strategy OS · Dashboard (bảng Phân quyền), giống trang Định hướng
@@ -112,8 +112,13 @@ try {
                     $body['code'] = $in['code'];
                     foreach (['name', 'goal', 'kpi', 'target', 'actual', 'owner', 'status', 'quarters', 'aud', 'insight', 'msg', 'kw', 'cta'] as $k) if (isset($in[$k])) $body[$k] = $cut($in[$k], 3000);
                     break;
+                case 'projDel':
+                    if (($u['role'] ?? '') !== 'chi') cl_out(['ok' => false, 'error' => 'Chỉ chị xoá được dự án'], 403);
+                    cl_proj_del((string) ($in['code'] ?? ''), $cut($in['name'] ?? '', 200), $by);
+                    cl_out(['ok' => true, 'deleted' => (string) ($in['code'] ?? '')]);
                 case 'projEdit':
                     if (!$okCode($in['code'] ?? '') || str_contains((string) $in['code'], '-S')) cl_out(['ok' => false, 'error' => 'Mã dự án không đúng'], 400);
+                    if (!cl_proj_edit_ok($u, $in)) cl_out(['ok' => false, 'error' => 'Chỉ chị sửa được dự án'], 403);
                     $body['code'] = $in['code'];
                     foreach (['name', 'out', 'kpi', 'target', 'actual', 'owner', 'status', 'strategy', 'aud', 'insight', 'msg', 'kw', 'cta'] as $k) if (isset($in[$k])) $body[$k] = $cut($in[$k], 3000);
                     foreach (['start', 'end'] as $k) if (isset($in[$k])) $body[$k] = $date($in[$k]);

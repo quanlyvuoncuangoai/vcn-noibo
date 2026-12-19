@@ -256,7 +256,9 @@ const vOffAll10=()=>{if(!window.SPLIVE)return '<div class="empty">Cần mở tr�
  ${cur?`<h3 style="margin:6px 0 0">${cur.edit?'Sửa':'Tạo'} mã cho ${esc(byAll[cur.id].name)}</h3>`+patchOff(ofForm(byAll[cur.id],cur.o||{}),byAll[cur.id]).replace('Mã mới ở trạng thái "Chưa duyệt" chờ chị duyệt bên Phòng Marketing.','Chị tạo thì chạy luôn; nhân viên tạo thì chờ chị duyệt.'):''}
  ${L.length?`<ul class="l">${L.map(o=>ofRow(o,pend.has(o['Mã'])).replace('<div class="t">',`<div class="t"><a href="#sp/${enc(o['Gắn mã'])}/mkt">${esc(byAll[o['Gắn mã']].name)}</a> · `).replace('</li>',`<span style="white-space:nowrap"><button class="lk" data-of9e="${esc(o['Mã'])}" data-id="${esc(o['Gắn mã'])}">Sửa</button>${ME().isChi&&(o['Tình trạng']||'Chưa duyệt')==='Chưa duyệt'?` <button class="lk" data-of10ok="${esc(o['Mã'])}" data-id="${esc(o['Gắn mã'])}">Duyệt</button>`:''}${o['Tình trạng']!=='Tạm dừng'?` <button class="lk" style="color:var(--bad,#b5443b)" data-ofstop="${esc(o['Mã'])}">Dừng mã</button>`:''}</span></li>`)).join('')}</ul>`:'<div class="empty">Chưa có mã ưu đãi nào gắn sản phẩm.</div>'}
  <p class="small">Mã ưu đãi nằm chung danh sách với Phòng Marketing và Sale. "Dừng mã" đổi sang Tạm dừng (Marketing OS vẫn giữ dòng để tra lại).</p></div>`};
-const mkosT=(f,t)=>{const L=MKOS.filter(f);return L.length?`<div class="card sec"><h3>${t} · ${L.length}</h3><ul class="l">${L.map(m=>`<li><div><div class="t">${esc(m[1])} <span class="sub">${esc(m[0])}</span></div><div class="sub">${m[3].map(id=>byAll[id]?`<a href="#sp/${enc(id)}/mkt">${esc(byAll[id].name)}</a>`:esc(id)).join(' · ')}</div></div><span class="tag ${/Đang chạy/.test(m[2])?'ok':'amb'}">${esc(m[2])}</span></li>`).join('')}</ul><p class="small">Sửa chiến dịch này ở Phòng Marketing.</p></div>`:''};
+// 19/12 chị chỉ lỗi: bấm chiến dịch phải mở được, mở thẳng chiến dịch trong Phòng Marketing
+const mkCdUrl=id=>'index.php#phong-marketing-cd-'+encodeURIComponent(id);
+const mkosT=(f,t)=>{const L=MKOS.filter(f);return L.length?`<div class="card sec"><h3>${t} · ${L.length}</h3><ul class="l">${L.map(m=>`<li><div><div class="t"><a href="${mkCdUrl(m[0])}" target="_top" title="Mở chiến dịch ở Phòng Marketing">${esc(m[1])} ↗</a> <span class="sub">${esc(m[0])}</span></div><div class="sub">${m[3].map(id=>byAll[id]?`<a href="#sp/${enc(id)}/mkt">${esc(byAll[id].name)}</a>`:esc(id)).join(' · ')}</div></div><span class="tag ${/Đang chạy/.test(m[2])?'ok':'amb'}">${esc(m[2])}</span></li>`).join('')}</ul><p class="small">Bấm tên chiến dịch để mở ở Phòng Marketing.</p></div>`:''};
 const vMkt10=sub=>{sub=MKT10.some(t=>t[0]===sub)?sub:'chay';const A=mkAll(),warn=A.filter(m=>mkWarn(m).length);
  const nOf=window.SPLIVE&&OFS?(OFS.offers||[]).filter(o=>o['Gắn mã']&&byAll[o['Gắn mã']]).length:'',nWaitOf=OFS?(OFS.offers||[]).filter(o=>o['Gắn mã']&&byAll[o['Gắn mã']]&&(o['Tình trạng']||'Chưa duyệt')==='Chưa duyệt').length:0;
  const n={chay:A.filter(mkRun).length+MKOS.filter(m=>/Đang chạy/.test(m[2])).length,denghi:A.filter(mkProp).length+MKOS.filter(m=>!/Đang chạy|Xong|Dừng|Kết thúc/.test(m[2])).length,ma:nOf,chuy:warn.length+nWaitOf};
@@ -279,3 +281,30 @@ pg.addEventListener('click',async e=>{const t=e.target,q=s=>t.closest(s);let x;
   try{await window.SPLIVE.offerSave({pid:o['Gắn mã'],edit:true,code:o['Mã'],name:o['Tên ưu đãi'],kind:o['Loại giảm'],val:o['Mức'],who:o['Áp cho ai'],min:o['Từ bao nhiêu khách'],from:ofYmd(o['Từ ngày']),to:ofYmd(o['Đến ngày']),stack:o['Cộng dồn'],right:o['Quyền áp'],st:'Tạm dừng',pkg:o['Gói áp dụng']||'',url:o['Link']||'',note:o['Ghi chú']||''});toast('Đã dừng mã '+o['Mã']);await loadOfs(true);route(true)}catch(e2){toast(e2.message||String(e2));x.disabled=false}}});
 
 applyEdits();route();
+
+/* --- 19/12 chị dặn: dự án lấy thẳng Định hướng (Strategy OS), mở ngay trong phòng; chỉ chị (founder) sửa và xoá --- */
+window.spProjSync=()=>{if(!LNK||LNK.err)return;const live=(LNK.projects||[]).filter(p=>/^\d{4}-C\d+$/.test(p.code)),by=Object.fromEntries(live.map(p=>[p.code,p]));
+ for(let i=PROJECTS.length-1;i>=0;i--){const pr=PROJECTS[i];if(pr.strat&&!by[pr.code])PROJECTS.splice(i,1)}
+ live.forEach(l=>{let pr=PROJECTS.find(x=>x.strat&&x.code===l.code);if(!pr){pr={key:l.code,code:l.code,strat:1,ids:[],tk:[],next:'',risk:''};PROJECTS.push(pr)}
+  Object.assign(pr,{t:l.name||pr.t||l.code,st:l.st,start:l.start,end:l.end,when:[l.start,l.end].filter(Boolean).join(' – ')||'Chưa đặt mốc',dept:l.rooms,goal:l.goal,kpi:l.kpi,owner:l.owner})})};
+const PJST10=['Dự thảo','Đang chuẩn bị','Đang chạy','Tạm dừng','Hoàn thành'];
+const pjActs10=pr=>{if(!ME().isChi)return '';const live=pr.strat&&window.SPLIVE;
+ return `<div class="row acts" style="margin:0">${live&&st.pjEdit!==pr.key?`<button class="btn ghost sm" data-pjedit10="${esc(pr.key)}">✏️ Sửa</button>`:''}${live||pr.isNew||pr.local?`<button class="btn ghost sm" data-pjdel10="${esc(pr.key)}" style="color:#b3261e">🗑 Xoá dự án</button>`:''}</div>`};
+const pjEditForm10=pr=>{if(!ME().isChi||st.pjEdit!==pr.key)return '';const o=PJST10.includes(pr.st)||!pr.st?PJST10:[pr.st].concat(PJST10);
+ return `<form id="fpj10" data-code="${esc(pr.code)}" class="fg" style="margin:8px 0 14px"><label class="full">Tên dự án<input name="name" value="${esc(pr.t||'')}" required></label>
+  <label class="full">Mục tiêu và đầu ra<textarea name="out" rows="2">${esc(pr.goal||'')}</textarea></label><label class="full">KPI · đo bằng gì<input name="kpi" value="${esc(pr.kpi||'')}"></label>
+  <label>Người chủ trì<input name="owner" value="${esc(pr.owner||'')}"></label><label>Trạng thái<select name="status">${o.map(x=>`<option ${x===pr.st?'selected':''}>${esc(x)}</option>`).join('')}</select></label>
+  <label>Bắt đầu (ngày/tháng/năm)<input name="start" value="${esc(pr.start||'')}" placeholder="01/01/2027"></label><label>Kết thúc (ngày/tháng/năm)<input name="end" value="${esc(pr.end||'')}" placeholder="31/03/2027"></label>
+  <div class="row full"><button class="btn" type="submit">Lưu</button><button class="btn ghost" type="button" data-pjedit10="">Thôi</button></div><p class="small full">Lưu trên web ngay, Strategy OS nhận ở đợt gửi tới. Mọi phòng thấy cùng một bản.</p></form>`};
+pg.addEventListener('click',async e=>{const ed=e.target.closest('[data-pjedit10]');if(ed){st.pjEdit=ed.dataset.pjedit10;route(true);return}
+ const b=e.target.closest('[data-pjdel10]');if(!b)return;const pr=allProj().find(p=>p.key===b.dataset.pjdel10);if(!pr||!ME().isChi)return;
+ if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Bấm lần nữa để xoá';return}
+ b.disabled=true;
+ try{if(pr.strat){await window.SPLIVE.projDel(pr.code,pr.t||'');if(LNK)LNK.projects=(LNK.projects||[]).filter(p=>p.code!==pr.code);window.spProjSync()}
+  else await save('projects',pr.key,{...(S.projects[pr.key]||{}),gone:1,at:Date.now()});
+  location.hash='#duan';toast('Đã xoá dự án '+(pr.t||pr.code))}catch(err){b.disabled=false;toast(err.message||String(err))}});
+pg.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='fpj10')return;e.preventDefault();e.stopImmediatePropagation();const btn=f.querySelector('[type=submit]');btn.disabled=true;
+ const code=f.dataset.code,v=k=>f.elements[k].value.trim(),fields={name:v('name'),out:v('out'),kpi:v('kpi'),owner:v('owner'),status:v('status'),start:v('start'),end:v('end')};
+ if(fields.start&&!/^\d{2}\/\d{2}\/\d{4}$/.test(fields.start)||fields.end&&!/^\d{2}\/\d{2}\/\d{4}$/.test(fields.end)){btn.disabled=false;return toast('Ghi ngày dạng 01/01/2027')}
+ try{await window.SPLIVE.projEdit(code,fields);const l=(LNK&&LNK.projects||[]).find(p=>p.code===code);if(l)Object.assign(l,{name:fields.name,goal:fields.out,kpi:fields.kpi,owner:fields.owner,st:fields.status,start:fields.start,end:fields.end});
+  window.spProjSync();st.pjEdit='';route(true);toast('Đã lưu dự án · Strategy OS nhận ở đợt gửi tới')}catch(err){btn.disabled=false;toast(err.message||String(err))}});

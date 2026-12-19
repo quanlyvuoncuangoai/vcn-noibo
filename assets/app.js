@@ -1263,7 +1263,7 @@
     return !!r.depts.length && D.giao().some((t) => t['Mã dự án'] === p['Project ID'] && r.depts.includes(t['Bộ phận']));
   });
   /** #phong-marketing-tongquan → mở khung phòng ở #tongquan */
-  const subHash = () => { const x = location.hash.slice(1).split('-')[2]; return x && x !== 'mau' ? '#' + x : ''; };
+  const subHash = () => { const x = location.hash.slice(1).split('-').slice(2).join('-'); return x && x !== 'mau' ? '#' + x : ''; }; // #phong-marketing-cd-CD-MOCUA → #cd-CD-MOCUA
   function roomStats(r) {
     if (r.key === 'chienluoc') { const ap = approvals(); const id = (S.data.ideas || []).filter((x) => /Mới|Đang cân nhắc/.test(x['Trạng thái'])).length; return [[ap.dec.length, 'chờ chốt', ap.dec.length ? 'amber' : ''], [id, 'ý tưởng mới'], [D.projects().length, 'dự án']]; }
     if (r.key === 'taichinh') {
@@ -2060,7 +2060,9 @@
     const ts = tasksOf(id), c = cnt(ts), [sc, sl] = pstat(p), e = DH.pedit, boss = dhBoss();
     const st = (((S.data.strategy || {}).years) || []).find((s) => s.id === p['Mã chiến lược']);
     const bd = {}; ts.forEach((t) => { const b = bd[t['Bộ phận']] = bd[t['Bộ phận']] || { n: 0, x: 0, l: 0, w: 0 }; b.n++; if (tDone(t)) b.x++; if (tLate(t)) b.l++; if (tWait(t)) b.w++; });
-    const btn = (k) => boss && e !== k ? `<button class="dedit" data-pedit="${k}">Sửa</button>` : '';
+    // 19/12 chị dặn: chỉ chị (founder) sửa và xoá dự án
+    const pboss = S.user.role === 'chi';
+    const btn = (k) => pboss && e !== k ? `<button class="dedit" data-pedit="${k}">Sửa</button>` : '';
     const canT = (t) => t['Loại'] === 'Việc giao' && !t._old && (can('viec_sua_khac') || inMyDept(t));
     const trow = (t) => `<div class="drow"><span class="dd ${tLate(t) ? 'w' : ''}">${dd(t._d)}</span><div class="t click" data-task="${esc(t['Mã'])}"><b>${esc(t['Công việc'])}</b><small>${esc(t['Người làm'] || 'Chưa có người')} · ${esc(t['Bộ phận'])}</small></div>
       ${t['Loại'] === 'Chờ duyệt' ? (boss ? `<button class="dedit" data-dec2="${esc(t['Mã'])}">Duyệt</button>` : '<span class="dtag y">Chờ duyệt</span>')
@@ -2075,7 +2077,7 @@
         <span>Chiến lược</span><span>${st ? `<a href="#dinhhuong-cl:${esc(st.id)}">${esc(shortName(st.name))}</a>` : esc(p['Mã chiến lược'] || '—')}</span><span>Mã</span><span>${esc(id)}</span></div>`;
     const out = e === 'out' ? `<textarea id="pf-out" style="min-height:200px">${esc(p['Mục đích và đầu ra'])}</textarea><label class="dlab" for="pf-actual">Kết quả thực tế</label><textarea id="pf-actual">${esc(p['Kết quả thực tế'])}</textarea>
         <div class="dbtns"><button class="btn" data-psave="out">Lưu</button><button class="btn ghost" data-pedit="">Thôi</button></div><div id="dmsg"></div>`
-      : `<div class="dpre" ${boss ? 'data-pedit="out" title="Bấm để sửa" style="cursor:pointer"' : ''}>${esc(p['Mục đích và đầu ra'] || 'Chưa ghi kết quả đầu ra.')}</div>
+      : `<div class="dpre" ${pboss ? 'data-pedit="out" title="Bấm để sửa" style="cursor:pointer"' : ''}>${esc(p['Mục đích và đầu ra'] || 'Chưa ghi kết quả đầu ra.')}</div>
         <p class="dwho" style="margin:8px 0 0">Thực tế: ${p['Kết quả thực tế'] ? esc(p['Kết quả thực tế']) : '<span class="dtag x">Chưa cập nhật</span>'}</p>`;
     const left = p['Kết thúc dự kiến'] ? days(pdate(p['Kết thúc dự kiến'])) : null;
     return dhHero({ back: '#dinhhuong-da', backLabel: 'Dự án', title: p['Tên dự án chiến lược'],
@@ -2088,7 +2090,7 @@
         ${dDeptBars(ts)}
         ${dhMoney(p)}
       </div><div class="dside">
-        <div class="dsec"><h4>Thông tin ${btn('info')}</h4>${info}</div>
+        <div class="dsec"><h4>Thông tin ${btn('info')}${pboss && !e ? ` <button class="dedit" data-pjdel="${esc(id)}" style="color:var(--red)">🗑 Xoá dự án</button>` : ''}</h4>${info}</div>
         ${dhPerms(p, ts)}
       </div></div>
       ${dBoard(ts, id, 'Việc của dự án', 'Chưa giao việc nào gắn mã dự án này trong Task OS.')}`;
@@ -2225,8 +2227,17 @@
     const root = document.querySelector('.dh'); if (!root) return;
     root.onclick = (e) => {
       const fz = e.target.closest('[data-focus]'); if (fz) { e.preventDefault(); e.stopPropagation(); return toggleFocus(fz.dataset.focus, fz); }
-      const t = e.target.closest('[data-dhedit],[data-pedit],[data-stsave],[data-psave],[data-sub],[data-dp],[data-day],[data-cal],[data-mon],[data-dec2],[data-perm],[data-addtask],[data-kmore],[data-new],[data-ksub]'); if (!t) return;
+      const t = e.target.closest('[data-dhedit],[data-pedit],[data-stsave],[data-psave],[data-sub],[data-dp],[data-day],[data-cal],[data-mon],[data-dec2],[data-perm],[data-addtask],[data-kmore],[data-new],[data-ksub],[data-pjdel]'); if (!t) return;
       const d = t.dataset;
+      if (d.pjdel) {
+        if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'Bấm lần nữa để xoá'; return; }
+        t.disabled = true;
+        const p = (S.data.projects || []).find((x) => x['Project ID'] === d.pjdel);
+        return api('projDel', { code: d.pjdel, name: p ? p['Tên dự án chiến lược'] || '' : '' }).then(() => {
+          S.data.projects = (S.data.projects || []).filter((x) => x['Project ID'] !== d.pjdel);
+          location.hash = '#dinhhuong'; S.toast = 'Đã xoá dự án ' + (p ? p['Tên dự án chiến lược'] || d.pjdel : d.pjdel); toast(); load();
+        }).catch((err) => { t.disabled = false; S.toast = err.message; toast(); });
+      }
       if (d.new) return d.new === 'st' ? openStratNew() : openProjNew(d.new.split(':')[1] || '');
       if (d.addtask !== undefined) return openTaskForm(null, d.addtask);
       if (d.kmore) { DH.kmore = { ...(DH.kmore || {}), [d.kmore]: 1 }; return render(); }
