@@ -248,3 +248,9 @@ document.addEventListener('click', async (e) => { const b = e.target.closest('[d
   b.disabled = true;
   try { await liveApi('saleDel', { id, why: ($('#zdDelWhy') || {}).value || '' }); S.data.customers = S.data.customers.filter((x) => x.id !== id); save(); closeLayer(); render(true); toast('Đã xoá ' + c.name + ' (lưu bản cũ ở tab "Khách đã xoá")'); }
   catch (err) { b.disabled = false; toast('Chưa xoá được: ' + err.message); } }, true);
+
+// ---- Kết quả bán hàng (chị dặn 19/12 10:24): bỏ khỏi Hôm nay, chuyển sang tab riêng "Báo cáo doanh thu"; số gọn, không tràn ô ----
+{ const _k = salesKpis; salesKpis = function (force) { if (!force) return ''; return _k().replace(/<b>([\d.]+) đ<\/b>/g, (m, n) => { const v = +n.replace(/\./g, ''); return '<b>' + (v >= 1e9 ? (v / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + ' tỷ' : v >= 1e6 ? (v / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tr' : v.toLocaleString('vi-VN') + ' đ') + '</b>'; }); }; }
+VIEWS.splice(Math.max(0, VIEWS.findIndex((v) => v[0] === 'hoahong')), 0, ['baocao', 'Báo cáo doanh thu']);
+XP_VIEWS.splice(XP_VIEWS.findIndex((v) => v[0] === 'hoahong'), 0, ['baocao', 'Báo cáo doanh thu']); XP_DEF.views.push('baocao');
+V.baocao = () => '<style>.kpis b{overflow-wrap:anywhere;font-size:clamp(18px,2.2vw,24px)}</style>' + salesKpis(true) + '<p class="sm muted" style="margin:8px 4px">Doanh thu đoàn dự kiến tính theo báo giá mới nhất của các đoàn đến trong kỳ (tr = triệu đồng). Doanh thu thực thu, lời lỗ xem ở Phòng Tài chính.</p>';
