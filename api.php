@@ -572,9 +572,17 @@ try {
             cache_stale();
             out(['ok' => true, 'result' => $r]);
 
+        case 'projDel':
+            // 19/12 chị dặn: chỉ chị (founder) xoá dự án, ở mọi phòng
+            if (($u['role'] ?? '') !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị xoá được dự án'], 403);
+            cl_proj_del((string) ($body['code'] ?? ''), mb_substr(trim((string) ($body['name'] ?? '')), 0, 200), giver_name($u));
+            cache_stale();
+            out(['ok' => true]);
+
         case 'stratEdit':
         case 'projEdit':
             if (!can($u, 'chienluoc')) out(['ok' => false, 'error' => 'Chỉ chị sửa được chiến lược và dự án'], 403);
+            if ($action === 'projEdit' && !cl_proj_edit_ok($u, array_intersect_key($body, array_flip(['code', 'row', 'out', 'owner', 'start', 'end', 'budget', 'status', 'approve', 'actual', 'aud', 'insight', 'msg', 'kw', 'cta'])))) out(['ok' => false, 'error' => 'Chỉ chị sửa được dự án'], 403);
             $args = ['action' => $action, 'by' => giver_name($u), 'row' => (int) ($body['row'] ?? 0), 'code' => (string) ($body['code'] ?? '')];
             $keys = array_merge($action === 'stratEdit' ? ['name', 'goal', 'target', 'actual', 'owner', 'status', 'quarters'] : ['out', 'owner', 'start', 'end', 'budget', 'status', 'approve', 'actual'], ['aud', 'insight', 'msg', 'kw', 'cta']);
             foreach ($keys as $k) if (isset($body[$k])) $args[$k] = mb_substr(trim((string) $body[$k]), 0, 3000);

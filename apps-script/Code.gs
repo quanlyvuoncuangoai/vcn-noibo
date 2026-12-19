@@ -100,6 +100,7 @@ function doPost(e) {
     if (body.action === 'ideaUpdate') return updateIdea_(body);
     if (body.action === 'stratEdit') return stratEdit_(body);
     if (body.action === 'projEdit') return projEdit_(body);
+    if (body.action === 'projDel') return projDel_(body);
     if (body.action === 'dhSave') return dhSave_(body);
     if (body.action === 'permSave') return permSave_(body);
     if (body.action === 'fbUpdate') return fbUpdate_(body);
@@ -1445,6 +1446,25 @@ function stratEdit_(b) {
       owner: 'Người phụ trách', status: 'Trạng thái', quarters: 'Outcome • mốc quý',
     }, DH_MK), b, 'Lịch sử sửa web');
     return { code: b.code, changed };
+  } finally { lock.releaseLock(); }
+}
+
+/** 19/12: chị xoá dự án trên web. Chép dòng sang tab ẩn "Dự án đã xoá" (để lấy lại được), rồi xoá khỏi Dự án chiến lược. */
+function projDel_(b) {
+  const lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    const code = String(b.code || '').trim();
+    if (!/^\d{4}-C\d{2,3}$/.test(code)) throw new Error('Mã dự án không đúng');
+    const ss = SpreadsheetApp.openById(IDS.STRAT), sh = ss.getSheetByName('Dự án chiến lược');
+    const idx = headerIndex_(sh, 6);
+    const row = rowByCode_(sh, idx, b.row, code, 'Mã dự án', 7);
+    if (!row) return { ok: true, code: code, gone: true };
+    const w = sh.getLastColumn(), vals = sh.getRange(row, 1, 1, w).getDisplayValues()[0], head = sh.getRange(6, 1, 1, w).getDisplayValues()[0];
+    let bin = ss.getSheetByName('Dự án đã xoá');
+    if (!bin) { bin = ss.insertSheet('Dự án đã xoá'); bin.getRange(1, 1, 1, w + 3).setValues([['Xoá lúc', 'Người xoá', 'Lý do'].concat(head)]).setFontWeight('bold'); bin.hideSheet(); }
+    bin.appendRow([Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm'), String(b.by || ''), String(b.why || '')].concat(vals));
+    sh.deleteRow(row);
+    return { ok: true, code: code };
   } finally { lock.releaseLock(); }
 }
 

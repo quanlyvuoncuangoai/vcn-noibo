@@ -328,9 +328,19 @@ function sheet_data(bool $force = false): array
     $ttl = (int) cfg('cache_seconds', 300);
     if (!$force && $cache) {
         if ((time() - ($cache['_at'] ?? 0)) >= $ttl && cfg('api_url')) { $GLOBALS['need_refresh'] = true; $cache['_refreshing'] = true; }
-        return $cache;
+        return proj_gone($cache);
     }
-    return sheet_fetch($cache);
+    return proj_gone(sheet_fetch($cache));
+}
+
+/** Dự án chị đã xoá trên web (data/chienluoc.json · state.pdel): ẩn khỏi mọi phòng ngay, không chờ Sheets. */
+function proj_gone(array $d): array
+{
+    if (empty($d['projects'])) return $d;
+    $del = jload('chienluoc', [])['state']['pdel'] ?? [];
+    if (!$del) return $d;
+    $d['projects'] = array_values(array_filter($d['projects'], fn($p) => !isset($del[(string) ($p['Project ID'] ?? '')])));
+    return $d;
 }
 
 function sheet_fetch(?array $cache = null): array

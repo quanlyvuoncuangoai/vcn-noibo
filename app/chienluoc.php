@@ -9,7 +9,7 @@ declare(strict_types=1);
 // Trang Định hướng và nút 💡 trên trang chính (api.php) cũng ghi vào hàng chờ này; cl_overlay ghép phần chờ vào dữ liệu trả về.
 // Gửi xong thì xoá khỏi queue, ghi vào log (giữ 60 dòng gần nhất). Không xoá dòng nào trong Sheets.
 
-const CL_TYPES = ['stratEdit', 'projEdit', 'stratAdd', 'projAdd', 'addTask', 'idea', 'ideaUpdate', 'mktReq', 'dhSave'];
+const CL_TYPES = ['stratEdit', 'projEdit', 'stratAdd', 'projAdd', 'addTask', 'idea', 'ideaUpdate', 'mktReq', 'dhSave', 'projDel'];
 const CL_COLS = ['covers', 'kho', 'sprods', 'focus', 'mkreq', 'wf'];
 const CL_EVERY = 1800;
 
@@ -133,6 +133,10 @@ function cl_sync(string $by): array
                 case 'dhSave':
                     $r = api_call('POST', [], ['action' => 'dhSave', 'kind' => $b['kind'], 'rows' => $b['rows']]);
                     break;
+                case 'projDel':
+                    // Apps Script chép dòng sang tab ẩn "Dự án đã xoá" rồi xoá khỏi Dự án chiến lược (tự tìm dòng theo mã)
+                    $r = api_call('POST', [], $args + ['action' => 'projDel', 'code' => $b['code'], 'why' => $b['why'] ?? '']);
+                    break;
                 case 'mktReq':
                     $r = api_call('POST', [], ['action' => 'mktSave', 'items' => [['tab' => 'Yêu cầu các phòng', 'id' => $b['Mã'], 'cols' => $b]]]);
                     break;
@@ -176,6 +180,7 @@ function cl_what(array $q): string
         'stratEdit' => 'Sửa chiến lược ' . ($b['code'] ?? ''),
         'projEdit' => 'Sửa dự án ' . ($b['code'] ?? ''),
         'projAdd' => 'Tạo dự án: ' . ($b['name'] ?? ''),
+        'projDel' => 'Xoá dự án ' . ($b['code'] ?? '') . (($b['name'] ?? '') !== '' ? ': ' . $b['name'] : ''),
         'stratAdd' => 'Tạo chiến lược: ' . ($b['name'] ?? ''),
         'addTask' => 'Việc: ' . ($b['fields']['Công việc'] ?? ''),
         'idea' => 'Ý tưởng: ' . mb_substr((string) ($b['text'] ?? ''), 0, 80),
@@ -184,6 +189,37 @@ function cl_what(array $q): string
         'mktReq' => 'Yêu cầu Marketing: ' . mb_substr((string) ($b['Cần Marketing làm gì'] ?? ''), 0, 80),
         default => $q['type'],
     };
+}
+
+/**
+ * 19/12 chị dặn: chỉ founder (chị) sửa và xoá dự án, ở mọi phòng.
+ * Xoá: dự án biến mất ngay trên web (state pdel, sheet_data lọc ra), hàng chờ gửi Apps Script chép sang tab ẩn rồi xoá dòng.
+ * Dự án mới chưa có mã (NEW-xxx) thì bỏ khỏi hàng chờ.
+ */
+function cl_proj_del(string $code, string $name, string $by): void
+{
+    if (preg_match('/^NEW-\d{3,}$/', $code)) {
+        cl_locked(function () use ($code) {
+            $d = cl_load();
+            $d['queue'] = array_values(array_filter($d['queue'], fn($q) => $q['id'] !== $code && ($q['body']['code'] ?? '') !== $code && ($q['body']['fields']['Mã dự án'] ?? '') !== $code));
+            jsave('chienluoc', $d);
+        });
+        return;
+    }
+    if (!preg_match('/^\d{4}-C\d{2,3}$/', $code)) throw new RuntimeException('Mã dự án không đúng');
+    cl_locked(function () use ($code) {
+        $d = cl_load();
+        $d['queue'] = array_values(array_filter($d['queue'], fn($q) => !($q['type'] === 'projEdit' && ($q['body']['code'] ?? '') === $code)));
+        jsave('chienluoc', $d);
+    });
+    cl_put('projDel', ['code' => $code, 'name' => mb_substr($name, 0, 200)], $by);
+    cl_set('pdel', $code, ['at' => cl_now(), 'by' => $by, 'name' => mb_substr($name, 0, 200)]);
+}
+/** Người không phải chị chỉ được ghi kết quả thực tế (báo cáo KPI) của dự án. */
+function cl_proj_edit_ok(array $u, array $body): bool
+{
+    if (($u['role'] ?? '') === 'chi') return true;
+    return !array_diff(array_keys($body), ['code', 'row', 'actual']);
 }
 
 /** Số dòng còn chờ gửi (để trang chính báo chung với hàng chờ các phòng). */

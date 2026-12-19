@@ -48,7 +48,7 @@ const barsM=m=>{const ks=Object.keys(m).sort(),mx=Math.max(1,...Object.values(m)
 
 /* ===== Dự án (gốc + thêm mới) ===== */
 PROJECTS.forEach((p,i)=>p.key=p.code||'P'+(i+1));
-const allProj=()=>PROJECTS.concat(Object.entries(S.projects).map(([k,v])=>({key:k,code:v.code||'',t:v.t,ids:v.ids||[],tk:[],when:v.when||'',next:v.next||'',risk:v.risk||'',goal:v.goal||'',owner:v.owner||'',isNew:1})));
+const allProj=()=>PROJECTS.filter(p=>!(S.projects[p.key]||{}).gone).concat(Object.entries(S.projects).filter(([k,v])=>v&&!v.gone&&v.t).map(([k,v])=>({key:k,code:v.code||'',t:v.t,ids:v.ids||[],tk:[],when:v.when||'',next:v.next||'',risk:v.risk||'',goal:v.goal||'',owner:v.owner||'',isNew:1})));
 const projOf2=id=>{const e=S.edits[id]?.project;if(e==='none')return null;if(e)return allProj().find(p=>p.key===e)||null;return allProj().find(p=>p.ids.includes(id))};
 const projIds=pr=>{const s=new Set(pr.ids);Object.entries(S.edits).forEach(([id,e])=>{if(e.project===pr.key)s.add(id);else if(e.project&&s.has(id)&&e.project!==pr.key)s.delete(id)});return [...s]};
 const projPct2=pr=>{const ids=projIds(pr);if(!ids.length)return 0;const v=ids.map(i=>STEPI[byAll[i]?.stage]??0);return Math.round(v.reduce((a,b)=>a+b,0)/v.length/5*100)};
