@@ -346,8 +346,16 @@
     </div>${tstQuick(t)}${dueBox(t)}</li>`;
   // 19/12: đổi tình trạng việc ngay trong danh sách (việc giao, của bộ phận mình); bấm vào việc để báo cáo kèm ảnh, file
   const TST = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành', 'Cần làm lại'];
-  const tstQuick = (t) => (t['Loại'] !== 'Việc giao' || t._old || t['Trạng thái'] === 'Chờ duyệt' || !(can('viec_sua_khac') || inMyDept(t))) ? ''
-    : `<select class="tstq" data-tst="${esc(t['Mã'])}" aria-label="Tình trạng việc">${(TST.includes(t['Trạng thái']) ? TST : [t['Trạng thái']].concat(TST)).map((x) => `<option ${x === t['Trạng thái'] ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+  // 19/12 chị dặn: chỉ chị hoặc Vận hành thấy và được chọn "Đã hủy"
+  const canCancel = () => S.user && (S.user.role === 'chi' || can('phong_vanhanh'));
+  const tstQuick = (t) => {
+    if (t['Loại'] !== 'Việc giao' || t._old || t['Trạng thái'] === 'Chờ duyệt') return '';
+    const full = can('viec_sua_khac') || inMyDept(t);
+    if (!full && !canCancel()) return '';
+    let opts = full ? TST.concat(canCancel() ? ['Đã hủy'] : []) : ['Đã hủy'];
+    if (!opts.includes(t['Trạng thái'])) opts = [t['Trạng thái']].concat(opts);
+    return `<select class="tstq" data-tst="${esc(t['Mã'])}" aria-label="Tình trạng việc">${opts.map((x) => `<option ${x === t['Trạng thái'] ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+  };
   async function taskQuickStatus(code, status) {
     const t = D.tasks().find((x) => x['Mã'] === code); if (!t) throw new Error('Không thấy việc ' + code + ' trên web, tải lại trang');
     await api('task', { row: t._row, code, status, report: '' });
@@ -356,6 +364,7 @@
   }
   document.addEventListener('change', async (e) => {
     const sel = e.target.closest('select.tstq'); if (!sel) return;
+    if (sel.value === 'Đã hủy' && !confirm('Hủy việc này? Việc sẽ không còn trong danh sách cần làm.')) { render(); return; }
     sel.disabled = true;
     try { await taskQuickStatus(sel.dataset.tst, sel.value); S.toast = 'Đã đổi sang "' + sel.value + '"'; toast(); render(); }
     catch (err) { S.toast = err.message; toast(); render(); }
@@ -399,6 +408,28 @@
     return `<tr class="click${ck.length ? ' combo' : ''}" data-task="${esc(t['Mã'])}"><td><div class="t">${esc(t['Công việc'])}${ck.length ? ` <span class="ckp${nd === ck.length ? ' ok' : ''}">☑ ${nd}/${ck.length}</span>` : ''}</div>${t['Kết quả cần đạt'] ? `<div class="small muted">🎯 ${esc(String(t['Kết quả cần đạt']).slice(0, 90))}</div>` : ''}</td>
       <td class="who">${esc(t['Người làm'] || '')}</td>${deadlineCell(t)}<td class="st">${tstQuick(t) ? tstQuick(t) + (late ? ' ' + chip('Trễ hạn') : '') : t['Loại'] === 'Việc giao' ? chip(late ? 'Trễ hạn' : t['Trạng thái']) : chip(t['Trạng thái'] === 'Chờ duyệt' ? 'Chờ duyệt' : 'Chưa làm')}</td></tr>`;
   };
+  /** 19/12 chị dặn: danh sách mọi việc giao, kể cả đã làm, để kiểm người làm có báo cáo không. */
+  const repOf = (t) => {
+    const r = String(t['Báo cáo kết quả'] || '').split('\n').filter((x) => x.trim()), f = String(t['Bằng chứng'] || '').trim();
+    const nf = f ? (f.match(/https?:\/\//g) || []).length || (+(f.match(/(\d+) file/) || [])[1] || 1) : 0;
+    return { r, nf, has: !!(r.length || nf) };
+  };
+  function taskAllList(giao) {
+    const F = S.taskAllF || 'all';
+    const grp = { all: () => true, xong: (t) => /Hoàn thành/.test(t['Trạng thái']), thieu: (t) => /Hoàn thành|Chờ kiểm tra/.test(t['Trạng thái']) && !repOf(t).has,
+      mo: (t) => !/Hoàn thành|Đã hủy|Tạm cất/.test(t['Trạng thái']), huy: (t) => /Đã hủy|Tạm cất/.test(t['Trạng thái']) };
+    const segs = [['all', 'Tất cả'], ['mo', 'Chưa xong'], ['xong', 'Đã xong'], ['thieu', '⚠️ Xong mà chưa báo cáo'], ['huy', 'Đã hủy']];
+    const upd = (t) => pdate(String(t['Cập nhật lúc'] || '').split(' · ')[0]) || t._d || 0;
+    const ts = giao.filter(grp[F]).sort((a, b) => upd(b) - upd(a));
+    const row = (t) => { const o = repOf(t), done = /Hoàn thành|Chờ kiểm tra/.test(t['Trạng thái']);
+      const rc = o.has ? `<span class="rep ok">✓ ${o.r.length ? esc(o.r[0].replace(/^[^:]*:\s*/, '').slice(0, 60)) : 'có file'}</span>${o.nf ? ` <span class="small muted">📎 ${o.nf}</span>` : ''}${o.r.length > 1 ? ` <span class="small muted">· ${o.r.length} lần</span>` : ''}`
+        : `<span class="rep ${done ? 'no' : 'na'}">${done ? '⚠️ Chưa báo cáo' : '—'}</span>`;
+      return `<tr class="click" data-task="${esc(t['Mã'])}"><td><div class="t">${esc(t['Công việc'])}</div><div class="small muted">${esc([t['Mã'], t['Bộ phận']].filter(Boolean).join(' · '))}</div></td>
+        <td class="who">${esc(t['Người làm'] || '')}</td><td class="dl">${t._d ? `<b>${ddmm(t._d)}</b>` : '<span class="small muted">—</span>'}${t['Cập nhật lúc'] ? `<span class="small muted">sửa ${esc(String(t['Cập nhật lúc']).split(' · ')[0])}</span>` : ''}</td>
+        <td class="st">${tstQuick(t) || chip(t['Trạng thái'] || 'Chưa làm')}</td><td class="rp">${rc}</td></tr>`; };
+    return `<div class="dtabs" style="margin-bottom:10px">${segs.map(([k, l]) => `<button class="chipb ${F === k ? 'on' : ''}" data-taf="${k}">${l} · ${giao.filter(grp[k]).length}</button>`).join('')}</div>
+      ${ts.length ? `<div class="card"><div class="tscroll"><table class="ttable tall"><thead><tr><th>Công việc</th><th>Người làm</th><th>Hạn · sửa lúc</th><th>Trạng thái</th><th>Báo cáo</th></tr></thead><tbody>${ts.slice(0, 300).map(row).join('')}</tbody></table></div>${ts.length > 300 ? `<div class="small muted">Hiện 300 việc mới nhất trong ${ts.length}.</div>` : ''}</div>` : '<div class="card"><div class="empty">Không có việc nào ở mục này.</div></div>'}`;
+  }
   /** Bảng theo bộ phận: Công việc · Người làm · Hạn chót · Trạng thái. */
   function taskTable(ts, empty) {
     const g = byDept(ts.slice().sort((a, b) => (deadline(a) || 9e15) - (deadline(b) || 9e15)));
@@ -900,12 +931,13 @@
       const open = giao.filter((t) => !/Hoàn thành|Đã hủy|Tạm cất/.test(t['Trạng thái'])).sort((a, b) => (a._d || 9e15) - (b._d || 9e15));
       const done = giao.filter((t) => /Hoàn thành/.test(t['Trạng thái']));
       const left = (a) => a.filter((t) => !t._done && period(t['Chu kỳ'])).length;
-      const tabs = [['giao', 'Việc giao', open.length], ['ngay', 'Hằng ngày', left(daily)], ['dinhky', 'Định kỳ', left(rec)]];
+      const tabs = [['giao', 'Việc giao', open.length], ['ngay', 'Hằng ngày', left(daily)], ['dinhky', 'Định kỳ', left(rec)], ['tatca', '📋 Danh sách', 0]];
       const view = kind === 'giao' ? (S.taskLayout || 'lich') : 'bang';
       const rank = (t) => { const p = period(t['Chu kỳ']); return ({ w: 7, m: 30, q: 91 })[p] || p || 9999; };
       const sortRec = (a) => a.slice().sort((x, y) => (x._done - y._done) || (rank(x) - rank(y)) || String(x['Chu kỳ']).localeCompare(String(y['Chu kỳ'])));
       let body, doneN;
       if (kind === 'giao') { doneN = done.length; body = view === 'lich' ? taskCal(open) : taskTable(open, 'Không còn việc giao nào chưa làm. 👏'); }
+      else if (kind === 'tatca') { doneN = 0; body = taskAllList(giao); }
       else {
         const src = kind === 'ngay' ? daily : rec;
         doneN = src.filter((t) => t._done).length;
@@ -921,7 +953,7 @@
         <input id="q" placeholder="Tìm việc…" value="${esc(S.q)}">${can('giao_viec') ? '<button class="btn sun" id="addt">＋ Thêm việc</button>' : ''}</div>
         ${boss ? '' : '<p class="small muted" style="margin:-6px 0 10px">Đây là việc của bạn (và việc bạn giao).</p>'}
         ${doneLine}${body}
-        <p class="small muted">${kind === 'giao' ? 'Lịch xếp việc theo hạn chót, mỗi hàng một bộ phận. Bấm một việc để đổi trạng thái và báo cáo.' : 'Hạn chót là cuối kỳ của việc. Bấm một việc rồi bấm “Xong lượt này”; hết kỳ việc tự hiện lại “Chưa làm”.'} Mọi thay đổi lưu trên web ngay, tự gửi về Task OS mỗi 30 phút.</p>`;
+        <p class="small muted">${kind === 'tatca' ? 'Mọi việc giao, kể cả đã xong và đã hủy. Cột Báo cáo cho biết người làm đã ghi kết quả hoặc gửi ảnh, file chưa; bấm một việc để xem.' : kind === 'giao' ? 'Lịch xếp việc theo hạn chót, mỗi hàng một bộ phận. Bấm một việc để đổi trạng thái và báo cáo.' : 'Hạn chót là cuối kỳ của việc. Bấm một việc rồi bấm “Xong lượt này”; hết kỳ việc tự hiện lại “Chưa làm”.'} Mọi thay đổi lưu trên web ngay, tự gửi về Task OS mỗi 30 phút.</p>`;
     },
 
     nghi() {
@@ -2201,7 +2233,7 @@
     if (!t) return;
     const rep = t['Loại'] !== 'Việc giao';
     const own = !rep && canEditTask(t);
-    const ST = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành', 'Cần làm lại'].concat(own ? ['Đã hủy'] : []);
+    const ST = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành', 'Cần làm lại'].concat(!rep && canCancel() ? ['Đã hủy'] : []);
     let st = t['Trạng thái'] || 'Chưa làm';
     const editable = !t._old && (can('viec_sua_khac') || inMyDept(t));
     const hist = rep ? String(t['Báo cáo kết quả'] || '').split('\n').filter(String).slice(0, 5) : [];
@@ -2510,7 +2542,7 @@
       <label>Ghi chú<textarea name="note">${esc(cl0.rest)}</textarea></label>
       <div class="s">Người giao: <b>${esc(t ? t['Người giao'] || giverName() : giverName())}</b>. Việc này chỉ người giao${S.user.role === 'chi' ? '' : ' và chị'} mới sửa, hủy được.</div>
       <div id="nmsg"></div><button class="btn">${t ? 'Lưu thay đổi' : 'Giao việc'}</button>
-      ${t ? '<button type="button" class="btn ghost" id="ncancel" style="margin-top:8px">Hủy việc này</button>' : ''}</form>`);
+      ${t && canCancel() ? '<button type="button" class="btn ghost" id="ncancel" style="margin-top:8px">Hủy việc này</button>' : ''}</form>`);
     const send = async (cancel) => {
       const f = el.querySelector('#nf'), btn = f.querySelector('.btn'); btn.disabled = true;
       let note = f.note.value.trim();
@@ -2930,6 +2962,7 @@
       bindSearch();
       document.querySelectorAll('[data-tk]').forEach((b) => (b.onclick = () => { S.taskKind = b.dataset.tk; render(); }));
       document.querySelectorAll('[data-tl]').forEach((b) => (b.onclick = () => { S.taskLayout = b.dataset.tl; render(); }));
+      document.querySelectorAll('[data-taf]').forEach((b) => (b.onclick = () => { S.taskAllF = b.dataset.taf; render(); }));
       document.querySelectorAll('[data-tw]').forEach((b) => (b.onclick = () => { const v = +b.dataset.tw; S.taskWeek = v ? (S.taskWeek || 0) + v : 0; render(); }));
       const sel = document.getElementById('tdept'); if (sel) sel.onchange = () => { S.taskDept = sel.value; render(); };
       const who = document.getElementById('twho'); if (who) who.onchange = () => { S.taskWho = who.value; render(); };

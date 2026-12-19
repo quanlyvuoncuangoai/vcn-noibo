@@ -90,13 +90,13 @@ try {
             if (($body['status'] ?? '') === 'Đã hủy') {
                 $t = null;
                 foreach ((sheet_data(false)['tasks'] ?? []) as $x) if (($x['Mã'] ?? '') === ($body['code'] ?? '')) { $t = $x; break; }
-                if (!$t || !can_edit_task($u, $t)) out(['ok' => false, 'error' => 'Chỉ người giao việc mới hủy được việc này'], 403);
+                if (!$t || !can_cancel_task($u)) out(['ok' => false, 'error' => 'Chỉ chị hoặc Vận hành mới hủy được việc'], 403);
             }
             // Phòng Việc lưu trên web trước, gửi về Task OS theo đợt 30 phút
             if (ob_on('viec')) {
                 $t = qv_task((string) ($body['code'] ?? ''));
                 if (!$t) out(['ok' => false, 'error' => 'Không tìm thấy việc, tải lại trang'], 404);
-                $r = qv_update($u, $t, $body, clean_files($body['files'] ?? [], 20), can($u, 'viec_sua_khac') ? [] : (depts_of($u) ?: ['—']));
+                $r = qv_update($u, $t, $body, clean_files($body['files'] ?? [], 20), can($u, 'viec_sua_khac') || (($body['status'] ?? '') === 'Đã hủy' && can_cancel_task($u)) ? [] : (depts_of($u) ?: ['—']));
                 out(['ok' => true, 'result' => $r]);
             }
             $r = cfg('api_url')
@@ -123,6 +123,7 @@ try {
                 $t = null;
                 foreach ((sheet_data(false)['tasks'] ?? []) as $x) if (($x['Mã'] ?? '') === ($body['code'] ?? '')) { $t = $x; break; }
                 if (!$t) out(['ok' => false, 'error' => 'Không tìm thấy việc, tải lại trang'], 404);
+                if (!empty($body['cancel']) && !can_cancel_task($u)) out(['ok' => false, 'error' => 'Chỉ chị hoặc Vận hành mới hủy được việc'], 403);
                 if (!can_edit_task($u, $t)) out(['ok' => false, 'error' => 'Việc này do ' . (($t['Người giao'] ?? '') ?: 'chị') . ' giao, chỉ người giao mới sửa được'], 403);
             }
             if (ob_on('viec')) {
