@@ -118,6 +118,7 @@ try {
                     foreach (['name', 'out', 'kpi', 'target', 'actual', 'owner', 'status', 'strategy', 'aud', 'insight', 'msg', 'kw', 'cta'] as $k) if (isset($in[$k])) $body[$k] = $cut($in[$k], 3000);
                     foreach (['start', 'end'] as $k) if (isset($in[$k])) $body[$k] = $date($in[$k]);
                     if (isset($body['strategy']) && !preg_match('/^\d{4}-S\d{2,3}$/', $body['strategy'])) unset($body['strategy']);
+                    if (isset($in['depts'])) $body['depts'] = cl_rooms($in['depts']);
                     // Không sửa ngân sách, duyệt ở đây: ngân sách đi qua đề xuất, chị duyệt trong Strategy OS
                     break;
                 case 'stratAdd':
@@ -134,7 +135,7 @@ try {
                     if (mb_strlen(trim((string) ($in['name'] ?? ''))) < 3) cl_out(['ok' => false, 'error' => 'Ghi tên dự án giúp chị'], 400);
                     $body = ['year' => $year, 'strategy' => $in['strategy'], 'name' => $cut($in['name'], 300), 'out' => $cut($in['out'] ?? '', 3000),
                         'kpi' => $cut($in['kpi'] ?? '', 1000), 'target' => $cut($in['target'] ?? '', 1000), 'owner' => $cut($in['owner'] ?? '', 120),
-                        'start' => $date($in['start'] ?? ''), 'end' => $date($in['end'] ?? '')];
+                        'start' => $date($in['start'] ?? ''), 'end' => $date($in['end'] ?? ''), 'depts' => cl_rooms($in['depts'] ?? '')];
                     break;
                 case 'addTask':
                     $f = is_array($in['fields'] ?? null) ? $in['fields'] : [];

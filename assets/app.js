@@ -1136,10 +1136,14 @@
       return lateOf(roomTasks(r)).length;
     } catch (e) { return 0; }
   }
+  // 19/12 chị dặn: dự án chỉ hiện cho phòng liên quan. Phòng liên quan ghi ở Strategy OS › Dự án chiến lược, cột "Bộ phận đã phân công"
+  // (tên phòng: Sản phẩm, Marketing, Sale, Vận hành, Supply, Tài chính, Kế hoạch, Nhân sự; cách nhau dấu phẩy). Cột trống thì theo việc đã gắn mã dự án.
+  const ROOM_PH = { kehoach: ['Kế hoạch'], taichinh: ['Tài chính'], sanpham: ['Sản phẩm'], marketing: ['Marketing'], sale: ['Sale'], vanhanh: ['Vận hành', 'Supply'], nhansu: ['Nhân sự'] };
+  const projRooms = (p) => String(p['Bộ phận đã phân công'] || '').split(/[,;\/]/).map((x) => x.trim()).filter(Boolean);
   const projOf = (r) => D.projects().filter((p) => /^\d{4}-C\d+$/.test(p['Project ID'] || '')).filter((p) => {
-    if (!r.depts.length) return false;
-    const own = String(p['Bộ phận đã phân công'] || '').split(/[,;]/).map((x) => x.trim());
-    return r.depts.some((d) => own.includes(d)) || D.giao().some((t) => t['Mã dự án'] === p['Project ID'] && r.depts.includes(t['Bộ phận']));
+    const own = projRooms(p), ph = ROOM_PH[r.key] || [];
+    if (own.length) return ph.some((x) => own.includes(x)) || r.depts.some((d) => own.includes(d));
+    return !!r.depts.length && D.giao().some((t) => t['Mã dự án'] === p['Project ID'] && r.depts.includes(t['Bộ phận']));
   });
   /** #phong-marketing-tongquan → mở khung phòng ở #tongquan */
   const subHash = () => { const x = location.hash.slice(1).split('-')[2]; return x && x !== 'mau' ? '#' + x : ''; };
