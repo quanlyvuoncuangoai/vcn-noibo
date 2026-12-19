@@ -10,6 +10,7 @@ const DATA = ROOT . '/data';
 require_once __DIR__ . '/outbox.php';
 require_once __DIR__ . '/auto.php';
 require_once __DIR__ . '/lichsu.php';
+require_once __DIR__ . '/quyen.php';
 
 const ROLES = [
     'chi'      => 'Chị (quản trị)',
@@ -117,6 +118,8 @@ function perms_of(array $u): array
     }
     // Bản 9 (18/12): Phòng Nhân sự. Vận hành chỉ thấy, thêm hoạt náo viên (không thấy lương, hồ sơ người khác).
     if ((int) ($u['permsVer'] ?? 0) < 9 && ($u['role'] ?? '') === 'dieuhanh') $p[] = 'nhansu_hnv';
+    // Trao quyền tạm (Phòng Nhân sự): còn hạn thì cộng thêm, hết hạn tự tắt
+    $p = array_merge($p, qy_grants_of((string) ($u['phone'] ?? '')));
     return array_values(array_intersect(array_keys(PERMS), array_unique($p)));
 }
 

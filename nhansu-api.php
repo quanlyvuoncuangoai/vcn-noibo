@@ -240,6 +240,90 @@ try {
             // Duyệt xong: hồ sơ ghi ngày kết thúc; đã nghỉ thì trạng thái Đã nghỉ
             if (in_array($st, ['Đã duyệt', 'Đã nghỉ'], true)) ns_save(ns_pkind((string) $q['Mã nhân sự']), ['Mã nhân sự' => (string) $q['Mã nhân sự']], ['Ngày kết thúc' => (string) $q['Ngày làm cuối']] + ($st === 'Đã nghỉ' ? ['Trạng thái' => 'Đã nghỉ'] : []), $by, true);
             ns_out(['ok' => true, 'result' => $r]);
+
+        /* ---------- Trao quyền (chỉ chị): quyền theo vị trí, quyền tạm có hạn, hạn mức duyệt chi, sổ thay đổi ---------- */
+        case 'quyen':
+            $need($chi, 'Chỉ chị xem trao quyền');
+            $q = qy_data(); $t = qy_today();
+            $list = [];
+            foreach (users() as $ph => $x) $list[] = ['phone' => (string) $ph, 'name' => (string) ($x['name'] ?? ''), 'role' => (string) ($x['role'] ?? ''), 'roleName' => ROLES[$x['role'] ?? ''] ?? '',
+                'active' => !empty($x['active']), 'perms' => perms_of($x), 'limit' => qy_limit((string) $ph)];
+            $grants = array_values(array_filter($q['grants'], fn($g) => empty($g['off']) && (string) ($g['until'] ?? '') >= $t));
+            ns_out(['ok' => true, 'users' => $list, 'perms' => PERMS, 'grants' => $grants, 'pos' => $q['pos'] ?: new stdClass(), 'log' => array_reverse(array_slice($q['log'], -80)), 'today' => $t]);
+
+        case 'qyPerms':
+        case 'qyGrant':
+        case 'qyRevoke':
+        case 'qyLimit':
+        case 'qyPos':
+        case 'qyApply':
+        case 'qyLock':
+            if (!$post) break;
+            $need($chi, 'Chỉ chị trao quyền');
+            $q = qy_data(true); $all = users();
+            $ph = norm_phone((string) ($b['phone'] ?? ''));
+            $who = $all[$ph] ?? null;
+            $nm = (string) ($who['name'] ?? $ph);
+            $ps = array_values(array_intersect(array_keys(PERMS), array_map('strval', (array) ($b['perms'] ?? []))));
+            $res = [];
+            if (in_array($a, ['qyPerms', 'qyGrant', 'qyLimit', 'qyLock'], true)) $need($who !== null && ($who['role'] ?? '') !== 'chi', 'Không thấy người này (hoặc là tài khoản chị)');
+            if ($a === 'qyPerms') {
+                $old = perms_of($who);
+                save_user($ph, (string) $who['name'], (string) $who['role'], null, !empty($who['active']), $ps, null);
+                $add = array_diff($ps, $old); $del = array_diff($old, $ps);
+                if ($add || $del) qy_log($q, $by, "$nm: " . ($add ? 'thêm ' . qy_perm_names($add) : '') . ($add && $del ? '; ' : '') . ($del ? 'bỏ ' . qy_perm_names($del) : ''));
+            } elseif ($a === 'qyGrant') {
+                $until = (string) ($b['until'] ?? '');
+                $need(preg_match('/^\d{4}-\d{2}-\d{2}$/', $until) === 1 && $until >= qy_today(), 'Chọn ngày hết hạn từ hôm nay trở đi');
+                $need((bool) $ps, 'Chọn ít nhất một quyền');
+                $why = mb_substr(trim((string) ($b['why'] ?? '')), 0, 200);
+                $need($why !== '', 'Ghi lý do trao quyền (vd: chị đi vắng 3 ngày)');
+                $g = ['id' => 'TQ-' . ob_now()->format('ymd-His'), 'phone' => $ph, 'name' => $nm, 'perms' => $ps, 'until' => $until, 'why' => $why, 'by' => $by, 'at' => ob_stamp()];
+                $q['grants'][] = $g;
+                qy_log($q, $by, "Trao tạm cho $nm tới " . date('d/m/Y', strtotime($until)) . ': ' . qy_perm_names($ps) . " ($why)");
+                $res = $g;
+            } elseif ($a === 'qyRevoke') {
+                $hit = false;
+                foreach ($q['grants'] as &$g) if (($g['id'] ?? '') === ($b['id'] ?? '') && empty($g['off'])) { $g['off'] = ob_stamp() . ' · ' . $by; $hit = true; qy_log($q, $by, 'Thu lại quyền tạm của ' . ($g['name'] ?? '') . ': ' . qy_perm_names((array) $g['perms'])); }
+                unset($g);
+                $need($hit, 'Không thấy quyền tạm này');
+            } elseif ($a === 'qyLimit') {
+                $raw = trim((string) ($b['amount'] ?? ''));
+                $amt = $raw === '' ? null : (int) preg_replace('/\D/', '', $raw);
+                if ($amt === null) unset($q['limit'][$ph]); else $q['limit'][$ph] = $amt;
+                qy_log($q, $by, "$nm: hạn mức duyệt chi " . ($amt === null ? 'không giới hạn' : number_format($amt, 0, ',', '.') . 'đ'));
+            } elseif ($a === 'qyPos') {
+                $vt = strtoupper((string) ($b['vt'] ?? ''));
+                $need(preg_match('/^VT\d{2,}$/', $vt) === 1, 'Mã vị trí dạng VT01');
+                $q['pos'][$vt] = $ps;
+                qy_log($q, $by, "Mẫu quyền vị trí $vt: " . (qy_perm_names($ps) ?: 'trống'));
+            } elseif ($a === 'qyApply') {
+                // Áp mẫu cho người đang ở vị trí đó (ghép tài khoản với hồ sơ People OS theo tên)
+                $vt = strtoupper((string) ($b['vt'] ?? ''));
+                $tpl = $q['pos'][$vt] ?? null;
+                $need(is_array($tpl) && $tpl, 'Vị trí này chưa có mẫu quyền');
+                $staff = ns_data(false)['staff'] ?? [];
+                $n = [];
+                foreach ($all as $p2 => $x) {
+                    if (($x['role'] ?? '') === 'chi' || empty($x['active'])) continue;
+                    $me = ns_me($x + ['phone' => $p2], $staff);
+                    if (!$me || ($me['Mã vị trí chính'] ?? '') !== $vt) continue;
+                    $old = perms_of($x);
+                    $new = array_values(array_unique(array_merge($old, $tpl)));
+                    if ($new === $old) continue;
+                    save_user((string) $p2, (string) $x['name'], (string) $x['role'], null, true, $new, null);
+                    $n[] = (string) $x['name'];
+                }
+                qy_log($q, $by, "Áp mẫu quyền $vt cho " . ($n ? implode(', ', $n) : 'không ai (đã đủ quyền)'));
+                $res = ['n' => $n];
+            } elseif ($a === 'qyLock') {
+                save_user($ph, (string) $who['name'], (string) $who['role'], null, false, null, null);
+                foreach ($q['grants'] as &$g) if (($g['phone'] ?? '') === $ph && empty($g['off'])) $g['off'] = ob_stamp() . ' · khoá tài khoản';
+                unset($g);
+                qy_log($q, $by, "Khoá tài khoản $nm" . (($b['why'] ?? '') !== '' ? ' (' . mb_substr((string) $b['why'], 0, 120) . ')' : ''));
+            }
+            qy_save($q);
+            ns_out(['ok' => true, 'result' => $res]);
     }
     ns_out(['ok' => false, 'error' => 'Thao tác không hợp lệ'], 400);
 } catch (Throwable $e) {
