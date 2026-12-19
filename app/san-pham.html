@@ -251,6 +251,7 @@ td.c{text-align:center}td.lkcell{white-space:nowrap}td.lkcell a{margin-left:4px;
 .pjc{display:flex;flex-direction:column;gap:6px}.pjc .sech{margin:0;align-items:flex-start;gap:8px}.pjc .sech a.t{font-size:16px}
 .pjp{display:flex;align-items:center;gap:10px}.pjp .prog{flex:1}.pjh{font-size:13px;font-weight:600;color:var(--ink2,#6b5d55);margin-top:6px}
 .spmeta{gap:10px;align-items:center;margin:4px 0 8px;flex-wrap:wrap}.spmeta select{min-height:34px;padding:2px 8px;margin-left:4px}.upl{cursor:pointer}
+.mkpick{max-height:220px;overflow:auto;border:1px solid var(--line,#efe7dc);border-radius:10px;padding:6px 10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:2px 10px;background:#fff}.mkpick .rad{font-size:14px}
 .pchips{display:flex;flex-wrap:wrap;gap:6px}.chip.pch{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--line,#efe7dc);background:var(--bg2,#faf7f0);font-size:13.5px}
 .chip.pch a{color:inherit;text-decoration:none}.chip.pch .lk{padding:0 2px;color:var(--bad,#b5443b)}.lk.pe{margin-top:6px;align-self:flex-start}
 ol.qt10{margin:8px 0;padding-left:22px}ol.qt10 li{display:grid;grid-template-columns:1fr 160px auto;gap:6px;margin-bottom:6px;align-items:center}
@@ -795,9 +796,10 @@ const vDuan=key=>{if(key){const pr=allProj().find(p=>p.key===key);if(!pr)return 
 /* ===== Marketing ===== */
 st.mk=st.mk||null;
 const MST=['Ý tưởng','Chờ duyệt','Đang chạy','Xong','Dừng'];
+const mkPids=m=>Array.isArray(m?.pids)&&m.pids.length?m.pids:m?.pid?[m.pid]:[];
 const mktForm=(d={})=>`<form class="card" id="fmkt"><h2>${d._id?'Sửa chương trình':'Tạo chương trình marketing'}</h2><div class="fg">
  <label>Tên chương trình<input id="mk_name" required value="${esc(d.name||'')}"></label>
- <label>Sản phẩm<select id="mk_pid">${ALL.filter(p=>cls(p)!=='off').map(p=>opt(p.id,p.name,d.pid)).join('')}</select></label>
+ <div class="full"><span class="lb">Sản phẩm trong chương trình (chọn một hoặc nhiều món đi chung)</span><input id="mk_pq" type="search" placeholder="Lọc tên món…" style="margin:4px 0"><div class="mkpick" id="mk_pids">${ALL.filter(p=>cls(p)!=='off'||mkPids(d).includes(p.id)).sort((a,b)=>(mkPids(d).includes(b.id)-mkPids(d).includes(a.id))||a.name.localeCompare(b.name,'vi')).map(p=>`<label class="rad" data-n="${esc((p.name+' '+p.id).toLowerCase())}"><input type="checkbox" value="${esc(p.id)}"${mkPids(d).includes(p.id)?' checked':''}> ${esc(p.name)}</label>`).join('')}</div></div>
  <label>Mục tiêu<input id="mk_goal" value="${esc(d.goal||'')}" placeholder="Ví dụ: 150 vé bé trong 2 tuần"></label>
  <label>Từ ngày<input type="date" id="mk_from" value="${esc(d.from||'')}"></label><label>Đến ngày<input type="date" id="mk_to" value="${esc(d.to||'')}"></label>
  <label>Kênh<input id="mk_ch" value="${esc(d.ch||'')}" placeholder="Facebook, TikTok, Zalo OA, quầy…"></label>
@@ -911,7 +913,7 @@ const SPV2={
   return `<div class="g2"><div class="card"><h3>Sự cố và review của món</h3>${L.length?`<ul class="l">${L.map(([k,v])=>`<li><div><div class="t">${esc(v.kind)}${v.star?' · '+esc(v.star)+' sao':''} · ${esc(v.date||'')}</div><div>${esc(v.desc||'')}</div><div class="sub">${esc(v.level||'')}${v.fix?' · Xử lý: '+esc(v.fix):''}</div></div><span class="tag ${v.status==='Đã xử lý'?'ok':'amb'}">${esc(v.status||'Mới')}</span></li>`).join('')}</ul>`:'<div class="empty">Chưa có sự cố hay review nào.</div>'}
   <p class="small">Món tự vào nhóm Cần cải tiến khi có từ ${TH.count} sự cố hoặc khiếu nại trong ${TH.days} ngày, sao TB dưới ${String(TH.star).replace('.',',')}, hoặc có sự cố an toàn.</p><a class="btn ghost" href="${SHEET}" target="_blank" rel="noopener">Mở Sổ sự cố</a></div>
   <form class="card" id="finc" data-id="${esc(p.id)}"><h3>＋ Ghi sự cố hoặc review</h3><div class="fg"><label>Ngày<input type="date" id="in_date" value="${today()}"></label><label>Loại<select id="in_kind">${['Sự cố','Khiếu nại','Review tốt','Review chưa tốt'].map(x=>opt(x,x,'')).join('')}</select></label><label>Số sao (nếu có)<select id="in_star">${opt('','—','')}${[5,4,3,2,1].map(x=>opt(x,x,'')).join('')}</select></label><label>Mức độ<select id="in_level">${['Thường','Gấp','Khẩn · an toàn'].map(x=>opt(x,x,'')).join('')}</select></label><label class="full">Chuyện gì xảy ra<textarea id="in_desc" rows="3" required></textarea></label><label class="full">Đã xử lý thế nào<textarea id="in_fix" rows="2"></textarea></label><label>Trạng thái<select id="in_status">${['Mới','Đang xử lý','Đã xử lý'].map(x=>opt(x,x,'')).join('')}</select></label></div><button class="btn" type="submit">Lưu</button><p class="small">Em chép vào Sổ sự cố & phản hồi khách khi ghi đợt vào hệ thống.</p></form></div>`},
- mkt:p=>{let x=null,grp=null;PUSH.forEach(g=>g.it.forEach(i=>{if(i.id===p.id){x=i;grp=g}}));const L=Object.entries(S.mkt).filter(([k,v])=>v.pid===p.id);
+ mkt:p=>{let x=null,grp=null;PUSH.forEach(g=>g.it.forEach(i=>{if(i.id===p.id){x=i;grp=g}}));const L=Object.entries(S.mkt).filter(([k,v])=>mkPids(v).includes(p.id));
   return `<div class="g2"><div class="card"><h3>Chương trình của món</h3>${L.length?`<ul class="l">${L.map(([k,v])=>`<li><div><div class="t">${esc(v.name)}</div><div class="sub">${esc((v.from||'?')+' → '+(v.to||'?'))} · ${esc(v.ch||'')}</div><div class="sub">${esc(v.goal||'')}</div></div><span class="tag amb">${esc(v.status||'Ý tưởng')}</span></li>`).join('')}</ul>`:'<div class="empty">Chưa có chương trình nào.</div>'}<p><button class="btn" data-mkfrom="${esc(p.id)}" data-g="${grp?grp.k:''}">＋ Tạo chương trình cho món này</button></p></div>
   <div class="card prio" style="--c:${grp?grp.c:'var(--line)'}"><h3>Gợi ý</h3>${x?`<p><span class="tag cream">${esc(grp.t)}</span></p><p>${esc(x.why)}</p><p><b>Ý tưởng:</b> ${esc(x.idea)}</p>`:'<div class="empty">Chưa có gợi ý cho món này. Bấm tạo chương trình rồi dùng "AI soạn giúp".</div>'}
   <dl class="kv"><dt>Ảnh</dt><dd>${REAL[p.id]?`<span class="tag ok">${esc(REAL[p.id])}</span>`:IMG.has(p.id)||p.img?.startsWith('illus')?'<span class="tag amb">Chỉ có ảnh minh họa</span>':'<span class="miss">Chưa có ảnh</span>'}</dd></dl></div></div>`},
@@ -937,7 +939,7 @@ const route=keepScroll=>{const h=decodeURIComponent(location.hash.slice(1)),[a,b
  else if(a==='ban')pg.innerHTML=vBan7(b||'');
  else if(a==='duan')pg.innerHTML=vDuan5(b);
  else if(a==='ptrien')pg.innerHTML=b==='moi'?vIdeaNew():vPtrien6(b);
- else if(a==='mkt'||a==='day'){tab='mkt';pg.innerHTML=vMkt()+mkLink()+vVoucher9()}
+ else if(a==='mkt'||a==='day'){tab='mkt';pg.innerHTML=vMkt10(b)+mkLink()}
  else if(a==='luu'){tab='luu';pg.innerHTML=vLuu()}
  else if(a==='cv'){tab='cv';pg.innerHTML=vCongViec(b)}
  else if(a==='duyet'||a==='xuly'||a==='audit'){tab='cv';pg.innerHTML=(b?'':cvTabs('xuly'))+vXuly(b)}
@@ -969,7 +971,7 @@ pg.addEventListener('click',async e=>{const t=e.target,q=s=>t.closest(s);let x;
    if(Array.isArray(r)){st.ce={id:p.id,cs:readCS(),rows:[...readCE().filter(z=>z.n),...r.map(z=>({n:String(z.n||''),q:String(z.q??''),u:String(z.u||''),t:String(z.t||''),ncc:String(z.ncc||''),c:''}))]};route(true);toast('AI đã thêm gợi ý. Chị sửa rồi bấm Lưu.')}}
   if(kind==='sop'){const p=byAll[$('fpsop').dataset.id];const r=await aiAsk(`Soạn nháp SOP ngắn gọn, thực tế cho sản phẩm "${p.name}" của Vườn Của Ngoại (khu vườn trải nghiệm miền Tây cho gia đình và trẻ em). Thành phần: ${compRows(p).map(c=>c.n).join(', ')||'chưa rõ'}. Viết 8 mục theo thứ tự: ${SOP_TPL.join('; ')}. Mỗi mục 1–3 câu, tiếng Việt miền Nam, không bịa số liệu; chỗ nào chưa biết ghi "cần chị bổ sung". Trả về JSON mảng 8 chuỗi.`,x);
    if(Array.isArray(r))r.slice(0,8).forEach((s,i)=>{if($('ps_'+i))$('ps_'+i).value=String(s)}),toast('AI đã soạn nháp. Chị sửa rồi bấm Lưu SOP.')}
-  if(kind==='mkt'){const p=byAll[V('mk_pid')];const r=await aiAsk(`Lên chương trình marketing ngắn cho "${p.name}" của Vườn Của Ngoại (khu vườn trải nghiệm miền Tây, khách gia đình có trẻ nhỏ và trường mầm non, tiểu học ở TP.HCM và Bình Dương). Giá bán ${p.price?vnd(p.price):'chưa có'}; mùa: ${p.season||''}; thời gian ${V('mk_from')||'?'} đến ${V('mk_to')||'?'}; ý chị: ${V('mk_idea')||'không có'}. Trả về JSON {"name","goal","ch","idea","todo"} tiếng Việt: goal là mục tiêu có con số hợp lý, ch là danh sách kênh, idea 2–3 câu thông điệp, todo là các việc cần làm mỗi dòng một việc (ảnh thật, clip, bài đăng, Sale, quầy). Không hứa công dụng sức khoẻ, không bịa khuyến mãi.`,x);
+  if(kind==='mkt'){const p=byAll[document.querySelector('#mk_pids input:checked')?.value]||ALL[0];const r=await aiAsk(`Lên chương trình marketing ngắn cho "${p.name}" của Vườn Của Ngoại (khu vườn trải nghiệm miền Tây, khách gia đình có trẻ nhỏ và trường mầm non, tiểu học ở TP.HCM và Bình Dương). Giá bán ${p.price?vnd(p.price):'chưa có'}; mùa: ${p.season||''}; thời gian ${V('mk_from')||'?'} đến ${V('mk_to')||'?'}; ý chị: ${V('mk_idea')||'không có'}. Trả về JSON {"name","goal","ch","idea","todo"} tiếng Việt: goal là mục tiêu có con số hợp lý, ch là danh sách kênh, idea 2–3 câu thông điệp, todo là các việc cần làm mỗi dòng một việc (ảnh thật, clip, bài đăng, Sale, quầy). Không hứa công dụng sức khoẻ, không bịa khuyến mãi.`,x);
    if(r&&typeof r==='object'){['name','goal','ch','idea','todo'].forEach(k=>{if(r[k]!=null&&$('mk_'+k))$('mk_'+k).value=Array.isArray(r[k])?r[k].join(k==='todo'?'\n':', '):String(r[k])});toast('AI đã soạn. Chị sửa rồi bấm Lưu.')}}}
 });
 pg.addEventListener('change',e=>{const t=e.target;
@@ -987,7 +989,7 @@ pg.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,id=f.
  if(f.id==='ftask'){if(!V('tk_t'))return;await save('tasks','T'+uid(),{pid:id,t:V('tk_t'),who:V('tk_who'),due:V('tk_due'),kind:V('tk_kind'),note:V('tk_note')||('SP: '+id+' '+(byAll[id]?.name||'')),proj:V('tk_proj')})}
  if(f.id==='fpsop')await save('psop',id,{status:V('ps_st'),by:V('ps_by'),sec:SOP_TPL.map((_,i)=>V('ps_'+i))});
  if(f.id==='fproj'){if(!V('pj_t'))return;await save('projects','N'+uid(),{t:V('pj_t'),goal:V('pj_goal'),when:V('pj_when'),owner:V('pj_owner'),next:V('pj_next'),ids:[]})}
- if(f.id==='fmkt'){if(!V('mk_name'))return;if(await save('mkt',V('mk_id')||uid(),{pid:V('mk_pid'),name:V('mk_name'),goal:V('mk_goal'),from:V('mk_from'),to:V('mk_to'),ch:V('mk_ch'),budget:V('mk_budget'),status:V('mk_status'),idea:V('mk_idea'),todo:V('mk_todo')}))st.mk=null}
+ if(f.id==='fmkt'){if(!V('mk_name'))return;const pids=[...document.querySelectorAll('#mk_pids input:checked')].map(i=>i.value);if(!pids.length){toast('Chọn ít nhất một sản phẩm');return}if(await save('mkt',V('mk_id')||uid(),{pid:pids[0],pids,name:V('mk_name'),goal:V('mk_goal'),from:V('mk_from'),to:V('mk_to'),ch:V('mk_ch'),budget:V('mk_budget'),status:V('mk_status'),idea:V('mk_idea'),todo:V('mk_todo')}))st.mk=null}
  if(f.id==='fdec'){const k=f.dataset.key,d=f.querySelector('[name=dec]:checked')?.value||'';
   if(k.startsWith('PRICE:')){const pid=k.slice(6);await save('prices',pid,{...S.prices[pid],decision:d,note:V('dec_note')})}
   else{const base=APPROVE.find(a=>a.key===k)||{},o={...(S.approve[k]||{}),decision:d,note:V('dec_note')};['t','d','r'].forEach(x=>{const v=V('dec_'+x);if(v&&v!==base[x])o[x]=v});await save('approve',k,o)}}
@@ -1227,11 +1229,11 @@ const vDuan5=key=>{if(key){const pr=allProj().find(p=>p.key===key);if(!pr)return
   `<div class="g2"><div class="card"><div class="sech"><h3>Thông tin</h3>${pr.strat?ext(STRAT_URL,'Mở bên Định hướng'):''}</div><dl class="kv">${pr.st?`<dt>Trạng thái</dt><dd>${stTag5(pr.st)}</dd>`:''}<dt>Tiến độ</dt><dd><div class="prog"><i style="width:${v}%"></i></div>${v}%</dd><dt>Mốc</dt><dd>${esc(pr.when||'—')}</dd>${pr.dept?`<dt>Bộ phận</dt><dd>${esc(pr.dept)}</dd>`:''}${pr.goal?`<dt>Mục tiêu</dt><dd>${esc(pr.goal)}</dd>`:''}${pr.kpi?`<dt>KPI</dt><dd>${esc(pr.kpi)}</dd>`:''}${pr.next?`<dt>Bước tiếp</dt><dd><b>${esc(pr.next)}</b></dd>`:''}</dl>
   ${pr.strat?`<p class="small">Bên Task OS có ${pr.ntk||0} việc gắn mã dự án này.${pr.ntk?' '+ext(TASK_URL,'Mở Task OS','lk'):''}</p>`:'<p class="small">Khi chị duyệt, Kế hoạch tạo mã dự án bên Định hướng; xem <a href="#xuly/STRATLINK">Cần xử lý</a>.</p>'}</div>
   <div class="card"><h3>Sản phẩm liên quan · ${ids.length}</h3>${prodEdit(pr,ids)}</div>
-  ${tk.length||pageTasks(ids).length?`<div class="card span2"><h3>Task</h3>${taskList(ids[0]||'',tk,ids)}</div>`:''}</div>`}
+  ${window.SPLIVE?`<div class="card span2">${pjTaskBox(pr)}</div>`:tk.length||pageTasks(ids).length?`<div class="card span2"><h3>Task</h3>${taskList(ids[0]||'',tk,ids)}</div>`:''}</div>`}
  const row=pr=>{const ids=prodIdsOf(pr),v=pct5(pr);return `<tr><td><a class="t" href="#duan/${enc(pr.key)}">${esc(pr.t)}</a><div class="sub">${pr.strat?esc(pr.code)+' · ':''}${pr.st?stTag5(pr.st):pr.isNew?'mới thêm trên trang':''}</div></td><td style="min-width:120px"><div class="prog"><i style="width:${v}%"></i></div><span class="sub">${v}%</span></td><td>${prodEdit(pr,ids)}</td></tr>`};
  const tb=L=>L.length?`<div class="pjgrid">${L.map(pr=>{const ids=prodIdsOf(pr),v=pct5(pr);return `<div class="card pjc"><div class="sech"><a class="t" href="#duan/${enc(pr.key)}"><b>${esc(pr.t)}</b></a>${pr.st?stTag5(pr.st):pr.isNew?'<span class="tag mute">Mới thêm</span>':''}</div>
   <div class="sub">${pr.strat?esc(pr.code):'Chưa có mã bên Định hướng'}${pr.when?' · '+esc(pr.when):''}</div><div class="pjp"><div class="prog"><i style="width:${v}%"></i></div><b>${v}%</b></div>
-  <div class="pjh">Sản phẩm liên quan · ${ids.length}</div>${prodEdit(pr,ids)}</div>`}).join('')}</div>`:'<div class="empty">Chưa có dự án.</div>';
+  <div class="pjh">Sản phẩm liên quan · ${ids.length}</div>${prodEdit(pr,ids)}${pjTaskBox(pr,4)}</div>`}).join('')}</div>`:'<div class="empty">Chưa có dự án.</div>';
  const A=allProj(),st1=A.filter(p=>p.strat),loc=A.filter(p=>!p.strat);
  return head('Dự án','Lấy từ Định hướng › Dự án chiến lược. Tiến độ tính theo bước của các món trong dự án. Bấm dự án để xem thông tin.',ext(STRAT_URL,'Mở Định hướng'))+tb(st1)+
  `<section class="sec"><div class="sech"><h2>Của phòng, chưa có mã bên Định hướng</h2></div>${tb(loc)}</section>
@@ -1353,7 +1355,7 @@ let stepBody=(p,i)=>{const id=p.id,d=dv(id),c=stepChk6(p),u=esc(p.uom||(isExp(p)
   <div class="row" style="margin-top:14px"><button class="btn" type="submit">Lưu</button>${c[0][0]?'':d.ideaSent?`<span class="tag amb">Đã gửi, chờ chị duyệt</span><button class="btn ghost" type="button" data-okidea="${esc(id)}">Chị duyệt ý tưởng</button>`:`<button class="btn ghost" type="button" data-sendidea="${esc(id)}">Gửi chị duyệt ý tưởng</button>`}</div></form>`}
  if(i===1)return compEditor(p).replace('class="card span2"','class="card"')+`<p class="small">Mỗi dòng phải ghi nhà cung cấp và link (trang web, Zalo, Google Maps, Shopee). Vườn tự làm thì ghi "Vườn", không cần link. Thiếu thì bấm ＋ Thêm dòng rồi dán link. Bấm "AI gợi ý thành phần" để AI liệt kê giúp, chị sửa rồi Lưu.</p>`;
  if(i===2){const pr=st.d2&&st.d2.id===id?st.d2.prog:d.prog||{},rows=pr.rows&&pr.rows.length?pr.rows:[{t:'',what:'',where:'',who:''}],L=pr.launch||{},vs=pr.vouchers||[],curP=pr.proj||projOf2(id)?.key||'none';
-  const mks=MKOS.filter(m=>m[3].includes(id)),mine=Object.entries(S.mkt).filter(([k,v])=>v.pid===id);
+  const mks=MKOS.filter(m=>m[3].includes(id)),mine=Object.entries(S.mkt).filter(([k,v])=>mkPids(v).includes(id));
   return `<form class="card" id="fst" data-id="${esc(id)}" data-s="2">
   <h3 style="margin-top:0">Thuộc dự án, chiến lược nào</h3><div class="fg"><label class="full">Dự án<select id="g_proj">${opt('none','Chưa thuộc dự án nào',curP)}${allProj().filter(x=>x.strat).map(x=>opt(x.key,'Chiến lược · '+x.code+' · '+x.t,curP)).join('')}${allProj().filter(x=>!x.strat).map(x=>opt(x.key,'Dự án phòng · '+x.t,curP)).join('')}</select></label></div>
   <h3>Chương trình ra mắt</h3><div class="fg"><label class="full">Tên chương trình<input id="g_ln" value="${esc(L.name||'')}" placeholder="Ví dụ: Tết ở Ngoại 2027, Mở cửa lại 19/12"></label><label>Ngày ra mắt<input type="date" id="g_ld" value="${esc(L.date||'')}"></label><label>Kênh<input id="g_lc" value="${esc(L.ch||'')}" placeholder="Tại Vườn, Facebook, TikTok, Zalo trường"></label><label class="full">Nội dung, ưu đãi ra mắt<textarea id="g_lx" rows="2">${esc(L.txt||'')}</textarea></label></div>
@@ -1525,7 +1527,7 @@ const plOf=id=>{const v=S.plinks[id];if(v&&Array.isArray(v.codes))return v.codes
 const hasSP=(n,id)=>new RegExp('SP: '+id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\w-])').test(n||'');
 const ddmy=v=>v?v.split('-').reverse().join('/'):'';
 const tkTone=s=>s==='Hoàn thành'?'ok':s==='Đang làm'||s==='Chờ kiểm tra'?'amb':s==='Đã hủy'||s==='Tạm cất'?'mute':s==='Cần làm lại'?'bad':'cream';
-const tkRow=t=>`<li><div><div class="t">${esc(t['Công việc'])}</div><div class="sub">${esc(t['Mã'])} · ${esc(t['Bộ phận']||'')} · ${esc(t['Người làm']||'chưa giao')}${t['Hạn']?' · hạn '+esc(t['Hạn']):''}${t['Mã dự án']?' · '+esc(t['Mã dự án']):''}</div></div><span class="tag ${tkTone(t['Trạng thái'])}">${esc(t['Trạng thái']||'Chưa làm')}</span></li>`;
+const tkRow=t=>`<li${/^TASK-/.test(t['Mã']||'')&&!/Đã hủy|Chờ duyệt/.test(t['Trạng thái']||'')?` data-vtask="${esc(t['Mã'])}" data-vst="${esc(t['Trạng thái']||'Chưa làm')}"`:''}><div><div class="t">${esc(t['Công việc'])}</div><div class="sub">${esc(t['Mã'])} · ${esc(t['Bộ phận']||'')} · ${esc(t['Người làm']||'chưa giao')}${t['Hạn']?' · hạn '+esc(t['Hạn']):''}${t['Mã dự án']?' · '+esc(t['Mã dự án']):''}</div></div>${/^TASK-/.test(t['Mã']||'')&&!/Đã hủy|Chờ duyệt/.test(t['Trạng thái']||'')?'':`<span class="tag ${tkTone(t['Trạng thái'])}">${esc(t['Trạng thái']||'Chưa làm')}</span>`}</li>`;
 SPV2.duan=p=>{const id=p.id;
  if(!window.SPLIVE)return oldDuan8(p);
  if(!LNK){loadLinks();return '<div class="empty">Đang đọc dự án và việc…</div>'}
@@ -1539,15 +1541,7 @@ SPV2.duan=p=>{const id=p.id;
  <div class="row" style="margin-top:10px"><select id="pl_add" aria-label="Gắn thêm dự án">${opt('','＋ Gắn thêm dự án…','')}${PJ.filter(x=>!codes.includes(x.code)&&(!x.rooms||/Sản phẩm/.test(x.rooms))).map(x=>opt(x.code,x.code+' · '+x.name+(x.st?' ('+x.st+')':''),'')).join('')}</select><button class="btn sm" data-pladd="${esc(id)}">Gắn</button></div>
  <p class="small">Dự án lấy từ Định hướng › Dự án chiến lược. Một món gắn được nhiều dự án; việc của dự án hiện ở khung Task.</p></div>
  <div class="card"><div class="sech"><h3>Task · ${own.length+ofProj.length}</h3>${LNK.canAdd?`<button class="btn sm" data-tkopen="${open?'':esc(id)}">${open?'Đóng':'＋ Thêm task'}</button>`:''}</div>
- ${open?`<form id="ftask8" data-id="${esc(id)}" class="card" style="margin:0 0 12px;background:var(--bg2,#faf7f0)"><div class="fg">
-  <label class="full">Việc cần làm<input id="t8_t" required minlength="4" placeholder="Ví dụ: Chụp ảnh thật món, cân định lượng 5 phần"></label>
-  <label>Bộ phận<select id="t8_d">${(dp.length?dp.map(x=>x.d):['Sản phẩm']).map(x=>opt(x,x,dsel)).join('')}</select></label>
-  <label>Người làm${ppl.length?`<select id="t8_w">${ppl.map(x=>opt(x,x,'')).join('')}</select>`:'<input id="t8_w" required placeholder="Tên người làm">'}</label>
-  <label>Hạn<input type="date" id="t8_h"></label>
-  <label>Thuộc dự án<select id="t8_p">${opt('','Không thuộc dự án',codes[0]||'')}${codes.map(c=>opt(c,c+(pj(c)?' · '+pj(c).name:''),codes[0]||'')).join('')}</select></label>
-  <label class="full">Kết quả cần đạt<input id="t8_k"></label></div>
-  <p class="small">Task tự ghi <span class="note">${esc(mark)} ${esc(p.name)}</span> và vào Task OS ngay trên web (Google Sheets nhận theo đợt 30 phút).</p>
-  <div class="row"><button class="btn" type="submit">Giao task</button></div></form>`:''}
+ ${open?tkForm10({pid:id,proj:codes[0]||''}):''}
  <h3 style="margin-top:4px">Việc của món · ${own.length}</h3>${own.length?`<ul class="l">${own.map(tkRow).join('')}</ul>`:`<div class="empty">Chưa có việc nào ghi <span class="note">${esc(mark)}</span>.</div>`}
  ${codes.length?`<h3>Việc của dự án · ${ofProj.length}</h3>${ofProj.length?`<ul class="l">${ofProj.slice(0,st.tkAll===id?999:12).map(tkRow).join('')}</ul>${ofProj.length>12&&st.tkAll!==id?`<button class="lk" data-tkall="${esc(id)}">Xem hết ${ofProj.length} việc</button>`:''}`:'<div class="empty">Dự án chưa có việc nào trong Task OS.</div>'}`:''}
  ${legacy.length?`<details class="sec"><summary>Task ghi trên trang trước đây · ${legacy.length}</summary>${taskList(id,[],[id])}</details>`:''}
@@ -1673,7 +1667,7 @@ const qtOf=id=>(S.dev[id]?.qt||[]).filter(x=>x&&x.t);
 const isSold=p=>(STEPI[p.stage]??0)>=5;
 stepChk=p=>{const id=p.id,d=dv(id),c6=stepChk6(p),sold=isSold(p),past=DEVSTAGES.indexOf(p.stage)>0||!DEVSTAGES.includes(p.stage);
  const idea=past||!!(d.idea.who&&d.idea.why),g=S.approve['G'+id],ap=sold||priceOk(id)||p.stage==='Sẵn sàng ra mắt',pr=d.prog||{};
- const mk=MKOS.some(m=>m[3].includes(id))||Object.values(S.mkt).some(v=>v&&v.pid===id);
+ const mk=MKOS.some(m=>m[3].includes(id))||Object.values(S.mkt).some(v=>v&&mkPids(v).includes(id));
  return [[sold||idea&&c6[1][0],!idea?'Chưa ghi khách hàng và lý do':c6[1][1]],
   [sold||c6[3][0],c6[3][1]],
   [ap&&(sold||qtOf(id).length>0),!ap?(g&&!g.decision?'Chờ chị duyệt giá':g&&g.decision==='Chưa duyệt'?'Chị trả lại, sửa giá rồi gửi lại':'Chưa gửi chị duyệt giá'):'Chưa ghi quy trình các bước'],
@@ -1798,24 +1792,16 @@ const cvTabs=cur=>{const T=(LNK?.tasks||[]).filter(t=>!/Hoàn thành|Đã hủy/
 st.cvOpen=false;
 const vCongViec=sub=>{sub=sub==='ngoai'?'ngoai':'viec';if(!window.SPLIVE)return cvTabs(sub)+'<div class="empty">Cần mở trên noibo để đọc Task OS.</div>';
  if(!LNK){loadLinks();return cvTabs(sub)+'<div class="empty">Đang đọc Task OS…</div>'}
- const all=(LNK.tasks||[]),open=t=>!/Hoàn thành|Đã hủy/.test(t['Trạng thái']||''),L=all.filter(t=>sub==='ngoai'?isExt(t):!isExt(t));
+ const all=(LNK.tasks||[]),open=t=>!/Hoàn thành|Đã hủy/.test(t['Trạng thái']||''),L0=all.filter(t=>sub==='ngoai'?isExt(t):!isExt(t)),dps=[...new Set(L0.map(t=>t['Bộ phận']||'Chưa ghi'))].sort(),L=L0.filter(t=>!st.cvDp||(t['Bộ phận']||'Chưa ghi')===st.cvDp);
  const on=L.filter(open),done=L.filter(t=>!open(t)),dp=LNK.depts||[],ppl=(dp.find(x=>x.d==='Sản phẩm')?.ns||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
  const row=t=>{const m=(t['Ghi chú']||'').match(EXT_RE),sp=(t['Ghi chú']||'').match(/SP: (\S+)/);return tkRow(t).replace('</div></div>',`${m?' · chờ <b>'+esc(m[2])+'</b>':''}${sp&&byAll[sp[1]]?` · <a href="#sp/${enc(sp[1])}">${esc(byAll[sp[1]].name)}</a>`:''}</div></div>`)};
- return cvTabs(sub)+`${LNK.err?`<p class="warn">${esc(LNK.err)}</p>`:''}<div class="card"><div class="sech"><h3>${sub==='ngoai'?'Đang chờ bên ngoài':'Việc nội bộ'} · ${on.length}</h3>${LNK.canAdd?`<button class="btn sm" data-cvopen>${st.cvOpen?'Đóng':sub==='ngoai'?'＋ Việc chờ bên ngoài':'＋ Thêm việc'}</button>`:''}</div>
- ${st.cvOpen?`<form id="fcv10" data-ext="${sub==='ngoai'?1:''}" class="card" style="margin:0 0 12px;background:var(--bg2,#faf7f0)"><div class="fg">
-  <label class="full">Việc<input id="cv_t" required minlength="4" placeholder="${sub==='ngoai'?'Ví dụ: Chờ xưởng gốm gửi mẫu kit':'Ví dụ: Chụp ảnh thật bộ kit'}"></label>
-  ${sub==='ngoai'?'<label>Chờ ai (bên ngoài)<input id="cv_x" required placeholder="Xưởng gốm Minh Long, nhà in…"></label>':''}
-  <label>${sub==='ngoai'?'Người theo dõi':'Người làm'}${ppl.length?`<select id="cv_w">${ppl.map(x=>opt(x,x,'')).join('')}</select>`:'<input id="cv_w" required>'}</label>
-  <label>Hạn<input type="date" id="cv_h"></label>
-  <label>Món liên quan<select id="cv_p">${opt('','Không gắn món','')}${ALLX.filter(p=>!p.deleted).sort((a,b)=>a.name.localeCompare(b.name,'vi')).map(p=>opt(p.id,p.name,'')).join('')}</select></label></div>
-  <div class="row"><button class="btn" type="submit">Giao việc</button></div></form>`:''}
+ return cvTabs(sub)+`${LNK.err?`<p class="warn">${esc(LNK.err)}</p>`:''}${dps.length>1?`<div class="chips" role="group" aria-label="Phòng ban" style="margin-bottom:12px"><button data-cvdp="" aria-pressed="${!st.cvDp}">Mọi phòng ban · ${L0.filter(open).length}</button>${dps.map(d=>`<button data-cvdp="${esc(d)}" aria-pressed="${st.cvDp===d}">${esc(d)} · ${L0.filter(t=>open(t)&&(t['Bộ phận']||'Chưa ghi')===d).length}</button>`).join('')}</div>`:''}<div class="card"><div class="sech"><h3>${sub==='ngoai'?'Đang chờ bên ngoài':'Việc nội bộ'} · ${on.length}</h3>${LNK.canAdd?`<button class="btn sm" data-cvopen>${st.cvOpen?'Đóng':sub==='ngoai'?'＋ Việc chờ bên ngoài':'＋ Thêm việc'}</button>`:''}</div>
+ ${st.cvOpen?tkForm10({ext:sub==='ngoai'}):''}
  ${on.length?`<ul class="l">${on.map(row).join('')}</ul>`:`<div class="empty">${sub==='ngoai'?'Không có việc nào đang chờ bên ngoài.':'Không có việc đang mở.'}</div>`}
  ${done.length?`<details class="sec"><summary>Đã xong · ${done.length}</summary><ul class="l">${done.slice(0,40).map(row).join('')}</ul></details>`:''}
  <p class="small">Việc bên ngoài là task có dòng "Bên ngoài: …" ở Ghi chú Task OS. ${ext(TASK_URL,'Mở Task OS','lk')}</p></div>`};
-pg.addEventListener('click',e=>{if(e.target.closest('[data-cvopen]')){st.cvOpen=!st.cvOpen;route(true)}});
-pg.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='fcv10')return;e.preventDefault();e.stopImmediatePropagation();const b=f.querySelector('[type=submit]');b.disabled=true;
- const pid=V('cv_p'),p=byAll[pid],note=[f.dataset.ext?'Bên ngoài: '+V('cv_x'):'',pid?'SP: '+pid+' '+(p?.name||''):''].filter(Boolean).join('\n');
- try{const r=await window.SPLIVE.taskAdd({'Công việc':V('cv_t'),'Bộ phận':'Sản phẩm','Người làm':V('cv_w'),'Hạn':ddmy(V('cv_h')),'Ghi chú':note});toast('Đã giao '+(r.code||'việc'));st.cvOpen=false;await loadLinks(true)}catch(e2){toast(e2.message||String(e2));b.disabled=false}},true);
+pg.addEventListener('click',e=>{if(e.target.closest('[data-cvopen]')){st.cvOpen=!st.cvOpen;route(true)}const d=e.target.closest('[data-cvdp]');if(d){st.cvDp=d.dataset.cvdp;route(true)}});
+
 
 
 /* ===== 19/12 10:33 chị dặn: thêm sản phẩm ngay ở tab Sản phẩm (tình trạng, hạng mục, thành phần, ảnh đại diện); danh sách tách theo hạng mục ===== */
@@ -1868,6 +1854,84 @@ pg.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='fspnew')retur
  if(stg!=='Đang kinh doanh')await save('dev',id,{idea:{who:V('nw_who'),why:'',by:ME().name||''},cost:{},price:{},tries:[],notes:[]});
  if(file)await putPic(id,file);
  st.nc=[NCR(),NCR(),NCR()];applyEdits();toast('Đã thêm '+name);location.hash='sp/'+id+(stg==='Đang kinh doanh'?'/gia':'/dev')},true);
+
+
+/* ===== 19/12 10:39 chị dặn: giao việc chọn rõ phòng ban, người làm của mọi phòng, sản phẩm liên quan (ghi "SP: mã" ở Ghi chú), dự án; nội bộ hay bên ngoài.
+ * Đổi tình trạng ngay trong danh sách, bấm việc để báo cáo: assets/vtask.js (dòng việc có data-vtask, data-vst). ===== */
+const TKD=()=>(LNK?.depts||[]).filter(x=>x.d);
+const pplOf=d=>((TKD().find(x=>x.d===d)?.ns)||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
+const tkForm10=({ext,proj,pid}={})=>{const D=TKD(),d0=D.some(x=>x.d==='Sản phẩm')?'Sản phẩm':(D[0]?.d||'Sản phẩm'),PJ=(LNK?.projects||[]);
+ return `<form id="ftk10" class="card" style="margin:0 0 12px;background:var(--bg2,#faf7f0)"><div class="fg">
+ <label class="full">Việc<input id="tk_t" required minlength="4" placeholder="Ví dụ: Chụp ảnh thật bộ kit"></label>
+ <label>Phòng ban<select id="tk_dp">${(D.length?D.map(x=>x.d):['Sản phẩm']).map(x=>opt(x,x,d0)).join('')}</select></label>
+ <label>Người làm<input id="tk_w" list="tk_wl" required placeholder="Chọn hoặc gõ tên"><datalist id="tk_wl">${pplOf(d0).map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label>
+ <label>Hạn<input type="date" id="tk_h"></label>
+ <label>Nội bộ hay bên ngoài<select id="tk_k"><option value="">Nội bộ</option><option value="1"${ext?' selected':''}>Chờ bên ngoài</option></select></label>
+ <label id="tk_xb"${ext?'':' style="display:none"'}>Chờ ai (bên ngoài)<input id="tk_x" placeholder="Nhà cung cấp, đối tác, nhà in…"></label>
+ <label>Sản phẩm liên quan<select id="tk_p">${opt('','Không gắn món',pid||'')}${ALLX.filter(p=>!p.deleted).sort((a,b)=>a.name.localeCompare(b.name,'vi')).map(p=>opt(p.id,p.name,pid||'')).join('')}</select></label>
+ <label>Dự án<select id="tk_pj">${opt('','Không gắn dự án',proj||'')}${PJ.map(x=>opt(x.code,x.code+' · '+x.name,proj||'')).join('')}</select></label>
+ <label class="full">Kết quả cần đạt<input id="tk_r" placeholder="Không bắt buộc"></label></div>
+ <div class="row"><button class="btn" type="submit">Giao việc</button><span class="sub">Việc vào Task OS, người làm thấy ngay ở trang Việc của họ.</span></div></form>`};
+pg.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='tk_dp'){const l=$('tk_wl');if(l)l.innerHTML=pplOf(t.value).map(x=>`<option value="${esc(x)}">`).join('');$('tk_w').value=''}
+ else if(t.id==='tk_k'){$('tk_xb').style.display=t.value?'':'none'}});
+pg.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='ftk10')return;e.preventDefault();e.stopImmediatePropagation();const b=f.querySelector('[type=submit]');b.disabled=true;
+ const pid=V('tk_p'),p=byAll[pid],note=[V('tk_k')?'Bên ngoài: '+(V('tk_x')||'chưa ghi'):'',pid?'SP: '+pid+' '+(p?.name||''):''].filter(Boolean).join('\n');
+ try{const r=await window.SPLIVE.taskAdd({'Công việc':V('tk_t'),'Bộ phận':V('tk_dp'),'Người làm':V('tk_w'),'Hạn':ddmy(V('tk_h')),'Ghi chú':note,'Mã dự án':V('tk_pj'),'Kết quả cần đạt':V('tk_r')});
+  toast('Đã giao '+(r?.code||'việc')+' cho '+V('tk_w'));st.cvOpen=false;st.tkOpen=null;st.pjTk=null;await loadLinks(true);route(true)}catch(e2){toast(e2.message||String(e2));b.disabled=false}},true);
+// Việc của dự án (thẻ dự án và trang dự án): danh sách việc gắn mã dự án, nút ＋ Task
+const pjTasks=pr=>pr.code?(LNK?.tasks||[]).filter(t=>t['Mã dự án']===pr.code):[];
+const pjTaskBox=(pr,lim)=>{if(!window.SPLIVE)return '';if(!LNK){loadLinks();return '<div class="sub">Đang đọc việc…</div>'}
+ const T=pjTasks(pr),on=T.filter(t=>!/Hoàn thành|Đã hủy/.test(t['Trạng thái']||'')),open=st.pjTk===pr.key;
+ return `<div class="pjh" style="display:flex;align-items:center;gap:8px">Việc của dự án · ${on.length} đang mở${LNK.canAdd?`<button class="btn sm" style="margin-left:auto" data-pjtk="${esc(pr.key)}">${open?'Đóng':'＋ Task'}</button>`:''}</div>
+ ${open?tkForm10({proj:pr.code}):''}${on.length?`<ul class="l">${on.slice(0,lim||99).map(tkRow).join('')}</ul>${lim&&on.length>lim?`<a class="sub" href="#duan/${enc(pr.key)}">Xem hết ${on.length} việc →</a>`:''}`:pr.code?'<div class="sub">Chưa có việc gắn mã dự án này.</div>':'<div class="sub">Dự án chưa có mã bên Định hướng nên chưa gắn được việc.</div>'}`};
+pg.addEventListener('click',e=>{const b=e.target.closest('[data-pjtk]');if(!b)return;st.pjTk=st.pjTk===b.dataset.pjtk?null:b.dataset.pjtk;route(true);setTimeout(()=>$('tk_t')?.focus(),50)});
+
+
+/* ===== 19/12 10:39: tab Marketing của Phòng Sản phẩm chia Đang chạy, Đang đề nghị, Mã ưu đãi, Cần chú ý; chương trình gồm nhiều món ===== */
+const MKT10=[['chay','Đang chạy'],['denghi','Đang đề nghị'],['ma','Mã ưu đãi'],['chuy','Cần chú ý']];
+const mkAll=()=>Object.entries(S.mkt).map(([k,v])=>({...v,_id:k})).filter(m=>m&&m.name);
+const mkRun=m=>m.status==='Đang chạy',mkProp=m=>m.status==='Ý tưởng'||m.status==='Chờ duyệt'||!m.status;
+const dayN=s=>s?Math.round((new Date(s+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5):null;
+const mkWarn=m=>{const w=[],e=dayN(m.to),b=dayN(m.from);
+ if(mkRun(m)&&e!=null&&e<0)w.push('Đã quá ngày kết thúc '+Math.abs(e)+' ngày, chưa đóng');
+ else if(mkRun(m)&&e!=null&&e<=7)w.push('Còn '+e+' ngày là kết thúc');
+ if(mkProp(m)&&b!=null&&b<=7)w.push(b<0?'Đã tới ngày bắt đầu mà chưa chạy':'Còn '+b+' ngày là bắt đầu, chưa duyệt');
+ if(mkRun(m)&&!m.ch)w.push('Chưa ghi kênh');
+ if(mkRun(m)&&!m.to)w.push('Chưa có ngày kết thúc');
+ mkPids(m).forEach(id=>{const p=byAll[id];if(p&&cls(p)==='off')w.push(p.name+' đang tạm ngừng')});return w};
+const mkRow10=m=>`<tr><td><b>${esc(m.name)}</b><div class="sub">${esc(m.goal||'')}</div>${mkWarn(m).map(w=>`<div class="sub" style="color:var(--bad,#b5443b)">⚠ ${esc(w)}</div>`).join('')}</td>
+ <td>${mkPids(m).map(id=>`<a class="chip" href="#sp/${enc(id)}/mkt">${esc(byAll[id]?.name||id)}</a>`).join(' ')||'—'}</td><td class="sub">${esc([m.from,m.to].filter(Boolean).map(x=>x.split('-').reverse().slice(0,2).join('/')).join(' → ')||'—')}</td><td class="sub">${esc(m.ch||'—')}</td>
+ <td><select data-mkst="${esc(m._id)}" aria-label="Trạng thái">${MST.map(x=>opt(x,x,m.status||'Ý tưởng')).join('')}</select></td>
+ <td style="white-space:nowrap"><button class="lk" data-mkedit="${esc(m._id)}">Sửa</button> <button class="lk" style="color:var(--bad,#b5443b)" data-mkdel10="${esc(m._id)}">${st.mkdel===m._id?'Bấm lần nữa để xoá':'Xoá'}</button></td></tr>`;
+const mkTable10=L=>L.length?`<div class="card" style="padding:6px 10px"><div class="scroll"><table class="stack"><thead><tr><th>Chương trình</th><th>Sản phẩm</th><th>Thời gian</th><th>Kênh</th><th>Trạng thái</th><th></th></tr></thead><tbody>${L.map(mkRow10).join('')}</tbody></table></div></div>`:'<div class="empty">Chưa có chương trình nào ở đây.</div>';
+const vOffAll10=()=>{if(!window.SPLIVE)return '<div class="empty">Cần mở trên noibo để đọc mã ưu đãi chung.</div>';if(!OFS){loadOfs();return '<div class="empty">Đang đọc mã ưu đãi…</div>'}
+ const pend=new Set(OFS.pending||[]),L=(OFS.offers||[]).filter(o=>o['Gắn mã']&&byAll[o['Gắn mã']]),cur=st.of9&&byAll[st.of9.id]?st.of9:null,pk=st.ofPick||'';
+ return `${OFS.err?`<p class="warn">${esc(OFS.err)}</p>`:''}<div class="card"><div class="sech"><h3>Mã ưu đãi gắn sản phẩm · ${L.length}</h3>${cur?'':`<span class="row" style="gap:6px"><select id="of_pick" aria-label="Chọn món để tạo mã">${opt('','Chọn món…',pk)}${ALL.filter(p=>cls(p)!=='off').sort((a,b)=>a.name.localeCompare(b.name,'vi')).map(p=>opt(p.id,p.name,pk)).join('')}</select><button class="btn sm" data-ofnew10>＋ Tạo mã</button></span>`}</div>
+ ${cur?`<h3 style="margin:6px 0 0">${cur.edit?'Sửa':'Tạo'} mã cho ${esc(byAll[cur.id].name)}</h3>`+patchOff(ofForm(byAll[cur.id],cur.o||{}),byAll[cur.id]).replace('Mã mới ở trạng thái "Chưa duyệt" chờ chị duyệt bên Phòng Marketing.','Chị tạo thì chạy luôn; nhân viên tạo thì chờ chị duyệt.'):''}
+ ${L.length?`<ul class="l">${L.map(o=>ofRow(o,pend.has(o['Mã'])).replace('<div class="t">',`<div class="t"><a href="#sp/${enc(o['Gắn mã'])}/mkt">${esc(byAll[o['Gắn mã']].name)}</a> · `).replace('</li>',`<span style="white-space:nowrap"><button class="lk" data-of9e="${esc(o['Mã'])}" data-id="${esc(o['Gắn mã'])}">Sửa</button>${ME().isChi&&(o['Tình trạng']||'Chưa duyệt')==='Chưa duyệt'?` <button class="lk" data-of10ok="${esc(o['Mã'])}" data-id="${esc(o['Gắn mã'])}">Duyệt</button>`:''}${o['Tình trạng']!=='Tạm dừng'?` <button class="lk" style="color:var(--bad,#b5443b)" data-ofstop="${esc(o['Mã'])}">Dừng mã</button>`:''}</span></li>`)).join('')}</ul>`:'<div class="empty">Chưa có mã ưu đãi nào gắn sản phẩm.</div>'}
+ <p class="small">Mã ưu đãi nằm chung danh sách với Phòng Marketing và Sale. "Dừng mã" đổi sang Tạm dừng (Marketing OS vẫn giữ dòng để tra lại).</p></div>`};
+const mkosT=(f,t)=>{const L=MKOS.filter(f);return L.length?`<div class="card sec"><h3>${t} · ${L.length}</h3><ul class="l">${L.map(m=>`<li><div><div class="t">${esc(m[1])} <span class="sub">${esc(m[0])}</span></div><div class="sub">${m[3].map(id=>byAll[id]?`<a href="#sp/${enc(id)}/mkt">${esc(byAll[id].name)}</a>`:esc(id)).join(' · ')}</div></div><span class="tag ${/Đang chạy/.test(m[2])?'ok':'amb'}">${esc(m[2])}</span></li>`).join('')}</ul><p class="small">Sửa chiến dịch này ở Phòng Marketing.</p></div>`:''};
+const vMkt10=sub=>{sub=MKT10.some(t=>t[0]===sub)?sub:'chay';const A=mkAll(),warn=A.filter(m=>mkWarn(m).length);
+ const nOf=window.SPLIVE&&OFS?(OFS.offers||[]).filter(o=>o['Gắn mã']&&byAll[o['Gắn mã']]).length:'',nWaitOf=OFS?(OFS.offers||[]).filter(o=>o['Gắn mã']&&byAll[o['Gắn mã']]&&(o['Tình trạng']||'Chưa duyệt')==='Chưa duyệt').length:0;
+ const n={chay:A.filter(mkRun).length+MKOS.filter(m=>/Đang chạy/.test(m[2])).length,denghi:A.filter(mkProp).length+MKOS.filter(m=>!/Đang chạy|Xong|Dừng|Kết thúc/.test(m[2])).length,ma:nOf,chuy:warn.length+nWaitOf};
+ let body='';
+ if(sub==='chay')body=mkTable10(A.filter(mkRun))+mkosT(m=>/Đang chạy/.test(m[2]),'Chiến dịch Phòng Marketing đang chạy có món của phòng');
+ else if(sub==='denghi')body=mkTable10(A.filter(mkProp))+mkosT(m=>!/Đang chạy|Xong|Dừng|Kết thúc/.test(m[2]),'Chiến dịch Phòng Marketing đang chuẩn bị')+'<p class="small">Đề nghị: chương trình ở trạng thái Ý tưởng hoặc Chờ duyệt. Đổi trạng thái sang Đang chạy khi chị duyệt.</p>';
+ else if(sub==='ma')body=vOffAll10();
+ else body=(warn.length?mkTable10(warn):'<div class="empty">Không có chương trình nào cần chú ý.</div>')+(nWaitOf?`<div class="card sec"><h3>Mã ưu đãi chờ chị duyệt · ${nWaitOf}</h3><p class="small"><a href="#mkt/ma">Mở tab Mã ưu đãi →</a></p></div>`:'')+
+  `<details class="sec"><summary>Gợi ý món nên đẩy bán (tạo chương trình bằng một nút)</summary>${vMkt().replace(/^[\s\S]*?(<section class="sec"><div class="sech"><h2 style="display:flex)/,'$1')}</details>`;
+ return head('Marketing','Chương trình bán cho các món: một chương trình gồm được nhiều món đi chung. Đổi trạng thái ngay trong bảng.',`<button class="btn" data-mknew>＋ Tạo chương trình</button>`)+
+ (st.mk?mktForm(st.mk):'')+`<div class="chips" role="group" aria-label="Mục Marketing" style="margin:6px 0 14px">${MKT10.map(([k,l])=>`<a href="#mkt/${k}" aria-pressed="${sub===k}">${l}${n[k]!==''?' · '+n[k]:''}</a>`).join('')}</div>`+body};
+pg.addEventListener('change',async e=>{const t=e.target;
+ if(t.dataset.mkst){const id=t.dataset.mkst;if(await save('mkt',id,{...S.mkt[id],status:t.value}))route(true)}
+ else if(t.id==='of_pick')st.ofPick=t.value});
+pg.addEventListener('input',e=>{if(e.target.id!=='mk_pq')return;const q=e.target.value.trim().toLowerCase();document.querySelectorAll('#mk_pids label').forEach(l=>l.style.display=!q||l.dataset.n.includes(q)||l.querySelector('input').checked?'':'none')});
+pg.addEventListener('click',async e=>{const t=e.target,q=s=>t.closest(s);let x;
+ if(x=q('[data-mkdel10]')){const id=x.dataset.mkdel10;if(st.mkdel!==id){st.mkdel=id;route(true);return}st.mkdel=null;await del('mkt',id);route(true)}
+ else if(x=q('[data-ofnew10]')){const id=st.ofPick;if(!id){toast('Chọn món trước');return}st.of9={id,o:{}};route(true);setTimeout(()=>$('of_code')?.focus(),50)}
+ else if(x=q('[data-ofstop]')){const o=(OFS?.offers||[]).find(z=>z['Mã']===x.dataset.ofstop);if(!o)return;if(!x.dataset.sure){x.dataset.sure=1;x.textContent='Bấm lần nữa để dừng';return}x.disabled=true;
+  try{await window.SPLIVE.offerSave({pid:o['Gắn mã'],edit:true,code:o['Mã'],name:o['Tên ưu đãi'],kind:o['Loại giảm'],val:o['Mức'],who:o['Áp cho ai'],min:o['Từ bao nhiêu khách'],from:ofYmd(o['Từ ngày']),to:ofYmd(o['Đến ngày']),stack:o['Cộng dồn'],right:o['Quyền áp'],st:'Tạm dừng',pkg:o['Gói áp dụng']||'',url:o['Link']||'',note:o['Ghi chú']||''});toast('Đã dừng mã '+o['Mã']);await loadOfs(true);route(true)}catch(e2){toast(e2.message||String(e2));x.disabled=false}}});
 
 applyEdits();route();
 }</script></body></html>

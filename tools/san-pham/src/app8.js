@@ -14,7 +14,7 @@ const plOf=id=>{const v=S.plinks[id];if(v&&Array.isArray(v.codes))return v.codes
 const hasSP=(n,id)=>new RegExp('SP: '+id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\w-])').test(n||'');
 const ddmy=v=>v?v.split('-').reverse().join('/'):'';
 const tkTone=s=>s==='Hoàn thành'?'ok':s==='Đang làm'||s==='Chờ kiểm tra'?'amb':s==='Đã hủy'||s==='Tạm cất'?'mute':s==='Cần làm lại'?'bad':'cream';
-const tkRow=t=>`<li><div><div class="t">${esc(t['Công việc'])}</div><div class="sub">${esc(t['Mã'])} · ${esc(t['Bộ phận']||'')} · ${esc(t['Người làm']||'chưa giao')}${t['Hạn']?' · hạn '+esc(t['Hạn']):''}${t['Mã dự án']?' · '+esc(t['Mã dự án']):''}</div></div><span class="tag ${tkTone(t['Trạng thái'])}">${esc(t['Trạng thái']||'Chưa làm')}</span></li>`;
+const tkRow=t=>`<li${/^TASK-/.test(t['Mã']||'')&&!/Đã hủy|Chờ duyệt/.test(t['Trạng thái']||'')?` data-vtask="${esc(t['Mã'])}" data-vst="${esc(t['Trạng thái']||'Chưa làm')}"`:''}><div><div class="t">${esc(t['Công việc'])}</div><div class="sub">${esc(t['Mã'])} · ${esc(t['Bộ phận']||'')} · ${esc(t['Người làm']||'chưa giao')}${t['Hạn']?' · hạn '+esc(t['Hạn']):''}${t['Mã dự án']?' · '+esc(t['Mã dự án']):''}</div></div>${/^TASK-/.test(t['Mã']||'')&&!/Đã hủy|Chờ duyệt/.test(t['Trạng thái']||'')?'':`<span class="tag ${tkTone(t['Trạng thái'])}">${esc(t['Trạng thái']||'Chưa làm')}</span>`}</li>`;
 SPV2.duan=p=>{const id=p.id;
  if(!window.SPLIVE)return oldDuan8(p);
  if(!LNK){loadLinks();return '<div class="empty">Đang đọc dự án và việc…</div>'}
@@ -28,15 +28,7 @@ SPV2.duan=p=>{const id=p.id;
  <div class="row" style="margin-top:10px"><select id="pl_add" aria-label="Gắn thêm dự án">${opt('','＋ Gắn thêm dự án…','')}${PJ.filter(x=>!codes.includes(x.code)&&(!x.rooms||/Sản phẩm/.test(x.rooms))).map(x=>opt(x.code,x.code+' · '+x.name+(x.st?' ('+x.st+')':''),'')).join('')}</select><button class="btn sm" data-pladd="${esc(id)}">Gắn</button></div>
  <p class="small">Dự án lấy từ Định hướng › Dự án chiến lược. Một món gắn được nhiều dự án; việc của dự án hiện ở khung Task.</p></div>
  <div class="card"><div class="sech"><h3>Task · ${own.length+ofProj.length}</h3>${LNK.canAdd?`<button class="btn sm" data-tkopen="${open?'':esc(id)}">${open?'Đóng':'＋ Thêm task'}</button>`:''}</div>
- ${open?`<form id="ftask8" data-id="${esc(id)}" class="card" style="margin:0 0 12px;background:var(--bg2,#faf7f0)"><div class="fg">
-  <label class="full">Việc cần làm<input id="t8_t" required minlength="4" placeholder="Ví dụ: Chụp ảnh thật món, cân định lượng 5 phần"></label>
-  <label>Bộ phận<select id="t8_d">${(dp.length?dp.map(x=>x.d):['Sản phẩm']).map(x=>opt(x,x,dsel)).join('')}</select></label>
-  <label>Người làm${ppl.length?`<select id="t8_w">${ppl.map(x=>opt(x,x,'')).join('')}</select>`:'<input id="t8_w" required placeholder="Tên người làm">'}</label>
-  <label>Hạn<input type="date" id="t8_h"></label>
-  <label>Thuộc dự án<select id="t8_p">${opt('','Không thuộc dự án',codes[0]||'')}${codes.map(c=>opt(c,c+(pj(c)?' · '+pj(c).name:''),codes[0]||'')).join('')}</select></label>
-  <label class="full">Kết quả cần đạt<input id="t8_k"></label></div>
-  <p class="small">Task tự ghi <span class="note">${esc(mark)} ${esc(p.name)}</span> và vào Task OS ngay trên web (Google Sheets nhận theo đợt 30 phút).</p>
-  <div class="row"><button class="btn" type="submit">Giao task</button></div></form>`:''}
+ ${open?tkForm10({pid:id,proj:codes[0]||''}):''}
  <h3 style="margin-top:4px">Việc của món · ${own.length}</h3>${own.length?`<ul class="l">${own.map(tkRow).join('')}</ul>`:`<div class="empty">Chưa có việc nào ghi <span class="note">${esc(mark)}</span>.</div>`}
  ${codes.length?`<h3>Việc của dự án · ${ofProj.length}</h3>${ofProj.length?`<ul class="l">${ofProj.slice(0,st.tkAll===id?999:12).map(tkRow).join('')}</ul>${ofProj.length>12&&st.tkAll!==id?`<button class="lk" data-tkall="${esc(id)}">Xem hết ${ofProj.length} việc</button>`:''}`:'<div class="empty">Dự án chưa có việc nào trong Task OS.</div>'}`:''}
  ${legacy.length?`<details class="sec"><summary>Task ghi trên trang trước đây · ${legacy.length}</summary>${taskList(id,[],[id])}</details>`:''}
