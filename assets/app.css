@@ -560,3 +560,33 @@ li.task.focus{box-shadow:inset 3px 0 0 var(--sun)}
 .qkt,.qlt{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}.qkt{max-width:420px}
 .qkt th,.qkt td,.qlt th,.qlt td{text-align:left;padding:6px 8px;border-bottom:1px solid #eee;vertical-align:top}
 .qlt td:nth-child(2),.qlt td:nth-child(3){text-align:center}
+/* Lịch nghỉ (19/12): tuần này ai nghỉ, chấm trên lịch điện thoại, ngày đang chọn */
+.msg.warn{background:var(--amber-2);color:#7a5200;border:1px solid #f6d88e}
+.lvweek{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.lvd{background:var(--bg,#faf7f2);border-radius:10px;padding:6px;min-height:64px;display:flex;flex-direction:column;gap:3px;border:2px solid transparent}
+.lvd.today{border-color:var(--sun)}
+.lvd.past{opacity:.55}
+.lvd .lvh{font-size:12px;font-weight:700;color:var(--muted)}
+.lvd .ev{cursor:pointer}
+.day.sel{border-color:var(--brand)}
+.lvcal .day .dots{display:none}
+.dots i.lv{background:var(--green)}
+.dots i.lw{background:var(--amber)}
+@media (max-width:760px){
+  .lvweek{grid-template-columns:1fr}
+  .lvd{flex-direction:row;flex-wrap:wrap;align-items:center;min-height:0}
+  .lvd .lvh{width:68px}
+  .lvcal .day .dots{display:flex}
+}
+/* Ô ảnh báo cáo việc (19/12) */
+.pick{border:1.5px dashed var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.pick-h{font-weight:700;font-size:14px}
+.pick-b{display:flex;flex-wrap:wrap;gap:6px}
+.form .pick-b .pbtn{display:inline-flex;align-items:center;min-height:42px;padding:6px 14px;font-size:14px;font-weight:700;color:var(--brand);background:#fff;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.pick-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px}
+.pick-g:empty{display:none}
+.pk{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#f3efe8}
+.pk img{width:100%;height:100%;object-fit:cover;display:block}
+.pk-f{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;font-size:22px;padding:4px;text-align:center}
+.pk-f span{font-size:10px;word-break:break-all;line-height:1.2;max-height:36px;overflow:hidden}
+.pk button{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:16px;line-height:1;cursor:pointer}

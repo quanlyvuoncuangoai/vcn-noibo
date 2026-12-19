@@ -346,7 +346,7 @@ function archiveDone_() {
   } finally { lock.releaseLock(); }
 }
 
-/* ---------- Lịch nghỉ (People OS · tab Lịch nghỉ): đăng ký trước ít nhất 7 ngày, chị duyệt ---------- */
+/* ---------- Lịch nghỉ (People OS · tab Lịch nghỉ): nên đăng ký trước 7 ngày (chỉ nhắc), chị duyệt ---------- */
 
 const LEAVE_TAB = 'Lịch nghỉ';
 const LEAVE_COLS = ['Mã', 'Người nghỉ', 'Từ ngày', 'Đến ngày', 'Số ngày', 'Buổi', 'Lý do', 'Trạng thái', 'Gửi lúc', 'Người duyệt', 'Ghi chú duyệt'];
@@ -370,10 +370,10 @@ function addLeave_(b) {
   const from = p(b.from), to = p(b.to) || from;
   if (!from) throw new Error('Chọn ngày bắt đầu nghỉ');
   if (to < from) throw new Error('Ngày kết thúc phải sau ngày bắt đầu');
-  // Đơn lưu trên web trước: tính báo trước theo ngày người bấm gửi (b.at), không theo giờ gửi đợt
+  // Chị chốt 19/12: báo trước 7 ngày chỉ là lời nhắc, đơn gần ngày vẫn nhận. Chỉ chặn ngày đã qua (tính theo ngày bấm gửi b.at).
   const at = String(b.at || '').match(/^(\d{2})\/(\d{2})\/(\d{4})/);
-  const min = at ? new Date(+at[3], +at[2] - 1, +at[1]) : new Date(); min.setHours(0, 0, 0, 0); min.setDate(min.getDate() + LEAVE_NOTICE_DAYS);
-  if (from < min) throw new Error('Nghỉ phải báo trước ít nhất ' + LEAVE_NOTICE_DAYS + ' ngày (sớm nhất từ ' + Utilities.formatDate(min, 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy') + '). Việc gấp thì nhắn trực tiếp chị.');
+  const min = at ? new Date(+at[3], +at[2] - 1, +at[1]) : new Date(); min.setHours(0, 0, 0, 0);
+  if (from < min) throw new Error('Ngày nghỉ đã qua (' + Utilities.formatDate(from, 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy') + ')');
   if ((to - from) / 864e5 > 30) throw new Error('Mỗi lần đăng ký tối đa 31 ngày');
   const reason = String(b.reason || '').trim();
   if (reason.length < 3) throw new Error('Ghi lý do nghỉ giúp nha');
@@ -639,8 +639,8 @@ function updateTask_(b) {
         }).join('\n'));
       }
     }
-    // Ảnh, file báo cáo việc: Drive "Nhân sự · Lưu trữ hình ảnh", mỗi người một thư mục con
-    const links = saveFiles_(b.files, code, 'Nhân sự · Lưu trữ hình ảnh', 'PHOTO_FOLDER_ID', b.by);
+    // Ảnh, file báo cáo việc (chị dặn 19/12): thư mục Báo cáo › năm › tháng, tháng nào vào tháng đó
+    const links = reportFiles_(b.files, code, b.by, b);
     if (links.length) {
       const cell = sh.getRange(row, idx['Bằng chứng']);
       cell.setValue([cell.getDisplayValue()].concat(links).filter(String).join('\n'));
@@ -650,6 +650,51 @@ function updateTask_(b) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ---------- Thư mục Báo cáo công việc: gốc › 2026 › Tháng 12 (chị dặn 19/12) ----------
+ * Gốc: Script property BAOCAO_FOLDER_ID (dán id thư mục chị muốn); chưa có thì tìm thư mục tên có "báo cáo" đang chứa sẵn 2026 và 2027;
+ * không thấy thì tạo "Báo cáo công việc" cạnh People OS. Tên file: ngày · người · mã việc · tên ảnh, để lọc theo người vẫn dễ. */
+function reportRoot_() {
+  const props = PropertiesService.getScriptProperties();
+  try { const id = props.getProperty('BAOCAO_FOLDER_ID'); if (id) { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } } catch (e) { /* tìm lại bên dưới */ }
+  let root = null;
+  const it = DriveApp.searchFolders("title = '2027' and trashed = false");
+  while (!root && it.hasNext()) {
+    const ps = it.next().getParents();
+    while (ps.hasNext()) {
+      const p = ps.next();
+      if (/b[áa]o c[áa]o/i.test(p.getName()) && p.getFoldersByName('2026').hasNext()) { root = p; break; }
+    }
+  }
+  if (!root) {
+    const ps = DriveApp.getFileById(IDS.PEOPLE).getParents();
+    root = childFolder_(ps.hasNext() ? ps.next() : DriveApp.getRootFolder(), 'Báo cáo công việc');
+  }
+  props.setProperty('BAOCAO_FOLDER_ID', root.getId());
+  return root;
+}
+function reportMonthFolder_(d) {
+  const y = String(d.getFullYear()), m = d.getMonth() + 1;
+  const year = childFolder_(reportRoot_(), y);
+  const re = new RegExp('^(th[áa]ng\\s*|t)?0?' + m + '(\\s*[-./]\\s*' + y + ')?$', 'i');
+  const it = year.getFolders();
+  while (it.hasNext()) { const f = it.next(); if (re.test(f.getName().trim())) return f; }
+  return year.createFolder('Tháng ' + String(m).padStart(2, '0'));
+}
+function reportFiles_(files, code, by, b) {
+  if (!Array.isArray(files) || !files.length) return [];
+  const at = String((b && b.at) || '').match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  const d = at ? new Date(+at[3], +at[2] - 1, +at[1]) : new Date();
+  const folder = reportMonthFolder_(d);
+  const day = Utilities.formatDate(d, 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd');
+  const who = String(by || 'noibo').trim().slice(0, 40);
+  return files.slice(0, 20).map((f, i) => {
+    const bytes = Utilities.base64Decode(String(f.data || ''));
+    if (bytes.length > 10 * 1024 * 1024) throw new Error('File quá 10MB: ' + f.name);
+    const name = day + ' · ' + who + ' · ' + code + ' · ' + (i + 1) + ' · ' + String(f.name || 'file').slice(0, 60);
+    return folder.createFile(Utilities.newBlob(bytes, f.mime || 'application/octet-stream', name)).getUrl();
+  });
 }
 
 /** Lưu file đính kèm vào thư mục Drive (mặc định "VCN Nội bộ · Bằng chứng task"). sub: tên thư mục con (ví dụ tên nhân sự). Trả danh sách link. */

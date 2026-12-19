@@ -136,15 +136,15 @@ function qv_dmy(string $v): ?DateTime
     return new DateTime("$m[3]-$m[2]-$m[1] 00:00:00", new DateTimeZone('Asia/Ho_Chi_Minh'));
 }
 
-/** Đăng ký nghỉ (giống addLeave_): báo trước 7 ngày, tối đa 31 ngày, có lý do. */
+/** Đăng ký nghỉ (giống addLeave_): NÊN báo trước 7 ngày (chỉ nhắc, chị chốt 19/12), vẫn nhận đơn gần ngày; không lùi về quá khứ, tối đa 31 ngày, có lý do. */
 function qv_leave(array $b, string $by): array
 {
     $from = qv_dmy((string) ($b['from'] ?? ''));
     $to = qv_dmy((string) ($b['to'] ?? '')) ?: $from;
     if (!$from) throw new RuntimeException('Chọn ngày bắt đầu nghỉ');
     if ($to < $from) throw new RuntimeException('Ngày kết thúc phải sau ngày bắt đầu');
-    $min = ob_now(); $min->setTime(0, 0); $min->modify('+' . QV_LEAVE_NOTICE_DAYS . ' days');
-    if ($from < $min) throw new RuntimeException('Nghỉ phải báo trước ít nhất ' . QV_LEAVE_NOTICE_DAYS . ' ngày (sớm nhất từ ' . $min->format('d/m/Y') . '). Việc gấp thì nhắn trực tiếp chị.');
+    $today = ob_now(); $today->setTime(0, 0);
+    if ($from < $today) throw new RuntimeException('Ngày nghỉ đã qua. Nghỉ đột xuất hôm trước thì nhắn chị ghi giúp.');
     $days = (int) round(($to->getTimestamp() - $from->getTimestamp()) / 86400) + 1;
     if ($days > 31) throw new RuntimeException('Mỗi lần đăng ký tối đa 31 ngày');
     $reason = mb_substr(trim((string) ($b['reason'] ?? '')), 0, 500);
