@@ -321,3 +321,21 @@ function cd_money_in(string $cid, string $k, array $r, string $by): void
         [['op' => 'add', 'list' => 'quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => $row], ['op' => 'add', 'list' => 'fin.quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => $row]], $by);
     $seen[$key] = ['code' => $code, 'amt' => $amt, 'at' => $at]; jsave('cd_money', $seen);
 }
+
+/**
+ * Doanh thu theo số bé thực tế (19/12 chị duyệt): dòng tính theo bé (ghi "× N bé" hoặc "N bé ×") nhân tỉ lệ bé thực tế / bé đặt,
+ * dòng khác (suất ăn thầy cô, xe, phụ thu…) giữ nguyên. Báo giá cũ chưa có từng dòng thì nhân cả tổng như trước.
+ */
+function cd_est(array $m, int $kids): float
+{
+    $plan = (int) ($m['kids'] ?? 0); $tot = (float) ($m['total'] ?? 0);
+    if ($plan <= 0 || $kids === $plan) return $tot;
+    $mo = $m['money'] ?? null;
+    if (!is_array($mo) || empty($mo['up'])) return round($tot * $kids / $plan);
+    $kid = fn($l) => (bool) preg_match('/\bbé\b/u', (string) ($l[0] ?? ''));
+    $r = $kids / $plan; $sum = 0.0;
+    foreach ((array) $mo['up'] as $l) $sum += (float) ($l[1] ?? 0) * ($kid($l) ? $r : 1);
+    foreach ((array) ($mo['off'] ?? []) as $l) $sum -= (float) ($l[1] ?? 0) * ($kid($l) ? $r : 1);
+    return round(max(0, $sum));
+}
+

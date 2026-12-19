@@ -130,7 +130,7 @@ $esc = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 $date = preg_match('/^(\d{4})-(\d\d)-(\d\d)/', (string) ($m['date'] ?? ''), $mm) ? "$mm[3]/$mm[2]/$mm[1]" : '';
 $dep = (float) ($row['coc']['info']['amt'] ?? $row['hd']['info']['amt'] ?? 0);
 $kidsPlan = (int) ($m['kids'] ?? 0); $kids = (int) ($day['kids'] ?? $kidsPlan);
-$total = (float) ($m['total'] ?? 0); $est = $kidsPlan > 0 ? round($total * $kids / $kidsPlan) : $total;
+$total = (float) ($m['total'] ?? 0); $est = cd_est($m, $kids);
 $remain = max(0, $est - $dep);
 header('Content-Type: text/html; charset=utf-8');
 ?><!DOCTYPE html>

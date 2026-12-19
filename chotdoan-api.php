@@ -182,7 +182,7 @@ try {
                     $rev = (float) ($s['d']['rev'] ?? 0);
                     if ($rev <= 0) { // chưa sửa thì lấy tạm tính theo số bé thực tế
                         $plan = (int) ($r['meta']['kids'] ?? 0); $kids = (int) ($r['ngay']['d']['kids'] ?? $plan); $tot = (float) ($r['meta']['total'] ?? 0);
-                        $rev = $plan > 0 ? round($tot * $kids / $plan) : $tot; $s['d']['rev'] = $rev;
+                        $rev = cd_est((array) ($r['meta'] ?? []), $kids); $s['d']['rev'] = $rev;
                     }
                     $rate = isset($r['com']['adj']) && $r['com']['adj'] !== null ? (float) $r['com']['adj'] : (float) (CD_RATES[$r['com']['src'] ?? $r['meta']['src'] ?? 'tu'] ?? 4);
                     $r['com']['rev'] = $rev; $r['com']['rate'] = $rate; $r['com']['amt'] = round($rev * $rate / 100); $r['com']['at'] = $at;

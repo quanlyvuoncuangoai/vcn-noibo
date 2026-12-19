@@ -61,9 +61,16 @@
   function flash(t, bad) { let el = document.getElementById('cdFlash'); if (!el) { el = document.createElement('div'); el.id = 'cdFlash'; document.body.appendChild(el); } el.textContent = t; el.className = bad ? 'bad' : ''; el.style.display = 'block'; clearTimeout(flash.t); flash.t = setTimeout(() => { el.style.display = 'none'; }, 3500); }
 
   // Tiền: tổng theo báo giá, ước theo số bé thực tế, cọc, Vận hành thu tại vườn
+  // Doanh thu theo số bé thực tế: chỉ dòng tính theo bé nhân tỉ lệ, suất thầy cô, xe… giữ nguyên (giống cd_est trong app/chotdoan.php)
+  function estOf(m, kids) { const plan = +m.kids || 0, tot = +m.total || 0, mo = m.money;
+    if (!plan || kids === plan) return tot;
+    if (!mo || !(mo.up || []).length) return Math.round(tot * kids / plan);
+    const r = kids / plan, kid = (l) => /(^|[^\p{L}])bé([^\p{L}]|$)/u.test(String(l[0] || ''));
+    const s = (mo.up || []).reduce((a, l) => a + (+l[1] || 0) * (kid(l) ? r : 1), 0) - (mo.off || []).reduce((a, l) => a + (+l[1] || 0) * (kid(l) ? r : 1), 0);
+    return Math.round(Math.max(0, s)); }
   function money(r) {
     const m = r.meta || {}, plan = +m.kids || 0, kids = +D(r, 'ngay').kids || plan, total = +m.total || 0;
-    const est = plan ? Math.round(total * kids / plan) : total, dep = +((r.coc && r.coc.info && r.coc.info.amt) || D(r, 'hd').amt || (r.hd && r.hd.info && r.hd.info.amt) || 0);
+    const est = estOf(m, kids), dep = +((r.coc && r.coc.info && r.coc.info.amt) || D(r, 'hd').amt || (r.hd && r.hd.info && r.hd.info.amt) || 0);
     const paid = +D(r, 'tt').paid || 0, rev = +D(r, 'tt').rev || est;
     return { plan, kids, total, est, dep, paid, rev, remain: Math.max(0, rev - dep - paid) };
   }

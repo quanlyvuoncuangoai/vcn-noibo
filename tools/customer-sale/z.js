@@ -75,7 +75,8 @@ document.addEventListener('click', async (e) => { const b = e.target.closest('[d
 // Phiếu cọc tạo xong: bước 1 có thông tin cọc (lưu trên web), việc Tài chính vào Task OS
 { const _d = doDeposit; doDeposit = function (cid) { const c = cust(cid), n = S.data.tasks.length; _d(cid); if (!c || !c.dep) return;
   const t = S.data.tasks.length > n ? S.data.tasks[S.data.tasks.length - 1] : null;
-  if (t && /^dep:/.test(t.key)) { S.data.tasks.pop(); addTask('fin:dep:' + c.dep.code, cid, t.text, Math.max(0, diff(c.dep.due)), 'Phiếu cọc', 'Tài chính'); }
+  // 19/12 chị dặn: không đẩy việc "Xác nhận đã nhận cọc" riêng (trước ghi Quản lý, đổ hết về chị); khung chốt đoàn đã giao Tài chính "Xác nhận tiền cọc đoàn" và việc đó tự xong khi Tài chính tích
+  if (t && /^dep:/.test(t.key)) S.data.tasks.pop();
   zSet(cid, 'coc', { info: { code: c.dep.code, amt: c.dep.amt, due: c.dep.due, how: c.dep.how, note: c.dep.note || '' } }).then(() => { if (window.ChotDoan) window.ChotDoan.reload(); zRefresh(cid); }); }; }
 { const _b = boot; boot = async (x) => { await _b(x); if (!yLive()) return;
   try { const j = await liveApi('closeFlow'); S.zFlow = j.rows || {}; render(); } catch (err) { /* chỉ có trên máy */ } }; }
