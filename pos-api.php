@@ -24,7 +24,9 @@ $post = $_SERVER['REQUEST_METHOD'] === 'POST';
 if ($post && !csrf_ok()) pos_out(['ok' => false, 'error' => 'Phiên đã cũ, tải lại trang'], 403);
 $b = json_decode((string) file_get_contents('php://input'), true) ?: [];
 $by = giver_name($u);
-$may = ['kho' => $chi || can($u, 'quay_kho'), 'bc' => $chi || can($u, 'taichinh') || can($u, 'quay_chot'), 'ban' => can($u, 'quay_ban'), 'huy' => can($u, 'quay_huy'), 'chot' => can($u, 'quay_chot'), 'menu' => $chi || can($u, 'taichinh'), 'chi' => $chi];
+$may = ['kho' => $chi || can($u, 'quay_kho'), 'bc' => $chi || can($u, 'taichinh') || can($u, 'quay_chot'), 'ban' => can($u, 'quay_ban'), 'huy' => can($u, 'quay_huy'), 'chot' => can($u, 'quay_chot'), 'menu' => $chi, 'chi' => $chi];
+// 19/12 chị dặn: thực đơn và giá chỉ chị xem, sửa. Kiểm quầy đầu ngày: người bán hoặc giữ kho.
+$may['kiem'] = $chi || $may['ban'] || $may['kho'];
 
 /** Một đơn vé web cho quầy. Cọc chỉ trừ khi đã trả thật (Thanh toán "Đã…" hoặc vườn xác nhận ảnh cọc), không trừ số cọc yêu cầu. */
 function pos_wk(array $w): array
@@ -69,7 +71,7 @@ try {
             if ($q !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $q) && $q <= $day) $day = $q;
             $bills = pos_bills($day);
             pos_out(['ok' => true, 'day' => $day, 'today' => pos_now()->format('Y-m-d'), 'menu' => pos_menu(), 'cats' => POS_CATS, 'shipVia' => POS_SHIP_VIA, 'shipSt' => POS_SHIP_ST, 'bills' => $bills, 'sum' => pos_sum($bills),
-                'close' => pos_closes()[$day] ?? null, 'open' => pos_open_list() ?: new stdClass(), 'offers' => array_values(pos_offers()), 'cfg' => pos_cfg(), 'products' => $may['menu'] ? array_values(pos_products()) : [], 'walkins' => pos_walkins($day), 'groups' => pos_groups($day), 'vuon' => vuon_info(),
+                'close' => pos_closes()[$day] ?? null, 'open' => pos_open_list() ?: new stdClass(), 'offers' => array_values(pos_offers()), 'cfg' => pos_cfg(), 'kiem' => pos_kiem_today(), 'products' => $may['menu'] ? array_values(pos_products()) : [], 'walkins' => pos_walkins($day), 'groups' => pos_groups($day), 'vuon' => vuon_info(),
                 'csrf' => $_SESSION['csrf'] ?? '', 'name' => $u['name'], 'by' => $by, 'may' => $may]);
 
         case 'bill':
@@ -184,14 +186,14 @@ try {
 
         case 'prodRefresh':
             // lấy lại Product OS ngay (qua bản Phòng Marketing đọc 01_Master)
-            if (!$post || !$may['menu']) pos_out(['ok' => false, 'error' => 'Chỉ chị và Tài chính'], 403);
+            if (!$post || !$may['menu']) pos_out(['ok' => false, 'error' => 'Chỉ chị xem, sửa thực đơn và giá'], 403);
             if (!function_exists('mk_refresh')) require_once __DIR__ . '/app/marketing.php';
             try { mk_refresh(); } catch (Throwable $e) { pos_out(['ok' => false, 'error' => 'Chưa đọc được Product OS: ' . $e->getMessage()], 502); }
             pos_out(['ok' => true, 'menu' => pos_menu(), 'products' => array_values(pos_products())]);
 
         case 'menuAdd':
-            // nhân viên quầy thêm sản phẩm mới vào danh sách (giá do người thêm ghi, lưu tên người thêm)
-            if (!$post || !$may['ban']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền bán hàng ở quầy'], 403);
+            // thêm sản phẩm vào danh sách (thực đơn, giá) chỉ chị; nhân viên bán món gõ tay một lần
+            if (!$post || !$may['menu']) pos_out(['ok' => false, 'error' => 'Chỉ chị thêm sản phẩm vào danh sách. Bỏ tick “Lưu vào danh sách” để bán một lần.'], 403);
             $it = pos_menu_add(is_array($b['item'] ?? null) ? $b['item'] : [], $by); pos_out(['ok' => true, 'item' => $it, 'menu' => pos_menu()]);
 
         case 'ship':
@@ -205,8 +207,17 @@ try {
             if (!$post || !$may['ban']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền bán hàng ở quầy'], 403);
             pos_out(['ok' => true, 'cust' => pos_cust_new($b, $by)]);
 
+        case 'kiem':
+            if (!$may['kiem']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền kiểm quầy'], 403);
+            $st = pos_stock();
+            pos_out(['ok' => true, 'items' => pos_kiem_items(), 'qty' => $st['qty'] ?: new stdClass(), 'min' => $st['min'] ?: new stdClass(), 'today' => pos_kiem_today()]);
+
+        case 'kiemSave':
+            if (!$post || !$may['kiem']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền kiểm quầy'], 403);
+            pos_out(['ok' => true, 'kiem' => pos_kiem_save($b, $by)]);
+
         case 'menuSync':
-            if (!$post || !$may['menu']) pos_out(['ok' => false, 'error' => 'Chỉ chị và Tài chính'], 403);
+            if (!$post || !$may['menu']) pos_out(['ok' => false, 'error' => 'Chỉ chị xem, sửa thực đơn và giá'], 403);
             $r = pos_menu_sync($by); pos_out(['ok' => true, 'r' => $r, 'menu' => pos_menu()]);
 
         case 'prep':
@@ -215,7 +226,7 @@ try {
             pos_out(['ok' => true, 'day' => $d] + pos_prep(pos_walkins($d), pos_groups($d)));
 
         case 'menuSave':
-            if (!$post || !$may['menu']) pos_out(['ok' => false, 'error' => 'Chỉ chị và Tài chính sửa thực đơn, giá'], 403);
+            if (!$post || !$may['menu']) pos_out(['ok' => false, 'error' => 'Chỉ chị sửa thực đơn, giá'], 403);
             pos_menu_save(is_array($b['items'] ?? null) ? $b['items'] : [], $by); pos_out(['ok' => true, 'menu' => pos_menu()]);
 
         default:

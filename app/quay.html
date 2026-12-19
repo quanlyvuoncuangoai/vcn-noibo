@@ -227,7 +227,7 @@ function render() {
   const r = route(), live = D.sum.n, may = D.may;
   const tabs = [['ban', 'Bán hàng'], ['hd', 'Hoá đơn', live], ['giao', 'Đơn giao', UI.shipN || 0], ['bep', 'Bếp chuẩn bị'], ['chot', D.close && D.close.at ? 'Đã chốt quầy' : 'Chốt quầy']].concat(may.bc ? [['bc', 'Báo cáo']] : [], may.kho || may.bc ? [['kho', 'Kho nguyên liệu']] : [], may.menu ? [['menu', 'Thực đơn, giá']] : []);
   $('#app').innerHTML = `<div class="top"><div class="logo"><img src="assets/logo.png" alt="Vườn Của Ngoại"></div><div><h1>Quầy bán hàng</h1><small>${dmy(D.day)}${D.day !== D.today ? ' · <b class="red">đang xem ngày cũ</b>' : ''} · ${esc(D.by)}</small></div>
-    <nav class="tabs">${tabs.map(([k, l, n]) => `<a href="#${k}" class="${r === k ? 'on' : ''}">${l}${n ? `<span class="n">${n}</span>` : ''}</a>`).join('')}</nav>${may.ban ? '<button class="scanb" data-cam title="Quét mã QR vé của khách, mã vạch món bằng camera">📷 Quét đơn</button>' : ''}</div>
+    <nav class="tabs">${tabs.map(([k, l, n]) => `<a href="#${k}" class="${r === k ? 'on' : ''}">${l}${n ? `<span class="n">${n}</span>` : ''}</a>`).join('')}</nav>${may.ban ? '<button class="scanb" data-cam title="Quét mã QR vé của khách, mã vạch món bằng camera">📷 Quét đơn</button>' : ''}${may.kiem ? `<button class="scanb" data-kiem style="background:${D.kiem ? '#e6f2e7' : '#fff'};color:${D.kiem ? 'var(--green)' : 'var(--brand)'}" title="Kiểm quầy đầu ngày: nước, bánh kẹo, nguyên liệu pha nước">${D.kiem ? '✓ Đã kiểm quầy ' + esc(D.kiem.at) : '✅ Kiểm quầy'}</button>` : ''}</div>
     ${r === 'kho' ? vKho() : r === 'giao' ? vShip() : r === 'bep' ? vPrep() : r === 'bc' ? vReport() : r === 'hd' ? vBills() : r === 'chot' ? vClose() : r === 'menu' ? vMenu() : vSell()}`;
   if (r === 'ban') { const s = $('#q'); if (s && UI.focus) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }
 }
@@ -239,7 +239,8 @@ function vSell() {
   if (!D.may.ban) return '<div class="box"><div class="note">Bạn xem được quầy (Phòng Tài chính) nhưng chưa có quyền bán. Chị tick “Bán hàng ở quầy” trong Quản trị nếu cần.</div></div>';
   if (D.day !== D.today) return `<div class="box"><div class="note">Đang xem ngày ${dmy(D.day)}. <button class="btn sm" data-today>Về hôm nay</button></div></div>`;
   if (D.close && D.close.at) return `<div class="box"><div class="ok">Hôm nay đã chốt quầy lúc ${esc(D.close.at)} (${esc(D.close.by)}). Muốn bán tiếp phải nhờ chị mở lại chốt ngày ở tab Chốt quầy.</div></div>`;
-  const noAcc = !accOf() ? `<div class="warn" style="margin:0 0 10px">Chưa có số tài khoản của vườn nên chưa hiện được mã QR chuyển khoản.${D.may.chi ? ' <button class="btn sm" data-vuon>Điền thông tin vườn</button>' : ' Nhờ chị điền.'}</div>` : '';
+  const noKiem = D.may.kiem && !D.kiem ? `<div class="note" style="margin:0 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1"><b>Chưa kiểm quầy hôm nay.</b> Đầu ngày đếm nước, bánh kẹo tuổi thơ, nguyên liệu pha nước trước khi bán.</span><button class="btn sm" data-kiem>✅ Kiểm quầy</button></div>` : D.kiem && (D.kiem.low.length || D.kiem.lech.length) ? `<div class="note" style="margin:0 0 10px">Kiểm quầy ${esc(D.kiem.at)} (${esc(D.kiem.by)}): ${D.kiem.lech.length ? `<b>${D.kiem.lech.length} món lệch máy</b>` : 'khớp máy'}${D.kiem.low.length ? ` · <b class="red">sắp hết: ${D.kiem.low.map((x) => esc(x.n) + ' còn ' + x.q).join(', ')}</b>` : ''}</div>` : '';
+  const noAcc = noKiem + (!accOf() ? `<div class="warn" style="margin:0 0 10px">Chưa có số tài khoản của vườn nên chưa hiện được mã QR chuyển khoản.${D.may.chi ? ' <button class="btn sm" data-vuon>Điền thông tin vườn</button>' : ' Nhờ chị điền.'}</div>` : '');
   if (PHONE()) return noAcc + vSellPhone();
   const f = fold(UI.q), cnt = {}; cart().lines.forEach((l) => (cnt[l.id] = (cnt[l.id] || 0) + l.qty));
   const items = (D.menu || []).filter((x) => x.on && x.price > 0).filter((x) => f ? fold(x.name).includes(f) : !UI.cat || x.cat === UI.cat);
@@ -606,6 +607,7 @@ document.addEventListener('click', async (e) => {
     if (ds.unship !== undefined) { c.ship = null; c.lines = c.lines.filter((l) => !(l.id === 'X' && l.name === SHIPFEE)); keep(); return render(); }
     if (ds.sf !== undefined) { UI.sf = ds.sf; return render(); }
     if (ds.sload !== undefined) return shipLoad();
+    if (ds.kiem !== undefined) return kiemModal();
     if (ds.pload !== undefined) return prepLoad();
     if (ds.parts !== undefined) return partsModal(+ds.parts);
     if (ds.msync !== undefined) { t.disabled = true; t.textContent = 'Đang so…'; const j = await api('menuSync', {}); D.menu = j.menu; MDRAFT = null; render(); return toast(`Đã thêm ${j.r.added.length} món, gắn mã ${j.r.linked} món, ghi thành phần ${j.r.parts} combo`); }
@@ -812,8 +814,8 @@ function vuonModal() {
 }
 function customModal() {
   modal(`<h2>Thêm sản phẩm</h2><label>Tên sản phẩm<input id="xn" placeholder="vd: Bộ kit làm gốm"></label><div class="row2"><label>Giá bán (đ)<input id="xp" inputmode="numeric"></label><label>Số lượng vào đơn này<input id="xq" inputmode="numeric" value="1"></label></div>
-    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--ink)"><input type="checkbox" id="xs" style="width:auto" checked> Lưu vào danh sách sản phẩm của quầy (lần sau bấm chọn nhanh)</label>
-    <label id="xcw">Nhóm<select id="xc">${D.cats.map((k) => `<option ${k === (UI.cat || 'Khác') ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
+    <label style="display:${D.may.menu ? 'flex' : 'none'};gap:8px;align-items:center;margin-top:10px;color:var(--ink)"><input type="checkbox" id="xs" style="width:auto" ${D.may.menu ? 'checked' : ''}> Lưu vào danh sách sản phẩm của quầy (lần sau bấm chọn nhanh)</label>
+    <label id="xcw" style="${D.may.menu ? '' : 'display:none'}">Nhóm<select id="xc">${D.cats.map((k) => `<option ${k === (UI.cat || 'Khác') ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
     <p class="muted sm">Sản phẩm mới lưu kèm tên bạn và giờ thêm; chị, Tài chính sửa giá hoặc tắt bán ở tab Thực đơn. Bỏ tick nếu chỉ bán một lần.</p><div class="acts"><button class="btn gh" data-x>Huỷ</button><button class="btn" id="ok">Thêm vào đơn</button></div>`, (ov) => {
     $('#xn', ov).focus();
     $('#xs', ov).onchange = () => ($('#xcw', ov).style.display = $('#xs', ov).checked ? '' : 'none');
@@ -825,6 +827,40 @@ function customModal() {
       catch (e) { $('#ok', ov).disabled = false; toast(e.message, 1); }
     };
   });
+}
+/* ---------- kiểm quầy đầu ngày ---------- */
+async function kiemModal() {
+  let K; try { K = await api('kiem'); } catch (e) { return toast(e.message, 1); }
+  const cats = [...new Set(K.items.map((x) => x.cat))], on = new Set(K.items.filter((x) => x.def).map((x) => x.cat)), full = new Set(), val = {};
+  if (!K.items.length) return toast('Kho chưa có mã hàng nào. Nhờ Vận hành thêm hàng ở trang Kho.', 1);
+  const ov = modal(`<h2>✅ Kiểm quầy đầu ngày</h2><p class="muted sm" style="margin:0">Đếm thực tế từng món rồi ghi số. Đúng bằng số máy thì bấm “Khớp”. Lưu xong máy ghi phiếu kiểm kho về Supply OS.</p>
+    ${K.today ? `<div class="ok">Hôm nay đã kiểm lúc ${esc(K.today.at)} (${esc(K.today.by)}). Kiểm lại thì lần mới thay lần cũ.</div>` : ''}
+    <div class="chips" id="kc" style="flex-wrap:wrap;margin-top:8px"></div><input id="kfind" placeholder="Tìm món" autocomplete="off" style="margin-bottom:6px">
+    <div id="kl" style="max-height:48vh;overflow:auto"></div>
+    <label>Ghi chú<input id="knote" placeholder="vd: đá viên chưa giao, trà tắc còn ít"></label>
+    <div class="acts"><button class="btn gh" id="kall">Khớp hết món chưa ghi</button><button class="btn gh" data-x>Đóng</button><button class="btn" id="ok">Lưu kiểm quầy</button></div>`);
+  ov.querySelector('.md').style.maxWidth = '640px';
+  const shown = () => { const f = fold($('#kfind', ov).value); return K.items.filter((x) => on.has(x.cat) && (x.def || full.has(x.cat)) && (!f || fold(x.name).includes(f))); };
+  const draw = () => {
+    $('#kc', ov).innerHTML = cats.map((c) => `<button data-kc="${esc(c)}" class="${on.has(c) ? 'on' : ''}">${esc(c)} · ${on.has(c) && !full.has(c) ? K.items.filter((x) => x.cat === c && x.def).length + '/' : ''}${K.items.filter((x) => x.cat === c).length}</button>`).join('');
+    $('#kl', ov).innerHTML = shown().map((x) => { const q = K.qty[x.m] || 0, mn = K.min[x.m] || 0; return `<div class="bk"><div><b>${esc(x.name)}</b><div class="sm muted">${esc(x.cat)} · máy ghi ${+q.toFixed(2)} ${esc(x.u)}${mn ? ' · tối thiểu ' + mn : ''}</div></div>
+      <input data-kq="${esc(x.m)}" inputmode="decimal" value="${val[x.m] ?? ''}" placeholder="đếm" style="width:84px;text-align:right${val[x.m] !== undefined && val[x.m] !== '' && +val[x.m] !== q ? ';border-color:var(--red)' : ''}"><button class="btn gh sm" data-kok="${esc(x.m)}">Khớp</button></div>`; }).join('') || '<div class="empty">Chọn nhóm hàng cần kiểm ở trên.</div>';
+  };
+  draw();
+  $('#kfind', ov).addEventListener('input', draw);
+  ov.addEventListener('input', (e) => { const m = e.target.dataset.kq; if (m !== undefined) val[m] = e.target.value; });
+  ov.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-kc]'); if (c) { const k = c.dataset.kc; if (!on.has(k)) { on.add(k); full.add(k); } else if (!full.has(k) && K.items.some((x) => x.cat === k && !x.def)) full.add(k); else { on.delete(k); full.delete(k); } return draw(); }
+    const k = e.target.closest('[data-kok]'); if (k) { val[k.dataset.kok] = String(+(K.qty[k.dataset.kok] || 0).toFixed(2)); return draw(); }
+  });
+  $('#kall', ov).onclick = () => { shown().forEach((x) => { if (val[x.m] === undefined || val[x.m] === '') val[x.m] = String(+(K.qty[x.m] || 0).toFixed(2)); }); draw(); };
+  $('#ok', ov).onclick = async () => {
+    const list = shown(), miss = list.filter((x) => val[x.m] === undefined || String(val[x.m]).trim() === '');
+    if (miss.length) return toast(`Còn ${miss.length} món chưa ghi số (vd: ${miss[0].name}). Đếm rồi ghi, hoặc bỏ nhóm không kiểm.`, 1);
+    $('#ok', ov).disabled = true;
+    try { const j = await api('kiemSave', { lines: list.map((x) => ({ m: x.m, qty: String(val[x.m]).replace(',', '.') })), note: $('#knote', ov).value }); D.kiem = j.kiem; ov.remove(); render(); toast(`Đã kiểm quầy ${j.kiem.n} món${j.kiem.lech.length ? ', ' + j.kiem.lech.length + ' món lệch máy' : ', khớp máy'}`); }
+    catch (e) { $('#ok', ov).disabled = false; toast(e.message, 1); }
+  };
 }
 /* ---------- combo gồm gì, bếp chuẩn bị ---------- */
 function partsModal(i) {
