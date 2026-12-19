@@ -347,6 +347,8 @@ function ob_history(): array
 function wf_sync_push(array $list, string $by): void
 {
     if (!ob_on('vuon')) return;
+    // Apps Script chưa có wfSync_ thì không đẩy (lỗi sẽ chặn cả hàng chờ). data/sop.json chỉ có khi Apps Script đã có sop_ (lên cùng wfSync_).
+    if (!is_array(jload('sop', null))) return;
     $slim = array_map(fn($w) => ['id' => (string) ($w['id'] ?? ''), 'dept' => (string) ($w['dept'] ?? ''), 'name' => (string) ($w['name'] ?? ''), 'when' => (string) ($w['when'] ?? ''),
         'who' => (string) ($w['who'] ?? ''), 'sop' => (string) ($w['sop'] ?? ''), 'steps' => array_map(fn($st) => ['t' => (string) ($st['t'] ?? ''), 'who' => (string) ($st['who'] ?? ''), 'due' => (int) ($st['due'] ?? 0)], is_array($w['steps'] ?? null) ? $w['steps'] : [])], $list);
     ob_locked(function () {
