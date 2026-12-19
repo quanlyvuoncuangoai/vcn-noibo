@@ -205,6 +205,15 @@ try {
             if (!$post || !$may['ban']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền bán hàng ở quầy'], 403);
             pos_out(['ok' => true, 'cust' => pos_cust_new($b, $by)]);
 
+        case 'menuSync':
+            if (!$post || !$may['menu']) pos_out(['ok' => false, 'error' => 'Chỉ chị và Tài chính'], 403);
+            $r = pos_menu_sync($by); pos_out(['ok' => true, 'r' => $r, 'menu' => pos_menu()]);
+
+        case 'prep':
+            // bếp chuẩn bị theo đơn đặt trước của một ngày
+            $d = (string) ($_GET['day'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)) $d = pos_now()->format('Y-m-d');
+            pos_out(['ok' => true, 'day' => $d] + pos_prep(pos_walkins($d), pos_groups($d)));
+
         case 'menuSave':
             if (!$post || !$may['menu']) pos_out(['ok' => false, 'error' => 'Chỉ chị và Tài chính sửa thực đơn, giá'], 403);
             pos_menu_save(is_array($b['items'] ?? null) ? $b['items'] : [], $by); pos_out(['ok' => true, 'menu' => pos_menu()]);

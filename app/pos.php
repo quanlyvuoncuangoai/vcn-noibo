@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 const POS_SHIP_VIA = ['Nhân viên vườn giao', 'Grab, Be', 'Ahamove', 'Giao hàng nhanh', 'Viettel Post', 'Khách tự lấy'];
 const POS_SHIP_ST = ['Chờ chuẩn bị', 'Đã đóng gói', 'Đang giao', 'Đã giao', 'Giao không được'];
-const POS_CATS = ['Vé & combo', 'Món ăn', 'Nước uống', 'Workshop', 'Bộ kit, quà', 'Dịch vụ thêm', 'Khác'];
+const POS_CATS = ['Vé & combo', 'Món ăn', 'Nước uống', 'Kem, ăn vặt', 'Nông sản', 'Workshop', 'Bộ kit, quà', 'Dịch vụ thêm', 'Khác'];
 
 function pos_lock(callable $fn)
 {
@@ -56,6 +56,10 @@ function pos_menu(): array
         $m[] = ['id' => 'M' . str_pad((string) ($max + 1), 3, '0', STR_PAD_LEFT), 'cat' => 'Bộ kit, quà', 'name' => 'Bộ kit làm gốm', 'price' => 0, 'on' => false, 'pcode' => '', 'bar' => '', 'own' => 0];
         jsave('pos_menu', $m);
     }
+    // 19/12 chị dặn quầy thiếu nhiều món: một lần tự cho đủ món bán lẻ theo Product OS và ghi thành phần combo
+    if ((int) (jload('pos_menu_v', [])['v'] ?? 0) < 1 && pos_products()) {
+        try { pos_menu_sync('Tự động'); jsave('pos_menu_v', ['v' => 1, 'at' => pos_now()->format('d/m/Y H:i')]); $m = jload('pos_menu', $m); } catch (Throwable $e) { /* thử lại lần sau */ }
+    }
     // Món gắn mã Product OS: tên, giá lấy theo Product OS (01_Master · Giá bán tham chiếu), Product OS sửa là quầy đổi theo
     $pr = pos_products();
     foreach ($m as &$x) if (!empty($x['pcode']) && isset($pr[$x['pcode']])) {
@@ -91,11 +95,13 @@ function pos_menu_save(array $items, string $by): array
             $name = mb_substr(trim((string) ($it['name'] ?? '')), 0, 80);
             $cat = in_array($it['cat'] ?? '', POS_CATS, true) ? $it['cat'] : 'Khác';
             $price = max(0, min(100000000, (int) preg_replace('/\D/', '', (string) ($it['price'] ?? '0'))));
+            $id = (string) ($it['id'] ?? '');
             $pcode = mb_substr(trim((string) ($it['pcode'] ?? '')), 0, 40); $bar = mb_substr(preg_replace('/[^\x20-\x7E]/', '', trim((string) ($it['bar'] ?? ''))), 0, 40);
             $pp = $pcode !== '' ? (pos_products()[$pcode] ?? null) : null;
             if ($pp && $pp['price'] > 0) $price = $pp['price'];
-            $row = ['cat' => $cat, 'name' => $name, 'price' => $price, 'on' => !empty($it['on']) && $price > 0, 'pcode' => $pcode, 'bar' => $bar, 'own' => $pp && $name !== $pp['name'] ? 1 : 0];
-            $id = (string) ($it['id'] ?? '');
+            $row = ['cat' => $cat, 'name' => $name, 'price' => $price, 'on' => !empty($it['on']) && $price > 0, 'pcode' => $pcode, 'bar' => $bar, 'own' => $pp && $name !== $pp['name'] ? 1 : 0, 'parts' => pos_parts_clean($it['parts'] ?? [])];
+            if (!$row['parts']) unset($row['parts']);
+            if ($id !== '' && isset($byId[$id]) && !empty($cur[$byId[$id]]['add'])) $row['add'] = $cur[$byId[$id]]['add'];
             if ($id !== '' && isset($byId[$id])) { if ($name === '') continue; $cur[$byId[$id]] = ['id' => $id] + $row; }
             elseif ($name !== '') { $max++; $cur[] = ['id' => 'M' . str_pad((string) $max, 3, '0', STR_PAD_LEFT)] + $row; }
         }
@@ -103,6 +109,125 @@ function pos_menu_save(array $items, string $by): array
         $log = jload('pos_menu_log', []); $log[] = ['at' => pos_now()->format('d/m/Y H:i'), 'by' => $by, 'n' => count($items)]; jsave('pos_menu_log', array_slice($log, -200));
         return $cur;
     });
+}
+
+/* ---------- Combo gồm những gì (chị dặn 19/12: đặt trước combo thì bếp biết chuẩn bị bao nhiêu phần món gì) ---------- */
+/** Thành phần combo: [{n: tên món, q: số phần, id: mã món quầy nếu có}]. */
+function pos_parts_clean($parts): array
+{
+    $out = [];
+    foreach (array_slice(is_array($parts) ? $parts : [], 0, 20) as $p) {
+        if (!is_array($p)) continue; $n = mb_substr(trim((string) ($p['n'] ?? '')), 0, 80); $q = round((float) str_replace(',', '.', (string) ($p['q'] ?? 1)), 2);
+        if ($n === '' || $q <= 0 || $q > 99) continue;
+        $out[] = ['n' => $n, 'q' => $q] + (preg_match('/^M\d{3,}$/', (string) ($p['id'] ?? '')) ? ['id' => (string) $p['id']] : []);
+    }
+    return $out;
+}
+/** Gắn mã Product OS của món thành phần (để trừ kho theo công thức từng món). */
+function pos_parts_pc(array $parts, array $menuById): array
+{
+    return array_map(fn($p) => ['n' => $p['n'], 'q' => $p['q']] + (!empty($p['id']) && !empty($menuById[$p['id']]['pcode']) ? ['pc' => $menuById[$p['id']]['pcode']] : []), $parts);
+}
+/** Gọn tên để so: bỏ dấu, bỏ (25K), (Ngừng bán…), ký tự lạ. */
+function pos_key(string $t): string
+{
+    $t = preg_replace('/\([^)]*\)/u', ' ', $t);
+    $t = str_replace(['đ', 'Đ'], 'd', mb_strtolower($t));
+    $a = class_exists('Normalizer') ? preg_replace('/\p{Mn}/u', '', Normalizer::normalize($t, Normalizer::FORM_D)) : (iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $t) ?: $t);
+    return preg_replace('/[^a-z0-9]/', '', $a);
+}
+/** Thành phần combo theo Product OS 01_Master (cột Mô tả / quyền lợi), đọc ngày 19/12. Chị sửa ở tab Thực đơn của quầy. */
+const POS_COMBO_SEED = [
+    'VCN-DV-030' => [['Gà nướng', 1], ['Cơm chiên', 1], ['Rau luộc/xào thập cẩm', 1], ['Nước sâm', 2]],
+    'VCN-DV-026' => [['Gà nướng', 1], ['Cá lóc nướng trui', 1], ['Cơm chiên', 1], ['Mì xào', 1], ['Rau luộc/xào thập cẩm', 1], ['Nước sâm', 4]],
+    'VCN-DV-028' => [['Mẹt đồng quê', 1], ['Cơm chiên', 1], ['Rau luộc/xào thập cẩm', 1], ['Nước sâm', 2]],
+    'VCN-DV-029' => [['Mẹt đồng quê', 1], ['Cá lóc nướng trui', 1], ['Cơm chiên', 1], ['Mì xào', 1], ['Rau luộc/xào thập cẩm', 1], ['Nước sâm', 4]],
+    'VCN-DV-027' => [['Vé người lớn đi cùng', 2], ['Về thăm Ngoại · vé trải nghiệm bé', 1]],
+    'VCN-DV-032' => [['Vé người lớn đi cùng', 2], ['Về thăm Ngoại · vé trải nghiệm bé', 2]],
+    'VCN-CT-CQT-01-GD21' => [['Tết Chợ quê · vé người lớn', 2], ['Tết Chợ quê · vé bé 3-10 tuổi', 1]],
+    'VCN-CT-CQT-01-GD22' => [['Tết Chợ quê · vé người lớn', 2], ['Tết Chợ quê · vé bé 3-10 tuổi', 2]],
+    'VCN-DV-020' => [['Nước sâm', 1]],
+    'VCN-PH-002' => [['Cơm quê phần 1 người', 1]],
+];
+/** Product OS → nhóm của quầy. */
+function pos_cat_of(array $p): string
+{
+    $c = $p['code']; $g = mb_strtolower($p['group'] . ' ' . $p['name']);
+    if (preg_match('/-(NU|PC)-/', $c)) return 'Nước uống';
+    if (preg_match('/-(AV|BK|DC)-/', $c) || str_contains($g, 'bánh kẹo')) return 'Kem, ăn vặt';
+    if (str_contains($g, 'nông sản')) return 'Nông sản';
+    if (preg_match('/combo (ẩm thực|ăn)/u', $g)) return 'Món ăn';
+    if (str_contains($g, 'f&b')) return 'Món ăn';
+    if (preg_match('/gốm|vẽ|workshop|trạm/u', $g)) return 'Workshop';
+    if (str_contains($g, 'dịch vụ')) return 'Dịch vụ thêm';
+    if (str_contains($g, 'kit')) return 'Bộ kit, quà';
+    return 'Vé & combo';
+}
+/**
+ * Cho quầy đủ món theo Product OS: gắn mã cho món trùng tên, thêm món bán lẻ còn thiếu (chương trình trường không đưa vào quầy),
+ * điền thành phần combo theo POS_COMBO_SEED nếu combo chưa có. Không xoá, không đổi món đã có.
+ */
+function pos_menu_sync(string $by): array
+{
+    $P = pos_products(); if (!$P) throw new RuntimeException('Chưa đọc được Product OS (Phòng Marketing chưa lấy bản mới). Bấm “Lấy mới từ Product OS” rồi thử lại.');
+    $m = jload('pos_menu', null); $m = is_array($m) && $m ? $m : pos_menu_default();
+    $max = 0; foreach ($m as $x) $max = max($max, (int) substr((string) $x['id'], 1));
+    $byKey = []; foreach ($m as $i => $x) $byKey[pos_key((string) $x['name'])] = $i;
+    $linked = []; $have = []; foreach ($m as $x) if (!empty($x['pcode'])) $have[$x['pcode']] = 1;
+    $r = ['linked' => 0, 'added' => [], 'parts' => 0];
+    foreach ($P as $code => $p) {
+        if (isset($have[$code]) || preg_match('/ngừng bán/iu', $p['name'])) continue;
+        $k = pos_key($p['name']);
+        // gắn mã; món quầy đang 0đ, tắt bán mà Product OS đã có giá thì mở bán theo giá Product OS
+        $lk = function ($i) use (&$m, &$have, &$r, $code, $p) { $m[$i]['pcode'] = $code; $have[$code] = 1; $r['linked']++; if ((int) $m[$i]['price'] <= 0 && $p['price'] > 0) { $m[$i]['price'] = $p['price']; $m[$i]['on'] = true; } };
+        if (isset($byKey[$k]) && empty($m[$byKey[$k]]['pcode'])) { $lk($byKey[$k]); continue; }
+        // chỉ bán lẻ: bỏ chương trình trường (CT-, GO- nhóm Combo), giá theo mùa, chưa có giá
+        if ($p['price'] <= 0 || (mb_strtolower($p['group']) === 'combo' && !preg_match('/^VCN-DV-/', $code)) || preg_match('/^VCN-(CT-(NDN|NQN|NNA|TRE|VQCN|DGMV)|PH-001)/', $code) || $code === 'VCN-DV-018') continue;
+        // tên quầy ngắn hơn tên Product OS (vd "Combo gia đình 2+1 · Về thăm Ngoại" ↔ "… mùa 12-03 (219K)"): gắn khi chỉ một món khớp
+        $hits = []; foreach ($m as $i => $x) { $mk = pos_key((string) $x['name']); if (empty($x['pcode']) && strlen($mk) >= 6 && (str_starts_with($k, $mk) || str_starts_with($mk, $k) || ((int) $x['price'] === $p['price'] && (str_contains($k, $mk) || str_contains($mk, $k))))) $hits[] = $i; }
+        $same = 0; foreach ($P as $c2 => $p2) if ($c2 !== $code && count($hits) === 1 && (str_starts_with(pos_key($p2['name']), pos_key((string) $m[$hits[0]]['name'])))) $same++;
+        if (count($hits) === 1 && !$same) { $lk($hits[0]); continue; }
+        $max++; $id = 'M' . str_pad((string) $max, 3, '0', STR_PAD_LEFT);
+        $on = !preg_match('/mùa trái cây|đặt app/iu', $p['name']);
+        $nm = trim(preg_replace('/\s*\(\d+([.,]\d+)?K\)\s*$/u', '', $p['name']));
+        $m[] = ['id' => $id, 'cat' => pos_cat_of($p), 'name' => $nm, 'price' => $p['price'], 'on' => $on, 'pcode' => $code, 'bar' => '', 'own' => $nm !== $p['name'] ? 1 : 0, 'add' => 'Theo Product OS · ' . pos_now()->format('d/m H:i')];
+        $byKey[$k] = count($m) - 1; $have[$code] = 1; $r['added'][] = $p['name'];
+    }
+    // thành phần combo: gắn với món quầy theo tên nếu có
+    foreach ($m as &$x) {
+        $seed = POS_COMBO_SEED[$x['pcode'] ?? ''] ?? null; if (!$seed || !empty($x['parts'])) continue;
+        $x['parts'] = array_map(function ($s) use ($m, $byKey) { $k = pos_key($s[0]); $hit = $byKey[$k] ?? null;
+            if ($hit === null) foreach ($byKey as $kk => $i) if (str_starts_with($kk, $k)) { $hit = $i; break; }
+            return ['n' => $s[0], 'q' => $s[1]] + ($hit !== null ? ['id' => $m[$hit]['id']] : []); }, $seed);
+        $r['parts']++;
+    }
+    unset($x);
+    jsave('pos_menu', $m);
+    $log = jload('pos_menu_log', []); $log[] = ['at' => pos_now()->format('d/m/Y H:i'), 'by' => $by, 'sync' => ['linked' => $r['linked'], 'added' => count($r['added']), 'parts' => $r['parts']]]; jsave('pos_menu_log', array_slice($log, -200));
+    return $r;
+}
+
+/** Bếp cần chuẩn bị theo đơn đặt trước của một ngày (vé web: cột Món đặt trước "Tên × số"), combo tách ra từng món. */
+function pos_prep(array $walkins, array $groups): array
+{
+    $menu = pos_menu(); $byKey = []; foreach ($menu as $x) $byKey[pos_key((string) $x['name'])] = $x;
+    foreach (pos_products() as $p) { $k = pos_key($p['name']); if (!isset($byKey[$k])) foreach ($menu as $x) if (($x['pcode'] ?? '') === $p['code']) { $byKey[$k] = $x; break; } }
+    $tot = []; $list = []; $unknown = [];
+    $add = function ($n, $q, $from) use (&$tot) { $t = &$tot[$n]; $t = $t ?? ['q' => 0, 'from' => []]; $t['q'] += $q; $t['from'][$from] = 1; };
+    foreach ($walkins as $w) {
+        $lines = [];
+        foreach (preg_split('/[,;\n]+/u', (string) $w['items']) as $raw) {
+            $raw = trim($raw); if ($raw === '') continue;
+            $q = 1; $n = $raw; if (preg_match('/^(.*?)\s*[×xX]\s*(\d+(?:[.,]\d+)?)\s*$/u', $raw, $mm)) { $n = trim($mm[1]); $q = (float) str_replace(',', '.', $mm[2]); }
+            $x = $byKey[pos_key($n)] ?? null; $lines[] = [$n, $q, $x ? ($x['parts'] ?? []) : null];
+            if (!$x) { $unknown[$n] = 1; $add($n, $q, $w['code']); continue; }
+            if (!empty($x['parts'])) foreach ($x['parts'] as $pt) $add($pt['n'], $pt['q'] * $q, $w['code']); else $add($x['name'], $q, $w['code']);
+        }
+        if ($lines) $list[] = ['code' => $w['code'], 'name' => $w['name'], 'n' => $w['n'], 'in' => $w['in'], 'lines' => $lines, 'paid' => $w['paid']];
+    }
+    uasort($tot, fn($a, $b) => $b['q'] <=> $a['q']);
+    $out = []; foreach ($tot as $n => $t) $out[] = ['n' => $n, 'q' => $t['q'], 'orders' => count($t['from'])];
+    return ['tot' => $out, 'list' => $list, 'unknown' => array_keys($unknown), 'groups' => array_values(array_filter(array_map(fn($g) => ['code' => $g['code'], 'name' => $g['name'], 'n' => $g['n'], 'pkg' => $g['pkg'], 'time' => $g['time']], $groups), fn($g) => $g['pkg'] !== ''))];
 }
 
 /** Nhân viên quầy thêm một sản phẩm mới vào danh sách (không sửa được món đã có). Trả về món vừa thêm. */
@@ -194,7 +319,7 @@ function pos_bill_save(array $in, string $by): array
         if ($q <= 0 || $q > 999) continue;
         $id = (string) ($it['id'] ?? '');
         $note = mb_substr(trim((string) ($it['note'] ?? '')), 0, 60);
-        if (isset($menu[$id])) { $items[] = ['id' => $id, 'name' => $menu[$id]['name'], 'price' => (int) $menu[$id]['price'], 'qty' => $q] + ($note !== '' ? ['note' => $note] : []) + (!empty($menu[$id]['pcode']) ? ['pc' => $menu[$id]['pcode']] : []); continue; }
+        if (isset($menu[$id])) { $items[] = ['id' => $id, 'name' => $menu[$id]['name'], 'price' => (int) $menu[$id]['price'], 'qty' => $q] + ($note !== '' ? ['note' => $note] : []) + (!empty($menu[$id]['pcode']) ? ['pc' => $menu[$id]['pcode']] : []) + (!empty($menu[$id]['parts']) ? ['parts' => pos_parts_pc($menu[$id]['parts'], $menu)] : []); continue; }
         if ($id === 'X') {
             $n = mb_substr(trim((string) ($it['name'] ?? '')), 0, 80); $p = (int) preg_replace('/\D/', '', (string) ($it['price'] ?? '0'));
             if ($n !== '' && $p > 0 && $p <= 50000000) $items[] = ['id' => 'X', 'name' => $n, 'price' => $p, 'qty' => $q] + ($note !== '' ? ['note' => $note] : []);
@@ -255,7 +380,7 @@ function pos_bill_save(array $in, string $by): array
             $cs[$ph] = $c; jsave('pos_cust', $cs); $bill['ptsAfter'] = $c['pts'];
         }
         $d['bills'][] = $bill; jsave($k, $d);
-        pos_stock_move(array_map(fn($x) => [$x['pc'] ?? '', $x['qty']], $bill['items']), -1, 'Bán ' . $bill['no'], $bill['by']);
+        pos_stock_move(array_map(fn($x) => [$x['pc'] ?? '', $x['qty'], $x['parts'] ?? []], $bill['items']), -1, 'Bán ' . $bill['no'], $bill['by']);
         if ($bill['key'] !== '') { $o = jload('pos_open', []); if (isset($o[$bill['key']])) { unset($o[$bill['key']]); jsave('pos_open', $o); } }
         return $bill;
     });
@@ -275,7 +400,7 @@ function pos_void(array $in, string $by, bool $chi): array
             if (($b['st'] ?? '') === 'void') throw new RuntimeException('Hoá đơn đã huỷ trước đó');
             $b['st'] = 'void'; $b['void'] = ['by' => $by, 'at' => pos_now()->format('d/m/Y H:i'), 'why' => $why];
             $back = []; foreach (($b['ret'] ?? []) as $rr) foreach ($rr['items'] as $x) $back[$x['i']] = ($back[$x['i']] ?? 0) + $x['qty'];
-            pos_stock_move(array_map(fn($i, $x) => [$x['pc'] ?? '', $x['qty'] - ($back[$i] ?? 0)], array_keys($b['items']), $b['items']), 1, 'Huỷ ' . $no, $by);
+            pos_stock_move(array_map(fn($i, $x) => [$x['pc'] ?? '', $x['qty'] - ($back[$i] ?? 0), $x['parts'] ?? []], array_keys($b['items']), $b['items']), 1, 'Huỷ ' . $no, $by);
             if (!empty($b['cust']['phone'])) {
                 $cs = jload('pos_cust', []); $ph = $b['cust']['phone'];
                 if (isset($cs[$ph])) { $cs[$ph]['pts'] += (int) ($b['ptsUse'] ?? 0) - (int) ($b['ptsEarn'] ?? 0); $cs[$ph]['spent'] -= (int) $b['total']; $cs[$ph]['visits'] = max(0, $cs[$ph]['visits'] - 1); jsave('pos_cust', $cs); }
@@ -405,7 +530,7 @@ function pos_return(array $in, string $by, bool $chi): array
             $amt = min($amt, pos_net($b));
             $r = ['items' => $items, 'amt' => $amt, 'why' => $why, 'by' => $by, 'at' => pos_now()->format('d/m/Y H:i'), 'pay' => ($b['pay'] ?? 'TM')];
             $b['ret'][] = $r; jsave($k, $d);
-            pos_stock_move(array_map(fn($x) => [$b['items'][$x['i']]['pc'] ?? '', $x['qty']], $items), 1, 'Trả hàng ' . $no, $by);
+            pos_stock_move(array_map(fn($x) => [$b['items'][$x['i']]['pc'] ?? '', $x['qty'], $b['items'][$x['i']]['parts'] ?? []], $items), 1, 'Trả hàng ' . $no, $by);
             return $b;
         }
         throw new RuntimeException('Không tìm thấy hoá đơn ' . $no);
@@ -564,7 +689,10 @@ function pos_log_id(array &$s): int
 function pos_stock_move(array $lines, int $sign, string $ref, string $by): void
 {
     $bom = jload('pos_bom', [])['bom'] ?? [];
-    $d = []; foreach ($lines as [$pc, $q]) { if ($pc === '' || $q <= 0 || empty($bom[$pc])) continue; foreach ($bom[$pc] as $l) $d[$l['m']] = ($d[$l['m']] ?? 0) + $l['q'] * $q; }
+    // combo chưa có công thức riêng: trừ theo từng món thành phần (parts: [{n, q, pc}])
+    $flat = []; foreach ($lines as $ln) { [$pc, $q] = $ln; $parts = $ln[2] ?? [];
+        if (($pc === '' || empty($bom[$pc])) && $parts) { foreach ($parts as $pt) if (!empty($pt['pc'])) $flat[] = [$pt['pc'], $q * (float) ($pt['q'] ?? 1)]; } else $flat[] = [$pc, $q]; }
+    $d = []; foreach ($flat as [$pc, $q]) { if ($pc === '' || $q <= 0 || empty($bom[$pc])) continue; foreach ($bom[$pc] as $l) $d[$l['m']] = ($d[$l['m']] ?? 0) + $l['q'] * $q; }
     if (!$d) return;
     $s = pos_stock(); $at = pos_now()->format('d/m/Y H:i');
     foreach ($d as $m => $q) { $s['qty'][$m] = round(($s['qty'][$m] ?? 0) + $sign * $q, 3); }
