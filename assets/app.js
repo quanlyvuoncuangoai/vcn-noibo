@@ -2864,11 +2864,13 @@
   function vbTeamTasks(){const team=new Set((vb.data?.staff||[]).map(p=>fold(p.name)));
     return D.tasks().filter(t=>!/hoàn thành|đã hủy|đã huỷ/i.test(t['Trạng thái']||'')&&(/điều hành|vận hành|chăm vườn|hoạt náo|làm vườn/i.test(t['Bộ phận']||'')||team.has(fold(t['Người làm']||''))));}
   const vbHuong=t=>/hương/i.test(t['Người giao']||'');
-  const VB_DAILY=[['Sáng','Làm vườn','Mở cổng, kiểm rào và lối đi các khu'],['Sáng','Làm vườn','Cho vật nuôi ăn, kiểm nước uống'],['Sáng','Làm vườn','Rào và người trực khu nước trước giờ mở'],
-    ['Sáng','Hoạt náo viên','Soạn đồ trạm trải nghiệm, kiểm đủ dụng cụ'],['Sáng','Hoạt náo viên','Đọc lưu ý Sale bàn giao của từng đoàn'],
-    ['Trưa','Hoạt náo viên','Dọn trạm, đếm lại dụng cụ'],['Trưa','Làm vườn','Tưới rau, thu rau cho bếp'],
-    ['Chiều','Hoạt náo viên','Đếm trẻ lần cuối trước khi lên xe'],['Chiều','Làm vườn','Đóng khu nước, thu rào, khoá kho']];
-  const VB_GEND=['Đóng khu nước, thu rào, phao về kho','Cho vật nuôi ăn chiều, khoá chuồng','Dụng cụ làm nông về kho, đếm đủ','Rau thu cho bếp đã cân, ghi vào kết ca'];
+  // Chị dặn 19/12: Vận hành không làm việc vật nuôi; thứ tự: kiểm khu → bàn giao việc → việc của mình → báo cáo, đón đoàn
+  const VB_DAILY=[['Sáng','Vận hành','Kiểm tình trạng từng khu vực (tab Khu vườn)'],['Sáng','Vận hành','Bàn giao việc cho nhân sự hôm nay'],['Sáng','Vận hành','Kiểm vật dụng, nguyên vật liệu các trạm'],['Sáng','Vận hành','Đọc lưu ý Sale của đoàn, khách lẻ hôm nay'],
+    ['Trưa','Vận hành','Kiểm kê một nhóm hàng (nước, bánh kẹo…) ở tab Kho'],['Trưa','Vận hành','Đi kiểm việc nhân sự đang làm'],
+    ['Chiều','Vận hành','Hoàn thành việc được giao trong ngày'],['Chiều','Vận hành','Báo cáo khu, kết ca đoàn và khách lẻ']];
+  const VB_GEND=['Đóng khu nước, thu rào, phao về kho','Khoá kho, tắt điện, nước các khu','Dụng cụ làm nông về kho, đếm đủ','Rau thu cho bếp đã cân, ghi vào kết ca'];
+  // Kết ca khách lẻ (chị dặn 19/12: kết ca cả đoàn lẫn khách lẻ)
+  const VB_LEND=['Đối chiếu khách lẻ đã check-in với danh sách đặt trước','Món đặt trước đã phục vụ đủ, báo bếp phần dư','Quầy chốt doanh thu, bàn giao tiền cho Tài chính','Ghi góp ý, đánh giá của khách lẻ (nếu có) vào chuyện cần chị biết'];
   const VB_TRAM=['Dẫn đoàn','Trạm làm nông','Trạm vẽ gốm','Trạm bắt cá','Trạm vật nuôi','Trạm trò chơi dân gian'];
   const vb={tab:'Hôm nay',open:'',team:'Tất cả',show:'',supDay:'',form:null,date:'',data:null,err:'',busy:false,sup:null,supErr:'',supLoading:false};
   const vbDate=()=>vh.day||(vh.day=today());
@@ -2936,7 +2938,8 @@
   }
   const vbGroupBtn=e=>{const st=vbStage(e);return '<button class="vb-pick '+(vbIsKid(e)?'doan':'nl')+'" data-vbo="'+esc(e.id)+'"><span>'+vbTag(e)+' <b>'+esc(e.raw['Booking ID']||'')+'</b> · '+esc(e.name)+'<small>'+esc([ddmm(e.d),e.raw['Giờ đến']&&'đến '+e.raw['Giờ đến'],peopleTxt(people([e])),e.raw['Chương trình']].filter(Boolean).join(' · '))+'</small></span>'+(vbKy(e)?'<span class="chip green">✍ Cô đã ký</span> ':'')+(st?'<span class="chip '+(/Vận hành|Ngày đón|Cô ký/.test(st)?'sun':'')+'">'+esc(st)+'</span>':chip(e.status))+'</button>';};
   const vbKy=e=>{const cid=vbCid(e),r=cid&&window.ChotDoan?.state?.rows?.[cid];return !!(r&&r.ky&&r.ky.done);};
-  const vbWalk=evs=>evs.length?'<div class="vb-le">'+evs.map(e=>'<button class="vb-pick le" data-open="'+esc(e.id)+'"><span>'+vbTag(e)+' <b>'+esc(e.name)+'</b><small>'+esc([e.raw['Mã đặt chỗ'],peopleTxt(people([e])),e.raw['Gói'],e.raw['Món đặt trước']].filter(Boolean).join(' · '))+'</small></span>'+chip(e.status)+'</button>').join('')+'</div>':'<div class="empty">Chưa có khách lẻ đặt trước.</div>';
+  const vbSvc=evs=>{const o={};evs.forEach(e=>{const g=e.raw['Gói'];if(g)o[g]=(o[g]||0)+(e.n||1);});return Object.entries(o).sort((a,b)=>b[1]-a[1]);};
+  const vbWalk=evs=>evs.length?'<div class="sec">Danh sách khách · '+evs.length+' đơn</div><div class="vb-le">'+evs.map(e=>'<button class="vb-pick le" data-open="'+esc(e.id)+'"><span>'+vbTag(e)+' <b>'+esc(e.name)+'</b><small>'+esc([e.raw['Mã đặt chỗ'],peopleTxt(people([e])),e.raw['Gói'],e.raw['Món đặt trước']].filter(Boolean).join(' · '))+'</small></span>'+chip(e.status)+'</button>').join('')+'</div>'+'<div class="vb-g2"><div><div class="sec">Dịch vụ, gói (số người)</div>'+tally(vbSvc(evs))+'</div><div><div class="sec">Món đặt trước</div>'+tally(dishes(evs,'Món đặt trước'))+'</div></div>':'<div class="empty">Chưa có khách lẻ đặt trước. Có khách là hiện danh sách khách và dịch vụ, món đã đặt ở đây.</div>';
   function vbDetail(e){
     const r=e.raw,cid=vbCid(e),bid=r['Booking ID']||'';
     if(!window.ChotDoan?.state?.loaded)window.ChotDoan?.reload?.().then(()=>{if(vb.open)render();});
@@ -2949,23 +2952,29 @@
     const food=[m.kidMeal&&['Món của bé: '+m.kidMeal,kids],m.adultMeal&&['Suất thầy cô: '+m.adultMeal,adults],+m.parents&&['Suất phụ huynh',+m.parents]].filter(Boolean);
     const boss=S.user.role==='chi'&&vh.doc&&key(vh.day)===key(e.d);
     vh.pick=e.id;
+    // Chị dặn 19/12: hồ sơ đoàn chia tab cho dễ nhìn: thông tin đoàn (một box), khung 8 bước, việc chuẩn bị, NVL và nhân công, sự cố
+    const T=[['info','Thông tin đoàn'],['khung','Khung chốt đoàn 8 bước'],['prep','Việc cần chuẩn bị'],['nvl','Nguyên vật liệu, nhân công'],['inc','Sự cố · '+inc.length]];
+    const tab=T.some(x=>x[0]===vb.dtab)?vb.dtab:'info';
+    const row=cid&&window.ChotDoan?.state?.rows?.[cid],cbd=(row&&row.cb&&row.cb.d)||{},hnv=cbd.hnv||[],plan=cbd.plan||{};
+    const body={
+      info:()=>'<div class="card"><div class="vb-g2"><div><div class="sec">Thông tin đoàn</div>'+kv([['Mã booking',esc(bid)],['Ngày đến',esc(fdate(e.d))],['Giờ',esc([m.from||r['Giờ đến'],m.to||r['Giờ rời']].filter(Boolean).join(' đến '))],['Chương trình',esc(m.prog||r['Chương trình'])],
+        ['Sĩ số','<b>'+(kids+adults+(+m.parents||0)||num(r['Tổng khách']))+'</b>'+(kids?' · '+kids+' bé':'')+(adults?' · '+adults+' thầy cô':'')+(+m.parents?' · '+m.parents+' phụ huynh':'')],['Tỉ lệ HNV',kids?'1 HNV / 20 bé → cần '+Math.ceil(kids/20)+' HNV':''],
+        ['Cô / thầy liên hệ',esc(m.contact||'')],['Sale phụ trách',esc(m.owner||r['Phụ trách']||'')],['Tình trạng cọc',esc(r['Tình trạng cọc'])]])+
+        '<div class="sec">Đoàn yêu cầu gì</div>'+(hand.length?hand.map(x=>'<div class="iss" style="margin-bottom:6px"><b>'+esc(x[0])+':</b> '+esc(x[1])+'</div>').join(''):'<div class="empty">Sale chưa ghi yêu cầu riêng.</div>')+'</div>'+
+        '<div><div class="sec">Hoạt động · '+acts.length+'</div>'+(acts.length?'<ol class="vb-acts">'+acts.map(a=>'<li>'+esc(a)+'</li>').join('')+'</ol>':'<div class="empty">Chưa ghi hoạt động.</div>')+
+        '<div class="sec">Món ăn, định lượng</div>'+(food.length?tally(food):'')+(dishes([e],'Phần ăn').length?tally(dishes([e],'Phần ăn')):food.length?'':'<div class="empty">Sale chưa chọn món.</div>')+'</div></div></div>',
+      khung:()=>'<div class="card"><p class="small muted">Cùng khung Sale, Tài chính đang dùng. Bấm từng bước để xổ ra, chỉ bấm được phần của Vận hành.</p>'+(cid?'<div data-chotdoan="'+esc(cid)+'"></div>':'<div class="empty">Đoàn chưa vào bước cọc.</div>')+'</div>',
+      prep:()=>'<div class="card"><h2>Chuẩn bị đoàn</h2><p class="small muted">Hoạt náo viên và lịch hoạt động, phiếu gửi bếp, nguyên vật liệu, xuất file, checklist chuẩn bị.</p>'+(cid?'<div data-chotdoan="'+esc(cid)+'" data-steps="cb"></div>':'<div class="empty">Đoàn chưa vào bước cọc: Sale tạo phiếu cọc thì phần chuẩn bị hiện ra.</div>')+'</div>'+
+        '<div class="card"><h2>Việc Task OS cho đoàn · '+tasks.length+'</h2>'+list(tasks,taskLi,'Chưa có việc nào ghi tên đoàn hoặc mã booking.')+'<p><button type="button" class="btn ghost" data-vbgiao="1">＋ Giao việc cho đoàn</button></p></div>',
+      nvl:()=>'<div class="vb-g2"><div class="card"><h2>Nguyên vật liệu hoạt động</h2><p class="small muted">Cấu phần từng hoạt động trong Product OS × sĩ số, so với kho.</p>'+vbNeedTable([e],1)+'<p><button type="button" class="btn ghost" data-vbsupday="'+vhIso(e.d)+'">Mở kho, cần cho đoàn</button></p></div>'+
+        '<div class="card"><h2>Nhân công · '+hnv.length+'/'+(kids?Math.ceil(kids/20):'?')+' hoạt náo viên</h2>'+(hnv.length?'<div class="scroll"><table class="vbt"><thead><tr><th>Mã</th><th>Hoạt náo viên</th><th>Số hoạt động</th></tr></thead><tbody>'+hnv.map(id=>{const h=(window.ChotDoan?.state?.hnv||[]).find(x=>x.id===id)||{};return '<tr><td>'+esc(id)+'</td><td>'+esc(h.name||'')+'</td><td class="num">'+((plan[id]||[]).length||'theo lịch chương trình')+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty">Chưa xếp hoạt náo viên.</div>')+
+        '<p class="small muted">Chỉnh hoạt náo viên, lịch từng bạn ở tab Việc cần chuẩn bị › Hoạt náo viên.</p><p><button type="button" class="btn ghost" data-vbdtab="prep">Xếp hoạt náo viên</button> <button type="button" class="btn ghost" data-vbtab="Điều phối nhân sự">Xếp người theo khu</button></p></div></div>',
+      inc:()=>'<div class="card"><h2>Sự cố của đoàn · '+inc.length+'</h2>'+list(inc,incLi,'Chưa có sự cố.')+'<p><button type="button" class="btn" data-vbinc="1">Báo sự cố</button></p></div>'
+    }[tab];
     return '<div class="vh-row"><button class="btn ghost" data-vbback="1">‹ Về lịch ngày '+esc(ddmm(e.d))+'</button>'+'</div>'+
       '<div class="card vb-head '+(vbIsKid(e)?'doan':'nl')+'">'+vbTag(e)+'<h2 style="font-size:24px;margin:6px 0 2px">'+esc(m.name||e.name)+'</h2><div class="small muted">'+esc(bid)+' · '+esc(fdate(e.d))+(m.from?' · '+esc(m.from)+(m.to?'–'+m.to:''):r['Giờ đến']?' · đến '+esc(r['Giờ đến']):'')+'</div>'+
-      (vbKy(e)?(()=>{const k=window.ChotDoan.state.rows[vbCid(e)].ky;return '<p class="vb-signed">✍ <b>'+esc(k.by||'Cô')+' đã ký biên bản</b> lúc '+esc(k.at||'')+(k.kids?' · xác nhận '+esc(k.kids)+' bé':'')+(k.doc?' · <a href="'+esc(k.doc)+'" target="_blank" rel="noopener">xem ảnh</a>':'')+'</p>';})():'')+(vbStage(e)?'<p style="margin:8px 0 0">Đang ở bước <b>'+esc(vbStage(e))+'</b></p>':'<p class="muted" style="margin:8px 0 0">Đoàn chưa vào bước cọc: Sale tạo phiếu cọc trong hồ sơ khách thì khung 8 bước hiện ra.</p>')+
-      (cid?'<div class="vh-row"><span class="small muted">Vận hành làm (Sale không có các nút này):</span>'+[['lich','Chỉnh hoạt động'],['hnv','Xếp hoạt náo viên'],['bep','Phiếu gửi bếp'],['nvl','Lên nguyên vật liệu'],['in','Bản in có logo']].map(([t,n])=>'<button type="button" class="btn sun" data-vbtool="'+t+'|'+esc(cid)+'">'+n+'</button>').join('')+'</div>':'')+'<div class="vh-row"><span class="small muted">Điều phối:</span><button type="button" class="btn" data-vbgiao="1">Giao việc cho đoàn</button><button type="button" class="btn ghost" data-vbtab="Điều phối nhân sự">Xếp người</button><button type="button" class="btn ghost" data-vbsupday="'+vhIso(e.d)+'">Nguyên vật liệu, kho</button><button type="button" class="btn ghost" data-vbinc="1">Báo sự cố</button></div></div>'+
-      '<div class="vb-g4">'+
-      '<div class="card"><h2>Thông tin đoàn</h2><p class="small muted">Lấy từ hồ sơ khách ở Phòng Sale (một hồ sơ dùng chung, Sale sửa là ở đây đổi theo).</p>'+kv([['Mã booking',esc(bid)],['Ngày đến',esc(fdate(e.d))],['Giờ',esc([m.from||r['Giờ đến'],m.to||r['Giờ rời']].filter(Boolean).join(' đến '))],['Chương trình',esc(m.prog||r['Chương trình'])],
-        ['Sĩ số','<b>'+(kids+adults+(+m.parents||0)||num(r['Tổng khách']))+'</b>'+(kids?' · '+kids+' bé':'')+(adults?' · '+adults+' thầy cô':'')+(+m.parents?' · '+m.parents+' phụ huynh':'')],['Tỉ lệ HNV',kids?'1 HNV / 20 bé → cần '+Math.ceil(kids/20)+' HNV'+(m.hnvN?' (báo giá ghi '+esc(m.hnvN)+')':''):''],
-        ['Cô / thầy liên hệ',esc(m.contact||'')],['Sale phụ trách',esc(m.owner||r['Phụ trách']||'')],['Tình trạng cọc',esc(r['Tình trạng cọc'])]])+'</div>'+
-      '<div class="card"><h2>Đoàn yêu cầu gì</h2>'+(hand.length?hand.map(x=>'<div class="iss" style="margin-bottom:6px"><b>'+esc(x[0])+':</b> '+esc(x[1])+'</div>').join(''):'<div class="empty">Sale chưa ghi yêu cầu riêng.</div>')+'</div>'+
-      '<div class="card"><h2>Hoạt động của đoàn · '+acts.length+'</h2>'+(acts.length?'<ol class="vb-acts">'+acts.map(a=>'<li>'+esc(a)+(kids?' <small class="muted">· '+kids+' bé</small>':'')+'</li>').join('')+'</ol>':'<div class="empty">Chưa ghi hoạt động.</div>')+'</div>'+
-      '<div class="card"><h2>Món ăn, định lượng</h2>'+(food.length?tally(food):'')+(dishes([e],'Phần ăn').length?'<div class="sec">Phần ăn ghi trong lịch</div>'+tally(dishes([e],'Phần ăn')):food.length?'':'<div class="empty">Sale chưa chọn món.</div>')+'</div>'+
-      '</div>'+
-      '<div class="card"><h2>Khung chốt đoàn 8 bước</h2><p class="small muted">Cùng khung Sale, Tài chính đang dùng. Bấm từng bước để xổ ra, chỉ bấm được phần của Vận hành.</p>'+(cid?'<div data-chotdoan="'+esc(cid)+'"></div>':'<div class="empty">Chưa có khung.</div>')+'</div>'+
-      '<div class="vb-g2"><div class="card"><h2>Nguyên vật liệu hoạt động</h2><p class="small muted">Cấu phần từng hoạt động trong Product OS × sĩ số, so với kho. Món ăn bếp lo theo phiếu bếp.</p>'+vbNeedTable([e],1)+'</div>'+
-      '<div class="card"><h2>Việc Task OS cho đoàn · '+tasks.length+'</h2>'+list(tasks,taskLi,'Chưa có việc nào ghi tên đoàn hoặc mã booking.')+'</div>'+
-      '</div><div class="card"><h2>Sự cố của đoàn · '+inc.length+'</h2>'+list(inc,incLi,'Chưa có sự cố.')+'</div>';
-      // Chị dặn 18/12 14:12: bỏ khu "Checklist SOP và kiểm kê" (0/13) trong hồ sơ đoàn, không cần nữa
+      (vbKy(e)?(()=>{const k=window.ChotDoan.state.rows[vbCid(e)].ky;return '<p class="vb-signed">✍ <b>'+esc(k.by||'Cô')+' đã ký biên bản</b> lúc '+esc(k.at||'')+(k.kids?' · xác nhận '+esc(k.kids)+' bé':'')+(k.doc?' · <a href="'+esc(k.doc)+'" target="_blank" rel="noopener">xem ảnh</a>':'')+'</p>';})():'')+(vbStage(e)?'<p style="margin:8px 0 0">Đang ở bước <b>'+esc(vbStage(e))+'</b></p>':'<p class="muted" style="margin:8px 0 0">Đoàn chưa vào bước cọc: Sale tạo phiếu cọc trong hồ sơ khách thì khung 8 bước hiện ra.</p>')+'</div>'+
+      '<div class="vb-dtabs">'+T.map(([k,n])=>'<button type="button" class="'+(k===tab?'on':'')+'" data-vbdtab="'+k+'">'+esc(n)+'</button>').join('')+'</div>'+body();
   }
   function vbToday(){
     const d=vbDate(),iso=vbIso(),ev=vbDayEv(d),doan=ev.filter(e=>e.kind==='doan'),le=ev.filter(e=>e.kind==='le'),day=vb.data?.day||{daily:{}};
@@ -2976,16 +2985,30 @@
     const more=vb.show==='khu'?'<div class="card"><h2>Khu cần xử lý · '+ar.length+'</h2>'+(ar.length?ar.map(x=>'<div class="vh-line click" '+(can('vuon_sua')?'data-area="'+esc(x['Operation ID'])+'"':'')+'><b>'+esc(x['Tên hạng mục'])+'</b> '+chip(x['Tình trạng'])+'<div class="small muted">'+esc([x['Khu vực'],x['Vấn đề hiện tại']||x['Ghi chú']].filter(Boolean).join(' · '))+'</div></div>').join(''):'<div class="empty">Khu nào cũng ổn.</div>')+'</div>':
       vb.show==='inc'?'<div class="card"><h2>Sự cố đang mở · '+inc.length+'</h2>'+list(inc,incLi,'Không còn sự cố mở.')+'</div>':
       vb.show==='off'?'<div class="card"><h2>Nghỉ hôm nay · '+off.length+'</h2>'+(off.length?off.map(p=>'<div class="vh-line"><b>'+esc(p.name)+'</b> <span class="small muted">'+esc((p.depts||[]).join(', '))+'</span></div>').join(''):'<div class="empty">Hôm nay không ai nghỉ.</div>')+'</div>':'';
+    // Chị dặn 19/12: Hôm nay đi theo thứ tự công việc của Vận hành
+    const zones=vbVuon(),kd=day.khu||{},kn=zones.filter(z=>kd[z]).length,kbad=zones.filter(z=>kd[z]&&kd[z].st!=='Ổn').length;
+    const st=vb.data?.staff||[],work=st.filter(p=>!vbOff(p.name,iso));
+    const TT=vbTeamTasks().sort((a,b)=>vbHuong(b)-vbHuong(a)),hg=TT.filter(vbHuong).length;
+    const step=(n,t,sub,ok)=>'<div class="vb-step'+(ok?' ok':'')+'"><span>'+(ok?'✓':n)+'</span><div><b>'+esc(t)+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</div></div>';
     return '<div class="sec">Lịch tuần này: bấm một ngày để xem đoàn, khách lẻ ngày đó</div>'+vbWeek('Hôm nay')+
-      '<div class="vb-stats">'+stat(doan.length,'🚌 đoàn · '+peopleTxt(people(doan)),'brand')+stat(pl.nl+pl.be+pl.nho,'👨‍👩‍👧 khách lẻ · '+le.length+' đơn','sun')+stat(done+'/'+VB_DAILY.length,'việc hằng ngày đã tích',done<VB_DAILY.length?'amber':'green')+
+      '<div class="vb-stats">'+stat(doan.length,'🚌 đoàn · '+peopleTxt(people(doan)),'brand')+stat(pl.nl+pl.be+pl.nho,'👨‍👩‍👧 khách lẻ · '+le.length+' đơn','sun')+stat(done+'/'+VB_DAILY.length,'việc Vận hành đã tích',done<VB_DAILY.length?'amber':'green')+
         stat(ar.length,'khu cần xử lý',ar.length?'amber':'green','khu')+stat(inc.length,'sự cố đang mở',inc.length?'red':'green','inc')+stat(off.length,'người nghỉ hôm nay',off.length?'amber':'green','off')+'</div>'+more+
-      '<div class="vb-g2"><div><div class="card vb-band doan"><h2>🚌 Đoàn · '+doan.length+'</h2>'+(doan.length?'<p class="small muted">Bấm vào đoàn để xem hồ sơ đoàn: yêu cầu, hoạt động, món, khung 8 bước, nút điều phối.</p>'+doan.map(vbGroupBtn).join(''):'<div class="empty">Ngày này không có đoàn.</div>')+'</div>'+
-      '<div class="card vb-band le"><h2>👨‍👩‍👧 Khách lẻ · '+peopleTxt(pl)+'</h2>'+vbWalk(le)+'</div></div>'+
-      '<div><div class="card"><h2>Việc mỗi ngày phải tích · '+done+'/'+VB_DAILY.length+'</h2><p class="small muted">Tích là nhận trách nhiệm (ghi tên, giờ). Tích đủ thì bấm Báo hoàn thành, noibo ghi nhận hôm nay đã làm xong.</p>'+
-      ['Sáng','Trưa','Chiều'].map(p=>'<div class="sec">'+p+'</div>'+VB_DAILY.filter(x=>x[0]===p).map(x=>'<label class="vb-ck"><input type="checkbox" data-vbtick="'+esc(x[2])+'" '+(day.daily[x[2]]?'checked ':'')+(day.closed?'disabled':'')+'><span>'+esc(x[2])+'<small>'+esc(x[1]+vbStamp(day.daily[x[2]]))+'</small></span></label>').join('')).join('')+
-      (day.done?'<p class="vb-ok">✓ Đã báo hoàn thành'+esc(vbStamp(day.done))+'</p>':'<p><button type="button" class="btn" data-vbdone="1" '+(done===VB_DAILY.length&&!day.closed?'':'disabled')+'>Báo hoàn thành việc hôm nay</button>'+(done<VB_DAILY.length?' <span class="small muted">Còn '+(VB_DAILY.length-done)+' việc chưa tích</span>':'')+'</p>')+'</div>'+
-      (()=>{const L=vbTeamTasks().sort((a,b)=>vbHuong(b)-vbHuong(a)),h=L.filter(vbHuong).length;return '<div class="card"><h2>Việc được giao · '+L.length+(h?' <span class="chip sun">'+h+' việc chị Hương giao</span>':'')+'</h2><p class="small muted">Việc Task OS giao cho Vận hành và người trong đội, chưa xong. Việc chị Hương giao lên đầu.</p>'+list(L.slice(0,12),taskLi,'Không còn việc nào đang mở.')+'<p><button type="button" class="btn ghost" data-vbgiao="1">＋ Giao việc</button></p></div>';})()+
-      (vh.doc&&!vh.doc.boss&&vh.doc.mine?.length?'<div class="card"><h2>Bước được giao cho bạn</h2>'+vh.doc.mine.map(x=>'<div class="vh-line">'+vhTick(x,x.i,x.plan,false)+'</div>').join('')+'</div>':'')+'</div></div>';
+      step(1,'Kiểm tình trạng từng khu vực','Đã kiểm '+kn+'/'+zones.length+' khu'+(kbad?' · '+kbad+' khu cần xử lý':''),kn===zones.length)+
+      '<div class="card"><div class="vb-chips">'+zones.map(z=>{const k=kd[z];return '<span class="chip '+(!k?'':k.st==='Ổn'?'green':'red')+'">'+esc(z)+(k?' · '+esc(k.st):' · chưa kiểm')+'</span>';}).join(' ')+'</div><p><button type="button" class="btn" data-vbtab="Khu &amp; sự cố">Đi kiểm khu</button></p></div>'+
+      step(2,'Bàn giao việc cho nhân sự',work.length+' người đi làm'+(off.length?' · '+off.length+' người nghỉ: '+esc(off.map(p=>p.name).join(', ')):''),!!day.daily['Bàn giao việc cho nhân sự hôm nay'])+
+      '<div class="card"><p class="vh-row"><button type="button" class="btn" data-vbgiao="1">＋ Giao việc</button><button type="button" class="btn ghost" data-vbtab="Điều phối nhân sự">Xếp người theo khu, xem lịch nghỉ tuần</button></p></div>'+
+      step(3,'Làm việc của Vận hành',done+'/'+VB_DAILY.length+' việc trong ngày · '+TT.length+' việc được giao',done===VB_DAILY.length)+
+      '<div class="vb-g2"><div class="card"><h2>Việc mỗi ngày phải tích · '+done+'/'+VB_DAILY.length+'</h2><p class="small muted">Tích là nhận trách nhiệm (ghi tên, giờ).</p>'+
+      ['Sáng','Trưa','Chiều'].map(p=>'<div class="sec">'+p+'</div>'+VB_DAILY.filter(x=>x[0]===p).map(x=>'<label class="vb-ck"><input type="checkbox" data-vbtick="'+esc(x[2])+'" '+(day.daily[x[2]]?'checked ':'')+(day.closed?'disabled':'')+'><span>'+esc(x[2])+'<small>'+esc(vbStamp(day.daily[x[2]]).replace(/^ · /,''))+'</small></span></label>').join('')).join('')+'</div>'+
+      '<div class="card"><h2>Việc được giao · '+TT.length+(hg?' <span class="chip sun">'+hg+' việc chị Hương giao</span>':'')+'</h2><p class="small muted">Việc Task OS giao cho Vận hành và người trong đội, chưa xong. Việc chị Hương giao lên đầu.</p>'+list(TT.slice(0,12),taskLi,'Không còn việc nào đang mở.')+'</div></div>'+
+      (vh.doc&&!vh.doc.boss&&vh.doc.mine?.length?'<div class="card"><h2>Bước được giao cho bạn</h2>'+vh.doc.mine.map(x=>'<div class="vh-line">'+vhTick(x,x.i,x.plan,false)+'</div>').join('')+'</div>':'')+
+      step(4,'Báo cáo','Báo cáo khu '+(day.khuRep?'đã gửi':'chưa gửi')+' · việc trong ngày '+(day.done?'đã báo hoàn thành':'chưa báo'),!!(day.done&&day.khuRep))+
+      '<div class="card"><p class="vh-row"><button type="button" class="btn" data-vbkhurep="1" '+(kn?'':'disabled')+'>Gửi báo cáo khu</button>'+
+      (day.done?'<span class="vb-ok">✓ Đã báo hoàn thành'+esc(vbStamp(day.done))+'</span>':'<button type="button" class="btn" data-vbdone="1" '+(done===VB_DAILY.length&&!day.closed?'':'disabled')+'>Báo hoàn thành việc hôm nay</button>'+(done<VB_DAILY.length?' <span class="small muted">Còn '+(VB_DAILY.length-done)+' việc chưa tích</span>':''))+
+      '<button type="button" class="btn ghost" data-vbtab="Kết ca">Kết ca</button></p></div>'+
+      step(5,'Tiếp nhận và phục vụ đoàn, khách lẻ',doan.length+' đoàn · '+peopleTxt(pl),false)+
+      '<div class="vb-g2"><div class="card vb-band doan"><h2>🚌 Đoàn · '+doan.length+'</h2>'+(doan.length?'<p class="small muted">Bấm vào đoàn để mở hồ sơ đoàn.</p>'+doan.map(vbGroupBtn).join(''):'<div class="empty">Ngày này không có đoàn.</div>')+'</div>'+
+      '<div class="card vb-band le"><h2>👨‍👩‍👧 Khách lẻ · '+peopleTxt(pl)+'</h2>'+vbWalk(le)+'</div></div>';
   }
   function vbLich(){
     if(vb.open){const e=D.events().find(x=>x.id===vb.open);if(e)return vbDetail(e);vb.open='';}
@@ -3075,7 +3098,9 @@
         '<td><button type="button" class="btn ghost" data-vblx="'+i+'" aria-label="Bỏ dòng">×</button></td></tr>';}).join('');
     const head='<tr><th>Hàng</th><th>Tồn máy</th><th>'+(k==='check'?'Đếm thực tế':'Số lượng')+'</th>'+(k==='in'?'<th>Đơn giá</th><th>Thành tiền</th>':'')+(k==='check'?'<th>Lệch</th>':'')+(k==='out'?'<th>Sau xuất</th>':'')+'<th></th></tr>';
     const hint={in:'Mua gì cũng nhập kho ở đây. Nhập lẻ: gõ tên hoặc quét mã. Nhập hàng loạt: dán danh sách. Giá khác lần trước thì máy báo chị.',out:'Xuất cho đoàn, chuyển quầy, hư hỏng, hết hạn. Ghi lý do để Tài chính đối chiếu.',check:'Chọn nhóm cần kiểm (vật tư workshop, nước uống, bánh kẹo, NVL món), đếm thực tế, máy tính phần lệch và chỉnh tồn.'}[k];
-    return '<div class="card"><h2>'+VB_KN[k]+'</h2><p class="small muted">'+hint+'</p>'+
+    // Chị dặn 19/12: kiểm kho chỉ cần chọn nhóm → xổ danh sách với tồn → đếm
+    const grp=k==='check'?'<div class="sec">Bước 1: bấm nhóm cần kiểm hôm nay</div><div class="vb-grp">'+vbCats().map(c=>'<button type="button" class="btn ghost" data-vbgrpb="'+esc(c)+'">'+esc(c)+' ('+Object.values(M).filter(x=>x.cat===c).length+')</button>').join('')+'</div><div class="sec">Bước 2: đếm thực tế từng món, máy tính lệch</div>':'';
+    return '<div class="card"><h2>'+VB_KN[k]+'</h2><p class="small muted">'+hint+'</p>'+grp+
       '<div class="vb-form"><label>Thêm hàng (gõ tên hoặc mã)<input id="vbAdd" list="vbDl" autocomplete="off" placeholder="Gõ để tìm…"><datalist id="vbDl">'+opts+'</datalist></label>'+
       '<label>Quét mã (máy quét rồi Enter)<input id="vbScan" autocomplete="off" placeholder="NVL:…"></label><button type="button" class="btn ghost" data-vbcam="1">'+(vb.cam?'■ Tắt camera':'📷 Camera')+'</button></div>'+(vb.cam?'<div class="vb-vid"><video id="vbVid" playsinline muted></video></div>':'')+
       '<div class="vb-form">'+(k==='check'?'<label>Thêm cả nhóm để kiểm<select id="vbGrp"><option value="">Chọn nhóm…</option>'+vbCats().map(c=>'<option>'+esc(c)+'</option>').join('')+'<option value="*nvl">Tất cả nguyên vật liệu</option><option value="*hh">Tất cả hàng hoá</option></select></label>':'')+
@@ -3111,17 +3136,17 @@
     const items=(S.data.areas||{}).items||[],day=vb.data?.day||{khu:{}},zones=vbVuon(),ev=vbDayEv(vbDate()).filter(e=>e.kind==='doan');
     return '<div class="vh-row">'+(canAny(['suco','suco_all'])?'<button type="button" class="btn" data-vbinc="1">Ghi sự cố</button>':'')+'<a class="btn ghost" href="#vuon">Mở bảng khu vườn</a><a class="btn ghost" href="#suco">Sổ sự cố</a></div>'+
       '<p class="small muted">Mỗi khu: tình trạng trong Operation OS, ai đứng khu hôm nay, sự cố đang mở. Làm vườn kiểm khu xong thì bấm, ghi tên và giờ.'+(ev.length?' Hôm nay có '+ev.length+' đoàn: '+esc(ev.map(e=>e.name+(e.raw['Giờ đến']?' ('+e.raw['Giờ đến']+')':'')).join(', '))+'.':'')+'</p>'+
-      '<div class="vb-map">'+zones.map(z=>{
+      // Chị dặn 19/12: khu vườn làm thành bảng, màu theo tình trạng, có nút nhanh; Cần xử lý thì mở luôn form giao việc
+      '<div class="scroll"><table class="vbt vbk"><thead><tr><th>Khu</th><th>Tình trạng</th><th>Đứng khu</th><th>Vấn đề, sự cố đang mở</th><th>Hôm nay</th><th>Bấm nhanh</th></tr></thead><tbody>'+zones.map(z=>{
         const its=items.filter(x=>String(x['Khu vực']||'').trim()===z),bad=its.filter(x=>/xử lý|khẩn|theo dõi/i.test(x['Tình trạng']||'')),ops=new Set(its.map(x=>x['Operation ID']));
         const inc=D.incOpen().filter(x=>ops.has(x['Khu / hạng mục'])||fold(x['Khu / hạng mục']||'').includes(fold(z))),k=day.khu[z],who=Object.entries(day.slot||{}).filter(([zz])=>zz===z).flatMap(([,L])=>L);
-        const st=k?k.st:bad.length?'Cần để ý':'Chưa kiểm';
-        return '<div class="vb-zone '+(st==='Ổn'?'ok':/Cần|Đóng/.test(st)||inc.length?'bad':'')+'"><b>'+esc(z)+'</b>'+chip(st)+
-          '<small>Đứng khu: '+esc(who.join(', ')||'chưa xếp')+'</small>'+
-          bad.map(x=>'<small class="'+(can('vuon_sua')?'click':'')+'" '+(can('vuon_sua')?'data-area="'+esc(x['Operation ID'])+'"':'')+'>⚠️ '+esc(x['Tên hạng mục'])+(x['Vấn đề hiện tại']?': '+esc(x['Vấn đề hiện tại']):'')+'</small>').join('')+
-          inc.map(x=>'<small class="click" data-inc="'+esc(x['Mã sự cố'])+'">🔴 '+esc(String(x['Chuyện gì xảy ra']).slice(0,80))+'</small>').join('')+
-          '<small class="muted">'+(k?esc(k.st+vbStamp(k)+(k.note?' · '+k.note:'')):'Hôm nay chưa ai kiểm')+'</small>'+
-          '<div class="vh-row" style="margin:6px 0 0">'+['Ổn','Cần xử lý','Đóng'].map(s=>'<button type="button" class="btn ghost" data-vbkhu="'+esc(z)+'|'+s+'">'+(s==='Ổn'?'Đã kiểm, ổn':s)+'</button>').join('')+'</div></div>';
-      }).join('')+'</div>'+
+        const st=k?k.st:bad.length||inc.length?'Cần để ý':'Chưa kiểm',cls=st==='Ổn'?'ok':/Cần|Đóng/.test(st)?'bad':'wait';
+        return '<tr class="'+cls+'"><td><b>'+esc(z)+'</b></td><td>'+chip(st)+'</td><td class="small">'+esc(who.join(', ')||'chưa xếp')+'</td><td class="small">'+
+          (bad.map(x=>'<div class="'+(can('vuon_sua')?'click':'')+'" '+(can('vuon_sua')?'data-area="'+esc(x['Operation ID'])+'"':'')+'>⚠️ '+esc(x['Tên hạng mục'])+(x['Vấn đề hiện tại']?': '+esc(x['Vấn đề hiện tại']):'')+'</div>').join('')+
+          inc.map(x=>'<div class="click" data-inc="'+esc(x['Mã sự cố'])+'">🔴 '+esc(String(x['Chuyện gì xảy ra']).slice(0,80))+'</div>').join('')||'<span class="muted">Không có</span>')+'</td>'+
+          '<td class="small">'+(k?esc(vbStamp(k).replace(/^ · /,'')+(k.note?' · '+k.note:'')):'<span class="muted">Chưa ai kiểm</span>')+'</td>'+
+          '<td><div class="vh-row" style="margin:0;gap:4px">'+[['Ổn','✓ Đã kiểm, ổn'],['Cần xử lý','⚠ Cần xử lý'],['Đóng','Đóng']].map(([v,n])=>'<button type="button" class="btn '+(k&&k.st===v?'':'ghost')+'" data-vbkhu="'+esc(z)+'|'+v+'">'+n+'</button>').join('')+'</div></td></tr>';
+      }).join('')+'</tbody></table></div>'+
       vbKhuReport(zones,day)+
       '<div class="card" style="margin-top:14px"><h2>Sự cố đang mở · '+D.incOpen().length+'</h2>'+list(D.incOpen(),incLi,'Không còn sự cố mở.')+'</div>';
   }
@@ -3142,8 +3167,8 @@
   }
   function vbKetca(){
     const day=vb.data?.day||{daily:{},hend:{},gend:{}},doan=vbDayEv(vbDate()).filter(e=>e.kind==='doan'),boss=S.user.role==='chi';
-    const dn=VB_DAILY.filter(x=>day.daily[x[2]]).length,hn=doan.filter(e=>day.hend[e.raw['Booking ID']]).length,gn=VB_GEND.filter(x=>day.gend[x]).length;
-    const ok=dn===VB_DAILY.length&&hn===doan.length&&gn===VB_GEND.length,reps=vb.data?.reports||[];
+    const dn=VB_DAILY.filter(x=>day.daily[x[2]]).length,hn=doan.filter(e=>day.hend[e.raw['Booking ID']]).length,gn=VB_GEND.filter(x=>day.gend[x]).length,le=vbDayEv(vbDate()).filter(e=>e.kind==='le'),ln=le.length?VB_LEND.filter(x=>day.gend[x]).length:VB_LEND.length;
+    const ok=dn===VB_DAILY.length&&hn===doan.length&&gn===VB_GEND.length&&ln===VB_LEND.length,reps=vb.data?.reports||[];
     return statCards([[dn+'/'+VB_DAILY.length,'việc hằng ngày',dn===VB_DAILY.length?'green':'amber'],[hn+'/'+doan.length,'đoàn HNV đã kết ca',hn===doan.length?'green':'amber'],[gn+'/'+VB_GEND.length,'việc Làm vườn cuối ngày',gn===VB_GEND.length?'green':'amber']])+
       '<div class="vb-g2"><div><div class="card"><h2>Hoạt náo viên kết ca theo đoàn</h2>'+(doan.length?doan.map(e=>{const c=e.raw['Booking ID'],x=day.hend[c],kids=num(e.raw['Trẻ em'])||num(e.raw['Tổng khách']),hv=(vb.data?.day?.slot?Object.entries(vb.data.day.slot).filter(([z])=>VB_TRAM.includes(z)).flatMap(([,L])=>L):[]);
         return '<div class="vb-zone" style="margin-bottom:10px"><b>'+esc(c)+' · '+esc(e.name)+'</b>'+(x?'<p><span class="chip green">Đã kết ca</span> <small>Đếm '+x.kin+'/'+x.kout+' trẻ'+esc(vbStamp(x))+(x.note?'. '+esc(x.note):'')+'</small></p>':
@@ -3151,10 +3176,10 @@
         '<label class="vb-ck"><input type="checkbox" id="vbT'+esc(c)+'"><span>Đủ trạm theo lịch hoạt động</span></label><label class="vb-ck"><input type="checkbox" id="vbD'+esc(c)+'"><span>Dụng cụ trạm đã trả kho, đếm đủ</span></label><label class="vb-ck"><input type="checkbox" id="vbB'+esc(c)+'"><span>Đã bàn giao trẻ cho cô, cô ký biên bản</span></label>'+
         '<label class="vb-lb">HNV đứng đoàn<input id="vbH'+esc(c)+'" value="'+esc(hv.join(', '))+'"></label><label class="vb-lb">Bé trầy, khóc, mất đồ, cô góp ý (không có thì để trống)<textarea id="vbN'+esc(c)+'" rows="2"></textarea></label>'+
         '<p><button type="button" class="btn" data-vbhend="'+esc(c)+'" '+(day.closed?'disabled':'')+'>Kết ca đoàn này</button></p>')+'</div>';}).join(''):'<div class="empty">Hôm nay không có đoàn.</div>')+'</div>'+
-      '<div class="card"><h2>Làm vườn cuối ngày</h2>'+VB_GEND.map(x=>'<label class="vb-ck"><input type="checkbox" data-vbgend="'+esc(x)+'" '+(day.gend[x]?'checked ':'')+(day.closed?'disabled':'')+'><span>'+esc(x)+'<small>'+esc(vbStamp(day.gend[x]).replace(/^ · /,''))+'</small></span></label>').join('')+'</div></div>'+
+      (le.length?'<div class="card"><h2>Khách lẻ kết ca · '+le.length+' đơn · '+esc(peopleTxt(people(le)))+'</h2>'+VB_LEND.map(x=>'<label class="vb-ck"><input type="checkbox" data-vbgend="'+esc(x)+'" '+(day.gend[x]?'checked ':'')+(day.closed?'disabled':'')+'><span>'+esc(x)+'<small>'+esc(vbStamp(day.gend[x]).replace(/^ · /,''))+'</small></span></label>').join('')+'</div>':'')+'<div class="card"><h2>Làm vườn cuối ngày</h2>'+VB_GEND.map(x=>'<label class="vb-ck"><input type="checkbox" data-vbgend="'+esc(x)+'" '+(day.gend[x]?'checked ':'')+(day.closed?'disabled':'')+'><span>'+esc(x)+'<small>'+esc(vbStamp(day.gend[x]).replace(/^ · /,''))+'</small></span></label>').join('')+'</div></div>'+
       '<div><div class="card"><h2>Khoá ca '+esc(ddmm(vbDate()))+'</h2>'+(day.closed?'<p><span class="chip green">Đã khoá ca</span> '+esc(vbStamp(day.closed).replace(/^ · /,''))+'</p><p>'+esc(day.closed.guests+' khách. '+day.closed.note)+'</p>'+(boss?'<button type="button" class="btn ghost" data-vbreopen="1">Mở lại ca</button>':''):
         '<label class="vb-lb">Khách thực tế cả ngày<input id="vbG" type="number" min="0" inputmode="numeric" value="'+vbDayEv(vbDate()).reduce((a,e)=>a+e.n,0)+'"></label><label class="vb-lb">Chuyện cần chị biết (rau thu, đồ hư, khách góp ý…)<textarea id="vbR" rows="3"></textarea></label>'+
-        '<p><button type="button" class="btn" data-vbclose="1" '+(ok?'':'disabled')+'>Khoá ca và gửi báo cáo</button></p>'+(ok?'':'<p class="small muted">Còn thiếu: '+[dn<VB_DAILY.length&&'việc hằng ngày',hn<doan.length&&'HNV kết ca đoàn',gn<VB_GEND.length&&'việc Làm vườn cuối ngày'].filter(Boolean).join(', ')+'.</p>'))+'</div>'+
+        '<p><button type="button" class="btn" data-vbclose="1" '+(ok?'':'disabled')+'>Khoá ca và gửi báo cáo</button></p>'+(ok?'':'<p class="small muted">Còn thiếu: '+[dn<VB_DAILY.length&&'việc hằng ngày',ln<VB_LEND.length&&'kết ca khách lẻ',hn<doan.length&&'HNV kết ca đoàn',gn<VB_GEND.length&&'việc Làm vườn cuối ngày'].filter(Boolean).join(', ')+'.</p>'))+'</div>'+
       '<div class="card"><h2>Báo cáo Vận hành gửi chị</h2><p class="small muted">Mỗi lần khoá ca thành một dòng, lưu trên noibo.</p>'+(reps.length?reps.map(r=>'<div class="vh-line"><b>'+esc(r.date.split('-').reverse().join('/'))+'</b> · '+r.guests+' khách · '+esc(r.by)+' khoá lúc '+esc(r.at)+(r.note?'<div class="small">'+esc(r.note)+'</div>':'')+Object.entries(r.hend||{}).map(([c,t])=>'<div class="small muted">'+esc(c)+': '+esc(t)+'</div>').join('')+Object.entries(r.khu||{}).map(([z,t])=>'<div class="small muted">Khu '+esc(z)+': '+esc(t)+'</div>').join('')+'</div>').join(''):'<div class="empty">Chưa có báo cáo nào.</div>')+'</div></div></div>';
   }
   // Mã kho: "NVL:<mã nguyên vật liệu Product OS>" in thành QR + Code128, quét để thêm dòng phiếu
@@ -3208,7 +3233,7 @@
 #vh .vb-pick.doan{border-left:5px solid #2c5b86}#vh .vb-pick.nl{border-left:5px solid #6a3d8f}#vh .vb-pick.le{border-left:5px solid var(--sun)}#vh .vb-band.doan{border-top:4px solid #2c5b86}#vh .vb-band.le{border-top:4px solid var(--sun)}#vh .vb-head.doan{border-left:6px solid #2c5b86}#vh .vb-head.nl{border-left:6px solid #6a3d8f}
 #vh .vb-wk button{display:flex;flex-direction:column;align-items:center;gap:3px}#vh .vb-dot{display:block;font-size:11px;font-weight:700;border-radius:99px;padding:1px 6px}#vh .vb-dot.doan{background:#e6eef7;color:#2c5b86}#vh .vb-dot.le{background:#fff2d3;color:#8a5a00}
 #vh .vb-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}#vh .vb-stat{text-align:left;font:inherit;cursor:default;display:flex;flex-direction:column;gap:2px;margin:0}#vh .vb-stat[data-vbshow]{cursor:pointer}#vh .vb-stat.on{outline:2px solid var(--sun)}#vh .vb-stat b{font-size:26px}#vh .vb-stat small{color:var(--brand);font-size:12px;font-weight:600}
-#vh .vb-ok{background:#e6f2e7;color:#2d6b3a;font-weight:700;border-radius:10px;padding:10px 12px}#vh .vb-acts{margin:0;padding-left:22px}#vh .vb-acts li{padding:4px 0}
+#vh .vb-ok{background:#e6f2e7;color:#2d6b3a;font-weight:700;border-radius:10px;padding:10px 12px}#vh .vb-step{display:flex;gap:12px;align-items:center;margin:18px 0 8px}#vh .vb-step>span{flex:none;width:34px;height:34px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:800}#vh .vb-step.ok>span{background:var(--green)}#vh .vb-step b{font-size:17px;display:block}#vh .vb-step small{color:var(--muted);font-size:13px}#vh .vb-chips{display:flex;flex-wrap:wrap;gap:6px}#vh .vb-dtabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}#vh .vb-dtabs button{font:inherit;font-weight:700;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:#fff;cursor:pointer}#vh .vb-dtabs button.on{background:var(--brand);color:#fff;border-color:var(--brand)}#vh .vbk tr.ok td{background:#eef7ef}#vh .vbk tr.bad td{background:#fdeceb}#vh .vbk tr.wait td{background:#fff7e6}#vh .vbk td{vertical-align:top}#vh .vbk .btn{padding:6px 10px;min-height:36px;font-size:13px}#vh .vb-grp{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}#vh .vb-acts{margin:0;padding-left:22px}#vh .vb-acts li{padding:4px 0}
 #vh .vb-line{display:grid;grid-template-columns:minmax(0,2fr) minmax(80px,1fr) auto auto;gap:6px;align-items:center;margin-bottom:6px}#vh .vb-line select,#vh .vb-line input{font:inherit;font-size:16px;min-height:44px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:white;width:100%}
 #vh .click{cursor:pointer}#vh .vb-vid video{width:100%;max-width:420px;border-radius:12px;background:#000}
 #vh .vb-tabs{display:flex;gap:6px;overflow-x:auto;margin:14px 0 4px;padding-bottom:4px}#vh .vb-tabs button{flex:none;min-height:44px;padding:8px 14px;border-radius:12px;border:1.5px solid var(--line);background:white;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
@@ -3258,8 +3283,9 @@
   function vbBind(root){
     const on=(sel,fn,ev='onclick')=>root.querySelectorAll(sel).forEach(el=>el[ev]=()=>fn(el));
     on('[data-vbtab]',el=>{vb.tab=el.dataset.vbtab;vb.open='';render();});
-    on('[data-vbo]',el=>{const e=D.events().find(x=>x.id===el.dataset.vbo);if(!e)return;vb.open=e.id;vb.tab='Lịch & chốt đoàn';if(e.d&&key(e.d)!==key(vh.day)){vh.day=e.d;vh.doc=null;vh.err='';}render();scrollTo(0,0);});
+    on('[data-vbo]',el=>{const e=D.events().find(x=>x.id===el.dataset.vbo);if(!e)return;vb.open=e.id;vb.dtab='info';vb.tab='Lịch & chốt đoàn';if(e.d&&key(e.d)!==key(vh.day)){vh.day=e.d;vh.doc=null;vh.err='';}render();scrollTo(0,0);});
     on('[data-vbback]',()=>{vb.open='';render();});
+    on('[data-vbdtab]',el=>{vb.dtab=el.dataset.vbdtab;render();});
     on('[data-vbtick]',el=>vbSend('tick',{k:el.dataset.vbtick,done:el.checked}).then(ok=>{if(!ok)el.checked=!el.checked;}),'onchange');
     on('[data-vbgend]',el=>vbSend('tick',{list:'gend',k:el.dataset.vbgend,done:el.checked}),'onchange');
     on('[data-vbteam]',el=>{vb.team=el.dataset.vbteam;render();});
@@ -3267,7 +3293,7 @@
     on('[data-vbun]',el=>{const[z,n]=el.dataset.vbun.split('|');vbSend('slot',{z,n,add:0});});
     on('[data-vbkhucopy]',async()=>{const t=vbKhuText(vbVuon(),vb.data?.day||{khu:{}});try{await navigator.clipboard.writeText(t);S.toast='Đã chép, dán vào Zalo';}catch(e){S.toast='Máy chưa cho chép';}toast();});
     on('[data-vbkhurep]',()=>{const day=vb.data?.day||{khu:{}},z=vbVuon();vbSend('khurep',{text:vbKhuText(z,day),n:z.filter(x=>day.khu[x]).length+'/'+z.length}).then(ok=>{if(ok){S.toast='Đã báo cáo khu lên noibo';toast();}});});
-    on('[data-vbkhu]',el=>{const[z,st]=el.dataset.vbkhu.split('|');const note=prompt(st==='Ổn'?'Việc đã làm ở '+z+' (không bắt buộc)':'Ghi ngắn vấn đề ở '+z+' (không bắt buộc)');if(note===null)return;vbSend('khu',{z,st,note});});
+    on('[data-vbkhu]',el=>{const[z,st]=el.dataset.vbkhu.split('|');const note=prompt(st==='Ổn'?'Việc đã làm ở '+z+' (không bắt buộc)':'Ghi ngắn vấn đề ở '+z+' (không bắt buộc)');if(note===null)return;vbSend('khu',{z,st,note}).then(ok=>{if(ok&&st==='Cần xử lý'){openTaskForm();setTimeout(()=>{const t=document.querySelector('#nf input[name=title]');if(t)t.value='Xử lý '+z+(note?': '+note:'');},50);}});});
     on('[data-vbinc]',()=>openIncident());
     on('[data-vbquick]',()=>openQuick());
     on('[data-area]',el=>openArea(el.dataset.area));
@@ -3308,6 +3334,7 @@
         S.toast=id?'Đã lưu':'Đã thêm '+item.name+' vào kho';vb.inew=null;vb.iedit='';toast();}
       catch(e){S.toast=e.message;toast();}finally{vb.busy=false;render();}});
     on('#vbAdd',el=>{const m=findItem(el.value);if(!m){S.toast='Chưa có hàng này, bấm Thêm hàng mới';toast();return;}keep();addLine(m,'');render();setTimeout(()=>root.querySelector('[data-vbl$="|qty"]:last-of-type')?.focus(),30);},'onchange');
+    on('[data-vbgrpb]',el=>{const g=el.dataset.vbgrpb;keep();const M=vb.sup.mats;Object.keys(M).filter(m=>M[m].cat===g).forEach(m=>{if(!F().lines.find(x=>x.m===m))F().lines.push({m,qty:''});});render();});
     on('#vbGrp',el=>{const g=el.value;if(!g)return;keep();const M=vb.sup.mats;Object.keys(M).filter(m=>g==='*nvl'?M[m].type!=='hh':g==='*hh'?M[m].type==='hh':M[m].cat===g).forEach(m=>{if(!F().lines.find(x=>x.m===m))F().lines.push({m,qty:''});});render();},'onchange');
     on('[data-vbbulk]',()=>{keep();const t=root.querySelector('#vbBulk')?.value||'';vb.bulkMiss=[];let n=0;
       t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).forEach(line=>{const p=line.includes('\t')||line.includes(';')||line.includes('|')?line.split(/\t|;|\|/).map(x=>x.trim()):(/^(.*?),\s*([\d.,]+)\s*(?:,\s*([\d.,]+))?\s*$/.exec(line)||[null,line]).slice(1);
