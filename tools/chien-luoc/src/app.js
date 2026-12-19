@@ -373,7 +373,7 @@ function phBox(key, ts, ps, only) {
   const tiles = only ? '' : `<div class="tiles">${shown.map((ph) => { const c = cnt(ts.filter((t) => t.ph === ph)); return `<button class="tile ${cur === ph ? 'on' : ''}" data-ph="${esc(key)}|${ph}"><b>${PH_IC[ph]} ${ph}</b><small>${c.n ? `${c.x}/${c.n} xong${c.l ? ` · ${c.l} trễ` : ''}` : 'chưa có việc'}</small></button>`; }).join('')}
     <button class="tile ${cur === NS ? 'on' : ''}" data-ph="${esc(key)}|${NS}"><b>👥 ${NS}</b><small>${perms.length ? `${perms.length} người${nsWait ? ` · ${nsWait} chờ duyệt` : ''}` : 'chưa giao người'}</small></button>
     ${key[0] === 'p' && p && !p.isNew && ME.chi ? `<button class="tile add" data-rooms="${esc(id)}"><b>＋ Phòng</b><small>${hid ? `ẩn ${hid} phòng không liên quan` : 'chọn phòng liên quan'}</small></button>` : ''}</div>`;
-  if (!cur) return `${tiles}<div class="sech"><h2>Tất cả việc <small>${ts.length}</small></h2><div class="acts" style="margin:0"><select id="newTaskPh" aria-label="Phòng">${shown.map((ph) => `<option>${ph}</option>`).join('')}</select><button class="btn sm" data-taskph="${esc(key)}">+ Tạo việc</button></div></div>${cvBox(id, ts)}<p class="muted sm">Bấm một phòng ở trên để xem riêng việc của phòng đó, gửi yêu cầu, đề xuất, lập phiếu.</p>`;
+  if (!cur) return `${tiles}<div class="sech"><h2>Tất cả việc <small>${ts.length}</small></h2><div class="acts" style="margin:0"><button class="btn sm" data-taskph="${esc(key)}">+ Tạo việc</button></div></div>${cvBox(id, ts)}<p class="muted sm">Bấm một phòng ở trên để xem riêng việc của phòng đó, gửi yêu cầu, đề xuất, lập phiếu.</p>`;
   if (cur === NS) return tiles + nsBox(id);
   const a = ts.filter((t) => t.ph === cur);
   const extra = cur === 'Supply' ? `<button class="btn gh sm" data-task="${esc(key)}|Supply" data-pre="Mua: ">📦 Mua hàng, vật tư</button>`
@@ -706,7 +706,7 @@ function vProj(id) {
   if (t === 'qt') body = wfBox(id);
   if (t === 'kho') body = khoBox(id);
   return `<div class="box"><a class="back" href="${s ? '#chienluoc/' + esc(s.id) : '#duan'}">‹ ${esc(s ? short(s.name, 40) : 'Dự án')}</a>
-    ${banner(id, (p.isNew ? 'Dự án mới' : id) + (s ? ' · ' + s.id : ''), p.name, `<span class="tag ${st[0]}">${st[1]}</span>${p.end ? `<span class="tag x">đến ${esc(p.end)}</span>` : ''}${p.owner ? `<span class="tag x">${esc(p.owner)}</span>` : ''}`)}
+    ${banner(id, (p.isNew ? 'Dự án mới, chờ mã' : id) + (s ? ' · chiến lược ' + s.id : ''), p.name, `<span class="tag ${st[0]}">${st[1]}</span>${p.end ? `<span class="tag x">đến ${esc(p.end)}</span>` : ''}${p.owner ? `<span class="tag x">${esc(p.owner)}</span>` : ''}`)}
     <div class="sub">${PTAB.map(([k, l]) => `<button data-sub="${esc(id)}|${k}" class="${t === k ? 'on' : ''}">${l}</button>`).join('')}</div>${body}</div>`;
 }
 
@@ -806,7 +806,7 @@ function modal(title, body, onOk, okLabel = 'Lưu') {
   return el;
 }
 const fv = (el, n) => { const x = el.querySelector(`[name="${n}"]`); return x ? x.value.trim() : ''; };
-async function put(type, body, msg) { const j = await api('put', { type, body }); if (j.mkreq) { STORE.state.mkreq = STORE.state.mkreq || {}; STORE.state.mkreq[j.mkreq['Mã']] = j.mkreq; render(); toast('Đã gửi Phòng Marketing'); return null; } STORE.queue = Q().filter((q) => q.id !== j.item.id).concat(j.item); render(); toast(msg || 'Đã lưu'); return j.item; }
+async function put(type, body, msg) { const j = await api('put', { type, body }); if (j.task) { RAW.tasks = [j.task].concat(RAW.tasks || []); render(); toast((msg || 'Đã lưu') + ' · ' + (j.task['Mã'] || '') + ', phòng đó thấy ngay ở trang Việc'); return null; } if (j.mkreq) { STORE.state.mkreq = STORE.state.mkreq || {}; STORE.state.mkreq[j.mkreq['Mã']] = j.mkreq; render(); toast('Đã gửi Phòng Marketing'); return null; } STORE.queue = Q().filter((q) => q.id !== j.item.id).concat(j.item); render(); toast(msg || 'Đã lưu'); return j.item; }
 async function setState(col, id, data) { await api('set', { col, id, data }); STORE.state[col] = STORE.state[col] || {}; if (data === null) delete STORE.state[col][id]; else STORE.state[col][id] = data; }
 const pplList = () => `<datalist id="ppl">${peopleOf('').map((n) => `<option value="${esc(n)}">`).join('')}</datalist>`;
 
@@ -826,12 +826,15 @@ async function projDel(id, btn) {
 /** Tạo việc: key "s:ID" (chiến lược) hoặc "p:ID" (dự án), ph = phòng. */
 function taskForm(key, ph, preset = {}) {
   const [kind, id] = key.split(':'), ps = kind === 's' ? projsOf(id) : [proj(id)].filter(Boolean);
-  const depts = deptsOf(ph);
-  modal(`Tạo việc cho ${esc(ph)}`, `<label>Việc cần làm<input name="title" value="${esc(preset.title || '')}" placeholder="Ví dụ: Chụp bộ ảnh kit nấm cho trang bán"></label>
+  // ph '*': nút "+ Tạo việc" chung, chọn phòng ngay trong hộp (lỗi chạy thử 19/12: ô chọn phòng nằm riêng bên ngoài, để mặc định Sản phẩm thì việc mọi phòng dồn hết vào Sản phẩm)
+  const all = ph === '*', rooms = all ? (Array.isArray(preset.rooms) && preset.rooms.length ? preset.rooms : PH) : [ph];
+  const depts = [...new Set(rooms.flatMap((r) => deptsOf(r).map((d) => d + '|' + r)))];
+  modal(all ? 'Tạo việc' : `Tạo việc cho ${esc(ph)}`, `<label>Việc cần làm<input name="title" value="${esc(preset.title || '')}" placeholder="Ví dụ: Chụp bộ ảnh kit nấm cho trang bán"></label>
     <label>Kết quả cần đạt<textarea name="out" rows="2">${esc(preset.out || '')}</textarea></label>
-    <div class="two"><label>Bộ phận<select name="dept">${depts.map((d) => `<option>${esc(d)}</option>`).join('')}</select></label><label>Giao cho<input name="who" list="pplph" value="${esc(preset.who || '')}"><datalist id="pplph">${peopleOf(ph).map((n) => `<option value="${esc(n)}">`).join('')}</datalist></label></div>
+    <div class="two"><label>${all ? 'Phòng · bộ phận' : 'Bộ phận'}<select name="dept">${all ? '<option value="">Chọn phòng…</option>' : ''}${depts.map((x) => { const [d, r] = x.split('|'); return `<option value="${esc(d)}">${esc(all && d !== r ? r + ' · ' + d : d)}</option>`; }).join('')}</select></label><label>Giao cho<input name="who" list="pplph" value="${esc(preset.who || '')}"><datalist id="pplph">${peopleOf(all ? '' : ph).map((n) => `<option value="${esc(n)}">`).join('')}</datalist></label></div>
     <div class="two"><label>Hạn<input type="date" name="due"></label><label>Gắn với<select name="pj">${kind === 's' ? `<option value="${esc(id)}">Chiến lược ${esc(id)}</option>` : ''}${ps.map((p) => `<option value="${esc(p.id)}" ${p.id === preset.pj ? 'selected' : ''}>${esc((p.isNew ? 'Dự án mới' : p.id) + ' · ' + short(p.name, 40))}</option>`).join('')}</select></label></div>
     <p class="muted sm" style="margin:0">Ghi vào Task OS · Bảng việc: cột Bộ phận, Mã dự án (hoặc mã chiến lược); Ghi chú ghi rõ dự án, chiến lược, bộ phận.</p>`, async (el) => {
+    if (!fv(el, 'dept')) throw new Error('Chọn phòng giao việc');
     const who = fv(el, 'who'); if (!who) throw new Error('Chọn người làm');
     const pj = fv(el, 'pj'), P = proj(pj), S0 = strat(P ? P.sid : pj);
     const note = [P ? `Dự án ${P.isNew ? 'mới' : pj} · ${short(P.name, 60)}` : '', S0 ? `Chiến lược ${S0.id} · ${short(S0.name, 50)}` : '', 'Bộ phận ' + fv(el, 'dept'), preset.note || 'Tạo từ Phòng Chiến lược'].filter(Boolean).join(' · ');
@@ -954,7 +957,7 @@ document.addEventListener('click', async (e) => {
     if (d.permok) { const r = (RAW.projPerms || []).find((x) => x.row === +d.permok); if (!r) return; t.disabled = true; return permSave(r.code, r, { ns: r.ns, area: r.area, allow: r.allow, ask: r.ask, review: r.review, status: 'Đã giao' }).catch((err) => { t.disabled = false; toast(err.message, 1); }); }
     if (d.rooms) return roomForm(d.rooms);
     if (d.pjdel) return projDel(d.pjdel, t);
-    if (d.taskph) { const sel = $('#newTaskPh'); return taskForm(d.taskph, sel ? sel.value : 'Kế hoạch'); }
+    if (d.taskph) return taskForm(d.taskph, '*', { rooms: phShown(d.taskph, []) });
     if (d.kph) { UI.kph = UI.kph === d.kph ? '' : d.kph; return render(); }
     if (d.cph) { UI.cph = UI.cph === d.cph ? '' : d.cph; UI.cpj = ''; render(); const c = $('#cedit'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (d.cpj !== undefined) { UI.cpj = d.cpj; return render(); }

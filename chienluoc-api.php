@@ -181,6 +181,12 @@ try {
                 cl_set('mkreq', $body['Mã'], $body);
                 cl_out(['ok' => true, 'item' => null, 'mkreq' => $body]);
             }
+            // Việc giao từ chiến lược, dự án: lưu thẳng vào Việc trên web (nhân viên thấy ngay ở trang Việc, Hôm nay),
+            // không chờ đợt gửi Sheets (lỗi chạy thử 19/12). Dự án mới chưa có mã thật: việc ghi mã tạm, có mã thật thì tự sửa.
+            if ($type === 'addTask' && is_file(__DIR__ . '/app/viec.php') && ob_on('viec')) {
+                require_once __DIR__ . '/app/viec.php';
+                cl_out(['ok' => true, 'item' => null, 'task' => cl_task_now($body['fields'], giver_name($u))]);
+            }
             cl_out(['ok' => true, 'item' => cl_put($type, $body, $by)]);
 
         case 'khoEnsure':
