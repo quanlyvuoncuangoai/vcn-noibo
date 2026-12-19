@@ -68,6 +68,7 @@ const PERMS = [
     'quay_huy'      => 'Quầy bán hàng|Huỷ hoá đơn (phải ghi lý do, ai huỷ lúc nào đều lưu)',
     'quay_chot'     => 'Quầy bán hàng|Chốt quầy cuối ngày: đếm tiền két, ghi lý do nếu lệch',
     'quay_kho'      => 'Quầy bán hàng|Kho nguyên liệu: nhập hàng, kiểm kho, xuất huỷ',
+    'quytrinh_sua'  => 'Quy trình|Chủ quản: tạo, sửa, cho chạy hoặc tạm dừng quy trình của bộ phận mình',
     'quantri'       => 'Quản trị|Thêm, khoá người dùng, đặt PIN và quyền',
 ];
 
@@ -121,6 +122,17 @@ function depts_of(array $u): array
     if (($u['role'] ?? '') === 'chi') return [];
     $d = $u['depts'] ?? null;
     return is_array($d) && $d ? array_values($d) : (ROLE_DEPTS[$u['role'] ?? ''] ?? []);
+}
+
+/** Phòng của quy trình mà người này được sửa (chủ quản). null = mọi phòng (chị). Bộ phận Task OS → phòng của quy trình. */
+function wf_depts_of(array $u): ?array
+{
+    if (($u['role'] ?? '') === 'chi') return null;
+    if (!can($u, 'quytrinh_sua')) return [];
+    $map = ['Điều hành' => 'Vận hành', 'Chăm vườn' => 'Vận hành', 'Kho & mua hàng' => 'Vận hành', 'Quản lý' => 'Chung'];
+    $out = [];
+    foreach (depts_of($u) as $d) $out[] = $map[$d] ?? $d;
+    return array_values(array_unique($out));
 }
 
 function can(array $u, string $perm): bool { return in_array($perm, perms_of($u), true); }

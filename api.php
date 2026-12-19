@@ -206,15 +206,35 @@ try {
         // Khi khách sang "Đã thắng": tự tạo 1 cụm việc "Chốt đoàn" cho Sale phụ trách (danh sách tick ở cột Ghi chú Task OS).
         // Quy trình (Phòng Sale, Vận hành…): chị tạo, mọi người cùng đọc. Lưu trên web.
         case 'workflows':
-            // 19/12: ai đăng nhập cũng đọc được quy trình (tab Quy trình của mỗi phòng); chỉ chị tạo, sửa
+            // 19/12: ai đăng nhập cũng đọc được quy trình (tab Quy trình của mỗi phòng); chị sửa mọi quy trình,
+            // chủ quản (quyền quytrinh_sua) tạo, sửa, cho chạy/tạm dừng (off) quy trình thuộc bộ phận mình
             if ($body) {
-                if (($u['role'] ?? '') !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị tạo, sửa quy trình'], 403);
+                $okDepts = wf_depts_of($u);
+                if ($okDepts === []) out(['ok' => false, 'error' => 'Chỉ chị hoặc chủ quản bộ phận được sửa quy trình'], 403);
                 $list = $body['list'] ?? null;
                 if (!is_array($list) || count($list) > 150 || strlen(json_encode($list)) > 400000) out(['ok' => false, 'error' => 'Danh sách quy trình chưa đúng'], 400);
                 $list = array_values(array_filter($list, fn($w) => is_array($w) && !empty($w['id']) && !empty($w['name']) && is_array($w['steps'] ?? null)));
+                if ($okDepts !== null) {
+                    // Chủ quản: chỉ nhận thay đổi ở quy trình thuộc bộ phận mình, quy trình phòng khác giữ nguyên bản cũ
+                    $wfd = fn($w) => (string) (($w['dept'] ?? '') ?: (['WF-4' => 'Tài chính', 'WF-5' => 'Vận hành', 'WF-6' => 'Vận hành'][$w['id'] ?? ''] ?? 'Sale'));
+                    $mine = fn($w) => in_array($wfd($w), $okDepts, true);
+                    $new = [];
+                    foreach ($list as $w) $new[(string) $w['id']] = $w;
+                    $keep = []; $seen = [];
+                    foreach ((jload('workflows', null)['list'] ?? []) as $w) {
+                        if (!is_array($w) || empty($w['id'])) continue;
+                        $id = (string) $w['id']; $seen[$id] = 1; $n = $new[$id] ?? null;
+                        if (!$mine($w)) $keep[] = $w;
+                        elseif ($n) $keep[] = $mine($n) ? $n : $w;
+                    }
+                    $bad = '';
+                    foreach ($new as $id => $w) if (!isset($seen[$id])) { if ($mine($w)) $keep[] = $w; else $bad = $wfd($w); }
+                    if ($bad !== '') out(['ok' => false, 'error' => 'Anh/chị chỉ tạo được quy trình cho bộ phận mình phụ trách, không tạo cho ' . $bad], 403);
+                    $list = $keep;
+                }
                 jsave('workflows', ['list' => $list, 'at' => ob_now()->format('Y-m-d H:i'), 'by' => giver_name($u)]);
                 try { wf_sync_push($list, giver_name($u)); } catch (Throwable $e) { /* web đã lưu; Operation OS nhận ở lần lưu sau */ }
-                out(['ok' => true, 'n' => count($list)]);
+                out(['ok' => true, 'n' => count($list), 'list' => $list]);
             }
             $d = jload('workflows', null);
             out(['ok' => true, 'list' => $d['list'] ?? null, 'at' => $d['at'] ?? '']);
