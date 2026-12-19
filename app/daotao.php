@@ -8,7 +8,10 @@ declare(strict_types=1);
  */
 
 const DT_EVERY = 1800;
-const DT_FIELDS = ['vtName', 'skill', 'learn', 'practice', 'pass', 'coach', 'files', 'link'];
+const DT_FIELDS = ['vtName', 'skill', 'learn', 'practice', 'pass', 'coach', 'files', 'link', 'imgs'];
+/** Mã lộ trình: VTxx theo vị trí, CTxx chương trình riêng (chị dặn 19/12: tạo chương trình mới gồm nhiều bước) */
+const DT_CODE = '/^(VT|CT)\d{2,3}$/';
+const DT_IMG = '/^nhansu-api\.php\?a=img&f=[a-f0-9]{20}\.jpg$/';
 
 function dt_load(): array { return jload('daotao', []) + ['items' => [], 'dirty' => false, 'at' => 0, 'ok' => 0, 'err' => '']; }
 
@@ -31,7 +34,13 @@ function dt_merge(array $train): array
 function dt_save(array $b, array $train, string $by): array
 {
     $vt = strtoupper(trim((string) ($b['vt'] ?? '')));
-    if (!preg_match('/^VT\d{2,3}$/', $vt)) throw new RuntimeException('Chọn vị trí (VT01…)');
+    if ($vt === 'CT') { // chương trình mới: cấp mã CT kế tiếp
+        $n = 0;
+        foreach (array_merge(dt_merge($train), array_values(dt_load()['items'])) as $t) if (preg_match('/^CT(\d+)$/', (string) $t['vt'], $m)) $n = max($n, (int) $m[1]);
+        $vt = sprintf('CT%02d', $n + 1);
+        if (mb_strlen(trim((string) ($b['vtName'] ?? ''))) < 2) throw new RuntimeException('Đặt tên chương trình');
+    }
+    if (!preg_match(DT_CODE, $vt)) throw new RuntimeException('Chọn vị trí hoặc chương trình');
     $step = trim((string) ($b['step'] ?? ''));
     if ($step === '') {
         $max = 0;
@@ -45,7 +54,9 @@ function dt_save(array $b, array $train, string $by): array
     $link = trim((string) ($b['link'] ?? ''));
     if ($link !== '' && !preg_match('~^https://~', $link)) throw new RuntimeException('Link phải bắt đầu bằng https:// (Drive, NotebookLM, YouTube…)');
     $row = ['vt' => $vt, 'step' => $step, 'by' => $by, 'at' => date('d/m/Y H:i')];
-    foreach (DT_FIELDS as $f) $row[$f] = mb_substr(trim((string) ($b[$f] ?? '')), 0, $f === 'link' ? 500 : 2000);
+    foreach (DT_FIELDS as $f) if ($f !== 'imgs') $row[$f] = mb_substr(trim((string) ($b[$f] ?? '')), 0, $f === 'link' ? 500 : 2000);
+    $row['imgs'] = array_values(array_filter(array_slice(is_array($b['imgs'] ?? null) ? $b['imgs'] : [], 0, 8), fn($x) => is_string($x) && preg_match(DT_IMG, $x)));
+    if (str_starts_with($vt, 'CT') && $row['vtName'] === '') foreach (dt_merge($train) as $t) if ($t['vt'] === $vt && ($t['vtName'] ?? '') !== '') { $row['vtName'] = $t['vtName']; break; }
     $row['link'] = $link;
     $row['skill'] = $skill;
     return dt_put("$vt-$step", $row);
@@ -53,7 +64,7 @@ function dt_save(array $b, array $train, string $by): array
 
 function dt_del(string $vt, string $step, string $by): array
 {
-    if (!preg_match('/^VT\d{2,3}$/', $vt) || !preg_match('/^\d{1,3}$/', $step)) throw new RuntimeException('Chặng không đúng');
+    if (!preg_match(DT_CODE, $vt) || !preg_match('/^\d{1,3}$/', $step)) throw new RuntimeException('Chặng không đúng');
     return dt_put("$vt-$step", ['vt' => $vt, 'step' => $step, 'del' => true, 'by' => $by, 'at' => date('d/m/Y H:i')]);
 }
 
@@ -80,4 +91,18 @@ function dt_sync(): array
     $d['items'] = $cur['items'];
     jsave('daotao', $d);
     return $d;
+}
+
+/** Ảnh của bước (đã nén ở máy): lưu data/daotao-img/<20 hex>.jpg, trả đường dẫn xem qua nhansu-api (cần đăng nhập). */
+function dt_img_save(string $b64): string
+{
+    $bin = base64_decode($b64, true);
+    if ($bin === false || strlen($bin) < 100) throw new RuntimeException('Ảnh không đọc được');
+    if (strlen($bin) > 3 * 1024 * 1024) throw new RuntimeException('Ảnh quá 3MB');
+    if (substr($bin, 0, 3) !== "\xFF\xD8\xFF") throw new RuntimeException('Chỉ nhận ảnh JPEG đã nén');
+    $dir = DATA . '/daotao-img';
+    if (!is_dir($dir)) mkdir($dir, 0750, true);
+    $f = substr(sha1($bin), 0, 20) . '.jpg';
+    file_put_contents("$dir/$f", $bin);
+    return 'nhansu-api.php?a=img&f=' . $f;
 }

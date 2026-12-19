@@ -3158,7 +3158,7 @@ function histLog_(b) {
  * Web gửi cả bộ chặng đã thêm/sửa/xoá; ghi đè tab "Lộ trình đào tạo (web)" trong People OS. Tab "Đào tạo" gốc giữ nguyên;
  * lúc đọc, chặng trong tab web đè lên chặng cùng mã VTxx-chặng, dòng "Đã xoá" thì ẩn. */
 const NS_PATH_TAB = 'Lộ trình đào tạo (web)';
-const NS_PATH_COLS = ['Mã chặng', 'Mã vị trí', 'Tên vị trí', 'Chặng', 'Năng lực', 'Cần nắm', 'Thực hành', 'Điều kiện đạt', 'Người kèm', 'Tài liệu', 'Link học (Drive / NotebookLM)', 'Trạng thái', 'Người sửa', 'Sửa lúc'];
+const NS_PATH_COLS = ['Mã chặng', 'Mã vị trí / chương trình', 'Tên vị trí / chương trình', 'Chặng', 'Năng lực', 'Cần nắm', 'Thực hành', 'Điều kiện đạt', 'Người kèm', 'Tài liệu', 'Link học (Drive / NotebookLM)', 'Trạng thái', 'Người sửa', 'Sửa lúc', 'Ảnh (noibo)'];
 function nsPath_(b) {
   const rows = Array.isArray(b.rows) ? b.rows : [];
   const lock = LockService.getScriptLock();
@@ -3168,9 +3168,9 @@ function nsPath_(b) {
     let sh = ss.getSheetByName(NS_PATH_TAB);
     if (!sh) { sh = ss.insertSheet(NS_PATH_TAB); sh.setFrozenRows(1); }
     sh.clearContents();
-    const v = [NS_PATH_COLS].concat(rows.filter((r) => /^VT\d+$/.test(String(r.vt || '')) && /^\d+$/.test(String(r.step || ''))).map((r) => [
+    const v = [NS_PATH_COLS].concat(rows.filter((r) => /^(VT|CT)\d+$/.test(String(r.vt || '')) && /^\d+$/.test(String(r.step || ''))).map((r) => [
       r.vt + '-' + r.step, r.vt, r.vtName || '', "'" + r.step, r.skill || '', r.learn || '', r.practice || '', r.pass || '', r.coach || '', r.files || '', r.link || '',
-      r.del ? 'Đã xoá' : 'Đang dùng', r.by || '', r.at || '']));
+      r.del ? 'Đã xoá' : 'Đang dùng', r.by || '', r.at || '', (Array.isArray(r.imgs) ? r.imgs : []).join('\n')]));
     sh.getRange(1, 1, v.length, NS_PATH_COLS.length).setValues(v);
     sh.getRange(1, 1, 1, NS_PATH_COLS.length).setFontWeight('bold');
     return { n: v.length - 1 };
@@ -3183,7 +3183,7 @@ function nsPathMerge_(train) {
   sh.getRange(2, 1, sh.getLastRow() - 1, NS_PATH_COLS.length).getDisplayValues().forEach((r) => {
     if (!r[0]) return;
     if (r[11] === 'Đã xoá') { delete map[r[0]]; return; }
-    map[r[0]] = { vt: r[1], vtName: r[2], step: r[3], skill: r[4], learn: r[5], practice: r[6], pass: r[7], coach: r[8], files: r[9], kn: (map[r[0]] || {}).kn || '', link: r[10] };
+    map[r[0]] = { vt: r[1], vtName: r[2], step: r[3], skill: r[4], learn: r[5], practice: r[6], pass: r[7], coach: r[8], files: r[9], kn: (map[r[0]] || {}).kn || '', link: r[10], imgs: String(r[14] || '').split('\n').filter(String) };
   });
   return Object.keys(map).map((k) => map[k]).sort((a, b) => a.vt < b.vt ? -1 : a.vt > b.vt ? 1 : (+a.step) - (+b.step));
 }

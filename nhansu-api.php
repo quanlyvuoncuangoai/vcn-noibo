@@ -158,6 +158,18 @@ try {
             $m = (string) ($b['month'] ?? '');
             ns_out(['ok' => true, 'result' => ns_save('eval', ['Tháng' => $m, 'Mã nhân sự' => $me['Mã nhân sự']], ['Ý kiến nhân sự' => (string) ($b['note'] ?? '')], $by, true)]);
 
+        case 'img':
+            // Ảnh bước đào tạo (ai đăng nhập cũng xem được)
+            $f = (string) ($_GET['f'] ?? '');
+            if (!preg_match('/^[a-f0-9]{20}\.jpg$/', $f) || !is_file(DATA . '/daotao-img/' . $f)) { http_response_code(404); exit; }
+            header('Content-Type: image/jpeg'); header('Cache-Control: private, max-age=604800');
+            readfile(DATA . '/daotao-img/' . $f); exit;
+
+        case 'pathImg':
+            if (!$post) break;
+            $need($full || $chi, 'Chỉ Phòng Nhân sự sửa chương trình đào tạo');
+            ns_out(['ok' => true, 'url' => dt_img_save((string) ($b['data'] ?? ''))]);
+
         case 'path':
         case 'pathDel':
             // Chương trình đào tạo: Phòng Nhân sự thêm, sửa, xoá chặng (chị dặn 19/12)
