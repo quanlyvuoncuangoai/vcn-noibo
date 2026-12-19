@@ -168,6 +168,9 @@ try {
                 if ($k === 'tt' && $part === 'vh') { $s['d']['rep'] = ['by' => 'Vận hành', 'u' => $by, 'at' => $at]; }
                 if ($op === 'done') {
                     if ($k === 'ky' || $k === 'rv') throw new RuntimeException('Bước này do cô bấm trên điện thoại');
+                    // Ngày đón chỉ tích được từ ngày đoàn đến (lỗi 19/12: tích trước cả tháng được); chị vẫn tích được khi cần
+                    $dd = (string) ($r['meta']['date'] ?? '');
+                    if ($k === 'ngay' && !$chi && preg_match('/^\d{4}-\d{2}-\d{2}/', $dd) && substr($dd, 0, 10) > ob_now()->format('Y-m-d')) throw new RuntimeException('Chưa tới ngày đón (' . substr($dd, 8, 2) . '/' . substr($dd, 5, 2) . '), tích bước này vào ngày đoàn đến');
                     if ($k === 'tt' && $part === 'vh') { /* chỉ là báo thu, chưa xong bước */ }
                     else {
                         if ($k === 'tt' && empty($s['d']['rep'])) throw new RuntimeException('Chờ Vận hành báo số tiền thu tại vườn');

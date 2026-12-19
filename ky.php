@@ -31,6 +31,13 @@ $review = !empty($_GET['r']);
 $kind = $review ? 'rv' : 'ky';
 $tok = (string) ($_GET['t'] ?? '');
 $row = (jload('close_flow', [])['rows'] ?? [])[$cid] ?? null;
+// Đoàn đã xong 8 bước thì hồ sơ đã chuyển sang lưu trữ (lỗi 19/12: cô gửi đánh giá xong tải lại thấy "Link không còn dùng được").
+// Chỉ khi mở xem (GET) và lượt cuối đã xong phần này: hiện lời cảm ơn, không cho gửi lại.
+if (!is_array($row) && $_SERVER['REQUEST_METHOD'] !== 'POST' && preg_match('/^[a-f0-9]{32}$/', (string) ($_GET['t'] ?? ''))) {
+    $L = (jload('close_flow', [])['arch'] ?? [])[$cid] ?? [];
+    $last = is_array($L) && $L ? end($L) : null;
+    if (is_array($last) && !empty($last[$kind]['done'])) $row = $last;
+}
 $tk = is_array($row) ? ($row[$kind]['tok'] ?? null) : null;
 $valid = $tk && preg_match('/^[a-f0-9]{32}$/', $tok) && hash_equals((string) $tk['h'], hash('sha256', $tok)) && time() < (int) $tk['exp'];
 $digits = fn($s) => substr(preg_replace('/\D/', '', (string) $s), -9);
@@ -146,7 +153,7 @@ button{min-height:48px;padding:10px 18px;border-radius:12px;border:0;background:
 <?php if (!$valid && !(is_array($row) && !empty($row[$kind]['done']))): ?>
 <h1>Link không còn dùng được</h1><p>Link đã hết hạn hoặc không đúng. <?= $Co ?> nhờ nhân viên vườn gửi lại link mới giúp em.</p>
 <?php elseif (!empty($row[$kind]['done'])): ?>
-<h1>Cảm ơn <?= $co ?></h1><div class="ok"><?= $review ? 'Vườn đã nhận đánh giá của ' . $co . '.' : 'Biên bản đã được ký lúc ' . $esc($row['ky']['at'] ?? '') . '.' ?></div>
+<h1>Cảm ơn <?= $co ?></h1><div class="ok"><?= $review ? 'Vườn đã nhận đánh giá của ' . $co . '.' : 'Biên bản đã được ký lúc ' . $esc(preg_replace('/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d).*$/', '$4 ngày $3/$2/$1', (string) ($row['ky']['at'] ?? ''))) . '.' ?></div>
 <?php if (!$review && $remain > 0 && !empty($v['acc']) && empty($row['tt']['done'])): ?><h1 style="margin-top:18px">Thanh toán phần còn lại</h1><div id="qr"></div><?php endif; ?>
 <?php elseif ($review): ?>
 <h1><?= $Co ?> thấy buổi trải nghiệm thế nào?</h1><p><?= $esc($m['name'] ?? '') ?><?= $date ? ' · ' . $date : '' ?></p>

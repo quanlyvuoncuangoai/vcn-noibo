@@ -11,7 +11,7 @@
     { k: 'coc', t: 'Tài chính nhận cọc', who: 'Tài chính', do: ['Đối chiếu sao kê ngân hàng', 'Ghi sổ thu cọc, gắn mã đoàn'] },
     { k: 'cb', t: 'Vận hành chuẩn bị', who: 'Vận hành', do: [] },
     { k: 'ngay', t: 'Ngày đón', who: 'Vận hành', do: [] },
-    { k: 'ky', t: 'Cô ký biên bản', who: 'Cô giáo', do: ['Vận hành đưa cô quét mã QR', 'Cô đọc biên bản, nhập số điện thoại đã đăng ký, ký bằng ngón tay'] },
+    { k: 'ky', t: 'Cô ký biên bản', who: 'Cô giáo', do: ['Vận hành đưa cô quét mã QR', 'Cô đọc biên bản, ghi họ tên, ký bằng ngón tay'] },
     { k: 'tt', t: 'Thanh toán còn lại', who: 'Vận hành → Tài chính', do: ['Vận hành: đưa mã QR chuyển khoản cho cô, báo số tiền đã thu', 'Tài chính: đối soát, ghi doanh thu thực tế, xác nhận đã thu đủ'] },
     { k: 'csk', t: 'Sale chăm sóc', who: 'Sale', do: [] },
     { k: 'rv', t: 'Kết ca, kết thúc hợp đồng', who: 'Mọi bộ phận', do: ['Sale, Vận hành, Tài chính ghi các sự cố, vấn đề của đoàn (ghi luôn vào Sổ sự cố)', 'Sale gửi link review cho cô, cô chấm sao', 'Từ 3 sao trở xuống tự mở việc cho chị; cô review xong là kết thúc hợp đồng, hồ sơ khoá'] },
@@ -47,7 +47,7 @@
     if (!j.ok) throw new Error(j.error || 'Lỗi');
     return j;
   }
-  async function load() { const j = await call(null, true); Object.assign(st, { rows: j.rows || {}, roles: j.roles || [], hnv: j.hnv || [], vuon: j.vuon || {}, drive: j.drive || {}, photo: j.photo || {}, sos: j.sos || [], rates: j.rates || st.rates, csrf: j.csrf || st.csrf, loaded: true }); }
+  async function load() { const j = await call(null, true); Object.assign(st, { rows: j.rows || {}, arch: j.arch || {}, roles: j.roles || [], hnv: j.hnv || [], vuon: j.vuon || {}, drive: j.drive || {}, photo: j.photo || {}, sos: j.sos || [], rates: j.rates || st.rates, csrf: j.csrf || st.csrf, loaded: true }); }
   // Bấm nhanh nhiều ô liền: xếp hàng gửi lần lượt, không bỏ lần bấm nào (trước đây đang gửi thì bỏ qua, ô tự nhảy về)
   let actQ = Promise.resolve();
   function act(body, okMsg) { const p = actQ.then(() => actNow(body, okMsg)); actQ = p.catch(() => {}); return p; }
@@ -143,7 +143,7 @@
   }
   function bepText(r) {
     const m = r.meta || {}, x = money(r), d = D(r, 'cb'); let t = startMin(r), eat = '';
-    sched(r).forEach((s) => { if (!eat && /ăn|trưa|xế/i.test(s.t)) eat = hm(t); t += +s.m || 0; });
+    sched(r).forEach((s) => { if (!eat && /(suất|bữa|ăn|cơm)\s*(trưa|xế|chiều)|^ăn\b|bữa ăn/i.test(s.t)) eat = hm(t); t += +s.m || 0; }); // 'Cho gà vịt ăn' không phải giờ ra món
     const L = ['PHIẾU GỬI BẾP · VƯỜN CỦA NGOẠI', 'Đoàn: ' + (m.name || r._cid), 'Ngày: ' + (m.date ? dmy(m.date) : '…') + (eat ? ' · ra món lúc ' + eat : m.from ? ' · đoàn đến ' + m.from : ''),
       'Suất bé: ' + (x.kids || m.kids || 0) + (m.kidMeal ? ' × ' + m.kidMeal : ''), 'Suất thầy cô: ' + (m.teachers || 0) + (m.adultMeal ? ' × ' + m.adultMeal : '')];
     if (+m.parents) L.push('Suất phụ huynh: ' + m.parents);
@@ -154,7 +154,7 @@
     (m.menu || []).forEach((t) => L.push('- ' + t));
     if (!m.kidMeal && !m.adultMeal && !(m.menu || []).length) L.push('- Sale chưa chọn món: mở hồ sơ đoàn ở Phòng Sale để cập nhật món.');
     if (m.diet) L.push('Ăn riêng (chay, dị ứng): ' + m.diet);
-    if (m.special) L.push('Yêu cầu riêng: ' + m.special);
+    if (m.special) L.push('Yêu cầu riêng: ' + [...new Set(String(m.special).split(' · '))].join(' · '));
     if (d.bepNote) L.push('Ghi thêm: ' + d.bepNote);
     L.push('Nhớ lấy mẫu lưu, niêm phong 24 giờ.');
     return L.join('\n');
@@ -307,7 +307,7 @@
       const ok = PREP.every(([q]) => q === 'hnv' ? (ids.length >= need || (d.prep || {}).hnv) : (d.prep || {})[q]);
       const lock = !isCur && !chi();
       const T = st.tool[cid] || '';
-      const head = `<p class="cd-sm">Đoàn ${x.kids} bé, ${esc(m.teachers || 0)} thầy cô · cọc đã đóng <b>${vnd(x.dep)}</b>${m.special ? ' · <b>Yêu cầu riêng:</b> ' + esc(m.special) : ''}</p>`
+      const head = `<p class="cd-sm">Đoàn ${x.kids} bé, ${esc(m.teachers || 0)} thầy cô · cọc đã đóng <b>${vnd(x.dep)}</b>${m.special ? ' · <b>Yêu cầu riêng:</b> ' + esc([...new Set(String(m.special).split(' · '))].join(' · ')) : ''}</p>`
       const chk = PREP.map(([q, t, due]) => box(cid, 'cb', 'prep.' + q, q === 'hnv' ? (ids.length >= need || (d.prep || {}).hnv) : (d.prep || {})[q], `${esc(t)}${q === 'hnv' ? ` <small class="cd-mut">(đã xếp ${ids.length}/${need})</small>` : ''} <span class="cd-tag">${due}</span>`, lock)).join('')
       const tools = (has('vh') ? '<p class="cd-sm" style="margin:2px 0 6px"><b>Bấm để làm từng phần:</b></p><div class="cd-tools cd-big">' + [['hnv', '👥 Hoạt náo viên, lịch hoạt động (' + ids.length + '/' + need + ')'], ['bep', '🍲 Phiếu gửi bếp'], ['nvl', '🧺 Nguyên vật liệu'], ['in', '📄 Xuất file']].map(([t, n]) => `<button class="cd-btn cd-tl${T === t ? '' : ' ghost'}" data-cd="tool" data-c="${esc(cid)}" data-t="${t}">${n}</button>`).join('') + '</div>' : '<p class="cd-sm cd-mut">Lịch hoạt động, hoạt náo viên, phiếu bếp, nguyên vật liệu do Vận hành làm.</p>');
       let h = '';
@@ -415,6 +415,12 @@
     return { hd: 'Báo cọc ' + vnd(x.dep), coc: 'Đã nhận cọc ' + vnd(x.dep), cb: (D(r, 'cb').hnv || []).length + ' hoạt náo viên', ngay: x.kids + ' bé thực tế · niêm phong ' + (D(r, 'ngay').niem || ''), ky: onlySale() ? 'Cô đã ký' : s.by + ' ký', tt: 'Đã thu đủ', csk: 'Đã chăm sóc', rv: (D(r, 'rv').s || 0) + ' sao · ' + (D(r, 'rv').iss || []).length + ' vấn đề' }[k] || '';
   }
   function khung(cid, only) {
+    // Đoàn đã xong 8 bước, hồ sơ đã khoá vào lưu trữ: hiện tóm tắt lượt đã xong, không mở lượt mới trống (lỗi 19/12)
+    const L = st.arch && st.arch[cid];
+    if (!st.rows[cid] && Array.isArray(L) && L.length) { const a = L[L.length - 1], m = a.meta || {}, lk = a.lock || {};
+      return `<div class="cd-k"><div class="cd-kh"><div><b class="cd-name">${esc(m.name || cid)}</b><small>${[m.date ? dmy(m.date) : '', m.kids ? m.kids + ' bé' : '', m.owner ? 'Sale: ' + m.owner : ''].filter(Boolean).map(esc).join(' · ')}</small></div><span class="cd-pill ok">Đã hoàn tất lượt ${esc(lk.round || L.length)}</span></div>`
+        + '<div class="cd-bar">' + STEPS.map((s) => `<i class="${done(a, s.k) ? 'done' : ''}" title="${esc(s.t)}"></i>`).join('') + '</div>'
+        + `<div class="cd-b"><ul class="cd-do">${STEPS.map((s) => `<li><b>${esc(s.t)}</b>: ${esc(summary(Object.assign({ _cid: cid }, a), s.k) || 'chưa làm')}</li>`).join('')}</ul><p class="cd-sm cd-mut">Hồ sơ đã khoá lúc ${esc(lk.at || '')}${lk.by ? ' · ' + esc(lk.by) : ''}. Đoàn đặt lại thì Sale tạo phiếu cọc mới trong hồ sơ khách.</p></div></div>`; }
     const r = Object.assign({ _cid: cid }, st.rows[cid] || {}), m = r.meta || {}, c = cur(r), ci = STEPS.findIndex((s) => s.k === c);
     const state = (i) => done(r, STEPS[i].k) ? 'done' : i === ci ? 'cur' : '';
     const part = only ? String(only).split(',') : null;
