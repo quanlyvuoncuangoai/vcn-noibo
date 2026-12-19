@@ -65,6 +65,7 @@ function doGet(e) {
     }
     if (want('fin')) { try { out.fin = fin_(); } catch (err) { out.fin = { err: String(err.message || err) }; } }
     if (what.includes('sop')) out.sop = sop_(); // Quy trình các phòng: SOP, link workflow từ Operation OS (chỉ khi được hỏi riêng)
+    if (what.includes('ai')) { try { out.ai = ai_(); } catch (err) { out.ai = { err: String(err.message || err) }; } } // Phòng AI: Claude ghi kết quả ở đây
     if (what.includes('ns')) out.ns = ns_(); // Phòng Nhân sự: chỉ đọc khi được hỏi riêng (lương không vào bộ đệm chung)
     if (want('fin') || what.includes('kiot')) { try { out.kiot = kiot_(); } catch (err) { out.kiot = { err: String(err.message || err) }; } }
     return out;
@@ -78,6 +79,7 @@ function doPost(e) {
     if (body.action === 'addTask') return addTask_(body);
     if (body.action === 'editTask') return editTask_(body);
     if (body.action === 'quickEntry') return quickEntry_(body);
+    if (body.action === 'aiSync') return aiSync_(body); // Phòng AI: yêu cầu từ noibo → Task OS tab Yêu cầu AI
     if (body.action === 'feedback') return addFeedback_(body);
     if (body.action === 'leave') return addLeave_(body);
     if (body.action === 'area') return updateArea_(body);
@@ -3221,4 +3223,52 @@ function nsPathMerge_(train) {
     map[r[0]] = { vt: r[1], vtName: r[2], step: r[3], skill: r[4], learn: r[5], practice: r[6], pass: r[7], coach: r[8], files: r[9], kn: (map[r[0]] || {}).kn || '', link: r[10], imgs: String(r[14] || '').split('\n').filter(String) };
   });
   return Object.keys(map).map((k) => map[k]).sort((a, b) => a.vt < b.vt ? -1 : a.vt > b.vt ? 1 : (+a.step) - (+b.step));
+}
+
+
+/* ---------- Phòng AI (19/12): yêu cầu cho AI lưu ở Task OS tab "Yêu cầu AI" ----------
+ * noibo ghi các cột người gửi; Claude (chạy mỗi ngày) đọc dòng "Mới", làm, ghi Trạng thái, Kết quả, Link, Claude cập nhật lúc.
+ * noibo đọc lại tab này (what=ai) để hiện kết quả trong Phòng AI. */
+const AI_TAB = 'Yêu cầu AI';
+const AI_COLS = ['Mã', 'Gửi lúc', 'Người gửi', 'Phòng', 'Loại', 'Yêu cầu', 'Ưu tiên', 'Trạng thái', 'Kết quả', 'Link', 'Claude cập nhật lúc', 'Ghi chú chị'];
+const AI_WEB = ['Gửi lúc', 'Người gửi', 'Phòng', 'Loại', 'Yêu cầu', 'Ưu tiên', 'Ghi chú chị'];
+function aiSheet_() {
+  const ss = SpreadsheetApp.openById(IDS.TASK);
+  let sh = ss.getSheetByName(AI_TAB);
+  if (!sh) { sh = ss.insertSheet(AI_TAB); sh.getRange(1, 1, 1, AI_COLS.length).setValues([AI_COLS]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  return sh;
+}
+function aiSync_(b) {
+  const rows = Array.isArray(b.rows) ? b.rows : [];
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = aiSheet_();
+    const n = Math.max(sh.getLastRow() - 1, 0);
+    const codes = n ? sh.getRange(2, 1, n, 1).getDisplayValues().map((r) => r[0]) : [];
+    let done = 0;
+    rows.forEach((r) => {
+      const code = String(r['Mã'] || '');
+      if (!/^AI-\d{6}-\d{6}$/.test(code)) return;
+      let i = codes.indexOf(code);
+      if (i < 0) {
+        const v = AI_COLS.map((c) => c === 'Mã' ? code : c === 'Trạng thái' ? (r['Trạng thái'] || 'Mới') : (AI_WEB.indexOf(c) >= 0 ? String(r[c] || '') : ''));
+        sh.appendRow(v); codes.push(code);
+      } else {
+        const row = i + 2;
+        AI_WEB.forEach((c) => { if (r[c] !== undefined) sh.getRange(row, AI_COLS.indexOf(c) + 1).setValue(String(r[c])); });
+        // Web chỉ đổi trạng thái khi người gửi huỷ hoặc gửi lại
+        if (r['Trạng thái'] === 'Đã huỷ' || r['Trạng thái'] === 'Mới') sh.getRange(row, AI_COLS.indexOf('Trạng thái') + 1).setValue(r['Trạng thái']);
+      }
+      done++;
+    });
+    return { n: done };
+  } finally { lock.releaseLock(); }
+}
+function ai_() {
+  const sh = SpreadsheetApp.openById(IDS.TASK).getSheetByName(AI_TAB);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, AI_COLS.length).getDisplayValues().filter((r) => r[0]).map((r) => {
+    const o = {}; AI_COLS.forEach((c, i) => { o[c] = r[i]; }); return o;
+  });
 }

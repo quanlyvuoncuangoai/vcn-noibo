@@ -1284,6 +1284,8 @@
     { key: 'vanhanh', perm: 'phong_vanhanh', ic: '🌿', name: 'Phòng Vận hành', desc: 'Điều phối nhân sự vườn: lịch, chốt đoàn, khu, kho, kết ca', depts: ['Điều hành', 'Chăm vườn', 'Kho & mua hàng'] },
     // Phòng Nhân sự (18/12): Vận hành vào được phần hoạt náo viên (nhansu_hnv), không thấy lương, hồ sơ người khác
     { key: 'nhansu', perm: 'phong_nhansu', alt: 'nhansu_hnv', ic: '👥', name: 'Phòng Nhân sự', desc: 'Hồ sơ, đánh giá, chấm công, lương, đào tạo, nghỉ phép, nghỉ việc', depts: ['Nhân sự'] },
+    // Phòng AI (19/12): yêu cầu cho Claude chạy mỗi sáng, hỏi ChatGPT / Gemini
+    { key: 'ai', perm: 'phong_ai', ic: '🤖', name: 'Phòng AI', desc: 'Ghi yêu cầu cho Claude làm mỗi sáng, hỏi ChatGPT, Gemini, tạo ảnh', depts: ['AI'] },
   ];
   const roomTasks = (r) => D.openTasks().filter((t) => !r.depts.length || r.depts.includes(t['Bộ phận']));
   const lateOf = (a) => a.filter((t) => t._d && days(t._d) < 0);
@@ -1387,6 +1389,9 @@
     if (r.key === 'sanpham' && can('sanpham')) {
       // Phòng Sản phẩm: một khung trang đầy đủ, giống Phòng Sale
       return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><a href="sanpham.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="sanpham.php${subHash()}" data-hash="${esc(location.hash)}" title="Phòng Sản phẩm"></iframe>`;
+    }
+    if (r.key === 'ai') {
+      return `<div class="crumb csbar"><a href="#phong">‹ Các phòng</a><a href="ai.php${subHash()}" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="ai.php${subHash()}" data-hash="${esc(location.hash)}" title="Phòng AI"></iframe>`;
     }
     if (r.key === 'nhansu') {
       // Phòng Nhân sự: một khung trang đầy đủ, đọc ghi People OS
