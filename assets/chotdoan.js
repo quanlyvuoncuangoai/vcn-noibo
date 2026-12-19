@@ -145,7 +145,7 @@
     const names = Object.entries(s.names || {}).map(([c, n]) => [c, fold(n)]);
     const find = (t) => { t = fold(t); if (!t) return ''; const hit = names.find(([, n]) => n === t) || names.find(([, n]) => n.length > 3 && (t.includes(n) || n.includes(t))); return hit ? hit[0] : ''; };
     const need = {}, src = {}, miss = [];
-    const add = (code, q, a) => ((s.bom || {})[code] || []).forEach((l) => { need[l.m] = (need[l.m] || 0) + l.q * q; (src[l.m] = src[l.m] || new Set()).add(a); });
+    const add = (code, q, a) => ((s.bom || {})[code] || []).forEach((l) => { const k = l.per === 'nhom' ? Math.ceil(q / 10) : l.per === 'doan' ? 1 : q; need[l.m] = (need[l.m] || 0) + l.q * k; (src[l.m] = src[l.m] || new Set()).add(a); });
     const items = [];
     // Chỉ tính nguyên vật liệu của hoạt động (chị dặn 18/12); món ăn do bếp lo theo phiếu bếp
     const acts = sched(r).map((x) => x.t).filter((t) => !/^(đón đoàn|tổng kết|ăn trưa|nghỉ trưa|chơi tự do)/i.test(t));

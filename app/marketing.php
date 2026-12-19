@@ -8,7 +8,7 @@ const MK_KEYS = [
     'Kho tư liệu' => 'Mã tư liệu', 'Mã ưu đãi' => 'Mã', 'Quảng cáo' => 'Mã quảng cáo', 'Yêu cầu các phòng' => 'Mã', 'Bài mẫu' => 'Mã',
     'Trend tuần' => 'Mã', 'Báo cáo Marketing' => 'Ngày', 'Cài đặt AI' => 'Việc', 'Định hướng dự án' => 'Mã dự án', 'Nhật ký AI' => 'Mã',
 ];
-const MK_SYNC_EVERY = 1800; // 30 phút
+const MK_SYNC_EVERY = 600; // 10 phút (19/12) // 30 phút
 
 function mk_load(): array
 {

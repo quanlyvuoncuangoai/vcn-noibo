@@ -11,7 +11,7 @@ function ask(msg, ok = 'Đồng ý') {
   });
 }
 /* Phòng Tài chính · noibo. Đọc Financial OS (KeHoach, 06_DongTien, Nhập nhanh, YeuCauChi, công nợ) qua noibo.
- * Dự toán và gắn dự án lưu trên web trước (hàng chờ chung), Financial OS nhận theo đợt 30 phút.
+ * Dự toán và gắn dự án lưu trên web trước (hàng chờ chung), Financial OS nhận theo đợt 10 phút.
  * Duyệt chi, báo đã trả, đề nghị chi, duyệt đề xuất ngân sách dùng lại thao tác của noibo (api.php). */
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);

@@ -7,7 +7,7 @@ declare(strict_types=1);
  * Khoá chặng: VTxx-số chặng (trùng khoá Tiến độ đào tạo nên tích học cũ vẫn giữ).
  */
 
-const DT_EVERY = 1800;
+const DT_EVERY = 600; // 10 phút (19/12)
 const DT_FIELDS = ['vtName', 'skill', 'learn', 'practice', 'pass', 'coach', 'files', 'link', 'imgs'];
 /** Mã lộ trình: VTxx theo vị trí, CTxx chương trình riêng (chị dặn 19/12: tạo chương trình mới gồm nhiều bước) */
 const DT_CODE = '/^(VT|CT)\d{2,3}$/';

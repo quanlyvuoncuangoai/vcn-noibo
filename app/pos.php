@@ -703,16 +703,18 @@ function pos_bom(bool $force = false): array
     // mỗi món lấy phiên bản công thức mới nhất
     $ver = [];
     foreach ($r['bom'] ?? [] as $l) { $p = (string) $l['Product_ID']; $v = (string) ($l['Version'] ?? ''); if (!isset($ver[$p]) || strcmp($v, $ver[$p]) > 0) $ver[$p] = $v; }
-    $bom = [];
+    $bom = []; $pn = [];
     foreach ($r['bom'] ?? [] as $l) {
         $p = (string) $l['Product_ID']; if ((string) ($l['Version'] ?? '') !== $ver[$p]) continue;
         $y = pos_vn_num($l['Yield_Qty'] ?? '') ?: 1; $q = pos_vn_num($l['Qty_Before_Loss'] ?? '') ?: pos_vn_num($l['Qty_Per_Yield'] ?? '');
         if ($q <= 0) continue;
         $mid = (string) $l['Material_ID'];
         if (!isset($mats[$mid])) $mats[$mid] = ['name' => (string) $l['Material_Name'], 'cat' => '', 'u' => (string) ($l['UOM'] ?? ''), 'pu' => '', 'per' => 1, 'cost' => 0];
-        $bom[$p][] = ['m' => $mid, 'q' => $q / $y, 'u' => (string) ($l['UOM'] ?? '')];
+        $per = mb_strtolower(trim((string) ($l['Per'] ?? '')));
+        $bom[$p][] = ['m' => $mid, 'q' => $q / $y, 'u' => (string) ($l['UOM'] ?? '')] + ($per === 'nhóm' ? ['per' => 'nhom'] : ($per === 'đoàn' ? ['per' => 'doan'] : []));
+        if (($l['Product_Name'] ?? '') !== '') $pn[$p] = (string) $l['Product_Name'];
     }
-    $c = ['at' => time(), 'bom' => $bom ?: new stdClass(), 'mats' => $mats ?: new stdClass()];
+    $c = ['at' => time(), 'bom' => $bom ?: new stdClass(), 'mats' => $mats ?: new stdClass(), 'pn' => $pn ?: new stdClass()];
     jsave('pos_bom', $c);
     return json_decode(json_encode($c), true);
 }

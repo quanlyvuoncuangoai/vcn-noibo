@@ -1955,7 +1955,7 @@ function dhBox(c) {
   const fill = s && DH_F.some(([k]) => !s[k] && c[CAMP_DH[k] || k]);
   const fld = ([k, l, ph, w]) => w ? `<label class="w">${l}<textarea ${s ? 'data-dh' : 'data-ck'}="${s ? k : CAMP_DH[k] || k}" rows="2" placeholder="${esc(ph || '')}">${esc(val(k))}</textarea></label>`
     : `<label>${l}<input ${s ? 'data-dh' : 'data-ck'}="${s ? k : CAMP_DH[k] || k}" value="${esc(val(k))}" placeholder="${esc(ph || '')}"></label>`;
-  const note = s ? `<p class="note">Định hướng dùng chung với ${esc(s.kind.toLowerCase())} <b>${esc(s.id)} · ${esc(short(s.name, 60))}</b> trong Strategy OS. Sửa ở đây là Phòng Chiến lược thấy ngay; Strategy OS nhận trong vòng 30 phút.${s.pending ? ' <b>Có thay đổi đang chờ gửi Strategy OS.</b>' : ''}${fill ? ' Ô nào Strategy OS còn trống thì đang hiện nội dung cũ của chiến dịch; bấm Lưu để đưa lên.' : ''}</p>`
+  const note = s ? `<p class="note">Định hướng dùng chung với ${esc(s.kind.toLowerCase())} <b>${esc(s.id)} · ${esc(short(s.name, 60))}</b> trong Strategy OS. Sửa ở đây là Phòng Chiến lược thấy ngay; Strategy OS nhận trong vòng 10 phút.${s.pending ? ' <b>Có thay đổi đang chờ gửi Strategy OS.</b>' : ''}${fill ? ' Ô nào Strategy OS còn trống thì đang hiện nội dung cũ của chiến dịch; bấm Lưu để đưa lên.' : ''}</p>`
     : `<p class="hint" style="margin:0 0 10px">Chiến dịch chưa gắn chiến lược, dự án nên định hướng lưu riêng ở chiến dịch (Marketing OS).</p>`;
   return sec('cd-dh', s ? 'Định hướng chung' : 'Định hướng', `${note}<div class="fld">${DH_F.map(fld).join('')}</div>`,
     `${s ? `<button class="btn sm" data-savedh="${esc(s.id)}">Lưu định hướng</button>` : ''}<button class="btn sm ai" data-aifill2="${esc(c.id)}">AI điền</button>`);
@@ -2161,7 +2161,7 @@ function vCaidat() {
   ensureTrend(); const L = window.MKLIVE || {}; const last = L.last || null;
   const okT = (b, t1, t0) => `<span class="tag ${b ? 'g' : 'y'}">${b ? t1 : t0}</span>`;
   const conn = [
-    ['Marketing OS', 'Chiến dịch, nội dung, kho, ưu đãi, quảng cáo. Web lưu trước, gửi về mỗi 30 phút.', okT(true, 'Đã nối', ''), `${L.pending ? L.pending + ' thay đổi chờ gửi' : 'Đã khớp'}${last && last.when ? ' · gửi lần cuối ' + esc(last.when) : ''}`, `<a class="lnk sm" href="${MKT_OS}" target="_blank" rel="noopener">Mở ↗</a>`],
+    ['Marketing OS', 'Chiến dịch, nội dung, kho, ưu đãi, quảng cáo. Web lưu trước, gửi về mỗi 10 phút.', okT(true, 'Đã nối', ''), `${L.pending ? L.pending + ' thay đổi chờ gửi' : 'Đã khớp'}${last && last.when ? ' · gửi lần cuối ' + esc(last.when) : ''}`, `<a class="lnk sm" href="${MKT_OS}" target="_blank" rel="noopener">Mở ↗</a>`],
     ['Strategy OS', 'Chiến lược, dự án, định hướng chung, kho tư liệu chiến lược. Ghi qua hàng chờ Phòng Chiến lược.', okT(STRAT().length, 'Đã nối', 'Chưa đọc được'), `${STRAT().length} chiến lược, dự án · ${(L.kho || []).length} kho`, ''],
     ['Task OS', 'Việc Marketing (Bộ phận Marketing). Tạo việc ghi thẳng Bảng việc.', okT(DB.tasks.length, 'Đã nối', 'Chưa đọc được'), `${DB.tasks.filter((t) => /Marketing/.test(t.dept || '')).length} việc Marketing`, ''],
     ['Product OS', 'Sản phẩm, giá để gắn vào chiến dịch, live.', okT(L.cat, 'Đã nối', 'Chưa đọc được'), `${(L.cat || []).length} sản phẩm`, ''],
@@ -2189,7 +2189,7 @@ document.addEventListener('click', (e) => {
   if (d.savedh) {
     const f = {}; $$('[data-dh]').forEach((el) => { f[el.dataset.dh] = el.value; });
     t.disabled = true; t.textContent = 'Đang lưu…';
-    return MKLIVE.dh(d.savedh, f).then(() => { mirrorDH(); if ($('#dr').classList.contains('on')) closeDr(); toast('Đã lưu định hướng chung. Phòng Chiến lược thấy ngay, Strategy OS nhận trong 30 phút.', 'ok'); rr(); }).catch((err) => { t.disabled = false; t.textContent = 'Lưu định hướng'; toast('Chưa lưu được: ' + err.message, 'err'); });
+    return MKLIVE.dh(d.savedh, f).then(() => { mirrorDH(); if ($('#dr').classList.contains('on')) closeDr(); toast('Đã lưu định hướng chung. Phòng Chiến lược thấy ngay, Strategy OS nhận trong 10 phút.', 'ok'); rr(); }).catch((err) => { t.disabled = false; t.textContent = 'Lưu định hướng'; toast('Chưa lưu được: ' + err.message, 'err'); });
   }
   if (d.aifill2) {
     const c = camp(d.aifill2); const s = c.proj ? sItem(c.proj) : null; const prods = (c.prods || []).map(prodInfo); const offs = (c.offers || []).map((id) => DB.offers.find((o) => o.id === id)).filter(Boolean);

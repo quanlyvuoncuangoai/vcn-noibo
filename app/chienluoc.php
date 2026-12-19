@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 const CL_TYPES = ['stratEdit', 'projEdit', 'stratAdd', 'projAdd', 'addTask', 'idea', 'ideaUpdate', 'mktReq', 'dhSave', 'projDel'];
 const CL_COLS = ['covers', 'kho', 'sprods', 'focus', 'mkreq', 'wf'];
-const CL_EVERY = 1800;
+const CL_EVERY = 600; // 10 phút (19/12)
 
 function cl_load(): array
 {

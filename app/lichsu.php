@@ -12,7 +12,7 @@ declare(strict_types=1);
  */
 
 const LS_KEEP = 4000;       // mỗi phòng giữ tối đa 4.000 dòng mới nhất trên web
-const LS_EVERY = 1800;      // gửi Sheets mỗi 30 phút
+const LS_EVERY = 600; // gửi Sheets mỗi 10 phút (19/12, trước 30 phút)
 const LS_BATCH = 400;       // mỗi lần gửi tối đa 400 dòng
 
 /** Phòng ghi lịch sử → OS trên Google Sheets nhận dòng (khoá IDS trong Apps Script). */

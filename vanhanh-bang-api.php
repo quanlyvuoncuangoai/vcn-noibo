@@ -90,6 +90,8 @@ $supply = function () use ($chi) {
     $st = pos_stock(); $k = jload('kho_items', []);
     $names = [];
     foreach (pos_products() as $code => $p) if (isset(((array) ($bm['bom'] ?? []))[$code])) $names[$code] = $p['name'];
+    // Hoạt động đoàn lấy từ tab Định mức: tên theo Định mức nếu 01_Master không có mã đó
+    foreach ((array) ($bm['pn'] ?? []) as $code => $n) if (!isset($names[$code]) && isset(((array) ($bm['bom'] ?? []))[$code])) $names[$code] = $n;
     vb_out(['ok' => true, 'bom' => $bm['bom'] ?: new stdClass(), 'mats' => pos_items() ?: new stdClass(), 'names' => $names ?: new stdClass(),
         'types' => KHO_TYPES, 'cats' => KHO_CATS,
         'qty' => $st['qty'] ?: new stdClass(), 'min' => $st['min'] ?: new stdClass(), 'log' => array_slice(array_reverse($st['log']), 0, 400),

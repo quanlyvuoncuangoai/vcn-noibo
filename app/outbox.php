@@ -11,7 +11,10 @@ declare(strict_types=1);
  */
 
 const OB_ROOMS = ['viec', 'sale', 'thuchi', 'suco', 'gopy', 'vuon', 'taichinh', 'nhansu'];
-const OB_EVERY = 1800; // 30 phút
+const OB_EVERY = 600; // 10 phút (chị chốt 19/12, trước là 30 phút)
+const OB_FAST = ['thuchi']; // làn tiền: thu chi, cọc, thu đủ, duyệt chi gửi ngay khi bấm, không chờ đợt
+const OB_FAST_ACT = ['kiotCount', 'kiotFile']; // chốt quầy (hoá đơn + tiền két) cũng gửi ngay
+function ob_fast(array $q): bool { return in_array($q['room'] ?? '', OB_FAST, true) || in_array((string) ($q['args']['action'] ?? ''), OB_FAST_ACT, true); }
 const OB_MAX_TRIES = 3; // lỗi do dữ liệu (không phải mất mạng) thử 3 đợt rồi chuyển sang "Chưa gửi được"
 
 function ob_on(string $room): bool { return in_array($room, OB_ROOMS, true) && (bool) cfg('api_url'); }
@@ -108,6 +111,7 @@ function ob_push(string $room, array $args, array $patch, string $by): string
         ob_log_set($id, ['t' => time(), 'by' => $by, 'room' => $room, 'action' => (string) ($args['action'] ?? ''), 'code' => (string) ($args['code'] ?? ''), 'what' => ob_what($args), 'st' => 'Chờ gửi']);
         if (preg_match('/^TASK-(\d+)$/', (string) ($args['code'] ?? ''), $m) && ($args['action'] ?? '') === 'addTask') $d['taskN'] = max($d['taskN'], (int) $m[1]);
         jsave('outbox', $d);
+        if (ob_fast(['room' => $room, 'args' => $args])) @touch(DATA . '/ob_fast'); // báo auto_run chạy ngay sau khi trả lời người bấm
         $c = jload('cache', null);
         if (is_array($c)) { foreach ($patch as $p) ob_apply($c, $p); jsave('cache', $c); }
         return $id;
@@ -217,7 +221,9 @@ function ob_sync(string $by, int $maxSeconds = 240): array
 function ob_due(): bool
 {
     $d = ob_load();
-    return $d['queue'] && time() - (int) ($d['last']['at'] ?? 0) >= OB_EVERY - 60;
+    if (!$d['queue']) return false;
+    foreach ($d['queue'] as $q) if (ob_fast($q) && (int) ($q['tries'] ?? 0) === 0) return true;
+    return time() - (int) ($d['last']['at'] ?? 0) >= OB_EVERY - 60;
 }
 
 /** Tình trạng cho dòng nhỏ trên trang: số thay đổi chờ gửi, lần gửi gần nhất, dòng chưa gửi được (chỉ chị thấy chi tiết). */

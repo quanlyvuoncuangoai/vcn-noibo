@@ -1671,6 +1671,23 @@ function bom_() {
     .map((o) => pick_(o, ['Product_ID', 'Product_Name', 'Version', 'Yield_Qty', 'Material_ID', 'Material_Name', 'Qty_Per_Yield', 'UOM', 'Measured_Loss_Rate', 'Qty_Before_Loss', 'Component_Type']));
   const mats = table_(IDS.PRODUCT, '21_DB_Materials', 1).filter((o) => o['Material_ID'])
     .map((o) => pick_(o, ['Material_ID', 'Material_Name', 'Category', 'Base_UOM', 'Purchase_UOM', 'Base_Units_Per_Purchase', 'Planned_Cost_Per_Base_Unit']));
+  // 19/12 chị nhờ: hoạt động đoàn chưa có công thức trong 22_DB_BOM. Lấy thêm từ tab "Định mức" (tiêu đề hàng 7, Phòng Sản phẩm sửa ở đó):
+  // mỗi dòng nguyên liệu có mã VCN-NVL-, bỏ dòng tiền công (ĐVT đ) và "NVL gộp". Per = Tính theo (Bé / Nhóm / Đoàn). Món đã có trong 22_DB_BOM giữ nguyên.
+  try {
+    const have = {}; bom.forEach((o) => { have[o['Product_ID']] = 1; });
+    const dm = {};
+    table_(IDS.PRODUCT, 'Định mức', 7, 1, 8).forEach((o) => {
+      const p = String(o['Mã / phương án'] || '').trim(); if (!p || have[p]) return;
+      const d = dm[p] = dm[p] || { last: 0, lines: [] };
+      if (d.last && o._row !== d.last + 1) d.lines = []; // cùng mã có khối mới hơn ở dưới: lấy khối dưới cùng
+      d.last = o._row;
+      const m = String(o['Mã đầu vào'] || '').trim(), u = String(o['ĐVT'] || '').trim(), n = String(o['Nguyên liệu / khoản chi'] || '').trim();
+      if (!/^VCN-NVL-/.test(m) || u === 'đ' || /^NVL gộp|^Công /i.test(n)) return;
+      d.lines.push({ Product_ID: p, Product_Name: String(o['Sản phẩm / hoạt động'] || ''), Version: 'DM', Yield_Qty: '1', Material_ID: m, Material_Name: n,
+        Qty_Per_Yield: String(o['Lượng cao'] || o['Lượng thấp'] || ''), UOM: u, Measured_Loss_Rate: '', Qty_Before_Loss: '', Component_Type: 'Định mức', Per: String(o['Tính theo'] || 'Bé') });
+    });
+    Object.keys(dm).forEach((p) => { dm[p].lines.forEach((l) => bom.push(l)); });
+  } catch (e) { /* tab Định mức đổi cấu trúc thì chỉ dùng 22_DB_BOM */ }
   return { bom: bom, mats: mats };
 }
 

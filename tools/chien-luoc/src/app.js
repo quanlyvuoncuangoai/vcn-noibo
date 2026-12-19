@@ -10,7 +10,7 @@ function ask(msg, ok = 'Đồng ý') {
     document.body.appendChild(el); el.querySelector('[data-ok]').focus();
   });
 }
-/* Phòng Chiến lược · noibo. Đọc Strategy OS, Task OS (qua noibo), lưu thay đổi trên web, Sheets nhận theo đợt 30 phút. */
+/* Phòng Chiến lược · noibo. Đọc Strategy OS, Task OS (qua noibo), lưu thay đổi trên web, Sheets nhận theo đợt 10 phút. */
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -928,7 +928,7 @@ function aiForm(what, id) {
 }
 function queueBox() {
   const q = Q(), last = STORE.last;
-  const el = modal('Thay đổi chờ gửi Google Sheets', `<p class="muted" style="margin:0">Mọi thay đổi lưu trên web trước. Cứ 30 phút hệ thống gửi một đợt lên Sheets${last ? `, lần gần nhất ${esc(last.when)} (${last.n} dòng${last.err ? `, ${last.err} lỗi` : ''})` : ''}.</p>
+  const el = modal('Thay đổi chờ gửi Google Sheets', `<p class="muted" style="margin:0">Mọi thay đổi lưu trên web trước. Cứ 10 phút hệ thống gửi một đợt lên Sheets${last ? `, lần gần nhất ${esc(last.when)} (${last.n} dòng${last.err ? `, ${last.err} lỗi` : ''})` : ''}.</p>
     ${q.length ? q.map((x) => `<div class="row"><div class="t"><b>${esc(cl_what(x))}</b><small>${esc(x.at)} · ${esc(x.by)}</small>${x.err ? `<small class="red">⚠ ${esc(x.err)}</small>` : ''}</div><button class="lnk" data-drop="${esc(x.id)}">Bỏ</button></div>`).join('') : '<div class="empty">Không có gì chờ gửi.</div>'}
     ${(STORE.log || []).length ? `<h2 style="font-size:16px;margin-top:8px">Đã gửi gần đây</h2>${STORE.log.slice(0, 8).map((l) => `<div class="sm">✓ ${esc(l.what)} ${l.code ? '→ ' + esc(l.code) : ''} <span class="muted">${esc(l.at)}</span></div>`).join('')}` : ''}`,
     q.length ? async (ov) => {
