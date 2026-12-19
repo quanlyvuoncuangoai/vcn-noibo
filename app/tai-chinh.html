@@ -325,6 +325,18 @@ table.ft{width:100%;border-collapse:collapse;font-size:14px}
 </style></head><body>
 <div class="wrap" id="app"><div class="box"><div class="skel" style="width:40%"></div><div class="skel"></div><div class="skel" style="width:70%"></div><p class="muted sm">Đang mở Phòng Tài chính…</p></div></div>
 <script>
+/* Hỏi lại ngay trên trang thay confirm(): khung trình duyệt trong app Claude, iPad có khi chặn confirm() nên nút bấm không ăn. */
+function ask(msg, ok = 'Đồng ý') {
+  return new Promise((res) => {
+    const el = document.createElement('div');
+    el.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(30,20,15,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+    el.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:440px;width:100%;padding:18px 18px 14px;box-shadow:0 10px 40px rgba(0,0,0,.25);font:inherit;color:#2b1d1a"><div class="askm" style="font-weight:600;font-size:16px;white-space:pre-wrap;margin-bottom:14px"></div><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn gh" data-no>Thôi</button><button type="button" class="btn" data-ok></button></div></div>';
+    el.querySelector('.askm').textContent = String(msg); el.querySelector('[data-ok]').textContent = ok;
+    const fin = (v) => { el.remove(); res(v); };
+    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-no]')) fin(false); else if (e.target.closest('[data-ok]')) fin(true); });
+    document.body.appendChild(el); el.querySelector('[data-ok]').focus();
+  });
+}
 /* Phòng Tài chính · noibo. Đọc Financial OS (KeHoach, 06_DongTien, Nhập nhanh, YeuCauChi, công nợ) qua noibo.
  * Dự toán và gắn dự án lưu trên web trước (hàng chờ chung), Financial OS nhận theo đợt 30 phút.
  * Duyệt chi, báo đã trả, đề nghị chi, duyệt đề xuất ngân sách dùng lại thao tác của noibo (api.php). */
@@ -709,7 +721,7 @@ function reqForm(proj) {
 
 async function decide(code, decision, btn) {
   const r = REQ.find((x) => x.code === code); if (!r) return;
-  if (!confirm(`${decision === 'Đồng ý' ? 'Đồng ý chi' : 'Không duyệt'} ${vnd(r.v)}?\n${r.text}`)) return;
+  if (!await ask(`${decision === 'Đồng ý' ? 'Đồng ý chi' : 'Không duyệt'} ${vnd(r.v)}?\n${r.text}`)) return;
   btn.disabled = true;
   try { await papi('decide', { code, decision }); toast(decision === 'Đồng ý' ? 'Đã đồng ý chi' : 'Đã ghi không duyệt'); await load(false, false); } catch (err) { btn.disabled = false; toast(err.message, 1); }
 }
@@ -728,7 +740,7 @@ function paidForm(code) {
 async function budDecide(id, ok, btn) {
   const t = TASKS.find((x) => x.id === id); if (!t) return;
   const amt = budAmt(t), p = PROJ[t.pj];
-  if (!confirm((ok ? 'Duyệt ' : 'Không duyệt ') + t.title + (ok && p && amt ? `?\nNgân sách được duyệt của ${p.id} sẽ thành ${vnd(p.budget + amt)}.` : '?'))) return;
+  if (!await ask((ok ? 'Duyệt ' : 'Không duyệt ') + t.title + (ok && p && amt ? `?\nNgân sách được duyệt của ${p.id} sẽ thành ${vnd(p.budget + amt)}.` : '?'))) return;
   btn.disabled = true;
   try {
     await papi('task', { row: t.row, code: t.id, status: ok ? 'Hoàn thành' : 'Đã hủy', report: (ok ? 'Chị duyệt ' : 'Chị không duyệt ') + new Date().toLocaleDateString('vi-VN') + ' · Phòng Tài chính' });
@@ -1267,16 +1279,15 @@ function vQuick() {
 }
 async function taskDone(id, btn) {
   const t = finTasks().find((x) => x.id === id); if (!t) return;
-  if (!confirm('Báo xong việc: ' + t.text + '?')) return;
+  if (!await ask('Báo xong việc: ' + t.text + '?')) return;
   btn.disabled = true;
   try { await papi('task', { row: t.row, code: t.id, status: 'Hoàn thành', report: 'Xong · Phòng Tài chính ' + new Date().toLocaleDateString('vi-VN') }); toast('Đã báo xong'); await load(true, false); } catch (err) { btn.disabled = false; toast(err.message, 1); }
 }
 async function cocDone(cid, btn) {
   const c = cocWait().find((x) => x.cid === cid); if (!c) return;
-  if (!confirm(`Xác nhận đã nhận cọc ${c.amt ? vnd(c.amt) : ''} của ${c.name}?`)) return;
+  if (!await ask(`Xác nhận đã nhận cọc ${c.amt ? vnd(c.amt) : ''} của ${c.name}?`)) return;
   btn.disabled = true;
-  try { await papi('closeFlow', { cid, step: 'coc', done: true }); toast('Đã xác nhận cọc · Sale, Vận hành thấy ngay'); await load(false, false); } catch (err) { btn.disabled = false; return toast(err.message, 1); }
-  if (confirm('Lập phiếu thu tiền cọc luôn? (ghi vào Nhập nhanh để Tài chính đối soát với sao kê)')) voucherNew('PT', { amount: c.amt, person: c.name, reason: 'Thu tiền cọc đoàn ' + c.name + (c.code ? ' (' + c.code + ')' : ''), cat: 'Doanh thu đoàn' });
+  try { await papi('closeFlow', { cid, step: 'coc', done: true }); toast('Đã xác nhận cọc · Sale, Vận hành thấy ngay · khoản thu cọc đã vào Nhập nhanh chờ đối soát'); await load(false, false); } catch (err) { btn.disabled = false; return toast(err.message, 1); }
 }
 
 /* Phòng Tài chính · phần sổ sách (18/12 trưa): Phiếu thu chi, Công nợ, Quỹ, Thuế.
@@ -1374,7 +1385,7 @@ function voucherNew(kind, preset) {
     const amount = num(fv(el, 'amount'));
     if (!amount) throw new Error('Ghi số tiền');
     if (!fv(el, 'acc')) throw new Error('Chọn tài khoản hoặc quỹ');
-    if (!confirm(`${kind === 'PT' ? 'Lập phiếu thu' : 'Lập phiếu chi'} ${vnd(amount)}?\n${readVN(amount)}`)) return;
+    if (!await ask(`${kind === 'PT' ? 'Lập phiếu thu' : 'Lập phiếu chi'} ${vnd(amount)}?\n${readVN(amount)}`)) return;
     const j = await api('voucherNew', { kind, date: fv(el, 'date'), amount: String(amount), person: fv(el, 'person'), addr: fv(el, 'addr'), reason: fv(el, 'reason'), acc: fv(el, 'acc'), cat: fv(el, 'cat'), proj: fv(el, 'proj'), attach: fv(el, 'attach'), debt: P.debt || '' });
     const v = j.result, d = fv(el, 'date');
     const a = { k: kind === 'PT' ? 'Thu' : 'Chi', v: amount, d: d ? new Date(d + 'T00:00') : TODAY, code: v.code, proj: fv(el, 'proj'), acc: fv(el, 'acc') };

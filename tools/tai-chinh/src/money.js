@@ -431,14 +431,13 @@ function vQuick() {
 }
 async function taskDone(id, btn) {
   const t = finTasks().find((x) => x.id === id); if (!t) return;
-  if (!confirm('Báo xong việc: ' + t.text + '?')) return;
+  if (!await ask('Báo xong việc: ' + t.text + '?')) return;
   btn.disabled = true;
   try { await papi('task', { row: t.row, code: t.id, status: 'Hoàn thành', report: 'Xong · Phòng Tài chính ' + new Date().toLocaleDateString('vi-VN') }); toast('Đã báo xong'); await load(true, false); } catch (err) { btn.disabled = false; toast(err.message, 1); }
 }
 async function cocDone(cid, btn) {
   const c = cocWait().find((x) => x.cid === cid); if (!c) return;
-  if (!confirm(`Xác nhận đã nhận cọc ${c.amt ? vnd(c.amt) : ''} của ${c.name}?`)) return;
+  if (!await ask(`Xác nhận đã nhận cọc ${c.amt ? vnd(c.amt) : ''} của ${c.name}?`)) return;
   btn.disabled = true;
-  try { await papi('closeFlow', { cid, step: 'coc', done: true }); toast('Đã xác nhận cọc · Sale, Vận hành thấy ngay'); await load(false, false); } catch (err) { btn.disabled = false; return toast(err.message, 1); }
-  if (confirm('Lập phiếu thu tiền cọc luôn? (ghi vào Nhập nhanh để Tài chính đối soát với sao kê)')) voucherNew('PT', { amount: c.amt, person: c.name, reason: 'Thu tiền cọc đoàn ' + c.name + (c.code ? ' (' + c.code + ')' : ''), cat: 'Doanh thu đoàn' });
+  try { await papi('closeFlow', { cid, step: 'coc', done: true }); toast('Đã xác nhận cọc · Sale, Vận hành thấy ngay · khoản thu cọc đã vào Nhập nhanh chờ đối soát'); await load(false, false); } catch (err) { btn.disabled = false; return toast(err.message, 1); }
 }

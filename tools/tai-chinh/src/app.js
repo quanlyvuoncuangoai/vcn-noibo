@@ -1,3 +1,15 @@
+/* Hỏi lại ngay trên trang thay confirm(): khung trình duyệt trong app Claude, iPad có khi chặn confirm() nên nút bấm không ăn. */
+function ask(msg, ok = 'Đồng ý') {
+  return new Promise((res) => {
+    const el = document.createElement('div');
+    el.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(30,20,15,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+    el.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:440px;width:100%;padding:18px 18px 14px;box-shadow:0 10px 40px rgba(0,0,0,.25);font:inherit;color:#2b1d1a"><div class="askm" style="font-weight:600;font-size:16px;white-space:pre-wrap;margin-bottom:14px"></div><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn gh" data-no>Thôi</button><button type="button" class="btn" data-ok></button></div></div>';
+    el.querySelector('.askm').textContent = String(msg); el.querySelector('[data-ok]').textContent = ok;
+    const fin = (v) => { el.remove(); res(v); };
+    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-no]')) fin(false); else if (e.target.closest('[data-ok]')) fin(true); });
+    document.body.appendChild(el); el.querySelector('[data-ok]').focus();
+  });
+}
 /* Phòng Tài chính · noibo. Đọc Financial OS (KeHoach, 06_DongTien, Nhập nhanh, YeuCauChi, công nợ) qua noibo.
  * Dự toán và gắn dự án lưu trên web trước (hàng chờ chung), Financial OS nhận theo đợt 30 phút.
  * Duyệt chi, báo đã trả, đề nghị chi, duyệt đề xuất ngân sách dùng lại thao tác của noibo (api.php). */
@@ -382,7 +394,7 @@ function reqForm(proj) {
 
 async function decide(code, decision, btn) {
   const r = REQ.find((x) => x.code === code); if (!r) return;
-  if (!confirm(`${decision === 'Đồng ý' ? 'Đồng ý chi' : 'Không duyệt'} ${vnd(r.v)}?\n${r.text}`)) return;
+  if (!await ask(`${decision === 'Đồng ý' ? 'Đồng ý chi' : 'Không duyệt'} ${vnd(r.v)}?\n${r.text}`)) return;
   btn.disabled = true;
   try { await papi('decide', { code, decision }); toast(decision === 'Đồng ý' ? 'Đã đồng ý chi' : 'Đã ghi không duyệt'); await load(false, false); } catch (err) { btn.disabled = false; toast(err.message, 1); }
 }
@@ -401,7 +413,7 @@ function paidForm(code) {
 async function budDecide(id, ok, btn) {
   const t = TASKS.find((x) => x.id === id); if (!t) return;
   const amt = budAmt(t), p = PROJ[t.pj];
-  if (!confirm((ok ? 'Duyệt ' : 'Không duyệt ') + t.title + (ok && p && amt ? `?\nNgân sách được duyệt của ${p.id} sẽ thành ${vnd(p.budget + amt)}.` : '?'))) return;
+  if (!await ask((ok ? 'Duyệt ' : 'Không duyệt ') + t.title + (ok && p && amt ? `?\nNgân sách được duyệt của ${p.id} sẽ thành ${vnd(p.budget + amt)}.` : '?'))) return;
   btn.disabled = true;
   try {
     await papi('task', { row: t.row, code: t.id, status: ok ? 'Hoàn thành' : 'Đã hủy', report: (ok ? 'Chị duyệt ' : 'Chị không duyệt ') + new Date().toLocaleDateString('vi-VN') + ' · Phòng Tài chính' });

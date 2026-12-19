@@ -93,7 +93,7 @@ function voucherNew(kind, preset) {
     const amount = num(fv(el, 'amount'));
     if (!amount) throw new Error('Ghi số tiền');
     if (!fv(el, 'acc')) throw new Error('Chọn tài khoản hoặc quỹ');
-    if (!confirm(`${kind === 'PT' ? 'Lập phiếu thu' : 'Lập phiếu chi'} ${vnd(amount)}?\n${readVN(amount)}`)) return;
+    if (!await ask(`${kind === 'PT' ? 'Lập phiếu thu' : 'Lập phiếu chi'} ${vnd(amount)}?\n${readVN(amount)}`)) return;
     const j = await api('voucherNew', { kind, date: fv(el, 'date'), amount: String(amount), person: fv(el, 'person'), addr: fv(el, 'addr'), reason: fv(el, 'reason'), acc: fv(el, 'acc'), cat: fv(el, 'cat'), proj: fv(el, 'proj'), attach: fv(el, 'attach'), debt: P.debt || '' });
     const v = j.result, d = fv(el, 'date');
     const a = { k: kind === 'PT' ? 'Thu' : 'Chi', v: amount, d: d ? new Date(d + 'T00:00') : TODAY, code: v.code, proj: fv(el, 'proj'), acc: fv(el, 'acc') };

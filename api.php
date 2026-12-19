@@ -363,7 +363,7 @@ try {
                     return $r;
                 });
                 // Khung chốt đoàn: Tài chính xác nhận cọc thì Vận hành nhận việc chuẩn bị ngay
-                if ($step === 'coc' && !empty($body['done'])) { require_once __DIR__ . '/app/chotdoan.php'; $m = $row['meta'] ?? []; cd_task_done($cid, 'coc', $by); }
+                if ($step === 'coc' && !empty($body['done'])) { require_once __DIR__ . '/app/chotdoan.php'; $m = $row['meta'] ?? []; cd_task_done($cid, 'coc', $by); try { cd_money_in($cid, 'coc', $row, $by); } catch (Throwable $e) {} }
                 require_once __DIR__ . '/app/chotdoan.php'; cd_sheet($cid, $row, $by);
                 if (in_array($step, ['hd', 'coc'], true)) cd_vh_alert($cid, $by);
                 out(['ok' => true, 'row' => $row]);

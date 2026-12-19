@@ -200,6 +200,7 @@ try {
             if ($op === 'done' && $k === 'tt' && $part === 'vh') { $m = $res['meta'] ?? []; cd_notify('Tài chính', 'Tài chính', 'Đối soát tiền thu tại vườn, thu nốt phần còn lại đoàn ' . ($m['name'] ?? $cid), $m, $by, $cid, ['Đối chiếu tiền Vận hành báo thu', 'Thu nốt phần còn lại nếu thiếu', 'Lập phiếu thu, tích "Thanh toán còn lại"'], 'tt'); }
             if ($op === 'done' && in_array($k, ['hd', 'coc'], true)) cd_vh_alert($cid, $by);
             if ($op === 'done' && $k === 'tt' && !empty($res['tt']['done'])) cd_vh_bonus($cid, $by);
+            if ($op === 'done' && in_array($k, ['coc', 'tt'], true) && !empty($res[$k]['done'])) { try { cd_money_in($cid, $k, $res, $by); } catch (Throwable $e) {} }
             cd_sheet($cid, $res, $by);
             if ($k === 'cb' && array_intersect(array_keys($patch), ['sched', 'hnv', 'planNote', 'plan'])) cd_plan($cid, $res, $by);
             cd_out(['ok' => true, 'row' => cd_view($res, $roles)]);

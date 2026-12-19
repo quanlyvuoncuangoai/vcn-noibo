@@ -23,7 +23,7 @@ function actForm(k, cid) {
 }
 function doAct(k, cid, el) {
   const c = cust(cid), v = (id) => $('#' + id)?.value || '';
-  if (k === 'contact') { tl(cid, `[${v('f-ch')}] ${v('f-txt') || 'Đã liên hệ'}`); toast('Đã ghi nhận liên hệ'); }
+  if (k === 'contact') { tl(cid, `[${v('f-ch')}] ${v('f-txt') || 'Đã liên hệ'}`); if (/Chưa liên hệ/.test(c.stage || '')) setStage(cid, 'Đang tư vấn'); toast('Đã ghi nhận liên hệ' + (c.stage === 'Đang tư vấn' ? ' · tình trạng: Đang tư vấn' : '')); }
   if (k === 'stage') { const st = v('f-st'); tl(cid, `Đổi tình trạng: ${c.stage} → ${st}${v('f-txt') ? ' · ' + v('f-txt') : ''}`); c.stage = st;
     if (/Đồng ý/.test(st)) { const a = auto('Booking cần xác nhận'); addTask('confirm:' + cid, cid, a.task, a.due, 'Booking cần xác nhận'); } toast('Đã cập nhật tình trạng'); }
   if (k === 'meet') { const d = v('f-d'); addTask('meet:' + cid + ':' + d, cid, 'Gặp khách: ' + (v('f-txt') || c.contact), diff(d), 'Có lịch hẹn với khách'); tl(cid, 'Hẹn gặp ' + dd(d) + ' ' + v('f-txt')); c.next = 'Gặp khách'; c.nextDate = d; toast('Đã đặt lịch hẹn, việc hiện ở Hôm nay'); }
