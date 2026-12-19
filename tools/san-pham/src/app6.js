@@ -32,17 +32,17 @@ const stepChk6=p=>{const d=dv(p.id),past=DEVSTAGES.indexOf(p.stage)>0||!DEVSTAGE
   [!!ok4,ok4===false&&(k.full>0||p.cost!=null)?'Biên khách lẻ dưới 35%':'Chưa tính chi phí, giá'],
   [metOk&&!!(REAL[p.id]||d.idea.photo),!metOk?(met.length?'Còn chỉ số chưa đạt':'Chưa có chỉ số đo'):'Chưa có ảnh thật'],
   [ap?.decision==='Duyệt'||p.stage==='Sẵn sàng ra mắt',ap&&!ap.decision?'Chờ chị duyệt mở bán':'Chưa gửi duyệt mở bán']]};
-const stepChk=p=>{const c=stepChk6(p);return BI.map(i=>c[i])};
-const curStep=p=>{const c=stepChk(p);const i=c.findIndex(x=>!x[0]);return i<0?4:i};
+let stepChk=p=>{const c=stepChk6(p);return BI.map(i=>c[i])};
+let curStep=p=>{const c=stepChk(p);const i=c.findIndex(x=>!x[0]);return i<0?4:i};
 const inDev=p=>DEVSTAGES.includes(p.stage)||(S.dev[p.id]&&p.isNew);
 /* trạng thái món tự đi theo bước (chỉ đi tới) */
-const syncStage=async id=>{const p=byAll[id];if(!p)return;const c=stepChk6(p);let to='Ý tưởng';
+let syncStage=async id=>{const p=byAll[id];if(!p)return;const c=stepChk6(p);let to='Ý tưởng';
  if(c[0][0])to='Đánh giá';if(c[0][0]&&c[1][0]&&c[3][0])to='Thử nghiệm';if([0,1,3].every(j=>c[j][0])&&S.approve['D'+id])to='Chờ duyệt';if(c[5][0])to='Sẵn sàng ra mắt';
  if(DEVSTAGES.indexOf(to)>DEVSTAGES.indexOf(p.stage)){await save('edits',id,{...(S.edits[id]||{}),stage:to});applyEdits();toast('Món đã sang bước "'+to+'"')}};
 st.ds={};st.d2=null;st.d4=null;
 
 /* --- từng bước --- */
-const stepBody=(p,i)=>{const id=p.id,d=dv(id),c=stepChk6(p),u=esc(p.uom||(isExp(p)?'khách':'phần'));
+let stepBody=(p,i)=>{const id=p.id,d=dv(id),c=stepChk6(p),u=esc(p.uom||(isExp(p)?'khách':'phần'));
  if(i===0){return `<form class="card" id="fst" data-id="${esc(id)}" data-s="0"><div class="fg"><label class="full">Tên món<input value="${esc(p.name)}" disabled></label><label class="full">Cho khách nào<input id="s_who" value="${esc(d.idea.who||'')}" placeholder="Gia đình có bé 3–10 tuổi, trường mầm non…"></label><label class="full">Vì sao nên làm<textarea id="s_why" rows="2">${esc(d.idea.why||'')}</textarea></label><label class="full">Khác gì món đang có, đối thủ<textarea id="s_diff" rows="2">${esc(d.idea.diff||'')}</textarea></label><label>Mùa bán<input id="s_season" value="${esc(d.idea.season||p.season||'')}"></label><label>Người góp<input id="s_by" value="${esc(d.idea.by||'')}"></label></div>
   <h3>Góp ý · ${d.notes.length}</h3>${d.notes.map(n=>`<div class="nt"><b>${esc(n.dept||'')}</b> ${esc(n.txt)}</div>`).join('')||'<p class="small">Chưa có góp ý. Sale, Marketing, Vận hành góp ở đây.</p>'}
   <div class="row"><input aria-label="Góp ý" data-ntxt placeholder="Góp ý thêm"><select aria-label="Bộ phận" data-ndept>${DEPT.map(x=>opt(x,x,'')).join('')}</select><button class="btn ghost sm" type="button" data-note2="${esc(id)}">Gửi góp ý</button></div>

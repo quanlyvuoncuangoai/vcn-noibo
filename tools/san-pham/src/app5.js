@@ -8,9 +8,9 @@ STC.comp=['cream','Hoạt động cấu thành'];CC.comp='var(--moss)';
 const KS5=['improve','dev','ready','good','comp','off'];
 
 /* --- Tabs --- */
-TABS2.splice(0,TABS2.length,['tong','Tổng quan'],['sanpham','Sản phẩm'],['ptrien','Phát triển'],['ban','Bán hàng'],['duan','Dự án'],['mkt','Marketing'],['xuly','Cần xử lý']);
+TABS2.splice(0,TABS2.length,['tong','Tổng quan'],['sanpham','Sản phẩm'],['ptrien','Phát triển'],['ban','Bán hàng'],['duan','Dự án'],['mkt','Marketing'],['cv','Công việc']);
 PT.splice(0,PT.length,['tong','Tổng quan'],['dev','Phát triển'],['gia','Phiên bản giá'],['duan','Dự án & task'],['ban','Bán hàng'],['review','Review & sự cố'],['mkt','Marketing'],['sop','Quy trình'],['hoso','Hồ sơ']);
-const TABC=()=>({xuly:XL().filter(a=>!a.decision).length,ptrien:ALL.filter(p=>pst(p)==='yd').length});
+const TABC=()=>({cv:XL().filter(a=>!a.decision).length,ptrien:ALL.filter(p=>pst(p)==='yd').length});
 
 /* --- Liên kết hệ thống khác --- */
 const STRAT_URL='https://docs.google.com/spreadsheets/d/1g1CBB5bW-XRzz4LMAOZchw2-w5eqjiw5M7Y0EUawMmA/edit#gid=605953742';
@@ -85,7 +85,7 @@ const vBan5=gk=>{const R=rng(),ids=Object.keys(DAILY.r),M={},tot={};
 /* --- Sản phẩm: lọc theo tình trạng --- */
 const card5=p=>p.isComp?`<a class="pcard" href="#sp/${enc(p.id)}">${picOf(p,1)}<div class="pb"><div class="pn">${esc(p.name)}</div><div class="pi">${esc(p.id)} · ${esc(p.grp||'')}</div><div class="pv" style="font-size:15px">${p.cost!=null?'Vốn '+(p.costLo!=null&&p.costLo!==p.cost?tr(p.costLo)+'–':'')+tr(p.cost)+'/bé':'Chưa có định mức'}</div><div class="pm">${usedIn(p.id).length?'Trong '+usedIn(p.id).length+' gói':p.stage==='Đang kinh doanh'?'Dùng trong gói trường':esc(p.stage)}</div></div></a>`:pcard(p);
 const vSanpham5=f=>{f=KS5.includes(f)?f:'';const n=k=>ALL.filter(p=>cls(p)===k).length;
- return head(f?STC[f][1]:'Sản phẩm',f==='comp'?'Workshop và hoạt động nằm trong các gói, lấy từ Product OS › 02_HoatDong. Không bán lẻ, nhưng có giá vốn theo bé.':'')+
+ return head(f?STC[f][1]:'Sản phẩm',f==='comp'?'Workshop và hoạt động nằm trong các gói, lấy từ Product OS › 02_HoatDong. Không bán lẻ, nhưng có giá vốn theo bé.':'','<a class="btn ghost" href="#sanpham/hoatdong">📋 Danh sách hoạt động</a>')+
  `<div class="chips" role="group" aria-label="Lọc theo tình trạng"><a href="#sanpham" aria-pressed="${!f}">Tất cả · ${ALL.length}</a>${KS5.map(k=>`<a href="#sanpham/${k}" aria-pressed="${f===k}"><span class="dot" style="--c:${CC[k]}"></span>${STC[k][1]} · ${n(k)}</a>`).join('')}</div>
  <div class="tools" style="margin-top:12px"><input id="q" type="search" placeholder="Tìm tên hoặc mã" aria-label="Tìm sản phẩm" value="${esc(st.q||'')}"><div class="chips" role="group" aria-label="Kiểu xem"><button data-view="g" aria-pressed="${st.view==='g'}">Thẻ ảnh</button><button data-view="t" aria-pressed="${st.view==='t'}">Bảng</button></div></div><div id="grid"></div>`};
 const drawGrid5=f=>{f=KS5.includes(f)?f:'';const rev=p=>SBY[p.id]?.y['2026']?.[1]||0;
@@ -154,7 +154,7 @@ SPV2.mkt=p=>{const L=MKOS.filter(m=>m[3].includes(p.id));
  return `<div class="card" style="margin-bottom:16px"><div class="sech"><h3>Bên Marketing OS</h3>${ext(MK_URL,'Mở Marketing OS')}</div>${L.length?`<ul class="l">${L.map(m=>`<li><div><div class="t">${esc(m[1])}</div><div class="sub">${esc(m[0])}</div></div><span class="tag ${m[2]==='Đang chạy'?'ok':'mute'}">${esc(m[2])}</span></li>`).join('')}</ul>`:'<div class="empty">Chưa có chiến dịch nào bên Marketing OS gắn món này.</div>'}</div>`+oldMkt(p)};
 st.tkOpen=null;
 const vSp5=(id,tab)=>{const p=byAll[id];if(!p)return `<a class="back" href="#sanpham">← Sản phẩm</a><h1>Không thấy sản phẩm này</h1>`;
- tab=PT.some(t=>t[0]===tab)?tab:'tong';const k=cls(p),m=mg(p),s=SBY[id],pr=projOf2(id),cf=CONF.filter(c=>c.id===id),ninc=INC.filter(i=>i.sp===id).length,ntk=LNK?(LNK.tasks||[]).filter(t=>hasSP(t['Ghi chú'],id)).length:tasksOf(id).length+pageTasks([id]).length,fd=FOLDER[id],R=k==='improve'?reasons(p):[];
+ tab=TAB_ALIAS[tab]||tab;tab=PT.some(t=>t[0]===tab)?tab:PT[0][0];const k=cls(p),m=mg(p),s=SBY[id],pr=projOf2(id),cf=CONF.filter(c=>c.id===id),ninc=INC.filter(i=>i.sp===id).length,ntk=LNK?(LNK.tasks||[]).filter(t=>hasSP(t['Ghi chú'],id)).length:tasksOf(id).length+pageTasks([id]).length,fd=FOLDER[id],R=k==='improve'?reasons(p):[];
  return `<a class="back" href="#sanpham/${k}">← ${STC[k][1]}</a>
  <div class="phero">${picOf(p,0)}<div class="info"><h1>${esc(p.name)}</h1><p class="lead">${esc(id)} · ${esc(p.isComp?p.grp:(SPN[p.sp]||''))}${p.isComp?'':' · '+esc(PGRP(p)[1])}${p.uom?' · '+esc(p.uom):''}</p>
  <form id="fstage" data-id="${esc(id)}" class="strow"><span class="lb">Tình trạng</span>${stTag(p)}<select id="sg" aria-label="Bước hiện tại">${STAGES.map(x=>opt(x,x,p.stage)).join('')}</select><input type="hidden" id="sg_note" value="${esc(S.edits[id]?.note||'')}"><button class="btn sm" type="submit">Lưu</button></form>
@@ -166,14 +166,16 @@ const vSp5=(id,tab)=>{const p=byAll[id];if(!p)return `<a class="back" href="#san
 
 /* --- Dự án --- */
 const vDuan5=key=>{if(key){const pr=allProj().find(p=>p.key===key);if(!pr)return '<a class="back" href="#duan">← Dự án</a><h1>Không thấy dự án</h1>';
-  const ids=projIds(pr),tk=TASKS.filter(t=>pr.tk?.includes(t[0])||ids.includes(t[4])),v=pct5(pr);
+  const ids=prodIdsOf(pr),tk=TASKS.filter(t=>pr.tk?.includes(t[0])||ids.includes(t[4])),v=pct5(pr);
   return `<a class="back" href="#duan">← Dự án</a>`+head(esc(pr.t),pr.strat?esc(pr.code)+' · Định hướng › Dự án chiến lược':'Dự án của phòng · chưa có mã bên Định hướng')+
   `<div class="g2"><div class="card"><div class="sech"><h3>Thông tin</h3>${pr.strat?ext(STRAT_URL,'Mở bên Định hướng'):''}</div><dl class="kv">${pr.st?`<dt>Trạng thái</dt><dd>${stTag5(pr.st)}</dd>`:''}<dt>Tiến độ</dt><dd><div class="prog"><i style="width:${v}%"></i></div>${v}%</dd><dt>Mốc</dt><dd>${esc(pr.when||'—')}</dd>${pr.dept?`<dt>Bộ phận</dt><dd>${esc(pr.dept)}</dd>`:''}${pr.goal?`<dt>Mục tiêu</dt><dd>${esc(pr.goal)}</dd>`:''}${pr.kpi?`<dt>KPI</dt><dd>${esc(pr.kpi)}</dd>`:''}${pr.next?`<dt>Bước tiếp</dt><dd><b>${esc(pr.next)}</b></dd>`:''}</dl>
   ${pr.strat?`<p class="small">Bên Task OS có ${pr.ntk||0} việc gắn mã dự án này.${pr.ntk?' '+ext(TASK_URL,'Mở Task OS','lk'):''}</p>`:'<p class="small">Khi chị duyệt, Kế hoạch tạo mã dự án bên Định hướng; xem <a href="#xuly/STRATLINK">Cần xử lý</a>.</p>'}</div>
-  <div class="card"><h3>Sản phẩm liên quan · ${ids.length}</h3><ul class="l">${ids.map(i=>prow(i)).join('')||'<li><div class="t">Chưa gắn món nào. Vào trang món, tab Dự án & task để gắn.</div></li>'}</ul></div>
+  <div class="card"><h3>Sản phẩm liên quan · ${ids.length}</h3>${prodEdit(pr,ids)}</div>
   ${tk.length||pageTasks(ids).length?`<div class="card span2"><h3>Task</h3>${taskList(ids[0]||'',tk,ids)}</div>`:''}</div>`}
- const row=pr=>{const ids=projIds(pr),v=pct5(pr);return `<tr><td><a class="t" href="#duan/${enc(pr.key)}">${esc(pr.t)}</a><div class="sub">${pr.strat?esc(pr.code)+' · ':''}${pr.st?stTag5(pr.st):pr.isNew?'mới thêm trên trang':''}</div></td><td style="min-width:120px"><div class="prog"><i style="width:${v}%"></i></div><span class="sub">${v}%</span></td><td>${ids.map(i=>`<a class="chip" href="#sp/${enc(i)}">${esc(byAll[i]?.name||i)}</a>`).join(' ')||'<span class="sub">—</span>'}</td></tr>`};
- const tb=L=>`<div class="card" style="padding:6px 10px"><div class="scroll"><table class="stack"><thead><tr><th>Dự án</th><th>Tiến độ</th><th>Sản phẩm liên quan</th></tr></thead><tbody>${L.map(row).join('')}</tbody></table></div></div>`;
+ const row=pr=>{const ids=prodIdsOf(pr),v=pct5(pr);return `<tr><td><a class="t" href="#duan/${enc(pr.key)}">${esc(pr.t)}</a><div class="sub">${pr.strat?esc(pr.code)+' · ':''}${pr.st?stTag5(pr.st):pr.isNew?'mới thêm trên trang':''}</div></td><td style="min-width:120px"><div class="prog"><i style="width:${v}%"></i></div><span class="sub">${v}%</span></td><td>${prodEdit(pr,ids)}</td></tr>`};
+ const tb=L=>L.length?`<div class="pjgrid">${L.map(pr=>{const ids=prodIdsOf(pr),v=pct5(pr);return `<div class="card pjc"><div class="sech"><a class="t" href="#duan/${enc(pr.key)}"><b>${esc(pr.t)}</b></a>${pr.st?stTag5(pr.st):pr.isNew?'<span class="tag mute">Mới thêm</span>':''}</div>
+  <div class="sub">${pr.strat?esc(pr.code):'Chưa có mã bên Định hướng'}${pr.when?' · '+esc(pr.when):''}</div><div class="pjp"><div class="prog"><i style="width:${v}%"></i></div><b>${v}%</b></div>
+  <div class="pjh">Sản phẩm liên quan · ${ids.length}</div>${prodEdit(pr,ids)}</div>`}).join('')}</div>`:'<div class="empty">Chưa có dự án.</div>';
  const A=allProj(),st1=A.filter(p=>p.strat),loc=A.filter(p=>!p.strat);
  return head('Dự án','Lấy từ Định hướng › Dự án chiến lược. Tiến độ tính theo bước của các món trong dự án. Bấm dự án để xem thông tin.',ext(STRAT_URL,'Mở Định hướng'))+tb(st1)+
  `<section class="sec"><div class="sech"><h2>Của phòng, chưa có mã bên Định hướng</h2></div>${tb(loc)}</section>

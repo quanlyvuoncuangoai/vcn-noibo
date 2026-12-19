@@ -50,7 +50,7 @@ try {
             $tk = [];
             foreach (($sd['tasks'] ?? []) as $t) {
                 $note = (string) ($t['Ghi chú'] ?? '');
-                if (($t['Mã dự án'] ?? '') === '' && strpos($note, 'SP:') === false) continue;
+                if (($t['Mã dự án'] ?? '') === '' && strpos($note, 'SP:') === false && ($t['Bộ phận'] ?? '') !== 'Sản phẩm') continue;
                 if (($t['Loại'] ?? '') === 'Chờ duyệt' && !$isChi) continue;
                 $o = [];
                 foreach (['Mã', 'Bộ phận', 'Công việc', 'Người làm', 'Trạng thái', 'Hạn', 'Mã dự án'] as $k) $o[$k] = (string) ($t[$k] ?? '');
@@ -97,7 +97,7 @@ try {
             $out = [];
             foreach ($rows as $r) {
                 $o = [];
-                foreach (['Mã', 'Tên ưu đãi', 'Loại giảm', 'Mức', 'Áp cho ai', 'Từ bao nhiêu khách', 'Từ ngày', 'Đến ngày', 'Cộng dồn', 'Quyền áp', 'Tình trạng', 'Ghi chú', 'Người tạo', 'Thuộc chiến dịch', 'Gắn loại', 'Gắn mã', 'Link'] as $k) $o[$k] = (string) ($r[$k] ?? '');
+                foreach (['Mã', 'Tên ưu đãi', 'Loại giảm', 'Mức', 'Áp cho ai', 'Từ bao nhiêu khách', 'Từ ngày', 'Đến ngày', 'Cộng dồn', 'Quyền áp', 'Tình trạng', 'Ghi chú', 'Người tạo', 'Thuộc chiến dịch', 'Gắn loại', 'Gắn mã', 'Link', 'Gói áp dụng'] as $k) $o[$k] = (string) ($r[$k] ?? '');
                 if (trim($o['Mã']) !== '') $out[] = $o;
             }
             $pend = [];
@@ -132,7 +132,8 @@ try {
                 'Từ ngày' => $dmy($o['from'] ?? ''), 'Đến ngày' => $dmy($o['to'] ?? ''),
                 'Cộng dồn' => $pick('stack', ['Không', 'Có'], 'Không'),
                 'Quyền áp' => $pick('right', ['Sale tự áp', 'Cần chị duyệt'], 'Cần chị duyệt'),
-                'Tình trạng' => $isChi ? $pick('st', ['Chưa duyệt', 'Đang chạy', 'Tạm dừng', 'Hết hạn'], 'Chưa duyệt') : 'Chưa duyệt',
+                // 19/12 chị dặn: chị tạo thì chạy luôn; nhân viên tạo hay sửa thì chờ chị duyệt
+                'Tình trạng' => $isChi ? $pick('st', ['Chưa duyệt', 'Đang chạy', 'Tạm dừng', 'Hết hạn'], 'Đang chạy') : 'Chưa duyệt',
                 'Ghi chú' => mb_substr(trim((string) ($o['note'] ?? '')), 0, 500),
                 'Gói áp dụng' => mb_substr(trim((string) ($o['pkg'] ?? '')), 0, 120),
                 'Thuộc chiến dịch' => '', // mã do Phòng Sản phẩm tạo là mã chung
@@ -143,6 +144,22 @@ try {
             if (empty($o['edit'])) $cols['Người tạo'] = 'Phòng Sản phẩm';
             $n = mk_put([['tab' => 'Mã ưu đãi', 'id' => $code, 'cols' => $cols]]);
             sp_out(['ok' => true, 'code' => $code, 'pending' => $n]);
+
+        case 'toOS':
+            // Chị duyệt giá món đang phát triển: đưa món từ R&D vào Product OS (01_Master), trả mã thật
+            if (!$isChi) sp_out(['ok' => false, 'error' => 'Chỉ chị đưa món vào Product OS'], 403);
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') sp_out(['ok' => false, 'error' => 'Sai cách gọi'], 405);
+            if (!cfg('api_url')) sp_out(['ok' => false, 'error' => 'Chưa nối Apps Script'], 400);
+            $id = (string) ($body['id'] ?? '');
+            $pn = mb_substr(trim((string) ($body['name'] ?? '')), 0, 150);
+            if (!preg_match('/^[A-Za-z0-9:_-]{2,40}$/', $id) || mb_strlen($pn) < 3) sp_out(['ok' => false, 'error' => 'Thiếu mã hoặc tên món'], 400);
+            if (!(int) ($body['price'] ?? 0)) sp_out(['ok' => false, 'error' => 'Món chưa có giá khách lẻ'], 400);
+            $stamp = (new DateTime('now', new DateTimeZone('Asia/Ho_Chi_Minh')))->format('d/m/Y');
+            $r = api_call('POST', [], ['action' => 'productAdd', 'name' => $pn, 'unit' => mb_substr((string) ($body['unit'] ?? ''), 0, 40) ?: 'phần',
+                'price' => (int) $body['price'], 'cost' => (int) ($body['cost'] ?? 0), 'quote' => '', 'by' => (string) $u['name'],
+                'kind' => mb_substr((string) ($body['grp'] ?? ''), 0, 60), 'status' => 'Sẵn sàng ra mắt',
+                'note' => 'Phòng Sản phẩm: chị duyệt giá ' . $stamp . ', chuyển từ R&D (mã web ' . $id . ').']);
+            sp_out(['ok' => true, 'code' => (string) ($r['code'] ?? ''), 'existed' => !empty($r['existed'])]);
 
         case 'queue':
             $s = sp_load();

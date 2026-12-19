@@ -51,4 +51,4 @@ pg.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='foff9')return
  const o={pid:f.dataset.id,edit:!!f.dataset.edit,code:V('of_code').toUpperCase(),name:V('of_name'),kind:V('of_kind'),val:V('of_val'),who:V('of_who'),min:V('of_min'),from:V('of_from'),to:V('of_to'),stack:V('of_stack'),right:V('of_right'),st:$('of_st')?V('of_st'):'',pkg:V('of_pkg'),url:V('of_url'),note:V('of_note')};
  try{const r=await window.SPLIVE.offerSave(o);toast((o.edit?'Đã lưu ':'Đã tạo ')+r.code+'. Phòng Marketing thấy ngay.');st.of9=null;await loadOfs(true)}catch(e2){toast(e2.message||String(e2));b.disabled=false}},true);
 
-applyEdits();route();
+
