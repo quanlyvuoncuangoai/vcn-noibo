@@ -988,13 +988,20 @@
       const btns = `<div class="row" style="margin-left:auto">${can('thuchi') ? '<button class="btn ghost" id="addq">＋ Nhập thu chi</button>' : ''}${can('denghi') ? '<button class="btn sun" id="addr">＋ Đề nghị chi / tạm ứng</button>' : ''}</div>`;
       if (tv === 'nhanh') {
         const q = (S.data.quick || []).slice().reverse().slice(0, 30);
-        const sum = (t) => q.filter((x) => x['Thu / Chi'] === t).reduce((a, x) => a + num(x['Số tiền']), 0);
+        // 19/12: khoản đã bỏ vì trùng không cộng; khoản giống hệt nhau (cùng người, thu/chi, số tiền, nội dung) báo "Có thể trùng"
+        const out = (x) => /^loại/i.test(x['Trạng thái'] || ''), live = q.filter((x) => !out(x));
+        const dk = (x) => [x['Người nhập'], x['Thu / Chi'], num(x['Số tiền']), fold(String(x['Nội dung'] || '')).replace(/\s+/g, ' ').trim()].join('|');
+        const dn = {}; live.forEach((x) => { dn[dk(x)] = (dn[dk(x)] || 0) + 1; });
+        const dup = (x) => !out(x) && dn[dk(x)] > 1, dupN = live.filter(dup).length, fin = can('taichinh');
+        const sum = (t) => live.filter((x) => x['Thu / Chi'] === t).reduce((a, x) => a + num(x['Số tiền']), 0);
         return `<div class="filters">${seg}${btns}</div>
-          <div class="sum"><div class="card"><b class="in">+${money(sum('Thu'))}</b><span class="small muted">thu (${q.filter((x) => x['Thu / Chi'] === 'Thu').length} khoản)</span></div>
-            <div class="card"><b class="out">−${money(sum('Chi'))}</b><span class="small muted">chi (${q.filter((x) => x['Thu / Chi'] === 'Chi').length} khoản)</span></div></div>
-          <div class="card">${q.length ? `<ul class="list">${q.map((x) => `<li><div class="when">${esc(String(x['Ngày giao dịch']).slice(0, 5))}</div><div class="body"><div class="t">${esc(x['Nội dung'])}</div>
-              <div class="s">${esc([x['Người nhập'], x['Hình thức / tài khoản'], x['Mã dự án']].filter(Boolean).join(' · '))}</div></div>
-              <div style="text-align:right"><div class="num ${x['Thu / Chi'] === 'Thu' ? 'in' : 'out'}">${x['Thu / Chi'] === 'Thu' ? '+' : '−'}${money(x['Số tiền'])}</div>${chip(x['Trạng thái'])}</div></li>`).join('')}</ul>` : '<div class="empty">Chưa có khoản nào.</div>'}</div>
+          <div class="sum"><div class="card"><b class="in">+${money(sum('Thu'))}</b><span class="small muted">thu (${live.filter((x) => x['Thu / Chi'] === 'Thu').length} khoản)</span></div>
+            <div class="card"><b class="out">−${money(sum('Chi'))}</b><span class="small muted">chi (${live.filter((x) => x['Thu / Chi'] === 'Chi').length} khoản)</span></div></div>
+          ${dupN ? `<div class="banner" style="margin:0 0 10px">⚠️ Có <b>${dupN}</b> khoản giống hệt nhau (cùng người ghi, cùng số tiền, cùng nội dung), có thể bị ghi 2 lần. ${fin ? 'Kiểm lại sao kê, khoản nào thừa thì bấm "Bỏ khoản trùng".' : 'Báo Tài chính kiểm lại giúp.'}</div>` : ''}
+          <div class="card">${q.length ? `<ul class="list">${q.map((x) => `<li${out(x) ? ' style="opacity:.55"' : ''}><div class="when">${esc(String(x['Ngày giao dịch']).slice(0, 5))}</div><div class="body"><div class="t">${out(x) ? `<s>${esc(x['Nội dung'])}</s>` : esc(x['Nội dung'])}</div>
+              <div class="s">${esc([x['Người nhập'], x['Hình thức / tài khoản'], x['Mã dự án'], dup(x) || out(x) ? x['Ngày giao dịch'] : ''].filter(Boolean).join(' · '))}</div>
+              ${fin && x['Mã nhập'] && (dup(x) || out(x)) ? `<button class="btn ghost" style="min-height:32px;padding:4px 10px;margin-top:6px" data-qdup="${esc(x['Mã nhập'])}" data-qst="${out(x) ? 'Chờ đối soát' : 'Loại · trùng'}">${out(x) ? '↩ Tính lại khoản này' : '✕ Bỏ khoản trùng'}</button>` : ''}</div>
+              <div style="text-align:right"><div class="num ${x['Thu / Chi'] === 'Thu' ? 'in' : 'out'}">${x['Thu / Chi'] === 'Thu' ? '+' : '−'}${money(x['Số tiền'])}</div>${dup(x) ? '<span class="chip red">Có thể trùng</span>' : chip(x['Trạng thái'])}</div></li>`).join('')}</ul>` : '<div class="empty">Chưa có khoản nào.</div>'}</div>
           <p class="small muted">${can('thuchi_all') ? 'Của cả nhà.' : 'Chỉ các khoản bạn nhập.'} Khoản mới vào tab Nhập nhanh ở trạng thái Chờ đối soát.</p>`;
       }
       const rs = D.requests();
@@ -2789,7 +2796,8 @@
       <label>Dự án (nếu có)<select name="project"><option value="">—</option>${pj.map((p) => `<option>${esc(p['Project ID'])}</option>`).join('')}</select></label>
       <div id="qmsg"></div><button class="btn">Gửi</button></form>`);
     const f = el.querySelector('#qf');
-    let type = 'Chi';
+    let type = 'Chi', force = false; // force: đã báo "ghi rồi", bấm Gửi lần nữa là ghi thật
+    f.oninput = () => { force = false; };
     f.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { type = b.dataset.t; f.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === b)); }));
     f.amount.oninput = () => { const n = num(f.amount.value); f.amount.value = n ? n.toLocaleString('vi-VN') : ''; };
     setTimeout(() => f.amount.focus(), 50);
@@ -2799,12 +2807,12 @@
       const [y, m, dd] = (v.date || '').split('-');
       const btn = f.querySelector('.btn'); if (btn.disabled) return; btn.disabled = true; const label = btn.textContent; btn.textContent = 'Đang ghi…';
       try {
-        await api('quick', { ...v, type, date: dd ? `${dd}/${m}/${y}` : '' });
+        await api('quick', { ...v, type, date: dd ? `${dd}/${m}/${y}` : '', force: force ? 1 : 0 });
         const t0 = new Date();
         (S.data.quick = S.data.quick || []).push({ 'Ngày giao dịch': dd ? `${dd}/${m}/${y}` : `${String(t0.getDate()).padStart(2, '0')}/${String(t0.getMonth() + 1).padStart(2, '0')}/${t0.getFullYear()}`,
           'Nội dung': v.content, 'Số tiền': num(v.amount), 'Thu / Chi': type, 'Người nhập': S.user.name, 'Hình thức / tài khoản': v.method || '', 'Mã dự án': v.project || '', 'Trạng thái': 'Chờ đối soát' });
         el.remove(); S.tcView = 'nhanh'; render(); S.toast = 'Đã ghi ' + type.toLowerCase() + ' ' + money(num(v.amount)); toast(); load();
-      } catch (err) { el.querySelector('#qmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = label; }
+      } catch (err) { el.querySelector('#qmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = label; if (/đã ghi khoản này rồi/.test(err.message)) { force = true; btn.textContent = 'Vẫn gửi'; } }
     };
   }
 
@@ -2906,6 +2914,17 @@
       const r = document.getElementById('addr'); if (r) r.onclick = () => openRequest();
       document.querySelectorAll('[data-tc]').forEach((b) => (b.onclick = () => { S.tcView = b.dataset.tc; render(); }));
       document.querySelectorAll('[data-req]').forEach((li) => (li.onclick = () => openReq(li.dataset.req)));
+      // 19/12: Tài chính bỏ khoản Nhập nhanh bị ghi trùng (Trạng thái "Loại · trùng", sổ không cộng) hoặc tính lại
+      document.querySelectorAll('[data-qdup]').forEach((b) => (b.onclick = async () => {
+        if (b.disabled) return; b.disabled = true; const code = b.dataset.qdup, st = b.dataset.qst;
+        try {
+          const r = await fetch('taichinh-api.php?a=tag', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': S.csrf }, credentials: 'same-origin', body: JSON.stringify({ src: 'quick', code, st }) });
+          const j = await r.json().catch(() => ({ ok: false, error: 'Máy chủ trả lỗi' }));
+          if (!j.ok) throw new Error(j.error || 'Lỗi');
+          const x = (S.data.quick || []).find((o) => o['Mã nhập'] === code); if (x) x['Trạng thái'] = st;
+          S.wroteAt = Date.now(); S.toast = st === 'Chờ đối soát' ? 'Đã tính lại khoản ' + code : 'Đã bỏ khoản trùng ' + code; render(); toast();
+        } catch (err) { b.disabled = false; alert(err.message); }
+      }));
     },
     dinhhuong() { dhBind(); },
     suco() {

@@ -108,8 +108,15 @@ function qf_tag(array $in, string $by): array
     $cols = [];
     if (array_key_exists('proj', $in)) { $args['proj'] = qf_proj($in['proj']); $cols['Mã dự án'] = $args['proj']; }
     if (array_key_exists('cat', $in)) { $args['cat'] = mb_substr(trim((string) $in['cat']), 0, 60); $cols['Danh mục'] = $args['cat']; }
+    if ($src === 'quick' && array_key_exists('st', $in)) {
+        $st = (string) $in['st'];
+        if (!in_array($st, ['Loại · trùng', 'Chờ đối soát'], true)) throw new RuntimeException('Trạng thái không hợp lệ');
+        $args['st'] = $st; $cols['Trạng thái'] = $st;
+    }
     if (!$cols) throw new RuntimeException('Chọn dự án hoặc cấu phần');
-    ob_push('taichinh', $args, [['op' => 'set', 'list' => 'fin.' . $src, 'key' => $map[$src], 'id' => $code, 'cols' => $cols]], $by);
+    $patch = [['op' => 'set', 'list' => 'fin.' . $src, 'key' => $map[$src], 'id' => $code, 'cols' => $cols]];
+    if ($src === 'quick') $patch[] = ['op' => 'set', 'list' => 'quick', 'key' => 'Mã nhập', 'id' => $code, 'cols' => $cols]; // trang Thu chi noibo thấy ngay
+    ob_push('taichinh', $args, $patch, $by);
     return ['code' => $code, 'queued' => true];
 }
 
