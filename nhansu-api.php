@@ -5,6 +5,7 @@ declare(strict_types=1);
 // Phòng Nhân sự (phong_nhansu) thấy cả nhà; lương chỉ ai có nhansu_luong; Vận hành (nhansu_hnv) chỉ thấy hoạt náo viên.
 require __DIR__ . '/app/lib.php';
 require __DIR__ . '/app/nhansu.php';
+require __DIR__ . '/app/daotao.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
@@ -39,7 +40,7 @@ try {
             $me = ns_me($u, $staff);
             $myId = (string) ($me['Mã nhân sự'] ?? '');
             $mine = fn(array $rows) => array_values(array_filter($rows, fn($r) => $myId !== '' && ($r['Mã nhân sự'] ?? '') === $myId));
-            $o = ['pos' => $d['pos'] ?? [], 'tc' => $d['tc'] ?? new stdClass(), 'train' => $d['train'] ?? []];
+            $o = ['pos' => $d['pos'] ?? [], 'tc' => $d['tc'] ?? new stdClass(), 'train' => dt_merge($d['train'] ?? [])];
             $o['me'] = $me;
             $o['my'] = [
                 'evals' => array_values(array_filter($mine($d['evals'] ?? []), fn($r) => ($r['Phê duyệt'] ?? '') === 'Đã duyệt')),
@@ -157,6 +158,15 @@ try {
             $m = (string) ($b['month'] ?? '');
             ns_out(['ok' => true, 'result' => ns_save('eval', ['Tháng' => $m, 'Mã nhân sự' => $me['Mã nhân sự']], ['Ý kiến nhân sự' => (string) ($b['note'] ?? '')], $by, true)]);
 
+        case 'path':
+        case 'pathDel':
+            // Chương trình đào tạo: Phòng Nhân sự thêm, sửa, xoá chặng (chị dặn 19/12)
+            if (!$post) break;
+            $need($full || $chi, 'Chỉ Phòng Nhân sự sửa chương trình đào tạo');
+            $d = ns_data(false);
+            $r = $a === 'pathDel' ? dt_del(strtoupper((string) ($b['vt'] ?? '')), (string) ($b['step'] ?? ''), $by) : dt_save($b, $d['train'] ?? [], $by);
+            ns_out(['ok' => true, 'result' => $r]);
+
         case 'train':
             // Tích đã học (nhân viên tự tích phần của mình) hoặc xác nhận đạt (Phòng Nhân sự / người kèm, chị)
             if (!$post) break;
@@ -167,7 +177,7 @@ try {
             $me = ns_me($u, $staff);
             $self = $me && ($me['Mã nhân sự'] ?? '') === $sid;
             $vt = (string) ($b['vt'] ?? ''); $step = (string) ($b['step'] ?? '');
-            $row = null; foreach (($d['train'] ?? []) as $t) if ($t['vt'] === $vt && (string) $t['step'] === $step) $row = $t;
+            $row = null; foreach (dt_merge($d['train'] ?? []) as $t) if ($t['vt'] === $vt && (string) $t['step'] === $step) $row = $t;
             $need((bool) $row, 'Không thấy chặng đào tạo');
             $code = $sid . '|' . $vt . '-' . $step;
             $cur = null; foreach (($d['trainLog'] ?? []) as $t) if (($t['Mã'] ?? '') === $code) $cur = $t;

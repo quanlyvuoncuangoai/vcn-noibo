@@ -51,6 +51,11 @@ function auto_run(string $by = 'Tự động'): array
         try {
             if (function_exists('mk_due') && mk_due()) { $r = mk_sync($by); $log[] = 'marketing gửi ' . ($r['n'] ?? 0) . ', còn ' . ($r['left'] ?? 0) . (!empty($r['err']) ? ' lỗi: ' . $r['err'] : ''); }
         } catch (Throwable $e) { $log[] = 'marketing lỗi: ' . $e->getMessage(); }
+        // Chương trình đào tạo sửa trên web → People OS · Lộ trình đào tạo (web), đi riêng
+        try {
+            require_once __DIR__ . '/daotao.php';
+            if (dt_due()) { $r = dt_sync(); $log[] = 'daotao ' . ($r['err'] ? 'lỗi: ' . $r['err'] : 'đã gửi'); }
+        } catch (Throwable $e) { $log[] = 'daotao lỗi: ' . $e->getMessage(); }
         // Kho → Supply OS (nhập, xuất, huỷ, kiểm), đi riêng, không chặn hàng chờ chung
         try {
             require_once __DIR__ . '/supply.php';
