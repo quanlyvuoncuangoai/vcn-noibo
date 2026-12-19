@@ -96,7 +96,8 @@ try {
             if (ob_on('viec')) {
                 $t = qv_task((string) ($body['code'] ?? ''));
                 if (!$t) out(['ok' => false, 'error' => 'Không tìm thấy việc, tải lại trang'], 404);
-                $r = qv_update($u, $t, $body, clean_files($body['files'] ?? [], 20), can($u, 'viec_sua_khac') || (($body['status'] ?? '') === 'Đã hủy' && can_cancel_task($u)) ? [] : (depts_of($u) ?: ['—']));
+                $kiem = can($u, 'viec_kiem') && preg_match('/Chờ kiểm tra/u', (string) ($t['Trạng thái'] ?? '')) && in_array($body['status'] ?? '', ['Hoàn thành', 'Cần làm lại'], true);
+                $r = qv_update($u, $t, $body, clean_files($body['files'] ?? [], 20), can($u, 'viec_sua_khac') || $kiem || (($body['status'] ?? '') === 'Đã hủy' && can_cancel_task($u)) ? [] : (depts_of($u) ?: ['—']));
                 out(['ok' => true, 'result' => $r]);
             }
             $r = cfg('api_url')

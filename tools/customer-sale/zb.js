@@ -1,13 +1,14 @@
 
 // ===== Đoàn sắp tới (Hôm nay) và khoá hồ sơ chốt đoàn (chị dặn 18/12) =====
-const ZB_STEPS = [['hd', 'Sale tạo cọc', 'Sale'], ['coc', 'Tài chính nhận cọc', 'Tài chính'], ['cb', 'Vận hành chuẩn bị', 'Vận hành'], ['ngay', 'Ngày đón', 'Vận hành'],
-  ['ky', 'Cô ký biên bản', 'Cô'], ['tt', 'Thanh toán còn lại', 'Vận hành, Tài chính'], ['csk', 'Sale chăm sóc', 'Sale'], ['rv', 'Review khách', 'Cô, Sale']];
+// 19/12 chị chốt bộ 8 tên chung: khung chốt đoàn là bước 4–8 của hồ sơ khách
+const ZB_STEPS = [['hd', 'Bước 4 · Cọc: Sale báo cọc', 'Sale'], ['coc', 'Bước 4 · Cọc: Tài chính nhận cọc', 'Tài chính'], ['cb', 'Bước 5 · Chuẩn bị', 'Vận hành'], ['ngay', 'Bước 6 · Ngày đón', 'Vận hành'],
+  ['ky', 'Bước 6 · Cô ký biên bản', 'Cô'], ['tt', 'Bước 7 · Thu đủ', 'Vận hành, Tài chính'], ['csk', 'Bước 8 · Sale chăm sóc', 'Sale'], ['rv', 'Bước 8 · Cô review, kết thúc', 'Cô, Sale']];
 S.cd = S.cd || { rows: {}, arch: {}, csrf: '' };
 async function zbLoad() { if (!yLive()) return; try { const r = await fetch('chotdoan-api.php?op=list', { credentials: 'same-origin' }); const j = await r.json(); if (j.ok) S.cd = { rows: j.rows || {}, arch: j.arch || {}, csrf: j.csrf || '' }; } catch (e) { /* khung chưa chạy */ } }
 const zbCur = (r) => { if (!r) return -1; const i = ZB_STEPS.findIndex(([k]) => !(r[k] && r[k].done)); return i < 0 ? 8 : i; };
 function zbStep(cid) { const r = (S.cd.rows || {})[cid]; if (!r) return { n: -1, t: 'Chưa có phiếu cọc', todo: 'Sale tạo phiếu cọc', who: 'Sale', tone: 'red' };
   const i = zbCur(r); if (i >= 8) return { n: 8, t: 'Xong 8 bước', todo: 'Chị khoá hồ sơ', who: 'Chị', tone: 'green' };
-  const [, t, who] = ZB_STEPS[i]; return { n: i, t: `Bước ${i + 1}/8 · ${t}`, todo: t, who, tone: i < 2 ? 'amber' : 'blue' }; }
+  const [, t, who] = ZB_STEPS[i]; return { n: i, t: t, todo: t.replace(/^Bước \d · /, ''), who, tone: i < 2 ? 'amber' : 'blue' }; }
 
 // ---- 1. Hôm nay: lịch tuần đoàn sắp tới (chị dặn 18/12 14:03: dạng lịch theo tuần). Bấm ngày xổ đoàn và việc cần làm ----
 function zbUpcoming() { const wk = S.zbWk || 0, mon = addD(-((T0.getDay() + 6) % 7) + 7 * wk), days = [];

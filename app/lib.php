@@ -44,6 +44,7 @@ const PERMS = [
     'viec_sua_khac' => 'Việc|Cập nhật việc của người khác',
     'giao_viec'     => 'Việc|Thêm việc mới, sửa việc do mình giao',
     'dinh_kem'      => 'Việc|Đính kèm ảnh, file vào báo cáo',
+    'viec_kiem'     => 'Việc|Kiểm tra việc cả nhà đã nộp: duyệt Hoàn thành hoặc trả Làm lại',
     'thuchi'        => 'Thu chi|Nhập nhanh thu chi',
     'thuchi_all'    => 'Thu chi|Xem thu chi của cả nhà',
     'denghi'        => 'Thu chi|Tạo đề nghị chi, tạm ứng, đề nghị sửa',
@@ -74,7 +75,7 @@ const PERMS = [
 ];
 
 const ROLE_PERMS = [
-    'chi'      => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'quet_don', 'vuon', 'vuon_sua', 'viec', 'viec_all',
+    'chi'      => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'quet_don', 'vuon', 'vuon_sua', 'viec', 'viec_all', 'viec_kiem',
                    'viec_sua_khac', 'giao_viec', 'dinh_kem', 'thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan', 'suco', 'suco_all', 'suco_xuly',
                    'gopy', 'gopy_all', 'phong_sale', 'phong_vanhanh', 'phongban', 'chienluoc', 'sanpham', 'marketing', 'taichinh', 'phong_nhansu', 'nhansu_luong', 'nhansu_hnv', 'quay_ban', 'quay_huy', 'quay_chot', 'quay_kho', 'quantri', 'dh_tao'],
     'sale'     => ['dinhhuong', 'lich_doan', 'lich_le', 'lien_he', 'tien_khach', 'khach', 'cham_khach', 'them_khach', 'quet_don', 'vuon', 'viec',
@@ -101,6 +102,8 @@ function perms_of(array $u): array
     if ((int) ($u['permsVer'] ?? 0) < 5) $p = array_diff($p, ['viec_all']);
     // Chị dặn 14/12: Duy được sửa tình trạng khu vườn (Operation OS) đầy đủ
     if (person_key((string) ($u['name'] ?? '')) === 'duy') $p[] = 'vuon_sua';
+    // Chị dặn 19/12: kiểm tra việc nhân viên nộp là việc của Duy (chị bỏ tick được trong Quản trị sau lần lưu quyền đầu)
+    if ((int) ($u['permsVer'] ?? 0) < 10 && person_key((string) ($u['name'] ?? '')) === 'duy') $p[] = 'viec_kiem';
     // Bản 6 (16/12): Sale thêm khách mới vào pipeline
     if ((int) ($u['permsVer'] ?? 0) < 6 && ($u['role'] ?? '') === 'sale') $p[] = 'them_khach';
     // Bản 7 (17/12): quản lý, quầy, sale đều quét được QR vé để xem đơn của khách
@@ -302,7 +305,7 @@ function save_user(string $phone, string $name, string $role, ?string $pin, bool
     $u['name'] = trim($name) ?: $phone;
     $u['role'] = $role;
     $u['active'] = $active;
-    if ($perms !== null) { $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms)); $u['permsVer'] = 9; }
+    if ($perms !== null) { $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms)); $u['permsVer'] = 10; }
     if ($depts !== null) $u['depts'] = array_values(array_unique(array_filter(array_map(fn($x) => mb_substr(trim((string) $x), 0, 40), array_slice($depts, 0, 20)), 'strlen')));
     $all[$phone] = $u;
     jsave('users', $all);
@@ -453,7 +456,8 @@ function data_for(array $u, array $d): array
             'Số ngày' => $l['Số ngày'] ?? '', 'Buổi' => $l['Buổi'] ?? '', 'Trạng thái' => $l['Trạng thái'] ?? '', 'Lý do' => '', '_other' => 1];
     }, $d['leaves'] ?? [])));
     if (!can($u, 'viec')) unset($d['tasks'], $d['depts']);
-    elseif (!can($u, 'viec_all')) $d['tasks'] = array_values(array_filter($d['tasks'] ?? [], fn($t) => task_is_mine($u, $t)));
+    elseif (!can($u, 'viec_all')) { $kiem = can($u, 'viec_kiem');
+        $d['tasks'] = array_values(array_filter($d['tasks'] ?? [], fn($t) => task_is_mine($u, $t) || ($kiem && preg_match('/Chờ kiểm tra/u', (string) ($t['Trạng thái'] ?? ''))))); }
     $strip = function (array $rows, array $cols): array {
         return array_map(function ($r) use ($cols) { foreach ($cols as $c) if (isset($r[$c])) $r[$c] = ''; return $r; }, $rows);
     };

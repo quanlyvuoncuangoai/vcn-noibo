@@ -6,15 +6,19 @@ require_once __DIR__ . '/outbox.php';
 
 /** 8 bước theo thứ tự. 'who' là bộ phận được bấm (chi luôn được). */
 const CD_STEPS = [
-    'hd'   => ['t' => 'Sale tạo cọc', 'who' => ['sale'], 'next' => 'Tài chính xác nhận tiền cọc'],
-    'coc'  => ['t' => 'Tài chính nhận cọc', 'who' => ['tc'], 'next' => 'Vận hành chuẩn bị đoàn'],
-    'cb'   => ['t' => 'Vận hành chuẩn bị', 'who' => ['vh'], 'next' => 'Vận hành đón đoàn'],
-    'ngay' => ['t' => 'Ngày đón', 'who' => ['vh'], 'next' => 'Cô ký biên bản'],
-    'ky'   => ['t' => 'Cô ký biên bản', 'who' => ['co'], 'next' => 'Vận hành báo thu tiền còn lại'],
-    'tt'   => ['t' => 'Thanh toán còn lại', 'who' => ['vh', 'tc'], 'next' => 'Sale chăm sóc sau đoàn'],
-    'csk'  => ['t' => 'Sale chăm sóc', 'who' => ['sale'], 'next' => 'Chờ review của cô'],
-    'rv'   => ['t' => 'Kết ca, kết thúc hợp đồng', 'who' => ['co', 'sale'], 'next' => ''],
+    // 19/12 chị chốt một bộ 8 tên chung cho hồ sơ khách và khung chốt đoàn: 1 Liên hệ, 2 Báo giá, 3 Giữ chỗ, 4 Cọc, 5 Chuẩn bị,
+    // 6 Ngày đón, cô ký, 7 Thu đủ, 8 Chăm sóc, kết thúc. Khung chốt đoàn là phần bước 4–8; 'b' = số bước chung, 'g' = tên bước chung.
+    'hd'   => ['t' => 'Sale báo cọc', 'b' => 4, 'g' => 'Cọc', 'who' => ['sale'], 'next' => 'Tài chính xác nhận tiền cọc'],
+    'coc'  => ['t' => 'Tài chính nhận cọc', 'b' => 4, 'g' => 'Cọc', 'who' => ['tc'], 'next' => 'Vận hành chuẩn bị đoàn'],
+    'cb'   => ['t' => 'Vận hành chuẩn bị', 'b' => 5, 'g' => 'Chuẩn bị', 'who' => ['vh'], 'next' => 'Vận hành đón đoàn'],
+    'ngay' => ['t' => 'Vận hành đón đoàn', 'b' => 6, 'g' => 'Ngày đón, cô ký', 'who' => ['vh'], 'next' => 'Cô ký biên bản'],
+    'ky'   => ['t' => 'Cô ký biên bản', 'b' => 6, 'g' => 'Ngày đón, cô ký', 'who' => ['co'], 'next' => 'Vận hành báo thu tiền còn lại'],
+    'tt'   => ['t' => 'Thu phần còn lại', 'b' => 7, 'g' => 'Thu đủ', 'who' => ['vh', 'tc'], 'next' => 'Sale chăm sóc sau đoàn'],
+    'csk'  => ['t' => 'Sale chăm sóc', 'b' => 8, 'g' => 'Chăm sóc, kết thúc', 'who' => ['sale'], 'next' => 'Chờ review của cô'],
+    'rv'   => ['t' => 'Cô review, kết thúc hợp đồng', 'b' => 8, 'g' => 'Chăm sóc, kết thúc', 'who' => ['co', 'sale'], 'next' => ''],
 ];
+/** Tên đầy đủ theo bộ 8 bước chung: "Bước 4 · Cọc: Tài chính nhận cọc". */
+function cd_lab(string $k): string { $s = CD_STEPS[$k] ?? null; return $s ? 'Bước ' . $s['b'] . ' · ' . $s['g'] . ': ' . $s['t'] : $k; }
 const CD_RATES = ['tu' => 4, 'cu' => 3, 'data' => 2]; // % hoa hồng theo nguồn khách (chị chốt 18/12)
 /** Các mục cô chấm sao ở trang đánh giá (chị dặn 19/12: nhiều mục để tính điểm thưởng chính xác). */
 const RV_CRIT = ['don' => 'Đón tiếp, hướng dẫn', 'hnv' => 'Hoạt náo viên', 'hd' => 'Hoạt động, trò chơi', 'an' => 'Đồ ăn', 'at' => 'An toàn', 'vs' => 'Vệ sinh, khu vực', 'gio' => 'Đúng giờ, đúng lịch'];
@@ -222,15 +226,15 @@ function cd_sheet_lines(array $r, string $dept): string
         if (!in_array($k, $own, true)) continue;
         $d = $r[$k]['d'] ?? [];
         if ($k === 'tt' && $dept === 'vh') { // Vận hành chỉ báo thu, Tài chính tích xong bước
-            if (!empty($d['rep'])) $out[] = '✓ B' . $n . ' Báo thu tại vườn' . (isset($d['paid']) ? ' ' . number_format((float) $d['paid'], 0, ',', '.') . 'đ' : '') . ' · ' . ($d['rep']['at'] ?? '');
-            elseif ($cur === 'tt') $out[] = '⏳ B' . $n . ' Báo thu tại vườn';
+            if (!empty($d['rep'])) $out[] = '✓ Bước 7 · Thu đủ: Vận hành báo thu' . (isset($d['paid']) ? ' ' . number_format((float) $d['paid'], 0, ',', '.') . 'đ' : '') . ' · ' . ($d['rep']['at'] ?? '');
+            elseif ($cur === 'tt') $out[] = '⏳ Bước 7 · Thu đủ: Vận hành báo thu';
             continue;
         }
         if ($k === 'rv' && !empty($d['iss'])) $out[] = '⚠ ' . count($d['iss']) . ' vấn đề kết ca';
-        if (cd_done($r, $k)) { $out[] = '✓ B' . $n . ' ' . $s['t'] . ' · ' . ($r[$k]['at'] ?? ''); continue; }
+        if (cd_done($r, $k)) { $out[] = '✓ ' . cd_lab($k) . ' · ' . ($r[$k]['at'] ?? ''); continue; }
         if ($k === $cur) {
             $ck = array_filter((array) ($d['ck'] ?? []));
-            $out[] = '⏳ B' . $n . ' ' . $s['t'] . (isset(CD_CKS[$k]) ? ' · đã tích ' . count($ck) . '/' . CD_CKS[$k] . ' mục' : '');
+            $out[] = '⏳ ' . cd_lab($k) . (isset(CD_CKS[$k]) ? ' · đã tích ' . count($ck) . '/' . CD_CKS[$k] . ' mục' : '');
         }
     }
     return $out ? implode("\n", $out) : 'Chưa tới lượt';
@@ -238,8 +242,8 @@ function cd_sheet_lines(array $r, string $dept): string
 // Hoạt náo viên: kho trên web (data/hnv.json) + hoạt náo viên trong People OS (bản đã đọc về, mã HNV-…)
 function cd_hnv_all(): array
 {
+    // 19/12: People OS (Phòng Nhân sự) là danh sách gốc. Trước đây bạn nhập ở web (em A, em B) trùng mã che mất bạn thật Duy đã sửa trong People OS.
     $out = []; $seen = []; $H = jload('hnv', []); $ov = $H['ov'] ?? [];
-    foreach (($H['rows'] ?? []) as $x) { $out[] = $x; $seen[(string) ($x['id'] ?? '')] = 1; }
     $c = jload('nhansu-cache', [])['d'] ?? [];
     foreach (array_merge($c['hnv'] ?? [], $c['staff'] ?? []) as $p) {
         $id = trim((string) ($p['Mã nhân sự'] ?? ''));
@@ -251,6 +255,8 @@ function cd_hnv_all(): array
         if (isset($ov[$id]) && is_array($ov[$id])) $x = array_merge($x, array_intersect_key($ov[$id], array_flip(['name', 'phone', 'skill', 'active'])));
         $out[] = $x;
     }
+    // Bạn mới Vận hành vừa thêm trên web, People OS chưa có (chờ đợt gửi)
+    foreach (($H['rows'] ?? []) as $x) { $id = (string) ($x['id'] ?? ''); if ($id === '' || isset($seen[$id])) continue; $seen[$id] = 1; $out[] = $x; }
     return $out;
 }
 // Lịch hoạt động + phân công hoạt náo viên của đoàn → Operation OS tab "Phân công HNV"
@@ -305,7 +311,7 @@ function cd_sheet(string $cid, array $r, string $by): void
         $m = $r['meta'] ?? [];
         $args = ['action' => 'cdBook', 'code' => $cid, 'by' => $by,
             'step' => !empty($r['cancel']) ? (($r['cancel']['kind'] ?? '') === 'hoan' ? 'Huỷ đoàn, hoàn cọc ' . number_format((int) ($r['cancel']['amt'] ?? 0), 0, ',', '.') . 'đ' : 'Đã huỷ phiếu cọc') . ' · ' . ($r['cancel']['why'] ?? '')
-                : ($cur === '' ? 'Xong 8 bước' : 'Bước ' . ($i + 1) . '/8 · ' . CD_STEPS[$cur]['t']),
+                : ($cur === '' ? 'Xong 8 bước' : cd_lab($cur)),
             'sale' => cd_sheet_lines($r, 'sale'), 'tc' => cd_sheet_lines($r, 'tc'), 'vh' => cd_sheet_lines($r, 'vh'),
             'dep' => cd_done($r, 'coc') ? 'Đã cọc' : '',
             'meta' => ['name' => $m['name'] ?? '', 'date' => $m['date'] ?? '', 'from' => $m['from'] ?? '', 'to' => $m['to'] ?? '', 'prog' => $m['prog'] ?? '', 'kids' => $m['kids'] ?? '', 'owner' => $m['owner'] ?? '']];
