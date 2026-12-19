@@ -192,11 +192,16 @@
   const timed = (r) => { let t = startMin(r); return sched(r).map((s) => { const a = t; t += +s.m || 0; return { ...s, at: hm(a) }; }); };
   // Lịch HNV xen kẽ (chị dặn 19/12: lịch giống nhau 100% thì không chạy chương trình được). Giữ cố định đón đoàn, ăn, nghỉ, tổng kết;
   // các hoạt động còn lại xoay vòng theo thứ tự bạn trong đoàn: bạn 1 bắt đầu hoạt động 1, bạn 2 bắt đầu hoạt động 2…
-  const FIXED = /^(đón|chào|khai mạc|ăn|nghỉ|tổng kết|bế mạc|chơi tự do|tập trung|lên xe|về)/i;
+  const FIXED = /^(đón|chào|khai mạc|ăn|suất|bữa|nghỉ|tổng kết|bế mạc|chơi tự do|tập trung|lên xe|về)/i;
   const rot = (r, k) => { const L = sched(r).map((y) => ({ t: y.t, m: +y.m || 30, ...(y.n ? { n: y.n } : {}) })), mv = L.map((y, i) => (FIXED.test(y.t) ? -1 : i)).filter((i) => i >= 0);
     if (mv.length < 2 || !k) return L; const pick = mv.map((_, j) => L[mv[(j + k) % mv.length]]), out = L.slice(); mv.forEach((i, j) => { out[i] = pick[j]; }); return out; };
   const hIdx = (r, id) => Math.max(0, (D(r, 'cb').hnv || []).indexOf(id));
   const planT = (r, id) => { let t = startMin(r); return (((D(r, 'cb').plan || {})[id]) || rot(r, hIdx(r, id))).map((y) => { const a0 = t; t += +y.m || 0; return { ...y, at: hm(a0) }; }); };
+  // Duy góp ý 19/12: 2 nhóm không được trùng một hoạt động trong cùng khung giờ. Trả danh sách chỗ trùng giữa các hoạt náo viên.
+  const clash = (r) => { const ids = D(r, 'cb').hnv || [], seen = {}, out = [];
+    ids.forEach((id) => { let t = startMin(r); (((D(r, 'cb').plan || {})[id]) || rot(r, hIdx(r, id))).forEach((y) => { const a = t, b = t + (+y.m || 0); t = b; if (FIXED.test(y.t)) return;
+      const k = String(y.t).trim().toLowerCase(); (seen[k] = seen[k] || []).forEach((o) => { if (o.id !== id && a < o.b && o.a < b) out.push({ t: y.t, at: hm(Math.max(a, o.a)), x: o.id, y: id }); }); seen[k].push({ id, a, b }); }); });
+    return out; };
   function schedTable(r, only) {
     const d = D(r, 'cb'), ids = only ? [only] : (d.hnv || []), nm = (id) => id + (hName(id) !== id ? ' · ' + hName(id) : '');
     let h = ids.length ? ids.map((id) => { const L = planT(r, id); return `<h3 style="font-size:15px;margin:14px 0 6px">${esc(nm(id))}</h3><table><tr><th>Giờ</th><th>Hoạt động</th><th>Phút</th><th>Nội dung, lưu ý</th></tr>` + L.map((y) => `<tr><td>${esc(y.at)}</td><td><b>${esc(y.t)}</b></td><td>${+y.m || 0}</td><td>${esc(y.n || '')}</td></tr>`).join('') + '</table>'; }).join('')
@@ -325,7 +330,7 @@
     }
     if (k === 'coc') return has('tc') && isCur ? `<p>Sale báo cọc <b>${vnd(x.dep)}</b>${r.coc && r.coc.info && r.coc.info.how ? ' · ' + esc(r.coc.info.how) : ''}. Đối chiếu sao kê trước khi tích.</p>` + tick(cid, 'coc', 'Đã đối chiếu sao kê, nhận đủ tiền cọc', !ckAll(r, 'coc')) + (ckAll(r, 'coc') ? '' : '<p class="cd-sm cd-mut">Tích đủ 2 mục ở trên mới xác nhận được.</p>') : '';
     if (k === 'cb') {
-      const d = D(r, 'cb'), ids = d.hnv || [], need = Math.max(1, Math.ceil((x.kids || 0) / 20));
+      const d = D(r, 'cb'), ids = d.hnv || [], need = Math.max(1, Math.ceil((x.kids || 0) / 25));
       const ok = PREP.every(([q]) => q === 'hnv' ? (ids.length >= need || (chi() && (d.prep || {}).hnv)) : (d.prep || {})[q]);
       const lock = !isCur && !chi();
       const T = st.tool[cid] || '';
@@ -339,10 +344,10 @@
       else if (T === 'hnv' || T === 'lich') {
         // Mỗi hoạt náo viên một tab, chỉnh lịch hoạt động riêng của bạn đó (chị dặn 18/12 22:18)
         const P = d.plan || {}, pick = ids.includes(st.tool['pt:' + cid]) ? st.tool['pt:' + cid] : ids[0] || '', free = st.hnv.filter((y) => y.active !== false && !ids.includes(y.id));
-        h += `<div class="cd-panel"><p class="cd-sm">Cần ít nhất <b>${need}</b> hoạt náo viên (1 bạn cho 20 bé). Mỗi bạn một tab: bấm tab để xem, chỉnh lịch hoạt động của riêng bạn đó (tên hoạt động, số phút, nội dung, lưu ý). Lịch tự ghi về Operation OS tab “Phân công HNV”.</p>`
+        h += `<div class="cd-panel"><p class="cd-sm">Cần ít nhất <b>${need}</b> hoạt náo viên (1 bạn cho 25 bé)${ids.length < need && !lock ? ` · đang thiếu <b>${need - ids.length}</b> <button class="cd-btn ghost" data-cd="hreq" data-c="${esc(cid)}" data-n="${need - ids.length}">📣 Yêu cầu Nhân sự tìm thêm ${need - ids.length} bạn</button>` : ''}. Mỗi bạn một tab: bấm tab để xem, chỉnh lịch hoạt động của riêng bạn đó (tên hoạt động, số phút, nội dung, lưu ý). Lịch tự ghi về Operation OS tab “Phân công HNV”.</p>`
           + `<div class="cd-ptabs">${ids.map((id) => `<button class="cd-ptab${id === pick ? ' on' : ''}" data-cd="ptab" data-c="${esc(cid)}" data-id="${esc(id)}">${esc(id)} · ${esc(hName(id))}<small>${(P[id] || []).length || sched(r).length} hoạt động</small></button>`).join('')}`
-          + (() => { const sig = ids.map((id) => planSig(P[id] || rot(r, ids.indexOf(id)))), dup = ids.filter((id, i) => sig.indexOf(sig[i]) !== i);
-            return (dup.length ? `<p class="cd-sm" style="color:#b23a35;font-weight:700">⚠ ${dup.map((id) => esc(hName(id))).join(', ')} có lịch giống hệt bạn khác, các nhóm sẽ dồn cùng một trạm.</p>` : '')
+          + (() => { const sig = ids.map((id) => planSig(P[id] || rot(r, ids.indexOf(id)))), dup = ids.filter((id, i) => sig.indexOf(sig[i]) !== i), cl = clash(r);
+            return (cl.length ? `<p class="cd-sm" style="color:#b23a35;font-weight:700">⚠ ${cl.length} chỗ hai nhóm trùng hoạt động cùng giờ: ${cl.slice(0, 6).map((c) => esc(c.at + ' ' + c.t + ' (' + hName(c.x) + ', ' + hName(c.y) + ')')).join('; ')}. Bấm “Xếp lịch xen kẽ” hoặc đổi lịch một bạn; còn trùng thì chưa tích xong bước Chuẩn bị được.</p>` : '') + (dup.length ? `<p class="cd-sm" style="color:#b23a35;font-weight:700">⚠ ${dup.map((id) => esc(hName(id))).join(', ')} có lịch giống hệt bạn khác, các nhóm sẽ dồn cùng một trạm.</p>` : '')
               + (ids.length > 1 && !lock ? `<p style="margin:4px 0"><button class="cd-btn" data-cd="prot" data-c="${esc(cid)}">🔄 Xếp lịch xen kẽ cho cả ${ids.length} bạn</button> <span class="cd-sm cd-mut">Mỗi bạn bắt đầu ở một hoạt động khác, xoay vòng; giữ nguyên giờ đón, ăn, tổng kết.</span></p>` : ''); })()
           + (lock ? '' : `<span class="cd-padd"><select id="cdPh-${esc(cid)}" aria-label="Chọn hoạt náo viên"><option value="">＋ Thêm hoạt náo viên…</option>${free.map((y) => `<option value="${esc(y.id)}">${esc(y.id)} · ${esc(y.name)}${y.skill ? ' · ' + esc(y.skill) : ''}</option>`).join('')}</select><button class="cd-btn" data-cd="padd" data-c="${esc(cid)}">Thêm</button></span>`) + '</div>'
           + (free.length || lock ? '' : '<p class="cd-sm cd-mut">Đã xếp hết hoạt náo viên trong danh sách. Thêm người mới ở Phòng Nhân sự (tab Hoạt náo viên) hoặc ô bên dưới.</p>');
@@ -563,6 +568,7 @@
     if (a === 'aadd') { const L = sched(st.rows[cid]).map((x) => ({ ...x })); L.splice(Math.max(0, L.length - 1), 0, { t: 'Hoạt động mới', m: 30, h: [] }); return saveSched(cid, L).catch(() => {}); }
     if (a === 'prot') { const r = st.rows[cid] || {}, ids = cb(cid).hnv || [], P = planAll(cid); ids.forEach((id, i) => { P[id] = rot(r, i); }); return savePlan(cid, P).then(() => flash('Đã xếp lịch xen kẽ cho ' + ids.length + ' bạn')).catch(() => {}); }
     if (a === 'ptab') { st.tool['pt:' + cid] = b.dataset.id; return paint(); }
+    if (a === 'hreq') return act({ op: 'hnvReq', cid, n: +b.dataset.n || 1 }, 'Đã giao việc cho Phòng Nhân sự tìm thêm hoạt náo viên').catch(() => {});
     if (a === 'padd') { const v = (document.getElementById('cdPh-' + cid) || {}).value; if (!v) return flash('Chọn hoạt náo viên trong danh sách', true); const ids = (cb(cid).hnv || []).concat([v]); st.tool['pt:' + cid] = v; return savePlan(cid, planOf(cid, v), ids).catch(() => {}); }
     if (a === 'prm') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Bấm lần nữa để bỏ'; return; } const P = planAll(cid); delete P[b.dataset.id]; return savePlan(cid, P, (cb(cid).hnv || []).filter((x) => x !== b.dataset.id)).catch(() => {}); }
     if (a === 'pmv' || a === 'pdel' || a === 'pnew') { const id = b.dataset.id, P = planOf(cid, id), L = P[id], i = +b.dataset.i;
@@ -584,6 +590,7 @@
     const t = e.target, a = t.dataset && t.dataset.cd; if (!a) return; const cid = t.dataset.c, r = st.rows[cid] || {};
     e.stopPropagation();
     if (a === 'photo') { const f = t.files && t.files[0]; if (!f) return; flash('Đang gửi ảnh…'); try { const img = await shrink(f); await act({ op: 'photo', cid, step: t.dataset.k, key: t.dataset.key, img }, 'Đã lưu ảnh vào tủ hồ sơ trường'); } catch (x) { flash('Chưa lưu được ảnh, chị thử lại', true); } return; }
+    if (a === 'done' && t.checked && t.dataset.k === 'cb' && clash(st.rows[cid] || {}).length) { t.checked = false; return flash('Hai nhóm đang trùng hoạt động cùng giờ. Xếp lịch xen kẽ hoặc đổi lịch rồi tích lại.', true); }
     if (a === 'done') { if (!t.checked) return; t.disabled = true; const k = t.dataset.k, part = t.dataset.part || '';
       let d = {};
       if (k === 'tt' && part === 'vh') d = { way: (document.getElementById('cdPw-' + cid) || {}).value, paid: +((document.getElementById('cdPa-' + cid) || {}).value || 0) };
