@@ -12,7 +12,7 @@ const del=async(col,id)=>{if(!DB)return;try{await DB.doc(col+'/'+id).delete();de
 const busy=()=>{const a=document.activeElement;return a&&$('page').contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)};
 let dirty=false;
 let ALLX=null;
-const applyEdits=()=>{if(!ALLX)ALLX=[...ALL];Object.entries(S.newprod).forEach(([id,v])=>{if(!byAll[id]){const o={id,name:v.name,sp:v.sp||'A',grp:'Ý tưởng mới',stage:'Ý tưởng',kind:'rd',isNew:1,price:null,cost:null,ch:'',img:'',season:'',supply:'',kiot:'',owner:'',uom:v.uom||'',note:''};ALLX.push(o);byAll[id]=o}else byAll[id].name=v.name});ALLX.forEach(p=>{if(p._st===undefined)p._st=p.stage;const e=S.edits[p.id];p.stage=e?.stage||p._st;p.deleted=!!e?.deleted});ALL.length=0;ALLX.forEach(p=>{if(!p.deleted)ALL.push(p)});
+const applyEdits=()=>{if(!ALLX)ALLX=[...ALL];Object.entries(S.newprod).forEach(([id,v])=>{if(!byAll[id]){const o={id,name:v.name,sp:v.sp||'A',grp:v.grpName||'Ý tưởng mới',stage:v.stage||'Ý tưởng',kind:v.stage==='Đang kinh doanh'?'made':'rd',isNew:1,price:+v.price||null,cost:null,ch:'',img:'',season:'',supply:'',kiot:'',owner:'',uom:v.uom||'',note:''};ALLX.push(o);byAll[id]=o}else byAll[id].name=v.name});ALLX.forEach(p=>{if(p._st===undefined)p._st=p.stage;const e=S.edits[p.id];p.stage=e?.stage||p._st;p.deleted=!!e?.deleted});ALL.length=0;ALLX.forEach(p=>{if(!p.deleted)ALL.push(p)});
  INC.length=0;Object.values(S.incidents).forEach(i=>INC.push({sp:i.pid,type:i.kind,date:new Date(i.date||i.at).getTime(),star:i.star?+i.star:null,level:i.level,status:i.status}))};
 (async()=>{try{const u=window.claude?.use;if(!u)return;
  u('sample').then(s=>{AI=s;if(AI&&!busy())route()}).catch(()=>{});
@@ -28,7 +28,7 @@ const aiAsk=async(prompt,btn)=>{if(!AI){toast('AI chỉ chạy khi mở trang tr
 const STOCKT={kho:'Có tồn kho (hàng hoá)',nl:'Không tồn thành phẩm, trừ kho nguyên liệu',vo:'Không có kho (vé, dịch vụ, trải nghiệm)'};
 const stockType=p=>S.edits[p.id]?.stockType||(p.kind==='sku'||RESALE.has(p.id)?'kho':/^VCN-(DV-0(0[1267]|2[01]|3[2-7])|CT-|HD-|GO-0(06|08|15))/.test(p.id)||p.kind==='pkg'?'vo':'nl');
 const kvStock=id=>(KVSTOCK[id]||[]).filter(x=>x[3]);
-const PGRP=p=>{const g=GRP.find(g=>g[2](p.id));return g&&g[0]!=='khac'?g:['khac','Khác',null]};
+const PGRP=p=>{const c=S.edits[p.id]?.cat||S.newprod[p.id]?.cat,gc=c&&GRP.find(g=>g[0]===c);if(gc)return gc;const g=GRP.find(g=>g[2](p.id));return g&&g[0]!=='khac'?g:['khac','Khác',null]};
 
 /* ===== Số bán theo ngày ===== */
 const D0=new Date(2025,0,1);
@@ -267,6 +267,7 @@ let cur2={},lastSp2=null;
 const route=keepScroll=>{const h=decodeURIComponent(location.hash.slice(1)),[a,b,c]=h.split('/'),pg=$('page'),y=scrollY;let tab=a||'tong';
  if(a==='sp'){tab='sanpham';pg.innerHTML=vSp5(b,c)}
  else if(a==='sanpham'&&b==='hoatdong'){pg.innerHTML=vHoatDong()}
+ else if(a==='sanpham'&&b==='moi'){pg.innerHTML=vSpNew()}
  else if(a==='sanpham'){pg.innerHTML=vSanpham5(b)+delList();drawGrid5(b)}
  else if(a==='ban')pg.innerHTML=vBan7(b||'');
  else if(a==='duan')pg.innerHTML=vDuan5(b);
