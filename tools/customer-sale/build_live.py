@@ -1,5 +1,5 @@
 # Bản chạy trên noibo: thêm live.js trước h.js, ghi ra vcn-noibo/app/customer-sale.html
-order=['a.js','b.js','c.js','d.js','e.js','f.js','g.js','g2.js','i.js','j.js','k.js','l.js','m.js','n.js','o.js','p.js','q.js','r.js','s.js','t.js','u.js','v.js','live.js','w.js','x.js','y.js','z.js','za.js','zb.js','zc.js','zd.js','h.js']
+order=['a.js','b.js','c.js','d.js','e.js','f.js','g.js','g2.js','i.js','j.js','k.js','l.js','m.js','n.js','o.js','p.js','q.js','r.js','s.js','t.js','u.js','v.js','live.js','w.js','x.js','y.js','z.js','za.js','zb.js','zc.js','zd.js','ze.js','h.js']
 h=open('head.html',encoding='utf-8').read()
 h=h.replace('%%TITLE%%','Customer Sale').replace('%%OTHER%%','#').replace('%%OTHERNAME%%','')
 css='''.livebar{background:#fff7e0;border-bottom:1px solid #f0d58a;color:#5b4200;font-size:13px;padding:8px 16px;position:relative;z-index:50}.livebar.err{background:#fde8e8;border-color:#f3b4b4;color:#8a1c1c}.livebar a{margin-left:8px;font-weight:700;color:inherit}
@@ -46,6 +46,20 @@ td .yrq{min-width:150px;display:block}.yreqs{background:#fff8ec;border:1px solid
 @media (max-width:640px){.yfg{grid-template-columns:1fr}}
 @media (max-width:560px){.qg2,.qcust{grid-template-columns:1fr}.qadd{grid-template-columns:1fr 80px}.qadd .btn{grid-column:1/-1}}
 
+/* báo giá điện thoại, iPad (19/12): kéo từ trên xuống, tổng hợp ở dưới cùng */
+.qmini{display:none}
+@media (max-width:900px),(pointer:coarse) and (max-width:1400px){.qwrap{grid-template-columns:minmax(0,1fr)!important}.qsum{position:static!important;scroll-margin-top:12px}
+.qmini{display:flex;position:sticky;bottom:8px;z-index:6;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:2px solid var(--brand);border-radius:14px;padding:8px 12px;margin-top:12px;box-shadow:0 -4px 14px rgba(0,0,0,.08)}.qmini b{font-size:17px;color:var(--brand);white-space:nowrap}}
+@media (max-width:700px){.crumb{flex-wrap:wrap}.crumb>b{flex:1 1 100%!important;order:-1}
+.qtab thead{display:none}.qtab,.qtab tbody{display:block}.qtab tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding:10px 0;border-bottom:1px solid #eadfce;align-items:end}
+.qtab td{display:block;padding:0!important;border:0!important;white-space:normal!important}.qtab td:first-child{grid-column:1/-1}.qtab td:first-child select{max-width:none!important}
+.qtab td:nth-child(2)::before{content:"Số lượng";display:block;font-size:12px;color:var(--muted)}.qtab td:nth-child(3)::before{content:"Đơn giá";display:block;font-size:12px;color:var(--muted)}
+.qtab td:nth-child(2) input{width:calc(100% - 44px)}.qtab td:nth-child(3) input{width:100%}.qtab td.qm{text-align:left!important}.qtab td.qm::before{content:"Thành tiền ";font-size:12px;color:var(--muted)}.qtab td:last-child{text-align:right}.qtab td:last-child:empty{display:none}}
+/* hoa hồng chi, tạm ứng */
+.hhd{margin-top:10px}.hhd summary{cursor:pointer;font-weight:700;padding:4px 0}.hhxin{border-left:4px solid var(--red)}.hhxin li{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.hhxin .body{flex:1;min-width:180px}
+.hhpick{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;cursor:pointer}.hhpick input{width:auto}
+.hhact{gap:8px;flex-wrap:wrap;align-items:center}
+@media (max-width:700px){.hh-sum{grid-template-columns:1fr 1fr}.hh-sum>div{padding:12px;border-left:1px solid var(--line);border-top:1px solid var(--line)}.hh-sum>div:nth-child(odd){border-left:0}.hh-sum>div:nth-child(-n+2){border-top:0}.hh-sum b{font-size:20px}}
 /* noibo: gọn, thẳng hàng. Tiêu đề đã có ở trang ngoài; thanh vàng chỉ hiện khi lỗi */
 .livebar{display:none}.livebar.err{display:block}
 .hrow h1{display:none}.hrow{row-gap:10px;flex-wrap:nowrap}
@@ -62,7 +76,7 @@ main>section,main>.segcards,main>.tiles9{margin-bottom:14px}
 '''
 h=h.replace('</style>',css+'</style>',1)
 js=''.join(open(f,encoding='utf-8').read() for f in order)
-js=js.replace('Bản thử: tên khách, số điện thoại, việc là dữ liệu mẫu. Giá gói, giá vốn, quy tắc lấy từ các file thật ngày ${dd(iso(T0))}. Chưa ghi gì vào hệ thống.','Khách, lịch, việc lấy từ Sales OS và Task OS. Tình trạng, người phụ trách, cụm việc lưu trên web ngay, tự gửi về Sheets mỗi 30 phút. Báo giá, hoa hồng, đơn sản phẩm: bản thử, chỉ lưu trên máy này.')
+js=js.replace('Bản thử: tên khách, số điện thoại, việc là dữ liệu mẫu. Giá gói, giá vốn, quy tắc lấy từ các file thật ngày ${dd(iso(T0))}. Chưa ghi gì vào hệ thống.','Khách, lịch, việc lấy từ Sales OS và Task OS. Tình trạng, người phụ trách, cụm việc lưu trên web ngay, tự gửi về Sheets mỗi 30 phút. Báo giá, hoa hồng lưu trên web; đơn sản phẩm còn là bản thử, chỉ lưu trên máy này.')
 out=h+'<script>\nconst WS = "doan";\n'+js+'</script></body></html>'
 import os
 open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','app','customer-sale.html'),'w',encoding='utf-8').write(out)
