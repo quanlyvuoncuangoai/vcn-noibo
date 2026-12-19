@@ -19,13 +19,13 @@ function out($data, int $code = 200): never
 
 $action = $_GET['a'] ?? '';
 
-/** Tối đa 10 file, mỗi file 10MB, chỉ ảnh, PDF, Word, Excel. */
-function clean_files($files): array
+/** Tối đa 10 file (báo cáo việc 20), mỗi file 10MB, chỉ ảnh, PDF, Word, Excel. */
+function clean_files($files, int $max = 10): array
 {
     if (!is_array($files)) return [];
     $ok = '/^(image\/(jpeg|png|webp|gif|heic)|application\/pdf|application\/vnd\.openxmlformats-officedocument\.[a-z.]+|application\/msword|application\/vnd\.ms-excel)$/';
     $out = [];
-    foreach (array_slice($files, 0, 10) as $f) {
+    foreach (array_slice($files, 0, $max) as $f) {
         $mime = (string) ($f['mime'] ?? '');
         $data = (string) ($f['data'] ?? '');
         if (!preg_match($ok, $mime)) throw new RuntimeException('Loại file chưa hỗ trợ: ' . ($f['name'] ?? ''));
@@ -96,13 +96,13 @@ try {
             if (ob_on('viec')) {
                 $t = qv_task((string) ($body['code'] ?? ''));
                 if (!$t) out(['ok' => false, 'error' => 'Không tìm thấy việc, tải lại trang'], 404);
-                $r = qv_update($u, $t, $body, clean_files($body['files'] ?? []), can($u, 'viec_sua_khac') ? [] : (depts_of($u) ?: ['—']));
+                $r = qv_update($u, $t, $body, clean_files($body['files'] ?? [], 20), can($u, 'viec_sua_khac') ? [] : (depts_of($u) ?: ['—']));
                 out(['ok' => true, 'result' => $r]);
             }
             $r = cfg('api_url')
                 ? api_call('POST', [], ['action' => 'updateTask', 'row' => (int) $body['row'], 'code' => (string) $body['code'],
                     'status' => (string) $body['status'], 'report' => $body['report'] ?? null, 'by' => $u['name'],
-                    'files' => clean_files($body['files'] ?? []),
+                    'files' => clean_files($body['files'] ?? [], 20),
                     'checks' => is_array($body['checks'] ?? null) ? array_map(fn($x) => !empty($x), array_slice($body['checks'], 0, 40)) : null,
                     'depts' => can($u, 'viec_sua_khac') ? [] : (depts_of($u) ?: ['—'])])
                 : ['code' => $body['code'], 'status' => $body['status'], 'demo' => true];

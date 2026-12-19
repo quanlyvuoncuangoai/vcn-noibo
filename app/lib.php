@@ -411,7 +411,13 @@ function data_for(array $u, array $d): array
     if (!can($u, 'lich_le')) unset($d['walkins']);
     if (!can($u, 'khach')) unset($d['custlog'], $d['support']);
     if (!can($u, 'vuon')) unset($d['areas'], $d['garden']);
-    if (($u['role'] ?? '') !== 'chi') $d['leaves'] = array_values(array_filter($d['leaves'] ?? [], $mine('Người nghỉ')));
+    // Lịch nghỉ: ai cũng thấy ai nghỉ ngày nào (chị dặn 19/12) để tránh xin trùng; đơn của người khác chỉ hiện tên, ngày, buổi, không lộ lý do
+    if (($u['role'] ?? '') !== 'chi') $d['leaves'] = array_values(array_filter(array_map(function ($l) use ($u) {
+        if (trim((string) ($l['Người nghỉ'] ?? '')) === $u['name']) return $l;
+        if (!in_array($l['Trạng thái'] ?? '', ['Đã duyệt', 'Chờ duyệt'], true)) return null;
+        return ['Mã' => $l['Mã'] ?? '', 'Người nghỉ' => $l['Người nghỉ'] ?? '', 'Từ ngày' => $l['Từ ngày'] ?? '', 'Đến ngày' => $l['Đến ngày'] ?? '',
+            'Số ngày' => $l['Số ngày'] ?? '', 'Buổi' => $l['Buổi'] ?? '', 'Trạng thái' => $l['Trạng thái'] ?? '', 'Lý do' => '', '_other' => 1];
+    }, $d['leaves'] ?? [])));
     if (!can($u, 'viec')) unset($d['tasks'], $d['depts']);
     elseif (!can($u, 'viec_all')) $d['tasks'] = array_values(array_filter($d['tasks'] ?? [], fn($t) => task_is_mine($u, $t)));
     $strip = function (array $rows, array $cols): array {
