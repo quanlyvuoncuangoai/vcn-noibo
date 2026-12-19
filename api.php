@@ -624,12 +624,27 @@ try {
             out(['ok' => true, 'result' => $r]);
 
         case 'leave':
-            if (ob_on('viec')) out(['ok' => true, 'result' => qv_leave($body, (string) $u['name'])]);
-            $r = cfg('api_url')
-                ? api_call('POST', [], ['action' => 'leave', 'from' => (string) ($body['from'] ?? ''), 'to' => (string) ($body['to'] ?? ''),
-                    'half' => (string) ($body['half'] ?? ''), 'reason' => mb_substr((string) ($body['reason'] ?? ''), 0, 500), 'by' => $u['name']])
-                : ['code' => 'NGHI-DEMO', 'demo' => true];
-            cache_stale();
+        case 'leaveEdit':
+        case 'leaveDel':
+            // Chị dặn 19/12: đơn nghỉ sửa, xoá được; chị (quản trị) ghi hộ người khác; nhân viên chỉ sửa, xoá đơn của mình, đơn người khác chỉ xem
+            $boss = $u['role'] === 'chi';
+            $who = $boss && trim((string) ($body['who'] ?? '')) !== '' ? mb_substr(trim((string) $body['who']), 0, 60) : (string) $u['name'];
+            if (mb_strlen($who) < 2) out(['ok' => false, 'error' => 'Chọn người nghỉ'], 400);
+            $l = null;
+            if ($action !== 'leave') {
+                foreach ((sheet_data(false)['leaves'] ?? []) as $x) if (($x['Mã'] ?? '') === ($body['code'] ?? '')) { $l = $x; break; }
+                if (!$l) out(['ok' => false, 'error' => 'Không tìm thấy đơn nghỉ, tải lại trang'], 404);
+                if (!$boss && ($l['Người nghỉ'] ?? '') !== $u['name']) out(['ok' => false, 'error' => 'Chỉ sửa, xoá được đơn nghỉ của mình'], 403);
+                if (($l['Trạng thái'] ?? '') === 'Đã hủy') out(['ok' => false, 'error' => 'Đơn này đã huỷ'], 400);
+                if (!$boss) $who = (string) $l['Người nghỉ'];
+            }
+            if (!cfg('api_url')) out(['ok' => true, 'result' => ['code' => 'NGHI-DEMO', 'demo' => true]]);
+            if (!ob_on('viec')) out(['ok' => false, 'error' => 'Hàng chờ Phòng Việc đang tắt, chưa ghi đơn nghỉ được'], 503);
+            $actor = giver_name($u);
+            if ($action === 'leaveDel') out(['ok' => true, 'result' => qv_leave_del($l, $actor)]);
+            if ($action === 'leaveEdit') out(['ok' => true, 'result' => qv_leave_edit($l, $body, $who, $boss && (($l['Trạng thái'] ?? '') === 'Đã duyệt' || $who !== $u['name']), $actor)]);
+            $r = qv_leave($body, $who, $actor);
+            if ($boss && $who !== $u['name']) qv_leave_decide(['Mã' => $r['code']], 'Đã duyệt', 'Chị ghi hộ', $actor);
             out(['ok' => true, 'result' => $r]);
 
         case 'leaveDecide':
