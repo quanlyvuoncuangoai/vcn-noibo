@@ -301,7 +301,7 @@ function vLedger() {
 /** Dòng sổ có số phiếu đầu dòng và nút Lập phiếu / In lại cuối dòng. */
 function ledRow(a) {
   const v = voOf(a), r = actRow(a, true);
-  const btn = `<td>${a.src === 'req' ? '' : `<button class="btn gh sm" title="${v ? 'In lại phiếu' : 'Lập phiếu, in'}" data-vprint="${a.src}|${esc(a.code)}">🖨</button>`}</td>`;
+  const btn = `<td>${a.src === 'req' ? '' : `<button class="btn gh sm" title="${v ? 'In phiếu' : 'Lập phiếu'}" data-vprint="${a.src}|${esc(a.code)}">${v ? '🖨' : '＋ Phiếu'}</button>`}</td>`;
   return r.replace('<small>', `<small>${v ? '<b>' + esc(v.no) + '</b> · ' : ''}`).replace(/<\/tr>$/, btn + '</tr>');
 }
 

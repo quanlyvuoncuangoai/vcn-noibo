@@ -48,7 +48,7 @@ function vVouchers() {
         <td class="money pos">${a.k === 'Thu' ? vnd(a.v) : ''}</td><td class="money">${a.k === 'Chi' ? vnd(a.v) : ''}</td>
         <td><button class="btn ${v ? 'gh' : ''} sm" data-vprint="${a.src}|${esc(a.code)}">${v ? 'In lại' : 'Lập phiếu'}</button></td></tr>`; }).join('')}
     </tbody></table></div>` : '<div class="empty">Tháng này chưa có khoản thu chi nào.</div>'}
-    <p class="muted sm" style="margin:12px 0 0">Lập phiếu cho khoản đã có: chỉ cấp số phiếu và in, không đổi sổ. Lập phiếu mới: khoản đó vào Financial OS · Nhập nhanh (chờ đối soát), Tài chính đối chiếu chứng từ rồi ghi sang sổ 06. Phiếu in có chỗ ký người lập, người nộp/nhận, thủ quỹ, chủ hộ.</p></div>`;
+    <p class="muted sm" style="margin:12px 0 0">Lập phiếu và In là 2 bước riêng: lập xong mới có nút In, in lại lúc nào cũng được. Lập phiếu cho khoản đã có: chỉ cấp số phiếu, không đổi sổ. Lập phiếu mới: khoản đó vào Financial OS · Nhập nhanh (chờ đối soát), Tài chính đối chiếu chứng từ rồi ghi sang sổ 06. Phiếu in có chỗ ký người lập, người nộp/nhận, thủ quỹ, chủ hộ.</p></div>`;
 }
 
 /** Lập phiếu cho một khoản đã có trong sổ (hoặc in lại). */
@@ -63,13 +63,17 @@ function voucherIssue(src, code) {
     <label>Lý do ${kind === 'PT' ? 'nộp' : 'chi'}<input name="reason" value="${esc(short(a.text, 200))}"></label>
     <label>Kèm theo (chứng từ gốc)<input name="attach" placeholder="Ví dụ: 1 hoá đơn, 1 biên nhận chuyển khoản" value="${a.link ? '1 chứng từ (link trong sổ)' : ''}"></label>
     <p class="muted sm" style="margin:0">Số phiếu do web cấp theo năm, giữ cố định. Không đổi gì trong Financial OS.</p>`, async (el) => {
-    const w = window.open('', '_blank');
-    try {
-      const j = await api('voucher', { src, code, person: fv(el, 'person'), addr: fv(el, 'addr'), reason: fv(el, 'reason'), attach: fv(el, 'attach') });
-      RAW.vouchers = Object.assign({}, RAW.vouchers, { [src + '|' + code]: j.result });
-      printVoucher(a, j.result, w); render();
-    } catch (err) { if (w) w.close(); throw err; }
-  }, 'Lập và in');
+    const j = await api('voucher', { src, code, person: fv(el, 'person'), addr: fv(el, 'addr'), reason: fv(el, 'reason'), attach: fv(el, 'attach') });
+    RAW.vouchers = Object.assign({}, RAW.vouchers, { [src + '|' + code]: j.result });
+    render(); voucherDone(a, j.result);
+  }, 'Lập phiếu');
+}
+
+/** 19/12 chị dặn: Lập phiếu và In là 2 bước riêng. Lập xong báo số phiếu, có nút In phiếu; in sau thì bấm In / 🖨 ở dòng sổ. */
+function voucherDone(a, v) {
+  const el = modal(`Đã lập ${esc(v.no)}`, `<div class="note"><b>${v.kind === 'PT' ? 'Phiếu thu' : 'Phiếu chi'} ${esc(v.no)}</b> · ${vnd(a.v)}<br>${esc(v.person || '')}${v.reason ? ' · ' + esc(short(v.reason, 120)) : ''}</div>
+    <p class="muted sm" style="margin:0">Phiếu đã lưu, số phiếu giữ cố định. Cần in thì bấm In phiếu bây giờ, hoặc để sau bấm nút In ở dòng sổ.</p>`, async () => { printVoucher(a, v); }, '🖨 In phiếu');
+  return el;
 }
 
 /** Lập phiếu mới (ghi Nhập nhanh). preset: {amount, person, reason, debt, proj, cat}. */
@@ -90,14 +94,11 @@ function voucherNew(kind, preset) {
     if (!amount) throw new Error('Ghi số tiền');
     if (!fv(el, 'acc')) throw new Error('Chọn tài khoản hoặc quỹ');
     if (!confirm(`${kind === 'PT' ? 'Lập phiếu thu' : 'Lập phiếu chi'} ${vnd(amount)}?\n${readVN(amount)}`)) return;
-    const w = window.open('', '_blank');
-    try {
-      const j = await api('voucherNew', { kind, date: fv(el, 'date'), amount: String(amount), person: fv(el, 'person'), addr: fv(el, 'addr'), reason: fv(el, 'reason'), acc: fv(el, 'acc'), cat: fv(el, 'cat'), proj: fv(el, 'proj'), attach: fv(el, 'attach'), debt: P.debt || '' });
-      const v = j.result, d = fv(el, 'date');
-      printVoucher({ k: kind === 'PT' ? 'Thu' : 'Chi', v: amount, d: d ? new Date(d + 'T00:00') : TODAY, code: v.code, proj: fv(el, 'proj'), acc: fv(el, 'acc') }, v, w);
-      toast(`Đã lập ${v.no}`); await load(false, false);
-    } catch (err) { if (w) w.close(); throw err; }
-  }, 'Lập và in');
+    const j = await api('voucherNew', { kind, date: fv(el, 'date'), amount: String(amount), person: fv(el, 'person'), addr: fv(el, 'addr'), reason: fv(el, 'reason'), acc: fv(el, 'acc'), cat: fv(el, 'cat'), proj: fv(el, 'proj'), attach: fv(el, 'attach'), debt: P.debt || '' });
+    const v = j.result, d = fv(el, 'date');
+    const a = { k: kind === 'PT' ? 'Thu' : 'Chi', v: amount, d: d ? new Date(d + 'T00:00') : TODAY, code: v.code, proj: fv(el, 'proj'), acc: fv(el, 'acc') };
+    toast(`Đã lập ${v.no}`); await load(false, false); voucherDone(a, v);
+  }, 'Lập phiếu');
 }
 
 /** Mở phiếu in (khổ A5). */
