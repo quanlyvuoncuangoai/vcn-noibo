@@ -64,6 +64,7 @@ const R=[
 ['VCN-DV-038','Thuê đồ bà ba','A','Dịch vụ thêm','Bộ',30000,null,'made','Tổ chức tại Vườn','Đang kinh doanh','','','Quanh năm','V','',''],
 ['R&D-DGMV-INTL','Đám giỗ Miệt Vườn cho khách quốc tế','A','Chương trình','Khách',null,null,'rd','Đối tác lữ hành','Đánh giá','','','—','','','Chưa có giá bán. Lấy báo giá 3 tuyến, chạy thử 12–14 khách.'],
 ['VCN-YT-005','Bộ Kit Gieo Hạt Tại Nhà','C','Bộ kit','Bộ',null,null,'rd','Chưa rõ','Ý tưởng','','','Quanh năm','OS','',''],
+['CHUA-MA-KITGOM','Bộ kit làm gốm tại nhà','C','Bộ kit','Bộ',null,null,'rd','Chưa rõ','Ý tưởng','','','Quanh năm','VS','','Chị thêm 19/12. Đi đủ 4 bước phát triển như Bộ Kit Gieo Hạt; nối Workshop làm gốm VCN-HD-022, đợt ra mắt 27/12 (CD-MOCUA).'],
 ['CHUA-MA-BOX','Box túi thơm + kit hạt giống','C','Bộ kit','Box',45000,null,'rd','Chưa rõ','Thử nghiệm','','','Quanh năm','T','Trang','Chưa có Product ID. TASK-0137, 0138, 0139 (115 box, CD-TRUONG).'],
 ['CHUA-MA-MOCUA','Chậu cây, kit trồng cây, kit gốm (ra mắt 27/12)','C','Bộ kit','Bộ',null,null,'rd','Chưa rõ','Đánh giá','','','Quanh năm','VS','Trang','Chưa có Product ID. TASK-0165, 0168 (CD-MOCUA).'],
 ['CHUA-MA-MCS','Măng cụt sấy','C','Nông sản chế biến','Gói',null,null,'rd','Chưa rõ','Ý tưởng','','','Theo mùa','S','Trang','Chưa có Product ID. TASK-0123, 0124 (CD-MANGCUTSAY).'],

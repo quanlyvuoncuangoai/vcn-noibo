@@ -64,6 +64,7 @@ function doGet(e) {
       try { const pp = projPerms_(); out.projPerms = pp.rows; out.people = pp.people; } catch (err) { out.projPerms = []; out.people = []; }
     }
     if (want('fin')) { try { out.fin = fin_(); } catch (err) { out.fin = { err: String(err.message || err) }; } }
+    if (what.includes('sop')) out.sop = sop_(); // Quy trình các phòng: SOP, link workflow từ Operation OS (chỉ khi được hỏi riêng)
     if (what.includes('ns')) out.ns = ns_(); // Phòng Nhân sự: chỉ đọc khi được hỏi riêng (lương không vào bộ đệm chung)
     if (want('fin') || what.includes('kiot')) { try { out.kiot = kiot_(); } catch (err) { out.kiot = { err: String(err.message || err) }; } }
     return out;
@@ -130,6 +131,7 @@ function doPost(e) {
     if (body.action === 'veCoc') return veCoc_(body);
     if (body.action === 'sos') return sos_(body);
     if (body.action === 'saleDel') return saleDel_(body);
+    if (body.action === 'wfSync') return wfSync_(body);
     throw new Error('Thao tác không hợp lệ');
   });
 }
@@ -3006,5 +3008,71 @@ function veCoc_(b) {
     set('Xác nhận cọc', (String(b.by || '').slice(0, 60) + ' · ' + String(b.at || '')).trim());
     set('Cập nhật lúc', stampOf_(b));
     return { code, paid };
+  } finally { lock.releaseLock(); }
+}
+
+
+/* ---------- Quy trình các phòng ↔ Operation OS (19/12) ----------
+ * Đọc: tab "Operations Playbook" (SOP từng việc, tiêu đề hàng có "SOP ID") và tab "Workflow & SOP" (link file gốc WF-01…WF-06).
+ * Ghi: tab "Quy trình các phòng" là bản chép bộ quy trình web (data/workflows.json), mỗi bước một dòng; mỗi lần gửi ghi đè cả tab. */
+function sop_() {
+  const ss = SpreadsheetApp.openById(IDS.OPS);
+  const out = { sops: [], links: [] };
+  const pb = ss.getSheetByName('Operations Playbook');
+  if (pb && pb.getLastRow() > 1) {
+    const rg = pb.getRange(1, 1, pb.getLastRow(), Math.min(pb.getLastColumn(), 14));
+    const v = rg.getDisplayValues(), rt = rg.getRichTextValues();
+    let head = null, hr = -1;
+    for (let i = 0; i < v.length; i++) {
+      const r = v[i].map((x) => String(x).trim());
+      if (!head) { if (r.includes('SOP ID')) { head = r; hr = i; } continue; }
+      if (!r.join('')) { if (i > hr + 1 && !String(v[i + 1] ? v[i + 1].join('') : '').trim()) break; continue; }
+      const o = {}; head.forEach((h, j) => { if (h) o[h] = r[j]; });
+      if (!/^[A-Z][A-Z0-9]*-[A-Z0-9-]+$/.test(o['SOP ID'] || '') || !o['Tiêu đề']) continue;
+      const j = head.indexOf('Nguồn'); const url = j >= 0 && rt[i][j] ? rt[i][j].getLinkUrl() : '';
+      out.sops.push({ id: o['SOP ID'], group: o['Nhóm nghiệp vụ'] || '', title: o['Tiêu đề'], who: o['Đối tượng'] || '', when: o['Tình huống áp dụng'] || '',
+        body: o['Nội dung hướng dẫn'] || '', ok: o['Tiêu chuẩn nghiệm thu'] || '', safe: o['Lưu ý an toàn'] || '', st: o['Trạng thái duyệt'] || '',
+        wf: o['Workflow áp dụng'] || '', url: url || '' });
+    }
+  }
+  const ws = ss.getSheetByName('Workflow & SOP');
+  if (ws && ws.getLastRow() > 4) {
+    const rg = ws.getRange(5, 1, ws.getLastRow() - 4, 4), v = rg.getDisplayValues(), rt = rg.getRichTextValues();
+    let grp = '';
+    v.forEach((r, i) => {
+      const a = String(r[0]).trim(), b = String(r[1]).trim();
+      if (!a) return;
+      if (!b) { grp = a; return; }
+      let url = rt[i][3] ? rt[i][3].getLinkUrl() : '';
+      if (!url && rt[i][3]) (rt[i][3].getRuns() || []).forEach((x) => { if (!url && x.getLinkUrl()) url = x.getLinkUrl(); });
+      out.links.push({ code: a, name: b, when: String(r[2]).trim(), url: url || '', group: grp });
+    });
+  }
+  return out;
+}
+
+const WF_SYNC_TAB = 'Quy trình các phòng';
+const WF_SYNC_COLS = ['Mã quy trình', 'Phòng', 'Tên quy trình', 'Dùng khi', 'Giao cho', 'SOP Operation OS', 'Bước', 'Việc', 'Người làm', 'Sau (ngày)', 'Cập nhật'];
+function wfSync_(b) {
+  const list = Array.isArray(b.list) ? b.list.slice(0, 150) : null;
+  if (!list) throw new Error('Danh sách quy trình chưa đúng');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = SpreadsheetApp.openById(IDS.OPS);
+    let sh = ss.getSheetByName(WF_SYNC_TAB);
+    if (!sh) sh = ss.insertSheet(WF_SYNC_TAB);
+    const stamp = stampOf_(b) + (b.by ? ' · ' + b.by : '');
+    const rows = [];
+    list.forEach((w) => {
+      const steps = Array.isArray(w.steps) ? w.steps.slice(0, 40) : [];
+      steps.forEach((st, i) => rows.push([String(w.id || ''), String(w.dept || ''), String(w.name || '').slice(0, 200), String(w.when || 'Tạo tay khi cần').slice(0, 200),
+        String(w.who || '').slice(0, 80), String(w.sop || '').slice(0, 80), i + 1, String(st.t || '').slice(0, 300), String(st.who || '').slice(0, 80), Number(st.due) || 0, stamp]));
+    });
+    sh.clearContents();
+    sh.getRange(1, 1, 1, WF_SYNC_COLS.length).setValues([WF_SYNC_COLS]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    if (rows.length) sh.getRange(2, 1, rows.length, WF_SYNC_COLS.length).setValues(rows);
+    return { quytrinh: list.length, rows: rows.length };
   } finally { lock.releaseLock(); }
 }

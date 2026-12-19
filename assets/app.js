@@ -409,11 +409,8 @@
   const hnTasks = () => D.openTasks().filter((t) => whoHas(t['Người làm'], hnName()) || (hnIsSelf() && S.user.role === 'chi' && t['Bộ phận'] === 'Quản lý' && !String(t['Người làm'] || '').trim()));
   const hnDaily = () => D.tasks().filter((t) => t['Loại'] === 'Hằng ngày' && whoHas(t['Người làm'], hnName()));
   const hnCare = () => D.careMonth().filter((c) => whoHas(c['Phụ trách'], hnName()));
-  const hnPick = () => {
-    if (S.user.role !== 'chi') return '';
-    const ppl = (S.data.people || []).map((p) => p.name).filter((n) => pkey(n) !== pkey(hnSelf()));
-    return `<label class="hnpick">Xem Hôm nay của <select id="hnWho"><option value="">Chị</option>${ppl.map((n) => `<option value="${esc(n)}" ${S.hnWho === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
-  };
+  // 19/12 chị dặn: Hôm nay không còn ô "Xem Hôm nay của"; xem việc theo người ở trang Việc
+  const hnPick = () => '';
   const dailyLine = () => { const a = hnDaily(), n = a.filter((t) => t._done).length; return a.length ? `<a class="banner" href="#viec" style="display:block;margin:0 0 8px">🔁 Việc hằng ngày: <b>${n}/${a.length}</b> xong hôm nay</a>` : ''; };
   const byDept = (ts) => { const L = DEPT_LIST(); return L.concat([...new Set(ts.map((t) => t['Bộ phận']))].filter((d) => !L.includes(d)))
     .map((d) => [d, ts.filter((t) => (t['Bộ phận'] || '') === d)]).filter(([, a]) => a.length); };
@@ -1037,8 +1034,13 @@
       const sub = (location.hash.slice(1).split('-')[1] || '');
       const rooms = ROOMS.filter((r) => can(r.perm) || (r.alt && can(r.alt)));
       const r = rooms.find((x) => x.key === sub);
-      if (r && r.key === 'chienluoc') return strategyRoom();
-      if (r) return roomPage(r);
+      if (r) {
+        // 19/12: mỗi phòng có tab Quy trình riêng (#phong-<phòng>-quytrinh), nút tab nằm cạnh "‹ Các phòng"
+        const qt = location.hash.slice(1).split('-')[2] === 'quytrinh', back = '<a href="#phong">‹ Các phòng</a>';
+        if (qt) return `<div class="crumb csbar"><span class="rtwrap">${back}${roomTabs(r, true)}</span><span class="small muted">${esc(r.desc)}</span></div>` + qtView(r);
+        const h = r.key === 'chienluoc' ? strategyRoom() : roomPage(r);
+        return h.includes(back) ? h.replace(back, `<span class="rtwrap">${back}${roomTabs(r, false)}</span>`) : `<div class="crumb csbar"><span class="rtwrap">${back}${roomTabs(r, false)}</span></div>` + h;
+      }
       return `<p class="muted" style="margin-top:-6px">Mỗi phòng một trang riêng: việc của phòng, số liệu chính, dự án và KPI. Dữ liệu lấy thẳng từ các OS.</p>
         <div class="grid g3 rooms">${rooms.map((x) => { const st = roomStats(x);
           return `<a class="card room" href="#phong-${x.key}"><div class="ric">${x.ic}</div><div class="t">${esc(x.name)}</div><div class="s">${esc(x.desc)}</div>
@@ -1239,6 +1241,117 @@
       <div class="card"><h2>🎯 Dự án và KPI</h2>${list(projs, projLi, 'Chưa có dự án nào gắn với phòng.')}</div></div>${extra.join('')}`;
     return roomHead(r) + body;
   }
+
+  /* ---------- Quy trình từng phòng (chị dặn 19/12) ----------
+   * Mỗi phòng một tab Quy trình (#phong-<phòng>-quytrinh). Bộ quy trình dùng chung data/workflows.json (Phòng Sale, Chiến lược cùng đọc),
+   * lưu xong máy chép sang Operation OS tab "Quy trình các phòng". SOP và link file workflow gốc đọc từ Operation OS (api.php?a=sop).
+   * Tạo việc: chọn quy trình là các bước vào thẳng danh sách việc (tổ hợp việc trong Task OS). */
+  const QT_DEPT = { chienluoc: 'Chiến lược', kehoach: 'Kế hoạch', taichinh: 'Tài chính', sanpham: 'Sản phẩm', marketing: 'Marketing', sale: 'Sale', vanhanh: 'Vận hành', nhansu: 'Nhân sự' };
+  const QT_WF_DEPT = { 'WF-1': 'Sale', 'WF-2': 'Sale', 'WF-3': 'Sale', 'WF-4': 'Tài chính', 'WF-5': 'Vận hành', 'WF-6': 'Vận hành' };
+  // Phòng của quy trình → bộ phận trong Task OS
+  const QT_TASK_DEPT = { 'Vận hành': 'Điều hành', 'Chiến lược': 'Quản lý', 'Kế hoạch': 'Quản lý', 'Tài chính': 'Quản lý', 'Nhân sự': 'Quản lý', 'Chung': 'Quản lý' };
+  const qtDept = (w) => w.dept || QT_WF_DEPT[w.id] || 'Sale';
+  const qtWhen = (w) => w.when ? (w.when === 'Tài chính xác nhận cọc' ? 'Tài chính xác nhận cọc' : 'Khách đổi sang "' + w.when + '"') : (w.use || 'Tạo tay khi cần');
+  const sopRoom = (s) => /sale|tư vấn|báo giá|chăm sóc khách/i.test((s.group || '') + ' ' + (s.title || '')) ? 'sale' : 'vanhanh';
+  const linkRooms = (l) => {
+    const c = [l.code, l.name, l.when, l.group].join(' ');
+    if (/^(MASTER|LIÊN PB|FOLDER)$/.test(l.code)) return Object.keys(QT_DEPT);
+    if (/WF-0?[45]\b|sản phẩm/i.test(c)) return ['sanpham', 'sale'];
+    if (/^B0?1[–-]0?6$|^B14|Sales|tái booking/i.test(l.code + ' ' + l.name)) return ['sale'];
+    if (/^WF-0?[1236]\b|^B01[–-]B16/.test(l.code)) return ['sale', 'vanhanh'];
+    return ['vanhanh'];
+  };
+  function qtLoad(force) {
+    if (S.qtP && !force) return S.qtP;
+    S.qtP = Promise.all([api('workflows'), api('sop', null, force ? '&refresh=1' : '').catch((e) => ({ sop: null, err: e.message }))])
+      .then(([w, s]) => { S.qt = { list: w.list, sop: s.sop || { sops: [], links: [] }, err: s.err || '', at: s.at || 0 }; })
+      .catch((e) => { S.qt = { list: null, sop: { sops: [], links: [] }, err: e.message, fail: 1 }; })
+      .finally(() => { if (/-quytrinh$/.test(location.hash)) render(); });
+    return S.qtP;
+  }
+  const roomTabs = (r, qt) => `<span class="rtabs"><a href="#phong-${r.key}" class="${qt ? '' : 'on'}">${r.ic} Trang phòng</a><a href="#phong-${r.key}-quytrinh" class="${qt ? 'on' : ''}">📋 Quy trình</a></span>`;
+  function qtView(r) {
+    if (!S.qt) { qtLoad(); return '<div class="card empty">Đang tải quy trình của phòng…</div>'; }
+    const dept = QT_DEPT[r.key], boss = S.user.role === 'chi', all = S.qt.list || [];
+    const mine = all.filter((w) => qtDept(w) === dept);
+    const sops = (S.qt.sop.sops || []).filter((s) => sopRoom(s) === r.key), links = (S.qt.sop.links || []).filter((l) => l.url && linkRooms(l).includes(r.key));
+    const sopName = (id) => { const s = (S.qt.sop.sops || []).find((x) => x.id === id) || (S.qt.sop.links || []).find((x) => x.code === id); return s ? (s.title || s.name) : ''; };
+    return `${statCards([[mine.length, 'quy trình của phòng', 'brand', '📋'], [mine.reduce((a, w) => a + (w.steps || []).length, 0), 'bước việc', 'amber', '🪜'], [sops.length, 'SOP từ Operation OS', 'green', '📘'], [links.length, 'file workflow gốc', 'blue', '🔗']])}
+      <div class="card"><h2>📋 Quy trình ${esc(r.name.replace('Phòng ', 'phòng '))} · ${mine.length}${boss ? '<button type="button" class="btn sm" data-qtedit="new" style="margin-left:auto">＋ Tạo quy trình</button>' : ''}</h2>
+        <p class="small muted" style="margin-top:0">Bấm một quy trình để xem các bước và tạo việc theo đúng các bước đó. Khi thêm việc ở trang Việc cũng chọn được quy trình. Quy trình lưu trên web, máy chép sang Operation OS tab "Quy trình các phòng".</p>
+        ${S.qt.list === null && !S.qt.fail ? '<div class="msg">Chưa có bộ quy trình trên web. Chị mở Phòng Sale › Quy trình một lần để máy nạp bộ quy trình gốc.</div>' : ''}
+        ${mine.length ? `<div class="tscroll"><table class="ttable"><thead><tr><th>Quy trình</th><th>Dùng khi</th><th>Giao cho</th><th>Số bước</th><th>Gắn SOP Operation OS</th></tr></thead><tbody>${mine.map((w) => `<tr class="click" data-qtview="${esc(w.id)}"><td><b>${esc(w.name)}</b> <span class="small muted">${esc(w.id)}</span></td><td>${esc(qtWhen(w))}</td><td>${esc(w.who || 'Người phụ trách')}</td><td>${(w.steps || []).length} bước ›</td><td>${w.sop ? `<span class="chip green">${esc(w.sop)}</span> <span class="small muted">${esc(sopName(w.sop))}</span>` : '<span class="small muted">—</span>'}</td></tr>`).join('')}</tbody></table></div>`
+          : `<div class="empty">Phòng chưa có quy trình nào.${boss ? ' Chị bấm “＋ Tạo quy trình”, hoặc chép một SOP của Operation OS bên dưới.' : ''}</div>`}</div>
+      <div class="card" style="margin-top:14px"><h2>📘 SOP từ Operation OS · ${sops.length}<a class="more" href="${OPS_URL}" target="_blank" rel="noopener">Mở Operation OS ↗</a></h2>
+        ${S.qt.err ? `<div class="msg err">${esc(S.qt.err)}</div>` : ''}
+        ${sops.length ? `<div class="tscroll"><table class="ttable"><thead><tr><th>SOP</th><th>Nhóm</th><th>Dùng khi</th><th>Workflow</th></tr></thead><tbody>${sops.map((s) => `<tr class="click" data-qtsop="${esc(s.id)}"><td><b>${esc(s.title)}</b> <span class="small muted">${esc(s.id)}</span></td><td>${esc(s.group)}</td><td class="small">${esc(String(s.when).slice(0, 140))}</td><td class="small">${esc(s.wf || '')}</td></tr>`).join('')}</tbody></table></div>`
+          : `<div class="empty">${S.qt.err ? 'Chưa đọc được.' : 'Operation OS chưa có SOP nào cho phòng này.'}</div>`}
+        ${links.length ? `<div class="row" style="margin-top:10px;flex-wrap:wrap;gap:6px">${links.map((l) => `<a class="chip blue" href="${esc(l.url)}" target="_blank" rel="noopener" title="${esc(l.when)}">🔗 ${esc(l.code)} · ${esc(l.name)}</a>`).join('')}</div>` : ''}
+        <p class="small muted" style="margin:10px 0 0">Lấy từ Operation OS · Operations Playbook và Workflow & SOP${S.qt.at ? ', lúc ' + new Date(S.qt.at * 1000).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : ''}. <a href="#" data-qtre="1">Lấy lại</a></p></div>`;
+  }
+  const sopSteps = (s) => String(s.body || '').split(/(?<=[.;])\s+(?=[A-ZÀ-Ỹ])/u).map((x) => x.replace(/[.;]\s*$/, '').trim()).filter((x) => x.length > 2).slice(0, 30);
+  const sopAsWf = (s, room) => ({ id: s.id, name: s.title, dept: QT_DEPT[room] || 'Vận hành', sop: s.id, use: s.when, steps: sopSteps(s).map((t) => ({ t, who: '', due: 0 })) });
+  function qtOpen(w, room) {
+    const boss = S.user.role === 'chi', isSop = !(S.qt.list || []).some((x) => x.id === w.id);
+    const s = (S.qt.sop.sops || []).find((x) => x.id === (isSop ? w.id : w.sop));
+    const el = sheet(`<h2>${esc(w.name)}</h2>
+      <div class="row" style="margin:-4px 0 10px;flex-wrap:wrap"><span class="chip brand">${esc(qtDept(w))}</span><span class="chip">${esc(qtWhen(w))}</span>${w.who ? `<span class="chip">Giao cho: ${esc(w.who)}</span>` : ''}${w.sop ? `<span class="chip green">SOP ${esc(w.sop)}</span>` : ''}</div>
+      <ol class="qtsteps">${(w.steps || []).map((x) => `<li><span>${esc(x.t)}</span>${x.who || x.due ? `<span class="small muted">${esc(x.who || 'Người phụ trách')}${x.due ? ' · sau ' + (+x.due) + ' ngày' : ''}</span>` : ''}</li>`).join('')}</ol>
+      ${s ? `<details class="small" ${isSop ? 'open' : ''}><summary>Hướng dẫn trong Operation OS (${esc(s.id)})</summary>${kv([['Ai làm', esc(s.who)], ['Dùng khi', esc(s.when)], ['Nội dung', esc(s.body)], ['Đạt khi', esc(s.ok)], ['An toàn', esc(s.safe)], ['Trạng thái', esc(s.st)]])}${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">Mở SOP nguồn ↗</a>` : ''}</details>` : ''}
+      <div class="row" style="margin-top:14px;flex-wrap:wrap"><button type="button" class="btn" data-qtgo="1">＋ Tạo việc theo ${isSop ? 'SOP' : 'quy trình'} này</button>
+      ${boss ? (isSop ? '<button type="button" class="btn ghost" data-qtcopy="1">Chép thành quy trình của phòng</button>' : '<button type="button" class="btn ghost" data-qted="1">✎ Sửa</button><button type="button" class="btn ghost" data-qtdel="1">Xoá</button>') : ''}</div><div id="qtmsg"></div>`);
+    el.querySelector('[data-qtgo]').onclick = () => { el.remove(); openTaskForm(null, '', w); };
+    const ed = el.querySelector('[data-qted]'); if (ed) ed.onclick = () => { el.remove(); qtEdit(w, room); };
+    const cp = el.querySelector('[data-qtcopy]'); if (cp) cp.onclick = () => { el.remove(); qtEdit(Object.assign({}, w, { id: '' }), room); };
+    const del = el.querySelector('[data-qtdel]'); if (del) del.onclick = async () => {
+      if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Bấm lần nữa để xoá'; return; }
+      try { await qtSave((S.qt.list || []).filter((x) => x.id !== w.id)); el.remove(); S.toast = 'Đã xoá quy trình'; toast(); render(); }
+      catch (err) { el.querySelector('#qtmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
+    };
+  }
+  async function qtSave(list) {
+    if (S.qt.list === null) throw new Error('Chưa có bộ quy trình trên web. Chị mở Phòng Sale › Quy trình một lần rồi làm lại.');
+    await api('workflows', { list }); S.qt.list = list;
+  }
+  function qtEdit(w0, room) {
+    const neu = !w0 || !w0.id, list = S.qt.list || [];
+    const w = neu ? Object.assign({ name: '', dept: QT_DEPT[room] || 'Chung', when: '', mode: 'tasks', who: '', use: '', sop: '', steps: [{ t: '', who: '', due: 0 }] }, w0 || {}, { id: '' }) : JSON.parse(JSON.stringify(w0));
+    if (!w.steps || !w.steps.length) w.steps = [{ t: '', who: '', due: 0 }];
+    const sops = (S.qt.sop.sops || []).map((s) => [s.id, s.title]).concat((S.qt.sop.links || []).filter((l) => /^(WF|B|Q)/.test(l.code)).map((l) => [l.code, l.name]));
+    const row = (x) => `<div class="qtrow"><input class="qt-t" maxlength="200" value="${esc(x.t)}" placeholder="Việc cần làm" aria-label="Việc"><input class="qt-who" maxlength="60" value="${esc(x.who || '')}" placeholder="Ai làm" aria-label="Ai làm"><input class="qt-d" type="number" min="0" max="365" value="${+x.due || 0}" aria-label="Sau mấy ngày" title="Sau mấy ngày"><button type="button" class="btn ghost sm" data-qtrm aria-label="Bỏ bước">✕</button></div>`;
+    const el = sheet(`<form class="form" id="qtf"><h2>${neu ? 'Tạo quy trình' : 'Sửa quy trình ' + esc(w.id)}</h2>
+      <label>Tên quy trình<input name="name" required maxlength="120" value="${esc(w.name)}" placeholder="Ví dụ: Đóng quầy cuối ngày"></label>
+      <div class="row2"><label>Phòng<select name="dept">${Object.values(QT_DEPT).concat('Chung').map((d) => `<option ${d === qtDept(w) ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
+      <label>Giao cả việc cho<input name="who" maxlength="60" value="${esc(w.who || '')}" placeholder="Để trống: người phụ trách"></label></div>
+      ${w.when ? `<div class="s">Máy tự tạo việc khi ${esc(qtWhen(w))} (sửa ở Phòng Sale › Quy trình).</div>` : `<label>Dùng khi<input name="use" maxlength="200" value="${esc(w.use || '')}" placeholder="Ví dụ: Cuối mỗi ngày bán"></label>`}
+      <label>Gắn SOP Operation OS<select name="sop"><option value="">Không gắn</option>${sops.map(([id, t]) => `<option value="${esc(id)}" ${id === w.sop ? 'selected' : ''}>${esc(id + ' · ' + t)}</option>`).join('')}</select></label>
+      <div class="sec" style="margin:8px 0 4px">Các bước <span class="small muted">(việc · ai làm · sau mấy ngày)</span></div><div id="qtrows">${w.steps.map(row).join('')}</div>
+      <button type="button" class="btn ghost sm" id="qtadd">＋ Thêm bước</button>
+      <div id="qtmsg"></div><button class="btn">Lưu quy trình</button></form>`);
+    const f = el.querySelector('#qtf'), rows = el.querySelector('#qtrows');
+    el.querySelector('#qtadd').onclick = () => { rows.insertAdjacentHTML('beforeend', row({ t: '', who: '', due: 0 })); rows.lastElementChild.querySelector('input').focus(); };
+    rows.onclick = (e) => { const b = e.target.closest('[data-qtrm]'); if (b && rows.children.length > 1) b.parentElement.remove(); };
+    f.onsubmit = async (e) => {
+      e.preventDefault(); const btn = f.querySelector('.btn:last-child'); btn.disabled = true;
+      const steps = [...rows.children].map((d) => ({ t: d.querySelector('.qt-t').value.trim(), who: d.querySelector('.qt-who').value.trim(), due: Math.max(0, +d.querySelector('.qt-d').value || 0) })).filter((x) => x.t);
+      if (!steps.length) { el.querySelector('#qtmsg').innerHTML = '<div class="msg err">Ghi ít nhất một bước</div>'; btn.disabled = false; return; }
+      let id = w.id;
+      if (neu) { let n = 1; list.forEach((x) => { const m = String(x.id || '').match(/^WF-(\d+)$/); if (m) n = Math.max(n, +m[1] + 1); }); id = 'WF-' + n; }
+      const nw = Object.assign({}, w, { id, name: f.name.value.trim(), dept: f.dept.value, who: f.who.value.trim(), sop: f.sop.value, steps });
+      if (f.use) nw.use = f.use.value.trim();
+      if (!nw.mode) nw.mode = 'tasks';
+      try { await qtSave(neu ? list.concat(nw) : list.map((x) => (x.id === id ? nw : x))); el.remove(); S.toast = 'Đã lưu quy trình · Operation OS nhận ở đợt gửi tới'; toast(); render(); }
+      catch (err) { el.querySelector('#qtmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
+    };
+  }
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-qtview],[data-qtsop],[data-qtedit],[data-qtre]'); if (!t || !S.qt) return;
+    const room = location.hash.slice(1).split('-')[1];
+    if (t.dataset.qtre) { e.preventDefault(); S.qt = null; qtLoad(true); render(); return; }
+    if (t.dataset.qtedit) return qtEdit(null, room);
+    if (t.dataset.qtview) { const w = (S.qt.list || []).find((x) => x.id === t.dataset.qtview); if (w) qtOpen(w, room); return; }
+    const s = (S.qt.sop.sops || []).find((x) => x.id === t.dataset.qtsop); if (s) qtOpen(sopAsWf(s, room), room);
+  });
 
   /* ---------- Customer Sale (Phòng Sale): khách đoàn từ Sales Pipeline, khách lẻ từ Đặt vé Web ---------- */
   const AI_OWNER = 'AI chăm sóc';
@@ -2284,7 +2397,7 @@
   const toDMY = (v) => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
   const toISO = (v) => { const m = String(v || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
 
-  function openTaskForm(t, preProj) {
+  function openTaskForm(t, preProj, preWf) {
     const mine = (S.user.depts || []).length ? S.user.depts : DEPT_LIST();
     const dept0 = t ? t['Bộ phận'] : (mine[0] || '');
     const names = [...new Set(deptTable().flatMap((d) => deptPeople(d).split(/\s*,\s*/)).filter(Boolean))];
@@ -2296,6 +2409,7 @@
     let combo = cl0.items.length > 0;
     const el = sheet(`<form class="form" id="nf"><h2>${t ? 'Sửa việc ' + esc(t['Mã']) : 'Thêm việc mới'}</h2>
       <div class="status-pick" id="kind"><button type="button" data-k="0" class="${combo ? '' : 'on'}">Việc đơn</button><button type="button" data-k="1" class="${combo ? 'on' : ''}">Tổ hợp việc (có danh sách)</button></div>
+      ${t ? '' : `<label>Theo quy trình (các bước vào thẳng danh sách việc)<select name="wf" id="nfwf"><option value="">Không theo quy trình</option></select></label>`}
       <label>Bộ phận<select name="dept">${mine.map((d) => `<option ${d === dept0 ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
       <label id="tbox" style="${combo ? 'display:none' : ''}">Công việc<input name="title" ${combo ? '' : 'required'} maxlength="300" value="${v('Công việc')}" placeholder="Ví dụ: Tưới luống rau mới gieo khu B"></label>
       <label>Người làm<input name="who" required list="ppl" value="${v('Người làm')}" placeholder="Một người là rõ nhất"><datalist id="ppl">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></label>
@@ -2315,7 +2429,8 @@
       if (combo) { const items = f.items.value.split('\n').map((x) => x.trim()).filter(Boolean);
         if (!items.length) { el.querySelector('#nmsg').innerHTML = '<div class="msg err">Ghi ít nhất một việc trong danh sách</div>'; btn.disabled = false; return; }
         note = joinChecks(items.map((x) => ({ t: x, done: cl0.items.some((o) => o.t === x && o.done) })), note);
-        f.title.value = 'Tổ hợp ' + items.length + ' việc: ' + items.slice(0, 2).join(', ') + (items.length > 2 ? '…' : ''); }
+        f.title.value = wfPick ? wfPick.name + ' (' + items.length + ' bước)' : 'Tổ hợp ' + items.length + ' việc: ' + items.slice(0, 2).join(', ') + (items.length > 2 ? '…' : ''); }
+      if (wfPick) note = (note ? note + '\n' : '') + 'Theo quy trình ' + wfPick.id + ' · ' + wfPick.name + (wfPick.sop && wfPick.sop !== wfPick.id ? ' · SOP Operation OS ' + wfPick.sop : '');
       const fields = { 'Bộ phận': f.dept.value, 'Công việc': f.title.value, 'Kết quả cần đạt': f.result.value, 'Người làm': f.who.value, 'Hạn': toDMY(f.due.value), 'Ghi chú': note };
       if (f.proj) fields['Mã dự án'] = f.proj.value;
       fields['Loại khách'] = f.ckind.value; fields['Mã khách'] = f.cid.value.trim();
@@ -2329,6 +2444,26 @@
       el.querySelectorAll('#kind [data-k]').forEach((x) => x.classList.toggle('on', x === b));
       el.querySelector('#itemsBox').style.display = combo ? '' : 'none'; el.querySelector('#tbox').style.display = combo ? 'none' : ''; el.querySelector('#nf').title.required = !combo; }));
     el.querySelector('#nf').onsubmit = (e) => { e.preventDefault(); send(false); };
+    // Chọn quy trình: chuyển sang tổ hợp việc, các bước vào danh sách, bộ phận theo phòng của quy trình
+    let wfPick = null;
+    const wsel = el.querySelector('#nfwf');
+    const useWf = (w) => {
+      wfPick = w || null; const f = el.querySelector('#nf'); if (!w) return;
+      el.querySelector('#kind [data-k="1"]').click();
+      f.items.value = (w.steps || []).map((x) => x.t + (x.who && x.who !== 'Người phụ trách' ? ' · ' + x.who : '') + (+x.due ? ' · sau ' + (+x.due) + ' ngày' : '')).join('\n');
+      const td = QT_TASK_DEPT[qtDept(w)] || qtDept(w); if ([...f.dept.options].some((o) => o.value === td)) f.dept.value = td;
+      if (w.who && !f.who.value) f.who.value = w.who;
+    };
+    if (wsel) {
+      const fill = () => {
+        const list = ((S.qt && S.qt.list) || []).slice(); if (preWf && !list.some((x) => x.id === preWf.id)) list.unshift(preWf);
+        const by = {}; list.forEach((w) => { (by[qtDept(w)] = by[qtDept(w)] || []).push(w); });
+        wsel.innerHTML = '<option value="">Không theo quy trình</option>' + Object.entries(by).map(([d, a]) => `<optgroup label="${esc(d)}">${a.map((w) => `<option value="${esc(w.id)}" ${preWf && preWf.id === w.id ? 'selected' : ''}>${esc(w.name)} · ${(w.steps || []).length} bước</option>`).join('')}</optgroup>`).join('');
+        wsel.onchange = () => useWf(list.find((x) => x.id === wsel.value));
+      };
+      fill(); if (!S.qt) qtLoad().then(() => { if (wsel.isConnected) fill(); });
+      if (preWf) useWf(preWf);
+    }
     const c = el.querySelector('#ncancel'); if (c) c.onclick = () => { if (c.dataset.sure) send(true); else { c.dataset.sure = 1; c.textContent = 'Bấm lần nữa để hủy việc'; } };
   }
 
