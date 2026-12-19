@@ -76,5 +76,7 @@ function newCust(ws) {
 const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '');
 function dupOf(name, phone) {
   const p = phone.replace(/\D/g, '');
-  return S.data.customers.filter((c) => (p.length >= 3 && c.phone.replace(/\D/g, '').slice(-3) === p.slice(-3) && c.phone.replace(/\D/g, '').slice(0, 3) === p.slice(0, 3)) || (fold(name).length > 3 && fold(c.name).includes(fold(name))));
+  // Khách lấy từ Booking Calendar (BKC-…) có thể không có SĐT: coi như rỗng, không để lỗi chặn nút Tạo
+  return S.data.customers.filter((c) => { const cp = String(c.phone || '').replace(/\D/g, '');
+    return (p.length >= 3 && cp.length >= 3 && cp.slice(-3) === p.slice(-3) && cp.slice(0, 3) === p.slice(0, 3)) || (fold(name).length > 3 && fold(c.name).includes(fold(name))); });
 }
