@@ -332,6 +332,13 @@ try {
                 out(['ok' => true, 'row' => $row]);
             }
             out(['ok' => true, 'rows' => jload('close_flow', [])['rows'] ?? new stdClass()]);
+        // Hoa hồng Sale: chi và tạm ứng hoa hồng, lập phiếu chi nối Finance OS (chị dặn 19/12)
+        case 'hoahong':
+        case 'hhSave':
+            if (($u['role'] ?? '') !== 'chi' && !can($u, 'khach') && !can($u, 'phong_sale')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
+            require_once __DIR__ . '/app/hoahong.php';
+            if ($action === 'hhSave') { if ($_SERVER['REQUEST_METHOD'] !== 'POST') break; $r = hh_save($u, $body); out(['ok' => true, 'result' => $r] + hh_list($u)); }
+            out(['ok' => true] + hh_list($u));
         // Hoạt động của từng chương trình có sẵn (chị sửa, mọi Sale cùng thấy; báo giá in ra danh sách này).
         case 'progActs':
             if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
