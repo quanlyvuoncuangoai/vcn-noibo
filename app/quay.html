@@ -576,10 +576,10 @@ document.addEventListener('click', async (e) => {
     if (ds.qm !== undefined) { const l = c.lines[+ds.qm]; if (--l.qty <= 0) c.lines.splice(+ds.qm, 1); keep(); return render(); }
     if (ds.ord !== undefined) { CUR = +ds.ord; keep(); return render(); }
     if (ds.ordnew !== undefined) { CARTS.push(newCart()); CUR = CARTS.length - 1; keep(); return render(); }
-    if (ds.clear !== undefined) { if (c.lines.length && !confirmBox()) return; clearTimeout(SYNC); api('openDrop', { key: c.key }).catch(() => {}); CARTS[CUR] = newCart(); localStorage.setItem('posCarts', JSON.stringify(CARTS)); return render(); }
+    if (ds.clear !== undefined) { if (c.lines.length && !await confirmBox()) return; clearTimeout(SYNC); api('openDrop', { key: c.key }).catch(() => {}); CARTS[CUR] = newCart(); localStorage.setItem('posCarts', JSON.stringify(CARTS)); return render(); }
     if (ds.pay) return payModal(ds.pay);
     if (ds.qflush !== undefined) return flushQ();
-    if (ds.qdrop) { if (!window.confirm('Bỏ hoá đơn này khỏi hàng chờ? Tiền đã thu thì phải bán lại đơn khác cho khớp két.')) return; qSet(qGet().filter((x) => x.body.key !== ds.qdrop)); return showNet(); }
+    if (ds.qdrop) { if (!await ask('Bỏ hoá đơn này khỏi hàng chờ? Tiền đã thu thì phải bán lại đơn khác cho khớp két.', 'Bỏ hoá đơn')) return; qSet(qGet().filter((x) => x.body.key !== ds.qdrop)); return showNet(); }
     if (ds.tamtinh !== undefined) return printDraft();
     if (ds.uncust !== undefined) { c.cust = null; c.pre = ''; c.pts = ''; keep(); return render(); }
     if (ds.rr) return reportPreset(ds.rr);
@@ -627,7 +627,19 @@ document.addEventListener('click', async (e) => {
     if (ds.msave !== undefined) { UI.alink = null; t.disabled = true; const j = await api('menuSave', { items: MDRAFT.filter((x) => x.id || x.name.trim()) }); D.menu = j.menu; MDRAFT = null; toast('Đã lưu thực đơn'); return render(); }
   } catch (err) { toast(err.message, 1); t.disabled = false; }
 });
-function confirmBox() { return window.confirm('Xoá đơn đang bán này?'); }
+/* Hỏi lại ngay trên trang thay confirm(): khung trình duyệt trong app Claude, iPad có khi chặn confirm() nên nút bấm không ăn. */
+function ask(msg, ok = 'Đồng ý') {
+  return new Promise((res) => {
+    const el = document.createElement('div');
+    el.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(30,20,15,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+    el.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:440px;width:100%;padding:18px 18px 14px;box-shadow:0 10px 40px rgba(0,0,0,.25);font:inherit;color:#2b1d1a"><div class="askm" style="font-weight:600;font-size:16px;white-space:pre-wrap;margin-bottom:14px"></div><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn gh" data-no>Thôi</button><button type="button" class="btn" data-ok></button></div></div>';
+    el.querySelector('.askm').textContent = String(msg); el.querySelector('[data-ok]').textContent = ok;
+    const fin = (v) => { el.remove(); res(v); };
+    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-no]')) fin(false); else if (e.target.closest('[data-ok]')) fin(true); });
+    document.body.appendChild(el); el.querySelector('[data-ok]').focus();
+  });
+}
+function confirmBox() { return ask('Xoá đơn đang bán này?', 'Xoá đơn'); }
 document.addEventListener('input', (e) => {
   const id = e.target.id, c = D && cart();
   if (id === 'kq') { UI.kq = e.target.value; render(); const k = $('#kq'); k.focus(); k.setSelectionRange(k.value.length, k.value.length); return; }

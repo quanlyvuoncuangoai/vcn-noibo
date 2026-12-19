@@ -1,3 +1,15 @@
+/* Hỏi lại ngay trên trang thay confirm(): khung trình duyệt trong app Claude, iPad có khi chặn confirm() nên nút bấm không ăn. */
+function ask(msg, ok = 'Đồng ý') {
+  return new Promise((res) => {
+    const el = document.createElement('div');
+    el.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(30,20,15,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+    el.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:440px;width:100%;padding:18px 18px 14px;box-shadow:0 10px 40px rgba(0,0,0,.25);font:inherit;color:#2b1d1a"><div class="askm" style="font-weight:600;font-size:16px;white-space:pre-wrap;margin-bottom:14px"></div><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn gh" data-no>Thôi</button><button type="button" class="btn" data-ok></button></div></div>';
+    el.querySelector('.askm').textContent = String(msg); el.querySelector('[data-ok]').textContent = ok;
+    const fin = (v) => { el.remove(); res(v); };
+    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-no]')) fin(false); else if (e.target.closest('[data-ok]')) fin(true); });
+    document.body.appendChild(el); el.querySelector('[data-ok]').focus();
+  });
+}
 /* Phòng Chiến lược · noibo. Đọc Strategy OS, Task OS (qua noibo), lưu thay đổi trên web, Sheets nhận theo đợt 30 phút. */
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
@@ -873,7 +885,7 @@ function mkForm(sid, pj, preset = {}) {
 async function budDecide(code, ok, btn) {
   const t = TASKS.find((x) => x.id === code); if (!t) return;
   const amt = num((t.title.match(/ngân sách\s+([\d.,]+)/i) || [])[1]), p = proj(t.pj);
-  if (!confirm((ok ? 'Duyệt ' : 'Không duyệt ') + t.title + (ok && p && amt ? `?\nNgân sách được duyệt của ${p.id} sẽ thành ${money(p.budget + amt)}.` : '?'))) return;
+  if (!await ask((ok ? 'Duyệt ' : 'Không duyệt ') + t.title + (ok && p && amt ? `?\nNgân sách được duyệt của ${p.id} sẽ thành ${money(p.budget + amt)}.` : '?'))) return;
   btn.disabled = true;
   try {
     const raw = (RAW.tasks || []).find((x) => x['Mã'] === code), row = raw && raw._row;

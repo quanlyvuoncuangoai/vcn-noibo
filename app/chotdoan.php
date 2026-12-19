@@ -292,3 +292,32 @@ function cd_sheet(string $cid, array $r, string $by): void
         ob_push('sale', $args, [], $by);
     } catch (Throwable $e) { /* không chặn việc tích trên web */ }
 }
+
+/**
+ * Tiền vào từ khung chốt đoàn (chạy thử 19/12: tích cọc, tích thu đủ mà Thu chi / Financial OS không có dòng nào).
+ * Tài chính xác nhận cọc → một dòng Thu "Thu tiền cọc đoàn …"; Tài chính xác nhận thu đủ → một dòng Thu phần còn lại
+ * (số Vận hành báo thu). Vào Nhập nhanh, Chờ đối soát, gắn mã đoàn. Mỗi bước một lần (data/cd_money.json).
+ */
+function cd_money_in(string $cid, string $k, array $r, string $by): void
+{
+    if (!function_exists('ob_on') || !ob_on('thuchi')) return;
+    $m = $r['meta'] ?? []; $name = (string) ($m['name'] ?? $cid);
+    if ($k === 'coc') {
+        $amt = (int) ($r['hd']['d']['amt'] ?? 0) ?: (int) ($r['coc']['info']['amt'] ?? 0);
+        $way = (string) ($r['coc']['info']['how'] ?? 'Chuyển khoản'); $txt = 'Thu tiền cọc đoàn ' . $name . (!empty($r['coc']['info']['code']) ? ' (' . $r['coc']['info']['code'] . ')' : '');
+    } elseif ($k === 'tt') {
+        $amt = (int) ($r['tt']['d']['paid'] ?? 0); $way = (string) ($r['tt']['d']['way'] ?? 'Chuyển khoản'); $txt = 'Thu phần còn lại đoàn ' . $name;
+    } else return;
+    if ($amt <= 0) return;
+    $key = $cid . ':' . $k;
+    $seen = jload('cd_money', []); if (!empty($seen[$key])) return;
+    $now = new DateTime('now', new DateTimeZone('Asia/Ho_Chi_Minh'));
+    $code = 'NN-' . $now->format('ymd') . '-8' . sprintf('%05d', crc32($key) % 100000);
+    $dmy = $now->format('d/m/Y'); $at = $now->format('d/m/Y H:i');
+    $txt .= ' · ' . $way . ' · từ khung chốt đoàn';
+    $row = ['Thời điểm nhập' => $at, 'Ngày giao dịch' => $dmy, 'Thu / Chi' => 'Thu', 'Số tiền' => (string) $amt, 'Nội dung' => $txt, 'Mã dự án' => $cid, 'Danh mục' => 'Doanh thu đoàn', 'Người nhập' => $by, 'Trạng thái' => 'Chờ đối soát'];
+    ob_push('thuchi', ['action' => 'quickEntry', 'code' => $code, 'type' => 'Thu', 'amount' => (string) $amt, 'content' => $txt, 'project' => $cid, 'cat' => 'Doanh thu đoàn',
+        'method' => $way, 'date' => $dmy, 'by' => $by, 'raw' => $txt],
+        [['op' => 'add', 'list' => 'quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => $row], ['op' => 'add', 'list' => 'fin.quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => $row]], $by);
+    $seen[$key] = ['code' => $code, 'amt' => $amt, 'at' => $at]; jsave('cd_money', $seen);
+}
