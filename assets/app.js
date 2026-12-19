@@ -428,7 +428,12 @@
     // Điện thoại: xếp theo ngày, trong ngày chia bộ phận
     const day = (title, a, cls = '') => a.length ? `<div class="card tday ${cls}"><h2>${title} · ${a.length}</h2>${byDept(a).map(([d, x]) => `<div class="small muted" style="margin:6px 0 4px">${esc(d)}</div>${x.map(chipT).join('')}`).join('')}</div>` : '';
     const mobile = (cur ? day('⚠️ Trễ hạn', late, 'late') : '') + ds.map((d) => day(`${WD[d.getDay()]} ${ddmm(d)}${same(d, t0) ? ' · hôm nay' : ''}`, inWeek.filter((t) => same(t._d, d)))).join('');
-    const empty = !depts.length ? `<div class="card"><div class="empty">Tuần này không có việc nào tới hạn. 👏</div></div>` : '';
+    // 19/12 chị chỉ lỗi: tuần trống chỉ ghi "không có việc" dễ hiểu lầm là hết việc → nói rõ còn bao nhiêu việc, hiện việc sắp tới
+    const soon = ts.filter((t) => t._d && t._d >= end).sort((a, b) => a._d - b._d);
+    const soonChip = (t) => chipT(t).replace('<b>', `<b><span class="tdue">${WD[t._d.getDay()]} ${ddmm(t._d)}</span> `);
+    const empty = !depts.length ? `<div class="card tempty"><div class="empty" style="padding:14px 6px">${cur ? 'Tuần này' : 'Tuần ' + label} chưa có việc nào tới hạn.${ts.length ? `<br><span class="small">Vẫn còn <b>${ts.length}</b> việc chưa xong${soon.length ? ` · ${soon.length} việc hạn sau` : ''}${noDate.length ? ` · ${noDate.length} việc chưa có hạn` : ''}.</span>` : ' 👏'}</div>
+      <div class="tempty-b">${soon.length ? '<button class="btn ghost" data-tw="1">Tuần sau ›</button>' : ''}<button class="btn ghost" data-tl="bang">☰ Xem dạng bảng</button></div>
+      ${soon.length ? `<h2 style="margin-top:12px">Sắp tới · ${soon.length}</h2><div class="tchips">${soon.slice(0, 8).map(soonChip).join('')}</div>${soon.length > 8 ? `<div class="small muted" style="margin-top:6px">… và ${soon.length - 8} việc nữa, xem ở dạng bảng.</div>` : ''}` : ''}</div>` : '';
     return `${nav}${empty || `<div class="card tcal-wrap"><div class="tcal" style="grid-template-columns:120px repeat(${cur ? 8 : 7},minmax(110px,1fr))">${head}${rows}</div></div><div class="tcal-m">${mobile}</div>`}
       ${noDate.length ? `<div class="card" style="margin-top:14px"><h2>Chưa có hạn · ${noDate.length}</h2><div class="tchips">${noDate.map(chipT).join('')}</div></div>` : ''}`;
   }
