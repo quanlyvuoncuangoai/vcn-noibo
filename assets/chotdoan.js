@@ -28,7 +28,7 @@
   const depHint = (x) => Math.round((x.total || 0) * 0.3 / 1000) * 1000;
   const SRC = { tu: 'Sale tự tìm', cu: 'Trường cũ quay lại', data: 'Từ data của vườn' };
   const BANKS = [['970436', 'Vietcombank'], ['970407', 'Techcombank'], ['970422', 'MB Bank'], ['970418', 'BIDV'], ['970415', 'VietinBank'], ['970405', 'Agribank'], ['970416', 'ACB'], ['970423', 'TPBank'], ['970432', 'VPBank'], ['970403', 'Sacombank']];
-  const st = { rows: {}, roles: [], hnv: [], vuon: {}, drive: {}, photo: {}, sos: [], rates: { tu: 4, cu: 3, data: 2 }, csrf: '', loaded: false, open: {}, tool: {}, pick: '', busy: false, err: '' };
+  const st = { rows: {}, roles: [], hnv: [], vuon: {}, drive: {}, photo: {}, sos: [], rates: { tu: 4, cu: 3, data: 2 }, csrf: '', loaded: false, inp: {}, keep: {}, open: {}, tool: {}, pick: '', busy: false, err: '' };
   try { st.open = JSON.parse(localStorage.getItem('cdOpen') || '{}') || {}; } catch (e) { st.open = {}; }
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const vnd = (n) => Math.round(+n || 0).toLocaleString('vi-VN') + 'đ';
@@ -319,7 +319,7 @@
             + `<p class="cd-sm">Kết thúc dự kiến <b>${hm(t0)}</b>${m.to ? ' · giờ hẹn ' + esc(m.to) : ''}</p></div>`; }
         else h += '<div class="cd-empty">Chưa có hoạt náo viên. Chọn ở ô “Thêm hoạt náo viên” phía trên.</div>';
         h += `<div class="cd-f cd-in"><label>Lưu ý chung cho hoạt náo viên đoàn này<input data-cd="val" data-c="${esc(cid)}" data-k="cb" data-key="planNote" value="${esc(d.planNote || '')}" placeholder="Ví dụ: có 2 bé dị ứng đậu phộng"${lock ? ' disabled' : ''}></label></div>`
-          + (has('vh') && !lock ? `<details class="cd-more"><summary>Thêm hoạt náo viên mới chưa có trong danh sách</summary><div class="cd-f cd-g3"><label>Tên<input id="cdHn" type="text"></label><label>SĐT<input id="cdHp" type="tel"></label><label>Kỹ năng<input id="cdHs" type="text"></label></div><button class="cd-btn ghost" data-cd="hnvAdd" data-c="${esc(cid)}">＋ Thêm vào danh sách</button></details>` : '');
+          + (has('vh') && !lock ? `<details class="cd-more" data-keep="hnvadd:${esc(cid)}"${st.keep['hnvadd:' + cid] ? ' open' : ''}><summary>＋ Thêm hoạt náo viên mới chưa có trong danh sách</summary><div class="cd-f cd-g3"><label>Tên<input id="cdHn-${esc(cid)}" type="text" placeholder="Họ tên"></label><label>SĐT<input id="cdHp-${esc(cid)}" type="tel"></label><label>Kỹ năng<input id="cdHs-${esc(cid)}" type="text"></label></div><button class="cd-btn ghost" data-cd="hnvAdd" data-c="${esc(cid)}">＋ Thêm vào danh sách</button></details>` : '');
       }
       if (T === 'nvl') { const L = d.mat || [];
         h += `<div class="cd-panel"><p class="cd-sm">Nguyên vật liệu tự tính theo hoạt động của đoàn: cấu phần từng hoạt động trong Product OS × sĩ số (Phòng Sản phẩm chỉnh cấu phần), so với kho. Cột “Cần đặt” là phần phải order thêm; xuất file “Phiếu đặt nguyên vật liệu” gửi nơi bán, hàng về thì lập phiếu nhập ở Kho. Món ăn bếp lo theo phiếu bếp.</p>${lock ? '' : `<p><button class="cd-btn ghost" data-cd="matGen" data-c="${esc(cid)}">⚙ Tính lại theo hoạt động</button> <button class="cd-btn ghost" data-cd="print" data-p="dat" data-c="${esc(cid)}">📄 Xuất phiếu đặt nguyên vật liệu</button></p>`}`
@@ -438,7 +438,12 @@
   function paint() {
     for (const el of [...mounts]) { if (!el.isConnected) { mounts.delete(el); continue; }
       const y = window.scrollY, sc = []; for (let p = el.parentElement; p; p = p.parentElement) if (p.scrollTop) sc.push([p, p.scrollTop]);
+      const fid = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : '';
       el.innerHTML = !st.loaded ? '<div class="cd-empty">Đang lấy khung chốt đoàn…</div>' : st.err ? `<div class="cd-empty">${esc(st.err)}</div>` : el.dataset.chotdoan != null ? khung(el.dataset.chotdoan, el.dataset.steps) : list(el);
+      // Vẽ lại không làm mất chữ đang gõ dở, ô đang xổ (lỗi 19/12: Vận hành gõ tên hoạt náo viên mới thì trang vẽ lại, ô trống, không thêm được)
+      el.querySelectorAll('input[id]:not([type=checkbox]),textarea[id]').forEach((x) => { if (st.inp[x.id] != null && !x.value) x.value = st.inp[x.id]; });
+      el.querySelectorAll('details[data-keep]').forEach((x) => { if (st.keep[x.dataset.keep]) x.open = true; });
+      if (fid) { const f = el.querySelector('#' + CSS.escape(fid)); if (f) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) { /* */ } } }
       window.scrollTo(0, y); sc.forEach(([p, t]) => { p.scrollTop = t; }); }
   }
   let loading = null;
@@ -470,6 +475,8 @@
 
   // Trang chứa khung (Phòng Sale) bắt mọi click có data-c để mở hồ sơ khách và chặn tích ô: chặn lan ra ngoài cho ô nhập của khung
   window.addEventListener('click', (e) => { const t = e.target; if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) && t.dataset && t.dataset.cd) e.stopPropagation(); else if (t && t.closest && t.closest('label.cd-ck,label.cd-so')) e.stopPropagation(); }, true);
+  document.addEventListener('input', (e) => { const x = e.target; if (x && x.id && /^cd/.test(x.id) && x.closest && x.closest('[data-chotdoan],[data-chotdoan-list]')) st.inp[x.id] = x.value; }, true);
+  document.addEventListener('toggle', (e) => { const d = e.target; if (d && d.dataset && d.dataset.keep) st.keep[d.dataset.keep] = d.open; }, true);
   document.addEventListener('toggle', (e) => { const d = e.target; if (!d.dataset || !d.dataset.cdo) return; st.open[d.dataset.cdo] = d.open; try { localStorage.setItem('cdOpen', JSON.stringify(st.open)); } catch (x) { /* */ } }, true);
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-cd]'); if (!b || b.tagName === 'INPUT' || b.tagName === 'SELECT') return;
@@ -504,7 +511,9 @@
       return act({ op: 'issue', cid, dept: g('cdId'), kind: g('cdIk'), t: g('cdIt').trim() }, 'Đã ghi vấn đề, có trong Sổ sự cố').catch(() => {}); }
     if (a === 'undo') return act({ op: 'undo', cid, step: b.dataset.k }, 'Đã mở lại bước').catch(() => {});
     if (a === 'link') { try { const j = await act({ op: 'link', cid, kind: b.dataset.kind }); st.tool[b.dataset.kind + ':' + cid] = location.origin + location.pathname.replace(/[^/]*$/, '') + j.url; paint(); } catch (x) { /* đã báo */ } return; }
-    if (a === 'hnvAdd') { const g = (i) => (document.getElementById(i) || {}).value || ''; return act({ op: 'hnvAdd', cid, name: g('cdHn'), phone: g('cdHp'), skill: g('cdHs') }, 'Đã thêm hoạt náo viên').catch(() => {}); }
+    if (a === 'hnvAdd') { const box = b.closest('details') || document, g = (i) => ((box.querySelector('#' + CSS.escape(i + '-' + cid)) || {}).value || '').trim(); const name = g('cdHn');
+      if (name.length < 2) return flash('Ghi tên hoạt náo viên giúp nha', true);
+      return act({ op: 'hnvAdd', cid, name, phone: g('cdHp'), skill: g('cdHs') }, 'Đã thêm ' + name + ' vào danh sách, chọn ở ô "Thêm hoạt náo viên" phía trên').then((j) => { ['cdHn', 'cdHp', 'cdHs'].forEach((k) => { delete st.inp[k + '-' + cid]; }); if (j && j.h && j.h.id) { st.tool['pt:' + cid] = ''; } paint(); }).catch(() => {}); }
     if (a === 'mv') { const L = sched(st.rows[cid]).map((x) => ({ ...x })), i = +b.dataset.i, j = i + +b.dataset.d; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; return saveSched(cid, L).catch(() => {}); }
     if (a === 'adel') { const L = sched(st.rows[cid]).filter((_, i) => i !== +b.dataset.i); return saveSched(cid, L).catch(() => {}); }
     if (a === 'aadd') { const L = sched(st.rows[cid]).map((x) => ({ ...x })); L.splice(Math.max(0, L.length - 1), 0, { t: 'Hoạt động mới', m: 30, h: [] }); return saveSched(cid, L).catch(() => {}); }

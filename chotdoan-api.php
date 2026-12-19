@@ -392,12 +392,13 @@ try {
             if (mb_strlen($name) < 2) cd_fail('Ghi tên hoạt náo viên');
             $row = ob_locked(function () use ($b, $name, $by) {
                 $d = jload('hnv', []); $d['rows'] = $d['rows'] ?? [];
-                $n = 0; foreach ($d['rows'] as $x) if (preg_match('/^HNV-(\d+)$/', $x['id'] ?? '', $m)) $n = max($n, (int) $m[1]);
+                // Mã mới lớn hơn mọi mã đang có, cả mã HNV trong People OS (trước đây trùng mã People OS thì bạn mới che mất bạn cũ)
+                $n = 0; foreach (cd_hnv_all() as $x) if (preg_match('/^HNV-(\d+)$/', $x['id'] ?? '', $m)) $n = max($n, (int) $m[1]);
                 $x = ['id' => sprintf('HNV-%03d', $n + 1), 'name' => $name, 'phone' => preg_replace('/[^\d+ ]/', '', mb_substr((string) ($b['phone'] ?? ''), 0, 20)),
                     'skill' => mb_substr(trim((string) ($b['skill'] ?? '')), 0, 120), 'by' => $by, 'at' => ob_now()->format('Y-m-d H:i'), 'active' => true];
                 $d['rows'][] = $x; jsave('hnv', $d); return $x;
             });
-            cd_out(['ok' => true, 'h' => $row, 'hnv' => jload('hnv', [])['rows'] ?? []]);
+            cd_out(['ok' => true, 'h' => $row, 'hnv' => cd_hnv_all()]);
 
         // Thông tin vườn in trên mọi phiếu và dùng cho mã QR chuyển khoản (chị điền)
         case 'vuon':
