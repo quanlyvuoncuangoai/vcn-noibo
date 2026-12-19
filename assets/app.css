@@ -17,7 +17,8 @@ a{color:var(--brand-2)}
 
 /* khung */
 .shell{display:flex;min-height:100vh}
-.side{width:236px;background:var(--brand);color:#fff;padding:18px 12px;position:sticky;top:0;height:100vh;flex-shrink:0;display:flex;flex-direction:column}
+.side{width:236px;background:var(--brand);color:#fff;padding:18px 12px;position:sticky;top:0;height:100vh;flex-shrink:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.3) transparent}
+.side>*{flex-shrink:0}
 .brand{display:flex;flex-direction:column;align-items:center;padding:4px 8px 18px;text-align:center}
 .brand img{width:118px;height:auto;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))}
 .brand small{display:block;opacity:.75;font-size:12px;margin-top:4px;letter-spacing:.02em}

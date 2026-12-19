@@ -38,10 +38,11 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-zb
 
 // ---- 2. Cô review xong là máy chủ tự khoá (ky.php, cd_archive); nút khoá tay chỉ còn cho chị khi lỡ chưa khoá; các lượt đã khoá xem lại được; trường quay lại thì tạo lượt mới ----
 function zbArchive(cid) { const r = (S.cd.rows || {})[cid], arch = (S.cd.arch || {})[cid] || [], boss = isBoss(); let h = '';
-  if (r && zbCur(r) >= 8) h += `<div class="zblock">✅ Đoàn đã xong đủ 8 bước. ${boss ? `<button class="btn sun" data-zblock="${esc(cid)}">🔒 Khoá hồ sơ lượt này</button><div class="sm muted">Thường cô review xong là hồ sơ tự khoá. Khoá rồi thì lượt này thành bản lưu, không ai sửa được. Trường đi lại thì tạo phiếu cọc mới là thành lượt chốt đoàn mới.</div>` : '<span class="sm">Chờ chị bấm khoá hồ sơ.</span>'}</div>`;
+  if (r && zbCur(r) >= 8) h += `<div class="zblock">✅ Đoàn đã xong đủ 8 bước. ${boss ? `<button class="btn sun" data-zblock="${esc(cid)}">🔒 Khoá hồ sơ lượt này</button><div class="sm muted">Thường cô review xong là hồ sơ tự khoá. Khoá rồi thì lượt này thành bản lưu; cần sửa thì chị bấm Mở lại để sửa. Trường đi lại thì tạo phiếu cọc mới là thành lượt chốt đoàn mới.</div>` : '<span class="sm">Chờ chị bấm khoá hồ sơ.</span>'}</div>`;
   if (arch.length) h += `<details class="zbarch"><summary>📁 Các lượt chốt đoàn đã khoá · ${arch.length}</summary>${arch.slice().reverse().map((a) => { const m = a.meta || {}, L = a.lock || {};
     return `<div class="zbar1"><div><b>Lượt ${L.round || ''}</b> · ${m.date ? dd(m.date) + '/' + String(m.date).slice(0, 4) : ''} · ${esc(m.prog || '')} · ${+m.kids || 0} bé${m.total ? ' · ' + vnd(+m.total) : ''}${a.com && a.com.rev ? ' · thu thực ' + vnd(+a.com.rev) : ''}</div>
       <div class="sm muted">Khoá ${esc(L.at || '')} · ${esc(L.by || '')}</div><ol class="sm">${ZB_STEPS.map(([k, t]) => `<li>${esc(t)}: ${a[k] && a[k].done ? '✓ ' + esc(a[k].by || '') + ' ' + esc(a[k].at || '') : '—'}</li>`).join('')}</ol></div>`; }).join('')}</details>`;
+  if (!r && arch.length && boss) h += `<p class="sm"><button class="btn sm ghost" data-zbreopen="${esc(cid)}">✏️ Mở lại lượt ${arch.length} để sửa</button> <span class="muted">Chỉ chị sửa được lượt đã khoá. Sửa xong bấm Khoá lại.</span></p>`;
   if (!r && arch.length) h += `<p class="sm">Trường quay lại? <button class="btn sm sun" data-act="deposit" data-cid="${esc(cid)}">＋ Tạo phiếu cọc cho lượt mới</button></p>`;
   return h; }
 // Nút Hoàn tất đơn đầu khung (chị dặn 18/12 14:12): thu đủ tiền (xong bước 6) là Sale hoặc chị bấm xong, khoá hồ sơ, không chờ cô review
@@ -50,6 +51,10 @@ function zbFinish(cid) { const r = (S.cd.rows || {})[cid]; if (!r) return ''; co
   if (i < 6) return `<div class="zbfin off"><button class="btn" disabled>✅ Hoàn tất đơn</button><span class="sm muted">Mở khi đã thu đủ tiền (xong bước 6). Đang ở bước ${i + 1}/8.</span></div>`;
   return `<div class="zbfin"><button class="btn sun" data-zbfin="${esc(cid)}">✅ Hoàn tất đơn</button><span class="sm">Đã thu đủ tiền. Bấm là xong đơn và khoá hồ sơ lượt này, không cần chờ cô review.</span></div>`; }
 // Nút Hoàn tất đơn và các lượt đã khoá nằm trong bước 7, 8 của hồ sơ (zd.js)
+document.addEventListener('click', async (e) => { const b = e.target.closest('[data-zbreopen]'); if (!b) return; e.stopPropagation(); e.preventDefault(); const cid = b.dataset.zbreopen; b.disabled = true;
+  try { const r = await fetch('chotdoan-api.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': S.cd.csrf || LIVE.csrf }, body: JSON.stringify({ op: 'reopen', cid }) });
+    const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Lỗi'); tl(cid, 'Chị mở lại lượt chốt đoàn đã khoá để sửa'); await zbLoad(); if (window.ChotDoan && window.ChotDoan.reload) window.ChotDoan.reload(); c360(cid); toast('Đã mở lại, sửa xong bấm Khoá hồ sơ'); }
+  catch (err) { b.disabled = false; toast('Chưa mở lại được: ' + err.message); } }, true);
 document.addEventListener('click', async (e) => { const b = e.target.closest('[data-zblock],[data-zbfin]'); if (!b) return; e.stopPropagation(); e.preventDefault(); const fin = !!b.dataset.zbfin, cid = b.dataset.zblock || b.dataset.zbfin;
   if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = fin ? 'Bấm lần nữa để hoàn tất (khoá hồ sơ)' : 'Bấm lần nữa để khoá (không sửa lại được)'; return; }
   b.disabled = true;

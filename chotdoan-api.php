@@ -44,8 +44,11 @@ if ($op === 'list') {
     if ($chi || in_array('sale', $roles, true)) foreach ((jload('close_flow', [])['arch'] ?? []) as $acid => $list) if (is_array($list)) $arch[$acid] = array_map(fn($r) => cd_view($r, $roles), $list);
     cd_out(['ok' => true, 'rows' => $outRows ?: new stdClass(), 'arch' => $arch ?: new stdClass(), 'roles' => $roles, 'csrf' => $_SESSION['csrf'] ?? '',
         'hnv' => ($chi || in_array('vh', $roles, true)) ? cd_hnv_all() : [],
-        'vuon' => vuon_info(), 'rates' => CD_RATES, 'drive' => jload('cd_drive', []) ?: new stdClass()]);
+        'vuon' => vuon_info(), 'rates' => CD_RATES, 'drive' => jload('cd_drive', []) ?: new stdClass(), 'photo' => jload('cd_photo', []) ?: new stdClass(),
+        'sos' => array_values(array_filter(jload('sos', [])['rows'] ?? [], fn($x) => ($x['st'] ?? '') !== 'Đã xử lý'))]);
 }
+// SOS đang mở: ô SOS ở Hôm nay của chị và Phòng Vận hành
+if ($op === 'sos' && !$post) { start_session(); cd_out(['ok' => true, 'sos' => array_values(array_filter(jload('sos', [])['rows'] ?? [], fn($x) => ($x['st'] ?? '') !== 'Đã xử lý')), 'csrf' => $_SESSION['csrf'] ?? '']); }
 if (!$post) cd_fail('Sai cách gọi');
 
 $cid = mb_substr(trim((string) ($b['cid'] ?? '')), 0, 80);
@@ -152,6 +155,8 @@ try {
                 if ($kind === 'ky' && !cd_done($r, 'ngay')) throw new RuntimeException('Tích xong ngày đón rồi mới gửi cô ký');
                 if ($kind === 'rv' && !cd_done($r, 'tt')) throw new RuntimeException('Đoàn chưa chốt xong thanh toán');
                 $r[$kind]['tok'] = ['h' => hash('sha256', $tok), 'exp' => time() + ($kind === 'ky' ? 86400 * 2 : 86400 * 30)];
+                // Link đánh giá để sẵn trong bước 8 (chị dặn 19/12), Sale chép gửi trường bất cứ lúc nào
+                if ($kind === 'rv') $r['rv']['url'] = 'ky.php?r=1&t=' . $tok . '&c=' . rawurlencode($cid);
                 $d['rows'][$cid] = $r; jsave('close_flow', $d);
             });
             cd_out(['ok' => true, 'url' => 'ky.php?' . ($kind === 'rv' ? 'r=1&' : '') . 't=' . $tok . '&c=' . rawurlencode($cid)]);
@@ -302,6 +307,69 @@ try {
                 ['Kiểm tra số cọc đã nhận và điều khoản hợp đồng', 'Chuyển hoàn cho trường, lưu ảnh giao dịch', 'Ghi sổ chi hoàn cọc, gắn mã đoàn']);
             cd_sheet($cid, $row, $by);
             cd_out(['ok' => true, 'round' => $n]);
+
+        // SOS (chị dặn 19/12): trường nào cần Founder vào xử lý thì bộ phận bấm SOS; hiện ở Hôm nay, ghi Founder OS tab SOS
+        case 'sos':
+            $dept = (string) ($b['dept'] ?? '');
+            if (!in_array($dept, ['sale', 'vh', 'tc'], true) || (!$chi && !in_array($dept, $roles, true))) cd_fail('Chọn đúng bộ phận của bạn');
+            $t = trim(mb_substr((string) ($b['t'] ?? ''), 0, 1500));
+            if (mb_strlen($t) < 5) cd_fail('Ghi rõ chuyện cần chị vào xử lý giúp nha');
+            if ($cid === '') cd_fail('Thiếu mã khách');
+            $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 120) ?: (string) (jload('close_flow', [])['rows'][$cid]['meta']['name'] ?? $cid);
+            $at = ob_now()->format('Y-m-d H:i');
+            $x = ['code' => 'SOS-' . ob_now()->format('ymd-His') . '-' . bin2hex(random_bytes(2)), 'cid' => $cid, 'name' => $name, 't' => $t,
+                'dept' => ['sale' => 'Sale', 'vh' => 'Vận hành', 'tc' => 'Tài chính'][$dept], 'by' => $by, 'at' => $at, 'st' => 'Mở', 'fix' => ''];
+            ob_locked(function () use ($x) { $d = jload('sos', []); $d['rows'] = $d['rows'] ?? []; $d['rows'][] = $x; if (count($d['rows']) > 2000) $d['rows'] = array_slice($d['rows'], -2000); jsave('sos', $d); });
+            if (function_exists('ob_on') && ob_on('sale')) { try { ob_push('sale', ['action' => 'sos'] + $x, [], $by); } catch (Throwable $e) { /* vẫn hiện trên web */ } }
+            cd_out(['ok' => true, 'sos' => $x]);
+
+        case 'sosDone':
+            if (!$chi) cd_fail('Chỉ chị đóng SOS', 403);
+            $code = (string) ($b['code'] ?? '');
+            $fix = trim(mb_substr((string) ($b['fix'] ?? ''), 0, 1000));
+            $x = ob_locked(function () use ($code, $fix) {
+                $d = jload('sos', []); $hit = null;
+                foreach ($d['rows'] ?? [] as $i => $r) if (($r['code'] ?? '') === $code) { $d['rows'][$i]['st'] = 'Đã xử lý'; $d['rows'][$i]['fix'] = $fix; $d['rows'][$i]['fixAt'] = ob_now()->format('Y-m-d H:i'); $hit = $d['rows'][$i]; }
+                if (!$hit) throw new RuntimeException('Không thấy SOS này');
+                jsave('sos', $d); return $hit;
+            });
+            if (function_exists('ob_on') && ob_on('sale')) { try { ob_push('sale', ['action' => 'sos'] + $x, [], $by); } catch (Throwable $e) { } }
+            cd_out(['ok' => true]);
+
+        // Bước 8 (chị dặn 19/12): thư mục ảnh đoàn trên Drive, ai có link cũng thêm ảnh được; Vận hành gửi hoạt náo viên, Sale gửi trường
+        case 'photoFolder':
+            if (!$chi && !in_array('sale', $roles, true) && !in_array('vh', $roles, true)) cd_fail('Sale hoặc Vận hành tạo thư mục ảnh', 403);
+            if ($cid === '') cd_fail('Thiếu mã khách');
+            $have = (string) (jload('cd_photo', [])[$cid] ?? '');
+            if ($have !== '') cd_out(['ok' => true, 'photo' => $have]);
+            if (!cfg('api_url')) cd_fail('Máy chủ chưa nối Google');
+            $nm = (string) (jload('close_flow', [])['rows'][$cid]['meta']['name'] ?? '');
+            try { $r = api_call('POST', [], ['action' => 'cdFile', 'cid' => $cid, 'name' => $nm, 'photo' => 1, 'by' => $by]); }
+            catch (Throwable $e) { cd_fail('Chưa tạo được thư mục trên Drive: ' . $e->getMessage(), 502); }
+            $url = (string) ($r['photo'] ?? '');
+            if ($url === '') cd_fail('Google chưa trả link thư mục ảnh, thử lại giúp em', 502);
+            ob_locked(function () use ($cid, $url, $r) {
+                $p = jload('cd_photo', []); $p[$cid] = $url; jsave('cd_photo', $p);
+                if (!empty($r['folder'])) { $dv = jload('cd_drive', []); $dv[$cid] = (string) $r['folder']; jsave('cd_drive', $dv); }
+            });
+            cd_out(['ok' => true, 'photo' => $url]);
+
+        // Chị mở lại lượt đã khoá để sửa (chị dặn 19/12: khoá rồi vẫn sửa được, chỉ chị có quyền)
+        case 'reopen':
+            if (!$chi) cd_fail('Chỉ chị mở lại lượt đã khoá', 403);
+            if ($cid === '') cd_fail('Thiếu mã khách');
+            ob_locked(function () use ($cid) {
+                $d = jload('close_flow', []);
+                if (is_array($d['rows'][$cid] ?? null)) throw new RuntimeException('Trường đang có lượt chưa khoá, khoá lượt đó trước');
+                $L = $d['arch'][$cid] ?? [];
+                if (!$L) throw new RuntimeException('Không có lượt nào đã khoá');
+                $r = array_pop($L);
+                unset($r['lock'], $r['cancel']);
+                $r['reopen'] = ['at' => ob_now()->format('Y-m-d H:i')];
+                if ($L) $d['arch'][$cid] = $L; else unset($d['arch'][$cid]);
+                $d['rows'][$cid] = $r; jsave('close_flow', $d);
+            });
+            cd_out(['ok' => true]);
 
         // Chị mở lại một bước đã tích (bỏ tích), các bước sau giữ nguyên dữ liệu
         case 'undo':
