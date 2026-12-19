@@ -7,15 +7,17 @@
   if (window.ChotDoan) return;
   const API = 'chotdoan-api.php';
   const STEPS = [
-    { k: 'hd', t: 'Sale tạo cọc', who: 'Sale', do: ['Gửi báo giá chốt, hợp đồng và ảnh phiếu cọc (có mã QR chuyển cọc)', 'Gửi chính sách, hướng dẫn, welcome pack', 'Nhận ảnh chuyển khoản của trường, ghi số tiền cọc bên dưới', 'Gửi link phương án mưa cho trường'] },
-    { k: 'coc', t: 'Tài chính nhận cọc', who: 'Tài chính', do: ['Đối chiếu sao kê ngân hàng', 'Ghi sổ thu cọc, gắn mã đoàn'] },
-    { k: 'cb', t: 'Vận hành chuẩn bị', who: 'Vận hành', do: [] },
-    { k: 'ngay', t: 'Ngày đón', who: 'Vận hành', do: [] },
-    { k: 'ky', t: 'Cô ký biên bản', who: 'Cô giáo', do: ['Vận hành đưa cô quét mã QR', 'Cô đọc biên bản, ghi họ tên, ký bằng ngón tay'] },
-    { k: 'tt', t: 'Thanh toán còn lại', who: 'Vận hành → Tài chính', do: ['Vận hành: đưa mã QR chuyển khoản cho cô, báo số tiền đã thu', 'Tài chính: đối soát, ghi doanh thu thực tế, xác nhận đã thu đủ'] },
-    { k: 'csk', t: 'Sale chăm sóc', who: 'Sale', do: [] },
-    { k: 'rv', t: 'Kết ca, kết thúc hợp đồng', who: 'Mọi bộ phận', do: ['Sale, Vận hành, Tài chính ghi các sự cố, vấn đề của đoàn (ghi luôn vào Sổ sự cố)', 'Sale gửi link review cho cô, cô chấm sao', 'Từ 3 sao trở xuống tự mở việc cho chị; cô review xong là kết thúc hợp đồng, hồ sơ khoá'] },
+    { k: 'hd', b: 4, g: 'Cọc', t: 'Sale báo cọc', who: 'Sale', do: ['Gửi báo giá chốt, hợp đồng và ảnh phiếu cọc (có mã QR chuyển cọc)', 'Gửi chính sách, hướng dẫn, welcome pack', 'Nhận ảnh chuyển khoản của trường, ghi số tiền cọc bên dưới', 'Gửi link phương án mưa cho trường'] },
+    { k: 'coc', b: 4, g: 'Cọc', t: 'Tài chính nhận cọc', who: 'Tài chính', do: ['Đối chiếu sao kê ngân hàng', 'Ghi sổ thu cọc, gắn mã đoàn'] },
+    { k: 'cb', b: 5, g: 'Chuẩn bị', t: 'Vận hành chuẩn bị', who: 'Vận hành', do: [] },
+    { k: 'ngay', b: 6, g: 'Ngày đón, cô ký', t: 'Vận hành đón đoàn', who: 'Vận hành', do: [] },
+    { k: 'ky', b: 6, g: 'Ngày đón, cô ký', t: 'Cô ký biên bản', who: 'Cô giáo', do: ['Vận hành đưa cô quét mã QR', 'Cô đọc biên bản, ghi họ tên, ký bằng ngón tay'] },
+    { k: 'tt', b: 7, g: 'Thu đủ', t: 'Thu phần còn lại', who: 'Vận hành → Tài chính', do: ['Vận hành: đưa mã QR chuyển khoản cho cô, báo số tiền đã thu', 'Tài chính: đối soát, ghi doanh thu thực tế, xác nhận đã thu đủ'] },
+    { k: 'csk', b: 8, g: 'Chăm sóc, kết thúc', t: 'Sale chăm sóc', who: 'Sale', do: [] },
+    { k: 'rv', b: 8, g: 'Chăm sóc, kết thúc', t: 'Cô review, kết thúc hợp đồng', who: 'Mọi bộ phận', do: ['Sale, Vận hành, Tài chính ghi các sự cố, vấn đề của đoàn (ghi luôn vào Sổ sự cố)', 'Sale gửi link review cho cô, cô chấm sao', 'Từ 3 sao trở xuống tự mở việc cho chị; cô review xong là kết thúc hợp đồng, hồ sơ khoá'] },
   ];
+  // 19/12 chị chốt bộ 8 tên chung (hồ sơ khách và khung chốt đoàn): khung là bước 4–8
+  const lab = (s) => `Bước ${s.b} · ${s.g}: ${s.t}`;
   const OWN = { hd: ['sale'], coc: ['tc'], cb: ['vh'], ngay: ['vh'], ky: ['vh'], tt: ['vh', 'tc'], csk: ['sale'], rv: ['sale', 'vh', 'tc'] };
   const PREP = [['ct', 'Gửi chương trình, lịch hoạt động cho trường', 'D-3'], ['food', 'Đặt đồ ăn với bếp: suất bé, suất cô, món chay, dị ứng', 'D-5'], ['hnv', 'Book đủ hoạt náo viên', 'D-5'], ['nvl', 'Mua, xuất kho nguyên vật liệu theo hoạt động', 'D-3'], ['goi', 'Gọi cô chốt lại sĩ số, giờ đến, dị ứng', 'D-3'], ['may', 'Kiểm tra máy móc, dụng cụ từng hoạt động', 'D-1'], ['xe', 'Báo nhà xe đường vào, phương án vào vườn', 'D-1']];
   const DAY = [['don', 'Đón đoàn, điểm danh, nhập số bé thực tế'], ['niem', 'Niêm phong mẫu thức ăn (lưu mẫu 24 giờ)'], ['an', 'Chia suất ăn, đối chiếu suất riêng'], ['xong', 'Kết thúc, thu hồi vật tư, đếm bé lên xe']];
@@ -431,20 +433,20 @@
     if (!st.rows[cid] && Array.isArray(L) && L.length) { const a = L[L.length - 1], m = a.meta || {}, lk = a.lock || {};
       return `<div class="cd-k"><div class="cd-kh"><div><b class="cd-name">${esc(m.name || cid)}</b><small>${[m.date ? dmy(m.date) : '', m.kids ? m.kids + ' bé' : '', m.owner ? 'Sale: ' + m.owner : ''].filter(Boolean).map(esc).join(' · ')}</small></div><span class="cd-pill ok">Đã hoàn tất lượt ${esc(lk.round || L.length)}</span></div>`
         + '<div class="cd-bar">' + STEPS.map((s) => `<i class="${done(a, s.k) ? 'done' : ''}" title="${esc(s.t)}"></i>`).join('') + '</div>'
-        + `<div class="cd-b"><ul class="cd-do">${STEPS.map((s) => `<li><b>${esc(s.t)}</b>: ${esc(summary(Object.assign({ _cid: cid }, a), s.k) || 'chưa làm')}</li>`).join('')}</ul><p class="cd-sm cd-mut">Hồ sơ đã khoá lúc ${esc(lk.at || '')}${lk.by ? ' · ' + esc(lk.by) : ''}. Đoàn đặt lại thì Sale tạo phiếu cọc mới trong hồ sơ khách.</p></div></div>`; }
+        + `<div class="cd-b"><ul class="cd-do">${STEPS.map((s) => `<li><b>${esc(lab(s))}</b>: ${esc(summary(Object.assign({ _cid: cid }, a), s.k) || 'chưa làm')}</li>`).join('')}</ul><p class="cd-sm cd-mut">Hồ sơ đã khoá lúc ${esc(lk.at || '')}${lk.by ? ' · ' + esc(lk.by) : ''}. Đoàn đặt lại thì Sale tạo phiếu cọc mới trong hồ sơ khách.</p></div></div>`; }
     const r = Object.assign({ _cid: cid }, st.rows[cid] || {}), m = r.meta || {}, c = cur(r), ci = STEPS.findIndex((s) => s.k === c);
     const state = (i) => done(r, STEPS[i].k) ? 'done' : i === ci ? 'cur' : '';
     const part = only ? String(only).split(',') : null;
-    let h = part ? '<div class="cd-k cd-part">' : `<div class="cd-k"><div class="cd-kh"><div><b class="cd-name">${esc(m.name || cid)}</b><small>${[m.date ? dmy(m.date) : '', m.prog, m.kids ? m.kids + ' bé' : '', m.teachers ? m.teachers + ' cô' : '', m.owner ? 'Sale: ' + m.owner : ''].filter(Boolean).map(esc).join(' · ')}</small></div><span class="cd-pill${c ? '' : ' ok'}">${c ? 'Bước ' + (ci + 1) + '/8 · ' + esc(STEPS[ci].t) : 'Đã xong cả 8 bước'}</span></div>`
-      + '<div class="cd-bar">' + STEPS.map((s, i) => `<i class="${state(i)}" title="${esc(s.t)}"></i>`).join('') + '</div>';
+    let h = part ? '<div class="cd-k cd-part">' : `<div class="cd-k"><div class="cd-kh"><div><b class="cd-name">${esc(m.name || cid)}</b><small>${[m.date ? dmy(m.date) : '', m.prog, m.kids ? m.kids + ' bé' : '', m.teachers ? m.teachers + ' cô' : '', m.owner ? 'Sale: ' + m.owner : ''].filter(Boolean).map(esc).join(' · ')}</small></div><span class="cd-pill${c ? '' : ' ok'}">${c ? esc(lab(STEPS[ci])) : 'Đã xong cả 8 bước'}</span></div>`
+      + '<div class="cd-bar">' + STEPS.map((s, i) => `<i class="${state(i)}" title="${esc(lab(s))}"></i>`).join('') + '</div>';
     h += STEPS.map((s, i) => {
       if (part && !part.includes(s.k)) return '';
       const S = !state(i) && s.k === 'rv' && done(r, 'tt') ? 'cur' : state(i), mine = (OWN[s.k] || []).some(has), key = cid + ':' + s.k, isOpen = st.open[key] != null ? st.open[key] : !!(part && S === 'cur');
-      if (!S) return `<div class="cd-s lock"><div class="cd-sh"><span class="cd-n">🔒</span><div><b>${esc(s.t)}</b><small>${esc(s.who)} · mở khi ${esc(STEPS[i - 1].who)} tích xong bước trước</small></div><span class="cd-st">Chưa mở</span></div></div>`;
+      if (!S) return `<div class="cd-s lock"><div class="cd-sh"><span class="cd-n">🔒</span><div><b>${esc(lab(s))}</b><small>${esc(s.who)} · mở khi ${esc(STEPS[i - 1].who)} tích xong bước trước</small></div><span class="cd-st">Chưa mở</span></div></div>`;
       const line = S === 'done' ? summary(r, s.k) : (mine ? 'Đến lượt bộ phận bạn' : 'Đang chờ ' + s.who);
       const b = body(cid, r, s.k, S === 'cur');
       const what = (WHAT[s.k] || s.do), ckList = !!CKS[s.k] && mine;
-      return `<details class="cd-s ${S}${mine ? ' mine' : ''}" data-cdo="${esc(key)}"${isOpen ? ' open' : ''}><summary class="cd-sh"><span class="cd-n">${S === 'done' ? '✓' : i + 1}</span><div><b>${esc(s.t)}</b><small>${esc(s.who)}${mine && !chi() ? ' · phần của bộ phận bạn' : ''}</small></div><span class="cd-st">${esc(line)}</span><span class="cd-car">▾</span></summary>`
+      return `<details class="cd-s ${S}${mine ? ' mine' : ''}" data-cdo="${esc(key)}"${isOpen ? ' open' : ''}><summary class="cd-sh"><span class="cd-n">${S === 'done' ? '✓' : s.b}</span><div><b>${esc(lab(s))}</b><small>${esc(s.who)}${mine && !chi() ? ' · phần của bộ phận bạn' : ''}</small></div><span class="cd-st">${esc(line)}</span><span class="cd-car">▾</span></summary>`
         + `<div class="cd-b">${(s.k === 'cb' || (s.k === 'ngay' && S === 'cur')) && (mine || chi()) ? '' : `<p class="cd-sm"><b>${esc(s.who)} cần làm:</b></p>`}${(s.k === 'cb' || (s.k === 'ngay' && S === 'cur')) && (mine || chi()) ? '' : ckList ? '<div class="cd-cks">' + what.map((t, j) => box(cid, s.k, 'ck.' + CKS[s.k][j], (D(r, s.k).ck || {})[CKS[s.k][j]], esc(t), S !== 'cur' || !ckMine(s.k, j))).join('') + '</div>' : `<ul class="cd-do">${what.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`}${b || (mine || S === 'done' ? '' : '<p class="cd-sm cd-mut">Chỉ ' + esc(s.who) + ' bấm được phần này.</p>')}${resp(r[s.k], s.k)}${chi() && S === 'done' ? `<button class="cd-x" data-cd="undo" data-c="${esc(cid)}" data-k="${s.k}" title="Chị mở lại bước này">↺ Mở lại</button>` : ''}</div></details>`;
     }).join('');
     const my = ['sale', 'vh', 'tc'].filter(has), DN2 = { sale: 'Sale', vh: 'Vận hành', tc: 'Tài chính' };
@@ -460,7 +462,7 @@
     let h = `<div class="cd-lh"><b>Đoàn đã vào bước cọc</b><div class="cd-tools"><button class="cd-btn${mode === 'dang' ? '' : ' ghost'}" data-cd="mode" data-m="dang">Đang làm (${ids.filter((i) => cur(st.rows[i])).length})</button><button class="cd-btn${mode === 'xong' ? '' : ' ghost'}" data-cd="mode" data-m="xong">Đã xong</button>${chi() ? '<button class="cd-btn ghost" data-cd="vuonOpen">Thông tin vườn (in, QR)</button>' : ''}</div></div>`;
     if (st.tool.vuon && chi()) h += vuonForm('');
     h += show.length ? show.map((id) => { const r = st.rows[id], m = r.meta || {}, c = cur(r), ci = STEPS.findIndex((s) => s.k === c), mine = c && (OWN[c] || []).some(has);
-      return `<div class="cd-li${st.pick === id ? ' on' : ''}"><button class="cd-lb" data-cd="pick" data-c="${esc(id)}"><span><b>${esc(m.name || id)}</b><small>${esc([m.date ? dmy(m.date) : '', m.kids ? m.kids + ' bé' : ''].filter(Boolean).join(' · '))}</small></span><span class="cd-bar sm">${STEPS.map((s, i) => `<i class="${done(r, s.k) ? 'done' : i === ci ? 'cur' : ''}"></i>`).join('')}</span><span class="cd-st${mine ? ' me' : ''}">${c ? esc(STEPS[ci].t) + (mine ? ' · đến lượt bạn' : '') : 'Xong'}</span></button>${st.pick === id ? khung(id) : ''}</div>`; }).join('')
+      return `<div class="cd-li${st.pick === id ? ' on' : ''}"><button class="cd-lb" data-cd="pick" data-c="${esc(id)}"><span><b>${esc(m.name || id)}</b><small>${esc([m.date ? dmy(m.date) : '', m.kids ? m.kids + ' bé' : ''].filter(Boolean).join(' · '))}</small></span><span class="cd-bar sm">${STEPS.map((s, i) => `<i class="${done(r, s.k) ? 'done' : i === ci ? 'cur' : ''}"></i>`).join('')}</span><span class="cd-st${mine ? ' me' : ''}">${c ? esc(lab(STEPS[ci])) + (mine ? ' · đến lượt bạn' : '') : 'Xong'}</span></button>${st.pick === id ? khung(id) : ''}</div>`; }).join('')
       : `<div class="cd-empty">${mode === 'xong' ? 'Chưa có đoàn nào xong cả 8 bước.' : 'Chưa có đoàn nào đang chốt. Đoàn hiện ở đây khi Sale tạo phiếu cọc trong hồ sơ khách.'}</div>`;
     return h;
   }

@@ -3350,7 +3350,7 @@ function zMeta(cid) { const c = cust(cid) || {}, lq = zLastQ(cid), q = lq && lq.
     special: [...new Set([q?.special, b?.special].map((x) => String(x || '').trim()).filter(Boolean))].join(' · '),
     kidMeal: q?.kidMeal || '', adultMeal: aQty && q?.adultMeal ? q.adultMeal : '', parents: q ? +q.parents || 0 : 0, diet: q?.diet || '',
     menu: q && typeof qItems === 'function' ? qItems(q).filter((x) => +x.qty > 0).slice(0, 30).map((x) => x.name + ' × ' + x.qty + (x.unit ? ' ' + x.unit : '')) : [], src: typeof zdSrc === 'function' ? zdSrc(c) : '', money: q && typeof zdMoneyTxt === 'function' ? zdMoneyTxt(q) : null }; }
-function zLoadKit() { if (window.ChotDoan || document.getElementById('cdjs')) return; const s = document.createElement('script'); s.id = 'cdjs'; s.src = 'assets/chotdoan.js?v=20261219e'; document.head.appendChild(s); }
+function zLoadKit() { if (window.ChotDoan || document.getElementById('cdjs')) return; const s = document.createElement('script'); s.id = 'cdjs'; s.src = 'assets/chotdoan.js?v=20261219f'; document.head.appendChild(s); }
 function zCard(cid) { const c = cust(cid); if (!c || c.ws !== 'doan') return '';
   const r = zRow(cid);
   const started = /Đồng ý đặt đoàn|Đã đến/.test(c.stage) || Object.keys(r).length || c.dep || S.data.tasks.some((t) => t.key === 'close:' + cid);
@@ -3419,14 +3419,15 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-za
 { const _h = V.homnay; V.homnay = () => zaBox(5) + _h(); }
 
 // ===== Đoàn sắp tới (Hôm nay) và khoá hồ sơ chốt đoàn (chị dặn 18/12) =====
-const ZB_STEPS = [['hd', 'Sale tạo cọc', 'Sale'], ['coc', 'Tài chính nhận cọc', 'Tài chính'], ['cb', 'Vận hành chuẩn bị', 'Vận hành'], ['ngay', 'Ngày đón', 'Vận hành'],
-  ['ky', 'Cô ký biên bản', 'Cô'], ['tt', 'Thanh toán còn lại', 'Vận hành, Tài chính'], ['csk', 'Sale chăm sóc', 'Sale'], ['rv', 'Review khách', 'Cô, Sale']];
+// 19/12 chị chốt bộ 8 tên chung: khung chốt đoàn là bước 4–8 của hồ sơ khách
+const ZB_STEPS = [['hd', 'Bước 4 · Cọc: Sale báo cọc', 'Sale'], ['coc', 'Bước 4 · Cọc: Tài chính nhận cọc', 'Tài chính'], ['cb', 'Bước 5 · Chuẩn bị', 'Vận hành'], ['ngay', 'Bước 6 · Ngày đón', 'Vận hành'],
+  ['ky', 'Bước 6 · Cô ký biên bản', 'Cô'], ['tt', 'Bước 7 · Thu đủ', 'Vận hành, Tài chính'], ['csk', 'Bước 8 · Sale chăm sóc', 'Sale'], ['rv', 'Bước 8 · Cô review, kết thúc', 'Cô, Sale']];
 S.cd = S.cd || { rows: {}, arch: {}, csrf: '' };
 async function zbLoad() { if (!yLive()) return; try { const r = await fetch('chotdoan-api.php?op=list', { credentials: 'same-origin' }); const j = await r.json(); if (j.ok) S.cd = { rows: j.rows || {}, arch: j.arch || {}, csrf: j.csrf || '' }; } catch (e) { /* khung chưa chạy */ } }
 const zbCur = (r) => { if (!r) return -1; const i = ZB_STEPS.findIndex(([k]) => !(r[k] && r[k].done)); return i < 0 ? 8 : i; };
 function zbStep(cid) { const r = (S.cd.rows || {})[cid]; if (!r) return { n: -1, t: 'Chưa có phiếu cọc', todo: 'Sale tạo phiếu cọc', who: 'Sale', tone: 'red' };
   const i = zbCur(r); if (i >= 8) return { n: 8, t: 'Xong 8 bước', todo: 'Chị khoá hồ sơ', who: 'Chị', tone: 'green' };
-  const [, t, who] = ZB_STEPS[i]; return { n: i, t: `Bước ${i + 1}/8 · ${t}`, todo: t, who, tone: i < 2 ? 'amber' : 'blue' }; }
+  const [, t, who] = ZB_STEPS[i]; return { n: i, t: t, todo: t.replace(/^Bước \d · /, ''), who, tone: i < 2 ? 'amber' : 'blue' }; }
 
 // ---- 1. Hôm nay: lịch tuần đoàn sắp tới (chị dặn 18/12 14:03: dạng lịch theo tuần). Bấm ngày xổ đoàn và việc cần làm ----
 function zbUpcoming() { const wk = S.zbWk || 0, mon = addD(-((T0.getDay() + 6) % 7) + 7 * wk), days = [];
@@ -3715,14 +3716,14 @@ const ZD_CLOSED = /Đồng ý đặt đoàn|Đã đến|đã chốt/i;
   const steps = [
     { n: 'Liên hệ', done: !/Chưa liên hệ/.test(c.stage || ''), st: c.stage, b: btn('contact') + btn('meet') },
     { n: 'Báo giá', done: !!made, st: lq ? `${lq.id} v${lq.v} · ${lq.state}` : 'Chưa có', b: qBtn + (lq ? btn('quote').replace('>Tạo báo giá<', '>＋ Báo giá mới<') : '') },
-    { n: 'Giữ chỗ (booking)', done: (!!bk && !!inv) || (!!bk && (dep || cd('hd') || cd('coc'))), st: bk ? `Booking ${bk.id || ''} · ngày ${dd(bk.date)} · ${inv ? 'hoá đơn ' + inv.code + (bk.id && inv.code.includes(bk.id) ? ' (cùng mã booking)' : '') : 'chưa lập hoá đơn'}` : 'Chưa giữ chỗ. Giữ chỗ là có mã booking, hoá đơn lập theo đúng mã đó.',
+    { n: 'Giữ chỗ', done: (!!bk && !!inv) || (!!bk && (dep || cd('hd') || cd('coc'))), st: bk ? `Booking ${bk.id || ''} · ngày ${dd(bk.date)} · ${inv ? 'hoá đơn ' + inv.code + (bk.id && inv.code.includes(bk.id) ? ' (cùng mã booking)' : '') : 'chưa lập hoá đơn'}` : 'Chưa giữ chỗ. Giữ chỗ là có mã booking, hoá đơn lập theo đúng mã đó.',
       b: (bk ? '' : btn('booking').replace(/>([^<]*)<\/button>$/, '>1. Giữ chỗ, lấy mã booking</button>')) + (bk && lq ? `<button class="btn sm ${inv ? 'ghost' : 'sun'}" data-zdinvopen='${esc(JSON.stringify({ q: lq.id, v: lq.v }))}'>🧾 ${inv ? 'Xem hoá đơn ' + esc(inv.code) : '2. Lập hoá đơn theo booking ' + esc(bk.id || '')}</button>` : bk ? '<span class="sm muted">Có báo giá mới lập hoá đơn</span>' : '') + (bk ? btn('booking').replace(/>([^<]*)<\/button>$/, '>Sửa giữ chỗ</button>') : '') },
-    { n: 'Hợp đồng, đặt cọc', done: cd('coc'), st: [hasK ? 'Có hợp đồng' : 'Chưa có hợp đồng', cd('coc') ? 'Tài chính đã xác nhận cọc' : cd('hd') ? 'Sale đã báo cọc, chờ Tài chính' : dep ? 'Đã cọc' : bk && bk.dep ? bk.dep : 'Chưa cọc', closed ? c.stage : ''].filter(Boolean).join(' · '),
+    { n: 'Cọc', done: cd('coc'), st: [hasK ? 'Có hợp đồng' : 'Chưa có hợp đồng', cd('coc') ? 'Tài chính đã xác nhận cọc' : cd('hd') ? 'Sale đã báo cọc, chờ Tài chính' : dep ? 'Đã cọc' : bk && bk.dep ? bk.dep : 'Chưa cọc', closed ? c.stage : ''].filter(Boolean).join(' · '),
       b: btn('contract') + btn('deposit') + (closed ? '' : btn('close')), k: mount('hd,coc') || wait('Tạo phiếu cọc là phần Sale tích, Tài chính xác nhận cọc hiện ở đây.') },
-    { n: 'Vận hành chuẩn bị', done: cd('cb'), st: cd('cb') ? 'Vận hành đã chuẩn bị xong' : cd('coc') ? 'Vận hành đang chuẩn bị: gửi chương trình cho trường, đồ ăn, hoạt náo viên, nguyên vật liệu' : 'Mở khi Tài chính xác nhận cọc', b: '', k: mount('cb') },
+    { n: 'Chuẩn bị', done: cd('cb'), st: cd('cb') ? 'Vận hành đã chuẩn bị xong' : cd('coc') ? 'Vận hành đang chuẩn bị: gửi chương trình cho trường, đồ ăn, hoạt náo viên, nguyên vật liệu' : 'Mở khi Tài chính xác nhận cọc', b: '', k: mount('cb') },
     { n: 'Ngày đón, cô ký', done: cd('ky'), st: cd('ky') ? 'Cô đã ký biên bản' : cd('ngay') ? 'Chờ cô ký' : cd('cb') ? 'Chờ ngày đón' + (bk ? ' ' + dd(bk.date) : '') : 'Mở khi Vận hành chuẩn bị xong', b: '', k: mount('ngay,ky') },
-    { n: 'Thanh toán còn lại', done: cd('tt'), st: cd('tt') ? 'Tài chính đã xác nhận thu đủ' : cd('ky') ? 'Vận hành thu phần còn lại, Tài chính đối soát' : 'Mở khi cô ký xong', b: '', k: mount('tt') },
-    { n: 'Chăm sóc, kết ca', done: cd('rv'), st: cd('rv') ? 'Đã kết thúc hợp đồng' : cd('tt') ? 'Sale chăm sóc, các bộ phận ghi sự cố, cô review' : 'Mở khi thu đủ tiền', b: '', k: mount('csk,rv') + (typeof zbFinish === 'function' ? zbFinish(id) : '') + (typeof zbArchive === 'function' ? zbArchive(id) : '') },
+    { n: 'Thu đủ', done: cd('tt'), st: cd('tt') ? 'Tài chính đã xác nhận thu đủ' : cd('ky') ? 'Vận hành thu phần còn lại, Tài chính đối soát' : 'Mở khi cô ký xong', b: '', k: mount('tt') },
+    { n: 'Chăm sóc, kết thúc', done: cd('rv'), st: cd('rv') ? 'Đã kết thúc hợp đồng' : cd('tt') ? 'Sale chăm sóc, các bộ phận ghi sự cố, cô review' : 'Mở khi thu đủ tiền', b: '', k: mount('csk,rv') + (typeof zbFinish === 'function' ? zbFinish(id) : '') + (typeof zbArchive === 'function' ? zbArchive(id) : '') },
   ];
   S.zdSig = S.zdSig || {}; S.zdSig[id] = ['hd', 'coc', 'cb', 'ngay', 'ky', 'tt', 'csk', 'rv'].map((k) => cd(k) ? 1 : 0).join('');
   const cur = steps.findIndex((x) => !x.done), open = S.zdOpen[id] !== undefined ? S.zdOpen[id] : (cur < 0 ? steps.length - 1 : cur);

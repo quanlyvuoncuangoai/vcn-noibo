@@ -475,6 +475,10 @@ try {
                     'skill' => mb_substr(trim((string) ($b['skill'] ?? '')), 0, 120), 'by' => $by, 'at' => ob_now()->format('Y-m-d H:i'), 'active' => true];
                 $d['rows'][] = $x; jsave('hnv', $d); return $x;
             });
+            // Ghi luôn vào People OS › Hoạt náo viên để Phòng Nhân sự và Vận hành dùng chung một danh sách
+            require_once __DIR__ . '/app/nhansu.php';
+            try { ns_save('hnv', ['Mã nhân sự' => $row['id']], ['Họ và tên' => $row['name'], 'Số điện thoại' => $row['phone'], 'Ngày bắt đầu' => ob_now()->format('d/m/Y'),
+                'Trạng thái' => 'Đang làm', 'Ghi chú cần thiết' => $row['skill'], 'Cập nhật lúc' => ob_stamp()], $by); } catch (Throwable $e) { /* People OS ghi sau */ }
             cd_out(['ok' => true, 'h' => $row, 'hnv' => cd_hnv_all()]);
 
         // Chị chọn người nhận thưởng Vận hành và % (mặc định 1%); ghi luôn chính sách vào People OS › Thưởng theo bộ phận
