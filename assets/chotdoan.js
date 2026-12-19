@@ -143,7 +143,16 @@
     if (!s || !s.ok) throw new Error('supply');
     const m = (r.meta || {}), kids = +m.kids || 0, fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
     const names = Object.entries(s.names || {}).map(([c, n]) => [c, fold(n)]);
-    const find = (t) => { t = fold(t); if (!t) return ''; const hit = names.find(([, n]) => n === t) || names.find(([, n]) => n.length > 3 && (t.includes(n) || n.includes(t))); return hit ? hit[0] : ''; };
+    // Tên trong lịch đoàn thường khác tên trong Định mức ("Cho gà vịt ăn" là "Chăm sóc động vật"): tra thêm theo từ khoá → mã hoạt động
+    const ALIAS = [[/ga vit|dong vat|cho ca an/, 'VCN-HD-007'], [/bat ca/, 'VCN-HD-001'], [/trung ga|lum trung|nhat trung/, 'VCN-HD-008'], [/chau rau/, 'VCN-HD-044'], [/binh tuoi/, 'VCN-HD-045'],
+      [/dong que|van dong|lien hoan/, 'VCN-HD-002'], [/dan gian/, 'VCN-HD-009'], [/keo bong/, 'VCN-HD-011'], [/da bao/, 'VCN-HD-010'], [/\bnam\b/, 'VCN-HD-003'], [/trong lua|cay lua/, 'VCN-HD-004'],
+      [/hai trai|trai cay/, 'VCN-HD-005'], [/tranh cat/, 'VCN-HD-012'], [/sen da/, 'VCN-HD-013'], [/xa phong/, 'VCN-HD-014'], [/heo dat/, 'VCN-HD-015'], [/\bdieu\b/, 'VCN-HD-016'],
+      [/tui vai|tui mau/, 'VCN-HD-017'], [/banh kep/, 'VCN-HD-018'], [/banh hinh/, 'VCN-HD-019'], [/la dua/, 'VCN-HD-020'], [/non la/, 'VCN-HD-021'], [/gom/, 'VCN-HD-022'], [/nen thom|lam nen/, 'VCN-HD-023'],
+      [/nhuom/, 'VCN-HD-024'], [/banh cay/, 'VCN-HD-025'], [/la mit/, 'VCN-HD-026'], [/banh it/, 'VCN-HD-027'], [/phuc linh/, 'VCN-HD-028'], [/khoai/, 'VCN-HD-042'], [/nong cu|xay gao|sang gao|gia gao|hat lua/, 'VCN-HD-041'],
+      [/ghep the/, 'VCN-HD-043'], [/tranh nong trai/, 'VCN-HD-046'], [/nguoi rom/, 'VCN-HD-047'], [/xeng/, 'VCN-HD-048'], [/bang ten/, 'VCN-HD-049'], [/hat gao|to tranh/, 'VCN-HD-050'], [/da lon/, 'VCN-HD-051'],
+      [/banh duc/, 'VCN-HD-052'], [/son mai/, 'VCN-HD-054'], [/quat/, 'VCN-HD-055'], [/\btre\b/, 'VCN-HD-053'], [/trung thu/, 'VCN-HD-057'], [/cong nong/, 'VCN-HD-034'], [/rau/, 'VCN-HD-006']];
+    const find = (t) => { t = fold(t); if (!t) return ''; const hit = names.find(([, n]) => n === t) || names.find(([, n]) => n.length > 3 && (t.includes(n) || n.includes(t)));
+      if (hit) return hit[0]; const al = ALIAS.find(([re, c]) => re.test(t) && (s.bom || {})[c]); return al ? al[1] : ''; };
     const need = {}, src = {}, miss = [];
     const add = (code, q, a) => ((s.bom || {})[code] || []).forEach((l) => { const k = l.per === 'nhom' ? Math.ceil(q / 10) : l.per === 'doan' ? 1 : q; need[l.m] = (need[l.m] || 0) + l.q * k; (src[l.m] = src[l.m] || new Set()).add(a); });
     const items = [];
