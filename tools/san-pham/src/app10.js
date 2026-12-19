@@ -12,7 +12,7 @@ const qtOf=id=>(S.dev[id]?.qt||[]).filter(x=>x&&x.t);
 const isSold=p=>(STEPI[p.stage]??0)>=5;
 stepChk=p=>{const id=p.id,d=dv(id),c6=stepChk6(p),sold=isSold(p),past=DEVSTAGES.indexOf(p.stage)>0||!DEVSTAGES.includes(p.stage);
  const idea=past||!!(d.idea.who&&d.idea.why),g=S.approve['G'+id],ap=sold||priceOk(id)||p.stage==='Sẵn sàng ra mắt',pr=d.prog||{};
- const mk=MKOS.some(m=>m[3].includes(id))||Object.values(S.mkt).some(v=>v&&v.pid===id);
+ const mk=MKOS.some(m=>m[3].includes(id))||Object.values(S.mkt).some(v=>v&&mkPids(v).includes(id));
  return [[sold||idea&&c6[1][0],!idea?'Chưa ghi khách hàng và lý do':c6[1][1]],
   [sold||c6[3][0],c6[3][1]],
   [ap&&(sold||qtOf(id).length>0),!ap?(g&&!g.decision?'Chờ chị duyệt giá':g&&g.decision==='Chưa duyệt'?'Chị trả lại, sửa giá rồi gửi lại':'Chưa gửi chị duyệt giá'):'Chưa ghi quy trình các bước'],
@@ -137,24 +137,16 @@ const cvTabs=cur=>{const T=(LNK?.tasks||[]).filter(t=>!/Hoàn thành|Đã hủy/
 st.cvOpen=false;
 const vCongViec=sub=>{sub=sub==='ngoai'?'ngoai':'viec';if(!window.SPLIVE)return cvTabs(sub)+'<div class="empty">Cần mở trên noibo để đọc Task OS.</div>';
  if(!LNK){loadLinks();return cvTabs(sub)+'<div class="empty">Đang đọc Task OS…</div>'}
- const all=(LNK.tasks||[]),open=t=>!/Hoàn thành|Đã hủy/.test(t['Trạng thái']||''),L=all.filter(t=>sub==='ngoai'?isExt(t):!isExt(t));
+ const all=(LNK.tasks||[]),open=t=>!/Hoàn thành|Đã hủy/.test(t['Trạng thái']||''),L0=all.filter(t=>sub==='ngoai'?isExt(t):!isExt(t)),dps=[...new Set(L0.map(t=>t['Bộ phận']||'Chưa ghi'))].sort(),L=L0.filter(t=>!st.cvDp||(t['Bộ phận']||'Chưa ghi')===st.cvDp);
  const on=L.filter(open),done=L.filter(t=>!open(t)),dp=LNK.depts||[],ppl=(dp.find(x=>x.d==='Sản phẩm')?.ns||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
  const row=t=>{const m=(t['Ghi chú']||'').match(EXT_RE),sp=(t['Ghi chú']||'').match(/SP: (\S+)/);return tkRow(t).replace('</div></div>',`${m?' · chờ <b>'+esc(m[2])+'</b>':''}${sp&&byAll[sp[1]]?` · <a href="#sp/${enc(sp[1])}">${esc(byAll[sp[1]].name)}</a>`:''}</div></div>`)};
- return cvTabs(sub)+`${LNK.err?`<p class="warn">${esc(LNK.err)}</p>`:''}<div class="card"><div class="sech"><h3>${sub==='ngoai'?'Đang chờ bên ngoài':'Việc nội bộ'} · ${on.length}</h3>${LNK.canAdd?`<button class="btn sm" data-cvopen>${st.cvOpen?'Đóng':sub==='ngoai'?'＋ Việc chờ bên ngoài':'＋ Thêm việc'}</button>`:''}</div>
- ${st.cvOpen?`<form id="fcv10" data-ext="${sub==='ngoai'?1:''}" class="card" style="margin:0 0 12px;background:var(--bg2,#faf7f0)"><div class="fg">
-  <label class="full">Việc<input id="cv_t" required minlength="4" placeholder="${sub==='ngoai'?'Ví dụ: Chờ xưởng gốm gửi mẫu kit':'Ví dụ: Chụp ảnh thật bộ kit'}"></label>
-  ${sub==='ngoai'?'<label>Chờ ai (bên ngoài)<input id="cv_x" required placeholder="Xưởng gốm Minh Long, nhà in…"></label>':''}
-  <label>${sub==='ngoai'?'Người theo dõi':'Người làm'}${ppl.length?`<select id="cv_w">${ppl.map(x=>opt(x,x,'')).join('')}</select>`:'<input id="cv_w" required>'}</label>
-  <label>Hạn<input type="date" id="cv_h"></label>
-  <label>Món liên quan<select id="cv_p">${opt('','Không gắn món','')}${ALLX.filter(p=>!p.deleted).sort((a,b)=>a.name.localeCompare(b.name,'vi')).map(p=>opt(p.id,p.name,'')).join('')}</select></label></div>
-  <div class="row"><button class="btn" type="submit">Giao việc</button></div></form>`:''}
+ return cvTabs(sub)+`${LNK.err?`<p class="warn">${esc(LNK.err)}</p>`:''}${dps.length>1?`<div class="chips" role="group" aria-label="Phòng ban" style="margin-bottom:12px"><button data-cvdp="" aria-pressed="${!st.cvDp}">Mọi phòng ban · ${L0.filter(open).length}</button>${dps.map(d=>`<button data-cvdp="${esc(d)}" aria-pressed="${st.cvDp===d}">${esc(d)} · ${L0.filter(t=>open(t)&&(t['Bộ phận']||'Chưa ghi')===d).length}</button>`).join('')}</div>`:''}<div class="card"><div class="sech"><h3>${sub==='ngoai'?'Đang chờ bên ngoài':'Việc nội bộ'} · ${on.length}</h3>${LNK.canAdd?`<button class="btn sm" data-cvopen>${st.cvOpen?'Đóng':sub==='ngoai'?'＋ Việc chờ bên ngoài':'＋ Thêm việc'}</button>`:''}</div>
+ ${st.cvOpen?tkForm10({ext:sub==='ngoai'}):''}
  ${on.length?`<ul class="l">${on.map(row).join('')}</ul>`:`<div class="empty">${sub==='ngoai'?'Không có việc nào đang chờ bên ngoài.':'Không có việc đang mở.'}</div>`}
  ${done.length?`<details class="sec"><summary>Đã xong · ${done.length}</summary><ul class="l">${done.slice(0,40).map(row).join('')}</ul></details>`:''}
  <p class="small">Việc bên ngoài là task có dòng "Bên ngoài: …" ở Ghi chú Task OS. ${ext(TASK_URL,'Mở Task OS','lk')}</p></div>`};
-pg.addEventListener('click',e=>{if(e.target.closest('[data-cvopen]')){st.cvOpen=!st.cvOpen;route(true)}});
-pg.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='fcv10')return;e.preventDefault();e.stopImmediatePropagation();const b=f.querySelector('[type=submit]');b.disabled=true;
- const pid=V('cv_p'),p=byAll[pid],note=[f.dataset.ext?'Bên ngoài: '+V('cv_x'):'',pid?'SP: '+pid+' '+(p?.name||''):''].filter(Boolean).join('\n');
- try{const r=await window.SPLIVE.taskAdd({'Công việc':V('cv_t'),'Bộ phận':'Sản phẩm','Người làm':V('cv_w'),'Hạn':ddmy(V('cv_h')),'Ghi chú':note});toast('Đã giao '+(r.code||'việc'));st.cvOpen=false;await loadLinks(true)}catch(e2){toast(e2.message||String(e2));b.disabled=false}},true);
+pg.addEventListener('click',e=>{if(e.target.closest('[data-cvopen]')){st.cvOpen=!st.cvOpen;route(true)}const d=e.target.closest('[data-cvdp]');if(d){st.cvDp=d.dataset.cvdp;route(true)}});
+
 
 
 /* ===== 19/12 10:33 chị dặn: thêm sản phẩm ngay ở tab Sản phẩm (tình trạng, hạng mục, thành phần, ảnh đại diện); danh sách tách theo hạng mục ===== */
@@ -207,5 +199,83 @@ pg.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='fspnew')retur
  if(stg!=='Đang kinh doanh')await save('dev',id,{idea:{who:V('nw_who'),why:'',by:ME().name||''},cost:{},price:{},tries:[],notes:[]});
  if(file)await putPic(id,file);
  st.nc=[NCR(),NCR(),NCR()];applyEdits();toast('Đã thêm '+name);location.hash='sp/'+id+(stg==='Đang kinh doanh'?'/gia':'/dev')},true);
+
+
+/* ===== 19/12 10:39 chị dặn: giao việc chọn rõ phòng ban, người làm của mọi phòng, sản phẩm liên quan (ghi "SP: mã" ở Ghi chú), dự án; nội bộ hay bên ngoài.
+ * Đổi tình trạng ngay trong danh sách, bấm việc để báo cáo: assets/vtask.js (dòng việc có data-vtask, data-vst). ===== */
+const TKD=()=>(LNK?.depts||[]).filter(x=>x.d);
+const pplOf=d=>((TKD().find(x=>x.d===d)?.ns)||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
+const tkForm10=({ext,proj,pid}={})=>{const D=TKD(),d0=D.some(x=>x.d==='Sản phẩm')?'Sản phẩm':(D[0]?.d||'Sản phẩm'),PJ=(LNK?.projects||[]);
+ return `<form id="ftk10" class="card" style="margin:0 0 12px;background:var(--bg2,#faf7f0)"><div class="fg">
+ <label class="full">Việc<input id="tk_t" required minlength="4" placeholder="Ví dụ: Chụp ảnh thật bộ kit"></label>
+ <label>Phòng ban<select id="tk_dp">${(D.length?D.map(x=>x.d):['Sản phẩm']).map(x=>opt(x,x,d0)).join('')}</select></label>
+ <label>Người làm<input id="tk_w" list="tk_wl" required placeholder="Chọn hoặc gõ tên"><datalist id="tk_wl">${pplOf(d0).map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label>
+ <label>Hạn<input type="date" id="tk_h"></label>
+ <label>Nội bộ hay bên ngoài<select id="tk_k"><option value="">Nội bộ</option><option value="1"${ext?' selected':''}>Chờ bên ngoài</option></select></label>
+ <label id="tk_xb"${ext?'':' style="display:none"'}>Chờ ai (bên ngoài)<input id="tk_x" placeholder="Nhà cung cấp, đối tác, nhà in…"></label>
+ <label>Sản phẩm liên quan<select id="tk_p">${opt('','Không gắn món',pid||'')}${ALLX.filter(p=>!p.deleted).sort((a,b)=>a.name.localeCompare(b.name,'vi')).map(p=>opt(p.id,p.name,pid||'')).join('')}</select></label>
+ <label>Dự án<select id="tk_pj">${opt('','Không gắn dự án',proj||'')}${PJ.map(x=>opt(x.code,x.code+' · '+x.name,proj||'')).join('')}</select></label>
+ <label class="full">Kết quả cần đạt<input id="tk_r" placeholder="Không bắt buộc"></label></div>
+ <div class="row"><button class="btn" type="submit">Giao việc</button><span class="sub">Việc vào Task OS, người làm thấy ngay ở trang Việc của họ.</span></div></form>`};
+pg.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='tk_dp'){const l=$('tk_wl');if(l)l.innerHTML=pplOf(t.value).map(x=>`<option value="${esc(x)}">`).join('');$('tk_w').value=''}
+ else if(t.id==='tk_k'){$('tk_xb').style.display=t.value?'':'none'}});
+pg.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='ftk10')return;e.preventDefault();e.stopImmediatePropagation();const b=f.querySelector('[type=submit]');b.disabled=true;
+ const pid=V('tk_p'),p=byAll[pid],note=[V('tk_k')?'Bên ngoài: '+(V('tk_x')||'chưa ghi'):'',pid?'SP: '+pid+' '+(p?.name||''):''].filter(Boolean).join('\n');
+ try{const r=await window.SPLIVE.taskAdd({'Công việc':V('tk_t'),'Bộ phận':V('tk_dp'),'Người làm':V('tk_w'),'Hạn':ddmy(V('tk_h')),'Ghi chú':note,'Mã dự án':V('tk_pj'),'Kết quả cần đạt':V('tk_r')});
+  toast('Đã giao '+(r?.code||'việc')+' cho '+V('tk_w'));st.cvOpen=false;st.tkOpen=null;st.pjTk=null;await loadLinks(true);route(true)}catch(e2){toast(e2.message||String(e2));b.disabled=false}},true);
+// Việc của dự án (thẻ dự án và trang dự án): danh sách việc gắn mã dự án, nút ＋ Task
+const pjTasks=pr=>pr.code?(LNK?.tasks||[]).filter(t=>t['Mã dự án']===pr.code):[];
+const pjTaskBox=(pr,lim)=>{if(!window.SPLIVE)return '';if(!LNK){loadLinks();return '<div class="sub">Đang đọc việc…</div>'}
+ const T=pjTasks(pr),on=T.filter(t=>!/Hoàn thành|Đã hủy/.test(t['Trạng thái']||'')),open=st.pjTk===pr.key;
+ return `<div class="pjh" style="display:flex;align-items:center;gap:8px">Việc của dự án · ${on.length} đang mở${LNK.canAdd?`<button class="btn sm" style="margin-left:auto" data-pjtk="${esc(pr.key)}">${open?'Đóng':'＋ Task'}</button>`:''}</div>
+ ${open?tkForm10({proj:pr.code}):''}${on.length?`<ul class="l">${on.slice(0,lim||99).map(tkRow).join('')}</ul>${lim&&on.length>lim?`<a class="sub" href="#duan/${enc(pr.key)}">Xem hết ${on.length} việc →</a>`:''}`:pr.code?'<div class="sub">Chưa có việc gắn mã dự án này.</div>':'<div class="sub">Dự án chưa có mã bên Định hướng nên chưa gắn được việc.</div>'}`};
+pg.addEventListener('click',e=>{const b=e.target.closest('[data-pjtk]');if(!b)return;st.pjTk=st.pjTk===b.dataset.pjtk?null:b.dataset.pjtk;route(true);setTimeout(()=>$('tk_t')?.focus(),50)});
+
+
+/* ===== 19/12 10:39: tab Marketing của Phòng Sản phẩm chia Đang chạy, Đang đề nghị, Mã ưu đãi, Cần chú ý; chương trình gồm nhiều món ===== */
+const MKT10=[['chay','Đang chạy'],['denghi','Đang đề nghị'],['ma','Mã ưu đãi'],['chuy','Cần chú ý']];
+const mkAll=()=>Object.entries(S.mkt).map(([k,v])=>({...v,_id:k})).filter(m=>m&&m.name);
+const mkRun=m=>m.status==='Đang chạy',mkProp=m=>m.status==='Ý tưởng'||m.status==='Chờ duyệt'||!m.status;
+const dayN=s=>s?Math.round((new Date(s+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5):null;
+const mkWarn=m=>{const w=[],e=dayN(m.to),b=dayN(m.from);
+ if(mkRun(m)&&e!=null&&e<0)w.push('Đã quá ngày kết thúc '+Math.abs(e)+' ngày, chưa đóng');
+ else if(mkRun(m)&&e!=null&&e<=7)w.push('Còn '+e+' ngày là kết thúc');
+ if(mkProp(m)&&b!=null&&b<=7)w.push(b<0?'Đã tới ngày bắt đầu mà chưa chạy':'Còn '+b+' ngày là bắt đầu, chưa duyệt');
+ if(mkRun(m)&&!m.ch)w.push('Chưa ghi kênh');
+ if(mkRun(m)&&!m.to)w.push('Chưa có ngày kết thúc');
+ mkPids(m).forEach(id=>{const p=byAll[id];if(p&&cls(p)==='off')w.push(p.name+' đang tạm ngừng')});return w};
+const mkRow10=m=>`<tr><td><b>${esc(m.name)}</b><div class="sub">${esc(m.goal||'')}</div>${mkWarn(m).map(w=>`<div class="sub" style="color:var(--bad,#b5443b)">⚠ ${esc(w)}</div>`).join('')}</td>
+ <td>${mkPids(m).map(id=>`<a class="chip" href="#sp/${enc(id)}/mkt">${esc(byAll[id]?.name||id)}</a>`).join(' ')||'—'}</td><td class="sub">${esc([m.from,m.to].filter(Boolean).map(x=>x.split('-').reverse().slice(0,2).join('/')).join(' → ')||'—')}</td><td class="sub">${esc(m.ch||'—')}</td>
+ <td><select data-mkst="${esc(m._id)}" aria-label="Trạng thái">${MST.map(x=>opt(x,x,m.status||'Ý tưởng')).join('')}</select></td>
+ <td style="white-space:nowrap"><button class="lk" data-mkedit="${esc(m._id)}">Sửa</button> <button class="lk" style="color:var(--bad,#b5443b)" data-mkdel10="${esc(m._id)}">${st.mkdel===m._id?'Bấm lần nữa để xoá':'Xoá'}</button></td></tr>`;
+const mkTable10=L=>L.length?`<div class="card" style="padding:6px 10px"><div class="scroll"><table class="stack"><thead><tr><th>Chương trình</th><th>Sản phẩm</th><th>Thời gian</th><th>Kênh</th><th>Trạng thái</th><th></th></tr></thead><tbody>${L.map(mkRow10).join('')}</tbody></table></div></div>`:'<div class="empty">Chưa có chương trình nào ở đây.</div>';
+const vOffAll10=()=>{if(!window.SPLIVE)return '<div class="empty">Cần mở trên noibo để đọc mã ưu đãi chung.</div>';if(!OFS){loadOfs();return '<div class="empty">Đang đọc mã ưu đãi…</div>'}
+ const pend=new Set(OFS.pending||[]),L=(OFS.offers||[]).filter(o=>o['Gắn mã']&&byAll[o['Gắn mã']]),cur=st.of9&&byAll[st.of9.id]?st.of9:null,pk=st.ofPick||'';
+ return `${OFS.err?`<p class="warn">${esc(OFS.err)}</p>`:''}<div class="card"><div class="sech"><h3>Mã ưu đãi gắn sản phẩm · ${L.length}</h3>${cur?'':`<span class="row" style="gap:6px"><select id="of_pick" aria-label="Chọn món để tạo mã">${opt('','Chọn món…',pk)}${ALL.filter(p=>cls(p)!=='off').sort((a,b)=>a.name.localeCompare(b.name,'vi')).map(p=>opt(p.id,p.name,pk)).join('')}</select><button class="btn sm" data-ofnew10>＋ Tạo mã</button></span>`}</div>
+ ${cur?`<h3 style="margin:6px 0 0">${cur.edit?'Sửa':'Tạo'} mã cho ${esc(byAll[cur.id].name)}</h3>`+patchOff(ofForm(byAll[cur.id],cur.o||{}),byAll[cur.id]).replace('Mã mới ở trạng thái "Chưa duyệt" chờ chị duyệt bên Phòng Marketing.','Chị tạo thì chạy luôn; nhân viên tạo thì chờ chị duyệt.'):''}
+ ${L.length?`<ul class="l">${L.map(o=>ofRow(o,pend.has(o['Mã'])).replace('<div class="t">',`<div class="t"><a href="#sp/${enc(o['Gắn mã'])}/mkt">${esc(byAll[o['Gắn mã']].name)}</a> · `).replace('</li>',`<span style="white-space:nowrap"><button class="lk" data-of9e="${esc(o['Mã'])}" data-id="${esc(o['Gắn mã'])}">Sửa</button>${ME().isChi&&(o['Tình trạng']||'Chưa duyệt')==='Chưa duyệt'?` <button class="lk" data-of10ok="${esc(o['Mã'])}" data-id="${esc(o['Gắn mã'])}">Duyệt</button>`:''}${o['Tình trạng']!=='Tạm dừng'?` <button class="lk" style="color:var(--bad,#b5443b)" data-ofstop="${esc(o['Mã'])}">Dừng mã</button>`:''}</span></li>`)).join('')}</ul>`:'<div class="empty">Chưa có mã ưu đãi nào gắn sản phẩm.</div>'}
+ <p class="small">Mã ưu đãi nằm chung danh sách với Phòng Marketing và Sale. "Dừng mã" đổi sang Tạm dừng (Marketing OS vẫn giữ dòng để tra lại).</p></div>`};
+const mkosT=(f,t)=>{const L=MKOS.filter(f);return L.length?`<div class="card sec"><h3>${t} · ${L.length}</h3><ul class="l">${L.map(m=>`<li><div><div class="t">${esc(m[1])} <span class="sub">${esc(m[0])}</span></div><div class="sub">${m[3].map(id=>byAll[id]?`<a href="#sp/${enc(id)}/mkt">${esc(byAll[id].name)}</a>`:esc(id)).join(' · ')}</div></div><span class="tag ${/Đang chạy/.test(m[2])?'ok':'amb'}">${esc(m[2])}</span></li>`).join('')}</ul><p class="small">Sửa chiến dịch này ở Phòng Marketing.</p></div>`:''};
+const vMkt10=sub=>{sub=MKT10.some(t=>t[0]===sub)?sub:'chay';const A=mkAll(),warn=A.filter(m=>mkWarn(m).length);
+ const nOf=window.SPLIVE&&OFS?(OFS.offers||[]).filter(o=>o['Gắn mã']&&byAll[o['Gắn mã']]).length:'',nWaitOf=OFS?(OFS.offers||[]).filter(o=>o['Gắn mã']&&byAll[o['Gắn mã']]&&(o['Tình trạng']||'Chưa duyệt')==='Chưa duyệt').length:0;
+ const n={chay:A.filter(mkRun).length+MKOS.filter(m=>/Đang chạy/.test(m[2])).length,denghi:A.filter(mkProp).length+MKOS.filter(m=>!/Đang chạy|Xong|Dừng|Kết thúc/.test(m[2])).length,ma:nOf,chuy:warn.length+nWaitOf};
+ let body='';
+ if(sub==='chay')body=mkTable10(A.filter(mkRun))+mkosT(m=>/Đang chạy/.test(m[2]),'Chiến dịch Phòng Marketing đang chạy có món của phòng');
+ else if(sub==='denghi')body=mkTable10(A.filter(mkProp))+mkosT(m=>!/Đang chạy|Xong|Dừng|Kết thúc/.test(m[2]),'Chiến dịch Phòng Marketing đang chuẩn bị')+'<p class="small">Đề nghị: chương trình ở trạng thái Ý tưởng hoặc Chờ duyệt. Đổi trạng thái sang Đang chạy khi chị duyệt.</p>';
+ else if(sub==='ma')body=vOffAll10();
+ else body=(warn.length?mkTable10(warn):'<div class="empty">Không có chương trình nào cần chú ý.</div>')+(nWaitOf?`<div class="card sec"><h3>Mã ưu đãi chờ chị duyệt · ${nWaitOf}</h3><p class="small"><a href="#mkt/ma">Mở tab Mã ưu đãi →</a></p></div>`:'')+
+  `<details class="sec"><summary>Gợi ý món nên đẩy bán (tạo chương trình bằng một nút)</summary>${vMkt().replace(/^[\s\S]*?(<section class="sec"><div class="sech"><h2 style="display:flex)/,'$1')}</details>`;
+ return head('Marketing','Chương trình bán cho các món: một chương trình gồm được nhiều món đi chung. Đổi trạng thái ngay trong bảng.',`<button class="btn" data-mknew>＋ Tạo chương trình</button>`)+
+ (st.mk?mktForm(st.mk):'')+`<div class="chips" role="group" aria-label="Mục Marketing" style="margin:6px 0 14px">${MKT10.map(([k,l])=>`<a href="#mkt/${k}" aria-pressed="${sub===k}">${l}${n[k]!==''?' · '+n[k]:''}</a>`).join('')}</div>`+body};
+pg.addEventListener('change',async e=>{const t=e.target;
+ if(t.dataset.mkst){const id=t.dataset.mkst;if(await save('mkt',id,{...S.mkt[id],status:t.value}))route(true)}
+ else if(t.id==='of_pick')st.ofPick=t.value});
+pg.addEventListener('input',e=>{if(e.target.id!=='mk_pq')return;const q=e.target.value.trim().toLowerCase();document.querySelectorAll('#mk_pids label').forEach(l=>l.style.display=!q||l.dataset.n.includes(q)||l.querySelector('input').checked?'':'none')});
+pg.addEventListener('click',async e=>{const t=e.target,q=s=>t.closest(s);let x;
+ if(x=q('[data-mkdel10]')){const id=x.dataset.mkdel10;if(st.mkdel!==id){st.mkdel=id;route(true);return}st.mkdel=null;await del('mkt',id);route(true)}
+ else if(x=q('[data-ofnew10]')){const id=st.ofPick;if(!id){toast('Chọn món trước');return}st.of9={id,o:{}};route(true);setTimeout(()=>$('of_code')?.focus(),50)}
+ else if(x=q('[data-ofstop]')){const o=(OFS?.offers||[]).find(z=>z['Mã']===x.dataset.ofstop);if(!o)return;if(!x.dataset.sure){x.dataset.sure=1;x.textContent='Bấm lần nữa để dừng';return}x.disabled=true;
+  try{await window.SPLIVE.offerSave({pid:o['Gắn mã'],edit:true,code:o['Mã'],name:o['Tên ưu đãi'],kind:o['Loại giảm'],val:o['Mức'],who:o['Áp cho ai'],min:o['Từ bao nhiêu khách'],from:ofYmd(o['Từ ngày']),to:ofYmd(o['Đến ngày']),stack:o['Cộng dồn'],right:o['Quyền áp'],st:'Tạm dừng',pkg:o['Gói áp dụng']||'',url:o['Link']||'',note:o['Ghi chú']||''});toast('Đã dừng mã '+o['Mã']);await loadOfs(true);route(true)}catch(e2){toast(e2.message||String(e2));x.disabled=false}}});
 
 applyEdits();route();

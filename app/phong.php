@@ -7,6 +7,8 @@ function room_page(string $file): void {
     $css = (string) @file_get_contents(__DIR__ . '/../assets/phong.css');
     $add = '<script>if(window.top!==window)document.documentElement.classList.add("vp-embed")</script><style id="vp-style">' . $css . '</style>';
     $add .= gopy_chi_tag();
+    // Việc trong phòng: đổi tình trạng tại chỗ, bấm việc để báo cáo (assets/vtask.js)
+    $add .= '<script defer src="assets/vtask.js?v=' . (@filemtime(__DIR__ . '/../assets/vtask.js') ?: 1) . '"></script>';
     $i = stripos($h, '</head>');
     echo $i === false ? $add . $h : substr($h, 0, $i) . $add . substr($h, $i);
 }

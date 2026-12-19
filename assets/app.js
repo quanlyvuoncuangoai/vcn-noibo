@@ -214,7 +214,7 @@
     const r = document.getElementById('rf');
     if (r) r.onclick = () => load(true);
     document.querySelectorAll('[data-open]').forEach((el) => (el.onclick = (e) => { e.stopPropagation(); openEvent(el.dataset.open); }));
-    document.querySelectorAll('[data-task]').forEach((li) => (li.onclick = () => openTask(li.dataset.task)));
+    document.querySelectorAll('[data-task]').forEach((li) => (li.onclick = (e) => { if (e.target.closest('.tstq')) return; openTask(li.dataset.task); }));
     document.querySelectorAll('[data-inc]').forEach((li) => (li.onclick = () => openInc(li.dataset.inc)));
     document.querySelectorAll('[data-sc]').forEach((b) => (b.onclick = () => runShortcut(b.dataset.sc)));
     document.querySelectorAll('[data-dec]').forEach((li) => (li.onclick = () => openDecide(li.dataset.dec)));
@@ -341,7 +341,38 @@
   const taskLi = (t) => `<li class="click task${inFocus(t['Mã dự án']) ? ' focus' : ''}" data-task="${esc(t['Mã'])}"><div class="body">
       <div class="t">${inFocus(t['Mã dự án']) ? '<span class="tstar" title="Việc thuộc trọng tâm chị đánh dấu">★</span> ' : ''}${t['Loại khách'] ? `<span class="ckind k-${{ 'Đoàn trường': 'tr', 'Đoàn khách': 'dk', 'Khách lẻ': 'le' }[t['Loại khách']] || 'x'}">${esc(t['Loại khách'])}</span> ` : ''}${(String(t['Ghi chú'] || '').match(/(^|\n)Bên ngoài:\s*([^\n]*)/) || [])[2] !== undefined ? `<span class="chip amber" title="Việc chờ bên ngoài">⏳ ${esc(String(t['Ghi chú']).match(/(^|\n)Bên ngoài:\s*([^\n]*)/)[2].slice(0, 30))}</span> ` : ''}${esc(t['Công việc'])}</div>
       <div class="s">${esc(t['Người làm'] || '')}${t['Người làm'] && t['Kết quả cần đạt'] ? ' · ' : ''}${t['Kết quả cần đạt'] ? '🎯 ' + esc(String(t['Kết quả cần đạt']).slice(0, 90)) : ''}${t['Trạng thái'] === 'Chờ duyệt' ? ' · <i>chờ chị duyệt</i>' : ''}</div>
-    </div>${dueBox(t)}</li>`;
+    </div>${tstQuick(t)}${dueBox(t)}</li>`;
+  // 19/12: đổi tình trạng việc ngay trong danh sách (việc giao, của bộ phận mình); bấm vào việc để báo cáo kèm ảnh, file
+  const TST = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành', 'Cần làm lại'];
+  const tstQuick = (t) => (t['Loại'] !== 'Việc giao' || t._old || t['Trạng thái'] === 'Chờ duyệt' || !(can('viec_sua_khac') || inMyDept(t))) ? ''
+    : `<select class="tstq" data-tst="${esc(t['Mã'])}" aria-label="Tình trạng việc">${(TST.includes(t['Trạng thái']) ? TST : [t['Trạng thái']].concat(TST)).map((x) => `<option ${x === t['Trạng thái'] ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+  async function taskQuickStatus(code, status) {
+    const t = D.tasks().find((x) => x['Mã'] === code); if (!t) throw new Error('Không thấy việc ' + code + ' trên web, tải lại trang');
+    await api('task', { row: t._row, code, status, report: '' });
+    const raw = (S.data.tasks || []).find((x) => x['Mã'] === code); if (raw) raw['Trạng thái'] = status;
+    S.wroteAt = Date.now();
+  }
+  document.addEventListener('change', async (e) => {
+    const sel = e.target.closest('select.tstq'); if (!sel) return;
+    sel.disabled = true;
+    try { await taskQuickStatus(sel.dataset.tst, sel.value); S.toast = 'Đã đổi sang "' + sel.value + '"'; toast(); render(); }
+    catch (err) { S.toast = err.message; toast(); render(); }
+  });
+  document.addEventListener('click', (e) => { if (e.target.closest('select.tstq')) e.stopPropagation(); }, true);
+  // Trang phòng trong khung (assets/vtask.js) nhờ mở hộp báo cáo việc hoặc đổi tình trạng
+  window.addEventListener('message', async (e) => {
+    if (e.origin !== location.origin || !e.data || !e.data.vtask || !S.user) return;
+    const { vtask, code, status, id } = e.data, reply = (o) => { try { e.source.postMessage(Object.assign({ vtaskAck: id }, o), location.origin); } catch (_) {} };
+    if (vtask === 'open') {
+      if (!D.tasks().some((x) => x['Mã'] === code)) await load(false, 'bg');
+      if (D.tasks().some((x) => x['Mã'] === code)) openTask(code); else { S.toast = 'Việc ' + code + ' chưa có trên web, chờ ít phút rồi thử lại'; toast(); }
+      return;
+    }
+    if (vtask === 'status') {
+      try { if (!D.tasks().some((x) => x['Mã'] === code)) await load(false, 'bg'); await taskQuickStatus(code, status); reply({ ok: true }); }
+      catch (err) { reply({ ok: false, error: err.message }); }
+    }
+  });
   /** Hạn chót: việc giao lấy cột Hạn; việc lặp lại là ngày cuối của kỳ hiện tại. */
   function deadline(t) {
     if (t['Loại'] === 'Việc giao') return t._d;
@@ -364,7 +395,7 @@
     const late = t['Loại'] === 'Việc giao' && t._d && days(t._d) < 0;
     const ck = checksOf(t['Ghi chú']).items, nd = ck.filter((x) => x.done).length;
     return `<tr class="click${ck.length ? ' combo' : ''}" data-task="${esc(t['Mã'])}"><td><div class="t">${esc(t['Công việc'])}${ck.length ? ` <span class="ckp${nd === ck.length ? ' ok' : ''}">☑ ${nd}/${ck.length}</span>` : ''}</div>${t['Kết quả cần đạt'] ? `<div class="small muted">🎯 ${esc(String(t['Kết quả cần đạt']).slice(0, 90))}</div>` : ''}</td>
-      <td class="who">${esc(t['Người làm'] || '')}</td>${deadlineCell(t)}<td class="st">${t['Loại'] === 'Việc giao' ? chip(late ? 'Trễ hạn' : t['Trạng thái']) : chip(t['Trạng thái'] === 'Chờ duyệt' ? 'Chờ duyệt' : 'Chưa làm')}</td></tr>`;
+      <td class="who">${esc(t['Người làm'] || '')}</td>${deadlineCell(t)}<td class="st">${tstQuick(t) ? tstQuick(t) + (late ? ' ' + chip('Trễ hạn') : '') : t['Loại'] === 'Việc giao' ? chip(late ? 'Trễ hạn' : t['Trạng thái']) : chip(t['Trạng thái'] === 'Chờ duyệt' ? 'Chờ duyệt' : 'Chưa làm')}</td></tr>`;
   };
   /** Bảng theo bộ phận: Công việc · Người làm · Hạn chót · Trạng thái. */
   function taskTable(ts, empty) {
@@ -3707,7 +3738,8 @@
     try {
       const me = await api('me');
       S.user = me.user; S.csrf = me.csrf;
-      render(); load(false);
+      render(); await load(false);
+      const tq = new URLSearchParams(location.search).get('task'); if (tq) { history.replaceState(null, '', location.pathname + location.hash); if (D.tasks().some((x) => x['Mã'] === tq)) openTask(tq); }
     } catch (e) { if (!S.user) renderLogin(); }
   }
   // Không tự làm mới theo giờ (trang tự nhảy khi đang xem). Số mới lấy khi chị bấm chuyển trang, chuyển tab, hoặc bấm ↻ Làm mới.
