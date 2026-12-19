@@ -605,3 +605,9 @@ li.task.focus{box-shadow:inset 3px 0 0 var(--sun)}
 /* 19/12: đổi tình trạng việc ngay trong danh sách */
 .tstq{font:inherit;font-size:12.5px;min-height:30px;padding:2px 6px;border-radius:999px;border:1px solid var(--line,#e6dccf);background:#fffaf2;max-width:130px;margin:0 6px;flex:none}
 .btn.danger{background:var(--red-2);color:var(--red);border:1px solid var(--red)}
+
+/* Việc · Danh sách: cột báo cáo */
+.ttable .rep.ok{color:#2e7d32;font-size:12.5px}
+.ttable .rep.no{color:var(--red);font-weight:600;font-size:12.5px}
+.ttable .rep.na{color:var(--muted)}
+.ttable.tall td.rp{min-width:150px}

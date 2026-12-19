@@ -165,6 +165,12 @@ function can_edit_task(array $u, array $t): bool
     return can($u, 'giao_viec') && ($t['Người giao'] ?? '') !== '' && ($t['Người giao'] ?? '') === giver_name($u);
 }
 
+/** 19/12 chị dặn: chỉ chị hoặc Vận hành (quyền phong_vanhanh) được hủy việc. */
+function can_cancel_task(array $u): bool
+{
+    return ($u['role'] ?? '') === 'chi' || can($u, 'phong_vanhanh');
+}
+
 function cfg(string $k, $default = null)
 {
     static $c = null;
