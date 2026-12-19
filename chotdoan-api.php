@@ -79,6 +79,36 @@ if ($op === 'vhnew' && !$post) {
     usort($L, fn($a, $b) => strcmp($a['date'] ?: '9999', $b['date'] ?: '9999'));
     cd_out(['ok' => true, 'rows' => $L]);
 }
+// Thưởng Vận hành: đoàn đã xong (đã chốt thưởng), đoàn sắp tới (tạm tính), khoản thưởng / bonus trong People OS
+if ($op === 'vhbonus' && !$post) {
+    if (!$chi && !in_array('vh', $roles, true)) cd_fail('Chỉ Vận hành xem', 403);
+    start_session();
+    require_once __DIR__ . '/app/nhansu.php';
+    $cfg = vhb_cfg(); $F = jload('close_flow', []); $done = []; $soon = [];
+    $rowsAll = [];
+    foreach (($F['rows'] ?? []) as $c => $r) if (is_array($r)) $rowsAll[] = [$c, $r];
+    foreach (($F['arch'] ?? []) as $c => $L) if (is_array($L)) foreach ($L as $r) if (is_array($r)) $rowsAll[] = [$c, $r];
+    foreach ($rowsAll as [$c, $r]) {
+        $m = $r['meta'] ?? []; $base = ['cid' => (string) $c, 'name' => (string) ($m['name'] ?? $c), 'date' => (string) ($m['date'] ?? '')];
+        if (!empty($r['cancel'])) continue;
+        if (cd_done($r, 'tt')) {
+            $v = $r['vhb'] ?? null; $rev = (float) ($v['rev'] ?? $r['tt']['d']['rev'] ?? $r['com']['rev'] ?? 0);
+            $done[] = $base + ['rev' => $rev, 'rate' => (float) ($v['rate'] ?? $cfg['rate']), 'amt' => (float) ($v['amt'] ?? round($rev * $cfg['rate'] / 100)), 'at' => (string) ($v['at'] ?? $r['tt']['at'] ?? ''), 'pt' => (string) ($v['pt'] ?? ''), 'name2' => (string) ($v['name'] ?? '')];
+        } elseif (cd_has_dep($r)) {
+            $tot = (float) ($m['total'] ?? 0); $soon[] = $base + ['rev' => $tot, 'amt' => round($tot * $cfg['rate'] / 100)];
+        }
+    }
+    usort($done, fn($a, $b) => strcmp($b['date'], $a['date'])); usort($soon, fn($a, $b) => strcmp($a['date'], $b['date']));
+    $d = ns_data(false); $staff = []; $vhIds = [];
+    foreach (($d['staff'] ?? []) as $p) { $id = (string) ($p['Mã nhân sự'] ?? ''); if ($id === '' || preg_match('/nghỉ|thôi/iu', (string) ($p['Trạng thái'] ?? ''))) continue; $staff[] = ['id' => $id, 'name' => (string) ($p['Họ và tên'] ?? $id)]; }
+    $ext = array_values(array_filter($d['extra'] ?? [], fn($x) => !empty($x['Mã nhân sự']) && preg_match('/Vận hành|HNV|Hoạt náo/iu', ($x['Mục lớn'] ?? '') . ' ' . ($x['Mục chi tiết'] ?? ''))));
+    $nm = []; foreach ($staff as $p) $nm[$p['id']] = $p['name'];
+    $ext = array_map(fn($x) => ['pt' => $x['Mã khoản'] ?? '', 'ky' => $x['Kỳ lương'] ?? '', 'ns' => $x['Mã nhân sự'] ?? '', 'who' => $nm[$x['Mã nhân sự'] ?? ''] ?? ($x['Họ và tên'] ?? ''),
+        'kind' => $x['Loại khoản'] ?? '', 'big' => $x['Mục lớn'] ?? '', 'detail' => $x['Mục chi tiết'] ?? '', 'amt' => (float) ($x['Số tiền (đ)'] ?? 0), 'ref' => $x['Booking ID / Task ID'] ?? '', 'st' => $x['Trạng thái duyệt'] ?? ''], $ext);
+    usort($ext, fn($a, $b) => strcmp($b['pt'], $a['pt']));
+    cd_out(['ok' => true, 'cfg' => ['rate' => $cfg['rate'], 'ns' => $cfg['ns'], 'name' => $cfg['name']], 'done' => $done, 'soon' => $soon, 'extra' => array_slice($ext, 0, 80),
+        'staff' => $staff, 'canAdd' => $chi || can($u, 'nhansu_luong'), 'chi' => $chi, 'csrf' => $_SESSION['csrf'] ?? '']);
+}
 if (!$post) cd_fail('Sai cách gọi');
 
 $cid = mb_substr(trim((string) ($b['cid'] ?? '')), 0, 80);
@@ -169,6 +199,7 @@ try {
             }
             if ($op === 'done' && $k === 'tt' && $part === 'vh') { $m = $res['meta'] ?? []; cd_notify('Tài chính', 'Tài chính', 'Đối soát tiền thu tại vườn, thu nốt phần còn lại đoàn ' . ($m['name'] ?? $cid), $m, $by, $cid, ['Đối chiếu tiền Vận hành báo thu', 'Thu nốt phần còn lại nếu thiếu', 'Lập phiếu thu, tích "Thanh toán còn lại"'], 'tt'); }
             if ($op === 'done' && in_array($k, ['hd', 'coc'], true)) cd_vh_alert($cid, $by);
+            if ($op === 'done' && $k === 'tt' && !empty($res['tt']['done'])) cd_vh_bonus($cid, $by);
             cd_sheet($cid, $res, $by);
             if ($k === 'cb' && array_intersect(array_keys($patch), ['sched', 'hnv', 'planNote', 'plan'])) cd_plan($cid, $res, $by);
             cd_out(['ok' => true, 'row' => cd_view($res, $roles)]);
@@ -430,6 +461,39 @@ try {
                 $d['rows'][] = $x; jsave('hnv', $d); return $x;
             });
             cd_out(['ok' => true, 'h' => $row, 'hnv' => cd_hnv_all()]);
+
+        // Chị chọn người nhận thưởng Vận hành và % (mặc định 1%); ghi luôn chính sách vào People OS › Thưởng theo bộ phận
+        case 'vhbCfg':
+            if (!$chi) cd_fail('Chỉ chị cài thưởng Vận hành', 403);
+            $rate = max(0, min(10, (float) str_replace(',', '.', (string) ($b['rate'] ?? 1))));
+            $ns = mb_substr(trim((string) ($b['ns'] ?? '')), 0, 30); $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 80);
+            ob_locked(function () use ($rate, $ns, $name) { $c = jload('vh_bonus', []); $c['rate'] = $rate; $c['ns'] = $ns; $c['name'] = $name; jsave('vh_bonus', $c); });
+            require_once __DIR__ . '/app/nhansu.php';
+            try { ns_save('bonus', ['Mã' => 'TB-901'], ['Bộ phận' => 'Vận hành', 'Loại' => 'Thưởng theo đoàn', 'Nội dung' => $rate . '% doanh thu mỗi đoàn tới thành công' . ($name ? ' · người nhận: ' . $name : ''),
+                'Mức' => $rate . '%', 'Cách tính' => 'Doanh thu thực thu của đoàn × ' . $rate . '%', 'Điều kiện' => 'Đoàn đi xong, Tài chính xác nhận thu đủ', 'Trạng thái' => 'Đang áp dụng',
+                'Người cập nhật' => $by, 'Cập nhật lúc' => ob_stamp()], $by); } catch (Throwable $e) { /* People OS ghi sau */ }
+            // Đoàn đã thu đủ trong 60 ngày mà chưa ghi thưởng (lúc đó chưa chọn người nhận): ghi bù
+            $back = 0;
+            if ($ns !== '') {
+                $lim = date('Y-m-d', strtotime('-60 day'));
+                $todo = ob_locked(function () use ($lim) {
+                    $d = jload('close_flow', []); $L = [];
+                    foreach (($d['rows'] ?? []) as $c => $r) if (is_array($r) && cd_done($r, 'tt') && empty($r['vhb']['pt']) && substr((string) ($r['tt']['at'] ?? ''), 0, 10) >= $lim) { unset($d['rows'][$c]['vhb']); $L[] = (string) $c; }
+                    if ($L) jsave('close_flow', $d); return $L;
+                });
+                foreach (array_slice($todo, 0, 30) as $c) { cd_vh_bonus($c, $by); $back++; }
+            }
+            cd_out(['ok' => true, 'back' => $back]);
+
+        // Ghi thưởng / bonus cho người Vận hành, HNV (chị hoặc người có quyền lương) → People OS › Khoản trả thêm
+        case 'vhbAdd':
+            if (!$chi && !can($u, 'nhansu_luong')) cd_fail('Chỉ chị hoặc người giữ lương ghi thưởng', 403);
+            $ns = mb_substr(trim((string) ($b['ns'] ?? '')), 0, 30); if ($ns === '') cd_fail('Chọn người');
+            $amt = (float) preg_replace('/\D/', '', (string) ($b['amt'] ?? '0')); if ($amt <= 0) cd_fail('Ghi số tiền');
+            $kind = ($b['kind'] ?? '') === 'Bonus' ? 'Trả thêm' : 'Thưởng';
+            $why = mb_substr(trim((string) ($b['why'] ?? '')), 0, 200); if (mb_strlen($why) < 3) cd_fail('Ghi lý do thưởng');
+            $pt = vhb_extra($ns, $kind, $amt, ($b['kind'] ?? '') === 'Bonus' ? 'Bonus Vận hành' : 'Thưởng Vận hành', $why, mb_substr((string) ($b['ref'] ?? ''), 0, 60), 'Ghi trên Phòng Vận hành · ' . $by, $by, $chi);
+            cd_out(['ok' => true, 'pt' => $pt]);
 
         // Vận hành bấm "Đã nhận" đoàn mới cọc: hết số đỏ, vẫn nằm trong danh sách tới khi chuẩn bị xong
         case 'vhAck':

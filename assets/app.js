@@ -861,7 +861,7 @@
           <a class="st" href="#viec"><b>${mine.length}</b><span>việc ${esc(who)}${late ? ` · ${late} trễ` : ''}</span></a>
         </div></div>
       ${shortcuts()}
-      ${boss && self ? sosCard() : ''}${self && can('phong_vanhanh') ? vhNewCard() : ''}
+      ${boss && self ? sosCard() : ''}${self && can('phong_vanhanh') ? vhNewCard() + vbBonusMini(1) : ''}
       ${ap ? apCard(ap) : ''}
       ${cocMay() ? (cocLoad(), (S.cocList || []).filter((x) => x.st === 'cho').length ? `<a class="banner" style="display:block;margin-bottom:14px" href="#quet">📸 <b>${(S.cocList || []).filter((x) => x.st === 'cho').length} ảnh cọc vé web</b> khách đã gửi, chờ xác nhận. Bấm để xem.</a>` : '') : ''}
       <div class="grid g2">
@@ -3379,7 +3379,7 @@
   // Phòng Vận hành làm lại (chị chốt 18/12): bộ phận Làm vườn + Hoạt náo viên.
   // Lưu web trước ở vanhanh-bang-api.php. Đoàn và khách lẻ lấy từ lịch (Sales OS, Đặt vé web), khung 8 bước từ chotdoan.js.
   const PEOPLE_URL='https://docs.google.com/spreadsheets/d/19M3mFaq-9XAl7w0pP-NCs2-8eGt3DwMtXeCrxiyKX5g/edit';
-  const VB_TABS=['Hôm nay','Lịch & chốt đoàn','Khu & sự cố','Điều phối nhân sự','Supply','Thu chi','Kết ca'];
+  const VB_TABS=['Hôm nay','Lịch & chốt đoàn','Khu & sự cố','Điều phối nhân sự','Supply','Thu chi','Kết ca','Thưởng'];
   // Tên hiện cho người dùng (chị chốt 18/12: Vận hành = báo cáo khu, điều phối việc, kiểm kho, việc chị Hương giao, lên kế hoạch tổ chức)
   const VB_LABEL={'Khu & sự cố':'Khu vườn','Điều phối nhân sự':'Điều phối việc','Supply':'Kho'};
   // Việc Task OS của Vận hành: bộ phận Điều hành, Vận hành, Chăm vườn, Hoạt náo, hoặc người trong đội; chưa xong
@@ -3537,7 +3537,7 @@
     const step=(n,t,sub,ok)=>'<div class="vb-step'+(ok?' ok':'')+'"><span>'+(ok?'✓':n)+'</span><div><b>'+esc(t)+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</div></div>';
     return '<div class="sec">Lịch tuần này: bấm một ngày để xem đoàn, khách lẻ ngày đó</div>'+vbWeek('Hôm nay')+
       '<div class="vb-stats">'+stat(doan.length,'🚌 đoàn · '+peopleTxt(people(doan)),'brand')+stat(pl.nl+pl.be+pl.nho,'👨‍👩‍👧 khách lẻ · '+le.length+' đơn','sun')+stat(SK.filter(k=>day.daily[k]).length+'/5','bước hôm nay đã xong',SK.every(k=>day.daily[k])?'green':'amber')+
-        stat(ar.length,'khu cần xử lý',ar.length?'amber':'green','khu')+stat(inc.length,'sự cố đang mở',inc.length?'red':'green','inc')+stat(off.length,'người nghỉ hôm nay',off.length?'amber':'green','off')+'</div>'+more+vhNewCard()+sosCard()+
+        stat(ar.length,'khu cần xử lý',ar.length?'amber':'green','khu')+stat(inc.length,'sự cố đang mở',inc.length?'red':'green','inc')+stat(off.length,'người nghỉ hôm nay',off.length?'amber':'green','off')+'</div>'+more+vhNewCard()+sosCard()+vbBonusMini()+
       // Chị dặn 19/12 10:30: 5 bước, mỗi bước một ô tích "Xong bước"; không liệt kê hết khu, hết nhân viên, bỏ thẻ việc mỗi ngày
       stepBox(1,'Kiểm tình trạng từng khu vực','Đã kiểm '+kn+'/'+zones.length+' khu'+(kbad?' · <b style="color:var(--red)">'+kbad+' khu cần xử lý</b>':''),
         '<button type="button" class="btn" data-vbtab="Khu &amp; sự cố">Vào kiểm khu</button>')+
@@ -3617,6 +3617,39 @@
         '<button type="button" class="btn" data-lonewgo="1">Đặt order</button></div></details>'+
       (later.length?'<div class="sec">Order các ngày tới</div>'+later.map(o=>{const n=(o.names||[]).length;return '<div class="vh-line"><b>'+esc(o.date.slice(8,10)+'/'+o.date.slice(5,7))+'</b> · '+esc(o.role)+' × '+o.qty+' <span class="chip '+(n>=o.qty?'green':'red')+'">'+n+'/'+o.qty+'</span>'+(o.doan?' <span class="small muted">'+esc(o.doan)+'</span>':'')+' <button type="button" class="btn ghost sm" data-logo="'+esc(o.date)+'">Mở ngày</button></div>';}).join(''):'')+
       '</div>';
+  }
+  // Thưởng Vận hành (chị dặn 19/12): 1% doanh thu mỗi đoàn tới thành công, ghi People OS › Khoản trả thêm; chị ghi thêm thưởng, bonus
+  function vbBonLoad(force){
+    if(vb.bonLoading||(!force&&vb.bon&&Date.now()-(vb.bonAt||0)<120000))return vb.bon;
+    vb.bonLoading=true;vb.bonAt=Date.now();
+    fetch('chotdoan-api.php?op=vhbonus',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{vb.bon=j.ok?j:{err:j.error||'Chưa lấy được'};}).catch(e=>{vb.bon={err:e.message};}).finally(()=>{vb.bonLoading=false;if(document.getElementById('vh')||route()==='homnay')render();});
+    return vb.bon;
+  }
+  const vbM=n=>{n=+n||0;return n>=1e9?(n/1e9).toLocaleString('vi-VN',{maximumFractionDigits:1})+' tỷ':n>=1e6?(n/1e6).toLocaleString('vi-VN',{maximumFractionDigits:1})+' tr':Math.round(n).toLocaleString('vi-VN')+'đ';};
+  document.addEventListener('click',e=>{if(e.target.closest('[data-vbbgo]'))vb.tab='Thưởng';});
+  function vbBonusMini(main){
+    const B=vbBonLoad();if(!B||B.err)return '';
+    const ym=vbIso().slice(0,7),mon=(B.done||[]).filter(x=>String(x.at||x.date).slice(0,7)===ym),got=mon.reduce((a,x)=>a+x.amt,0),soon=(B.soon||[]).reduce((a,x)=>a+x.amt,0);
+    return '<div class="card" style="border:2px solid #cfe3c4;background:#f6fbf2"><div class="vh-row" style="justify-content:space-between"><h2 style="margin:0">💵 Thưởng Vận hành '+(B.cfg.rate||1)+'% mỗi đoàn thành công</h2>'+(main?'<a class="btn ghost sm" href="#phong-vanhanh" data-vbbgo="1">Xem chi tiết</a>':'<button type="button" class="btn ghost sm" data-vbtab="Thưởng">Xem chi tiết</button>')+'</div>'+
+      '<p style="margin:8px 0 0">Tháng này: <b>'+mon.length+' đoàn</b> · thưởng <b>'+vbM(got)+'</b>'+((B.soon||[]).length?' · sắp có <b>'+vbM(soon)+'</b> từ '+B.soon.length+' đoàn đã cọc':'')+(B.cfg.name?' · người nhận: '+esc(B.cfg.name):' · <span style="color:var(--red)">chị chưa chọn người nhận</span>')+'</p></div>';
+  }
+  function vbBonus(){
+    const B=vbBonLoad();
+    if(!B)return '<div class="card"><div class="empty">Đang lấy số thưởng…</div></div>';
+    if(B.err)return '<div class="card"><div class="empty">'+esc(B.err)+'</div></div>';
+    const rate=B.cfg.rate||1,tot=(B.done||[]).reduce((a,x)=>a+x.amt,0);
+    const dd=x=>x.date?x.date.slice(8,10)+'/'+x.date.slice(5,7)+'/'+x.date.slice(0,4):'';
+    const opt=(sel)=>(B.staff||[]).map(p=>'<option value="'+esc(p.id)+'"'+(p.id===sel?' selected':'')+'>'+esc(p.name)+' · '+esc(p.id)+'</option>').join('');
+    return vbBonusMini()+
+      (B.chi?'<div class="card"><h2>Cài thưởng theo đoàn</h2><p class="small muted">Ghi vào People OS › Thưởng theo bộ phận (TB-901). Mỗi đoàn Tài chính xác nhận thu đủ thì tự thêm một dòng Khoản trả thêm cho người nhận, chờ chị duyệt.</p><div class="vb-form">'+
+        '<label>Người nhận thưởng Vận hành<select id="vbbNs"><option value="">Chọn người</option>'+opt(B.cfg.ns)+'</select></label><label>% doanh thu mỗi đoàn<input id="vbbRate" inputmode="decimal" value="'+esc(rate)+'"></label><button type="button" class="btn" data-vbbcfg="1">Lưu</button></div></div>':'')+
+      '<div class="card"><h2>Đoàn tới thành công · '+(B.done||[]).length+' đoàn · '+vbM(tot)+'</h2>'+((B.done||[]).length?'<div class="scroll"><table class="vbt"><thead><tr><th>Đoàn</th><th>Ngày</th><th class="num">Doanh thu</th><th class="num">Thưởng</th><th>People OS</th></tr></thead><tbody>'+
+        B.done.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(dd(x))+'</td><td class="num">'+vbM(x.rev)+'</td><td class="num"><b>'+vbM(x.amt)+'</b> <span class="small muted">'+x.rate+'%</span></td><td>'+(x.pt?'<span class="chip green">'+esc(x.pt)+'</span>':'<span class="small muted">chưa ghi</span>')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Chưa có đoàn nào Tài chính xác nhận thu đủ.</div>')+'</div>'+
+      ((B.soon||[]).length?'<div class="card"><h2>Sắp có · đoàn đã cọc</h2><p class="small muted">Tạm tính theo báo giá × '+rate+'%. Số thật chốt khi Tài chính xác nhận thu đủ.</p>'+B.soon.map(x=>'<div class="vh-line"><b>'+esc(x.name)+'</b> <span class="small muted">'+esc(dd(x))+'</span> · tạm '+vbM(x.amt)+'</div>').join('')+'</div>':'')+
+      '<div class="card"><h2>Thưởng, bonus đã ghi · '+(B.extra||[]).length+'</h2><p class="small muted">Lấy từ People OS › Khoản trả thêm (mục Vận hành, hoạt náo viên). Chị duyệt ở Phòng Nhân sự › Lương.</p>'+
+        ((B.extra||[]).length?'<div class="scroll"><table class="vbt"><thead><tr><th>Mã</th><th>Kỳ</th><th>Người</th><th>Loại</th><th>Nội dung</th><th class="num">Số tiền</th><th>Duyệt</th></tr></thead><tbody>'+
+          B.extra.map(x=>'<tr><td>'+esc(x.pt)+'</td><td>'+esc(x.ky)+'</td><td>'+esc(x.who||x.ns)+'</td><td>'+esc(x.kind==='Trả thêm'?'Bonus':x.kind)+'</td><td>'+esc(x.detail||x.big)+'</td><td class="num">'+vbM(x.amt)+'</td><td><span class="chip '+(/Đã duyệt/.test(x.st)?'green':'amber')+'">'+esc(x.st||'Chờ duyệt')+'</span></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Chưa có khoản nào.</div>')+
+        (B.canAdd?'<details class="vb-slip"><summary class="click"><b>＋ Ghi thưởng / bonus</b></summary><div class="vb-form"><label>Người<select id="vbxNs"><option value="">Chọn người</option>'+opt('')+'</select></label><label>Loại<select id="vbxK"><option>Thưởng</option><option>Bonus</option></select></label><label>Số tiền<input id="vbxA" inputmode="numeric" placeholder="500000"></label><label>Lý do<input id="vbxW" placeholder="Đoàn ABC khen, làm thêm giờ…"></label><label>Mã đoàn (nếu có)<input id="vbxR"></label><button type="button" class="btn" data-vbxadd="1">Ghi</button></div></details>':'')+'</div>';
   }
   function vbCampCard(){
     const camps=vb.data?.camps||[],nH=vbHnv().length,nV=vbGardeners().length;
@@ -3791,7 +3824,7 @@
     if(!VB_TABS.includes(vb.tab))vb.tab=VB_TABS[0];
     if(vb.date!==vbIso())vbLoad();
     const body=vb.tab==='Lịch & chốt đoàn'?vbLich():!vb.data?'<div class="card">'+esc(vb.err||'Đang lấy dữ liệu Vận hành…')+'</div>':
-      vb.tab==='Điều phối nhân sự'?vbStaff():vb.tab==='Supply'?vbSupplyView():vb.tab==='Khu & sự cố'?vbKhu():vb.tab==='Thu chi'?vbThuchi():vb.tab==='Kết ca'?vbKetca():vbToday();
+      vb.tab==='Điều phối nhân sự'?vbStaff():vb.tab==='Supply'?vbSupplyView():vb.tab==='Khu & sự cố'?vbKhu():vb.tab==='Thu chi'?vbThuchi():vb.tab==='Kết ca'?vbKetca():vb.tab==='Thưởng'?vbBonus():vbToday();
     const badge=t=>{const day=vb.data?.day;if(!day)return 0;if(t==='Hôm nay')return VB_DAILY.filter(x=>!day.daily[x[2]]).length;if(t==='Khu & sự cố')return D.incOpen().length;return 0;};
     return '<div id="vh"><div class="crumb"><a href="#phong">‹ Các phòng</a></div><div class="vh-band"><p>Trưởng vận hành điều phối nhân sự vườn · '+esc(fdate(d))+'</p>'+
       '<div class="vb-tabs">'+VB_TABS.map(t=>{const n=badge(t);return '<button type="button" class="'+(t===vb.tab?'on':'')+'" data-vbtab="'+esc(t)+'">'+esc(VB_LABEL[t]||t)+(n?' <i>'+n+'</i>':'')+'</button>';}).join('')+'</div></div>'+
@@ -3861,6 +3894,11 @@
     on('[data-vbteam]',el=>{vb.team=el.dataset.vbteam;render();});
     const vbPlace=()=>{const p=root.querySelector('#vbP'),n=(p?.value||'').trim(),z=root.querySelector('#vbZ')?.value;if(!n){S.toast='Gõ hoặc chọn tên người trước.';toast();p?.focus();return;}if(z)vbSend('slot',{z,n,add:1});};
     on('[data-vbplace]',vbPlace);
+    const cdPost=async body=>{const r=await fetch('chotdoan-api.php',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF':S.csrf},body:JSON.stringify(body)});const j=await r.json();if(!j.ok)throw Error(j.error||'Chưa lưu được');return j;};
+    on('[data-vbbcfg]',async el=>{const s=root.querySelector('#vbbNs'),ns=s?.value||'',name=ns?(s.selectedOptions[0]?.textContent||'').split(' · ')[0]:'';el.disabled=true;
+      try{await cdPost({op:'vhbCfg',ns,name,rate:root.querySelector('#vbbRate')?.value||'1'});S.toast='Đã lưu cài thưởng Vận hành';toast();vbBonLoad(true);}catch(e){el.disabled=false;S.toast=e.message;toast();}});
+    on('[data-vbxadd]',async el=>{const g=id=>root.querySelector(id)?.value||'';el.disabled=true;
+      try{const j=await cdPost({op:'vhbAdd',ns:g('#vbxNs'),kind:g('#vbxK'),amt:g('#vbxA'),why:g('#vbxW'),ref:g('#vbxR')});S.toast='Đã ghi '+j.pt+' vào People OS';toast();vbBonLoad(true);}catch(e){el.disabled=false;S.toast=e.message;toast();}});
     on('[data-lonewgo]',async()=>{const g=id=>root.querySelector(id)?.value||'';vb.lo={role:g('#loR'),qty:g('#loQ'),from:g('#loF'),to:g('#loT'),doan:g('#loD'),note:g('#loNote')};
       if(await vbSend('lord',vb.lo)){vb.lo=null;vb.loOpen=false;render();S.toast='Đã đặt order nhân công';toast();}});
     root.querySelectorAll('[data-lonew]').forEach(d=>d.ontoggle=()=>{vb.loOpen=d.open;});

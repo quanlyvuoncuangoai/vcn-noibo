@@ -119,6 +119,48 @@ function cd_task_done(string $cid, string $k, string $by): void
 }
 const CD_TASK_FOR = ['hd' => 'coc', 'coc' => 'cb', 'tt' => 'csk'];
 
+/**
+ * Thưởng Vận hành (chị dặn 19/12 13:31): 1% doanh thu mỗi đoàn tới thành công (Tài chính xác nhận thu đủ).
+ * Cài đặt data/vh_bonus.json {rate, ns, name}: chị chọn người nhận. Mỗi đoàn ghi r.vhb và một dòng People OS › Khoản trả thêm (Chờ duyệt).
+ */
+function vhb_cfg(): array { return jload('vh_bonus', []) + ['rate' => 1, 'ns' => '', 'name' => '']; }
+function vhb_next_pt(): string
+{
+    require_once __DIR__ . '/nhansu.php';
+    $d = ns_data(false); $n = 0;
+    foreach (($d['extra'] ?? []) as $x) $n = max($n, (int) preg_replace('/\D/', '', (string) ($x['Mã khoản'] ?? '')));
+    foreach ((jload('vh_bonus', [])['used'] ?? []) as $c) $n = max($n, (int) preg_replace('/\D/', '', (string) $c));
+    $code = 'PT-' . str_pad((string) ($n + 1), 4, '0', STR_PAD_LEFT);
+    ob_locked(function () use ($code) { $c = jload('vh_bonus', []); $c['used'] = array_slice(array_merge($c['used'] ?? [], [$code]), -200); jsave('vh_bonus', $c); });
+    return $code;
+}
+/** Ghi một khoản thưởng / bonus vào People OS › Khoản trả thêm. */
+function vhb_extra(string $ns, string $kind, float $amt, string $big, string $detail, string $ref, string $basis, string $by, bool $ok): string
+{
+    require_once __DIR__ . '/nhansu.php';
+    $pt = vhb_next_pt();
+    ns_save('extra', ['Mã khoản' => $pt], ['Kỳ lương' => ob_now()->format('Y-m'), 'Mã nhân sự' => $ns, 'Loại khoản' => $kind, 'Mục lớn' => $big, 'Mục chi tiết' => $detail,
+        'Số tiền (đ)' => (string) round($amt), 'Booking ID / Task ID' => $ref, 'Căn cứ / chứng từ' => $basis, 'Trạng thái duyệt' => $ok ? 'Đã duyệt' : 'Chờ duyệt'], $by);
+    return $pt;
+}
+function cd_vh_bonus(string $cid, string $by): void
+{
+    try {
+        $cfg = vhb_cfg(); $rate = (float) $cfg['rate'];
+        $r = ob_locked(function () use ($cid, $rate, $cfg) {
+            $d = jload('close_flow', []); $r = $d['rows'][$cid] ?? null;
+            if (!is_array($r) || !empty($r['vhb']) || !cd_done($r, 'tt')) return null;
+            $rev = (float) ($r['tt']['d']['rev'] ?? $r['com']['rev'] ?? 0);
+            $r['vhb'] = ['rev' => $rev, 'rate' => $rate, 'amt' => round($rev * $rate / 100), 'at' => ob_now()->format('Y-m-d H:i'), 'ns' => $cfg['ns'], 'name' => $cfg['name']];
+            $d['rows'][$cid] = $r; jsave('close_flow', $d); return $r;
+        });
+        if (!$r || $r['vhb']['amt'] <= 0 || $cfg['ns'] === '') return;
+        $n = (string) ($r['meta']['name'] ?? $cid);
+        $pt = vhb_extra($cfg['ns'], 'Thưởng', $r['vhb']['amt'], 'Thưởng Vận hành theo đoàn', $rate . '% doanh thu đoàn ' . $n, $cid, 'Tài chính xác nhận thu đủ ' . $r['vhb']['at'] . ' · doanh thu ' . number_format($r['vhb']['rev'], 0, ',', '.') . 'đ', $by, false);
+        ob_locked(function () use ($cid, $pt) { $d = jload('close_flow', []); if (isset($d['rows'][$cid]['vhb'])) { $d['rows'][$cid]['vhb']['pt'] = $pt; jsave('close_flow', $d); } });
+    } catch (Throwable $e) { /* thưởng ghi sau được */ }
+}
+
 /** Đoàn đã cọc (Sale tích bước 1, tạo phiếu cọc hoặc Tài chính nhận cọc). */
 function cd_has_dep(array $r): bool { return cd_done($r, 'hd') || cd_done($r, 'coc') || !empty($r['coc']['info']); }
 /**
