@@ -132,6 +132,7 @@ function doPost(e) {
     if (body.action === 'sos') return sos_(body);
     if (body.action === 'saleDel') return saleDel_(body);
     if (body.action === 'wfSync') return wfSync_(body);
+    if (body.action === 'histLog') return histLog_(body);
     throw new Error('Thao tác không hợp lệ');
   });
 }
@@ -3084,3 +3085,48 @@ function wfSync_(b) {
     return { quytrinh: list.length, rows: rows.length };
   } finally { lock.releaseLock(); }
 }
+
+/* ---------- Lịch sử sửa từ noibo (chị dặn 19/12) ----------
+ * Mỗi OS một tab ẨN "Lịch sử": noibo gửi theo đợt 30 phút mọi lần lưu, sửa, xoá, duyệt (ai, lúc nào, phòng, sửa gì, chi tiết).
+ * Chỉ thêm dòng, không sửa dòng cũ. Mã đã có thì bỏ qua (gửi lại không ghi 2 lần). Xoá lịch sử trên web không xoá ở đây.
+ */
+const HIST_TAB = 'Lịch sử';
+const HIST_COLS = ['Mã', 'Lúc', 'Người sửa', 'Phòng', 'Lệnh', 'Sửa gì', 'Chi tiết'];
+
+function histSheet_(id) {
+  const ss = SpreadsheetApp.openById(id);
+  let sh = ss.getSheetByName(HIST_TAB);
+  if (!sh) {
+    sh = ss.insertSheet(HIST_TAB, ss.getSheets().length);
+    sh.getRange(1, 1, 1, HIST_COLS.length).setValues([HIST_COLS]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.setColumnWidth(6, 420); sh.setColumnWidth(7, 420);
+  }
+  if (!sh.isSheetHidden()) sh.hideSheet();
+  return sh;
+}
+
+function histLog_(b) {
+  const rows = Array.isArray(b.rows) ? b.rows : [];
+  const groups = {};
+  rows.forEach((r) => { const os = IDS[r.os] ? r.os : 'FEEDBACK'; (groups[os] = groups[os] || []).push(r); });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  const done = [];
+  try {
+    Object.keys(groups).forEach((os) => {
+      const sh = histSheet_(IDS[os]);
+      const last = sh.getLastRow();
+      const have = {};
+      if (last > 1) { const from = Math.max(2, last - 3000); sh.getRange(from, 1, last - from + 1, 1).getValues().forEach((v) => { have[v[0]] = 1; }); }
+      const safe = (x) => { const t = String(x == null ? '' : x).slice(0, 5000); return /^[=+\-@]/.test(t) ? "'" + t : t; };
+      const out = groups[os].filter((r) => r.id && !have[r.id]).map((r) => [r.id, r.at, r.by, r.room, r.act, r.what, r.detail].map(safe));
+      if (out.length) {
+        sh.getRange(last + 1, 1, out.length, HIST_COLS.length).setNumberFormat('@').setValues(out);
+      }
+      groups[os].forEach((r) => done.push(r.id));
+    });
+  } finally { lock.releaseLock(); }
+  return { done: done, n: done.length };
+}
+

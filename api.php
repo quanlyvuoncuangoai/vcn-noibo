@@ -739,6 +739,21 @@ try {
             cache_stale();
             out(['ok' => true, 'result' => $r]);
 
+        // Lịch sử sửa (19/12): tab 🕘 Lịch sử của mỗi phòng. Chị dặn 19/12 13:22: chỉ chị thấy tab này.
+        case 'lichsu':
+        case 'lichsuDel':
+            if (($u['role'] ?? '') !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị xem được lịch sử'], 403);
+            $room = (string) ($_GET['room'] ?? $body['room'] ?? '');
+            $groups = $room === 'all' ? null : (LS_VIEW[$room][0] ?? null);
+            if ($room !== 'all' && !$groups) out(['ok' => false, 'error' => 'Không có phòng này'], 400);
+            if ($action === 'lichsuDel') {
+                $ids = is_array($body['ids'] ?? null) ? array_slice($body['ids'], 0, 5000) : [];
+                $n = ls_delete($groups, $ids, !empty($body['all']), (int) ($body['days'] ?? 0));
+                out(['ok' => true, 'deleted' => $n, 'names' => LS_ROOM_NAME] + ls_list($groups));
+            }
+            $st = jload('lichsu-sync', []);
+            out(['ok' => true, 'names' => LS_ROOM_NAME, 'sync' => ['at' => $st['at'] ?? null, 'err' => $st['err'] ?? '']] + ls_list($groups));
+
         // Hàng chờ chung: tình trạng gửi về Sheets, chị bấm Gửi ngay hoặc bỏ dòng chưa gửi được
         case 'outbox':
             out(['ok' => true, 'outbox' => ob_status($u['role'] === 'chi')]);
@@ -753,6 +768,8 @@ try {
             require_once __DIR__ . '/app/sanpham.php';
             try { if (sp_load()['queue']) { $sr = sp_sync(giver_name($u)); $r['n'] = ($r['n'] ?? 0) + ($sr['n'] ?? 0); } }
             catch (Throwable $e) { $r['err'] = trim(($r['err'] ?? '') . ' Phòng Sản phẩm: ' . $e->getMessage()); }
+            // Gửi luôn lịch sử sửa về tab ẩn Lịch sử của các OS
+            try { ls_sync(2); } catch (Throwable $e) { /* đợt sau gửi lại */ }
             out(['ok' => true, 'result' => $r, 'outbox' => ob_status(true)]);
 
         case 'obLog':

@@ -9,6 +9,7 @@ const DATA = ROOT . '/data';
 
 require_once __DIR__ . '/outbox.php';
 require_once __DIR__ . '/auto.php';
+require_once __DIR__ . '/lichsu.php';
 
 const ROLES = [
     'chi'      => 'Chị (quản trị)',
@@ -481,3 +482,6 @@ function vuon_info(): array
     if (preg_replace('/\D/', '', (string) ($v['acc'] ?? '')) === '') $v = array_merge($v, ['bank' => '970436', 'acc' => '1068797887', 'own' => 'HO KINH DOANH CA PHE VUON CUA NGOAI']);
     return $v;
 }
+
+// Lịch sử sửa (19/12): mọi lệnh lưu thành công tự ghi một dòng lịch sử của phòng (app/lichsu.php)
+ls_hook();

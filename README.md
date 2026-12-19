@@ -64,6 +64,11 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 - Tab mới Apps Script tự tạo trong People OS: `Nghỉ việc`, `Tiến độ đào tạo` (Mã = `NS-002|VT04-0`). Mã người: NS- nhân viên, HNV- hoạt náo viên, TV- thời vụ.
 - Apps Script phải có `ns_`, `nsSave_` (deploy bản mới) trước khi lên web.
 
+## Lịch sử sửa (app/lichsu.php, chị dặn 19/12)
+- Mọi lệnh POST lưu, sửa, xoá, duyệt trả lời thành công tự ghi một dòng (`ls_hook()` cuối lib.php, không cần sửa từng trang): lúc, ai, phòng, sửa gì, chi tiết (bỏ PIN, khoá, ảnh, file). Lưu `data/lichsu/<nhóm>.json`, mỗi nhóm giữ 4.000 dòng mới nhất. Lệnh chỉ đọc nằm trong `LS_SKIP`; trang mới có file `*-api.php` thì thêm vào `LS_SCRIPT`.
+- Mỗi phòng có tab 🕘 Lịch sử (`#phong-<phòng>-lichsu`), Quản trị có lịch sử tất cả các phòng. **Chỉ chị thấy** (api `lichsu`, `lichsuDel`). Tích ô từng dòng, Chọn hết, Xoá dòng cũ hơn 30 ngày; xoá chỉ trên web.
+- Mỗi 30 phút (auto_run, hoặc Gửi ngay) gửi các dòng mới về tab ẩn "Lịch sử" của từng OS (Apps Script `histLog_`): Việc → Task OS, Sale/Chốt đoàn → Sales OS, Tài chính/Quầy → Financial OS, Vận hành → Operation OS, Kho → Supply OS, Chiến lược → Strategy OS, Marketing, Sản phẩm, Nhân sự → People OS, Chung (góp ý, người dùng, quy trình) → Góp ý hệ thống.
+
 ## Không làm
 - Không đưa `config.php`, `data/` lên GitHub.
 - Sự cố: luôn ghi vào file "VCN Nội bộ · Góp ý hệ thống" tab Sổ sự cố. Khách phàn nàn ghi thêm 1 dòng sang Sales OS · Khiếu nại & phản hồi; An toàn, Cơ sở vật chất, Cây / khu vườn ghi thêm sang Operation OS · Hạng mục & sự cố (cột N–R, ISS mới).
