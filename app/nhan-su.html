@@ -709,7 +709,7 @@ V.nghi = () => {
   const wait = ls.filter((l) => l['Trạng thái'] === 'Chờ duyệt'), rest = ls.filter((l) => l['Trạng thái'] !== 'Chờ duyệt').slice(0, 30);
   const q = (D.quit || []).slice().reverse();
   const li = (l) => `<div class="li" ${ME.chi && l['Trạng thái'] === 'Chờ duyệt' ? `data-lv="${esc(l['Mã'])}"` : ''}><div class="b"><b>${esc(l['Người nghỉ'])}</b> · ${esc(l['Từ ngày'])}${l['Đến ngày'] && l['Đến ngày'] !== l['Từ ngày'] ? ' – ' + esc(l['Đến ngày']) : ''} · ${esc(l['Buổi'] || '')} · ${esc(l['Số ngày'] || '')} ngày<small>${esc(l['Lý do'])}${l['Ghi chú duyệt'] ? ' · ' + esc(l['Ghi chú duyệt']) : ''}</small></div>${(() => { const g = pdate(l['Gửi lúc']), f = pdate(l['Từ ngày']); return g && f && (f - g) / 864e5 < 7 ? pill('Báo gấp') : ''; })()}${pill(l['Trạng thái'])}</div>`;
-  return `<div class="sec" style="margin-top:4px">🗓️ Đơn nghỉ phép chờ duyệt · ${wait.length}<span class="sp"></span><a class="btn sm gh" href="./#nghi" target="_top">Mở Lịch nghỉ ↗</a></div>
+  return `<div class="sec" style="margin-top:4px">🗓️ Đơn nghỉ phép chờ duyệt · ${wait.length}<span class="sp"></span>${ME.chi ? '<button class="btn sm" id="lNew">＋ Ghi đơn nghỉ phép thay nhân viên</button> ' : ''}<a class="btn sm gh" href="./#nghi" target="_top">Mở Lịch nghỉ ↗</a></div>
     <div class="box list">${wait.length ? wait.map(li).join('') : '<div class="empty">Không có đơn chờ.</div>'}</div>
     <div class="sec">🚪 Đơn nghỉ việc<span class="sp"></span><button class="btn sm gh" id="qNew">＋ Ghi đơn thay nhân viên</button></div>
     <div class="box list">${q.length ? q.map((x) => `<div class="li" ${ME.chi ? `data-q="${esc(x['Mã'])}"` : ''}><div class="b"><b>${esc(x['Họ và tên'])}</b> · làm tới ${esc(x['Ngày làm cuối'])}<small>${esc(x['Lý do'])}${x['Bàn giao'] ? ' · Bàn giao: ' + esc(x['Bàn giao']) : ''} · gửi ${esc(x['Gửi lúc'])}${x['Người duyệt'] ? ' · ' + esc(x['Người duyệt']) : ''}${x['Ghi chú duyệt'] ? ': ' + esc(x['Ghi chú duyệt']) : ''}</small></div>${pill(x['Trạng thái'])}</div>`).join('') : '<div class="empty">Chưa có đơn nghỉ việc.</div>'}</div>
@@ -730,7 +730,28 @@ B.nghi = () => {
     $$('[data-s]', o).forEach((b) => (b.onclick = async () => { try { await call('quitDecide', { code: x['Mã'], status: b.dataset.s, note: $('#nt', o).value }); o.remove(); toast('Đã lưu'); load(); } catch (e) { toast(e.message, 1); } }));
   }));
   $('#qNew').onclick = () => quitForm(true);
+  const ln = $('#lNew'); if (ln) ln.onclick = leaveForOther;
 };
+// Chị ghi đơn nghỉ phép hộ nhân viên (chị dặn 19/12): đơn tự duyệt, vào Lịch nghỉ như đơn thường
+function leaveForOther() {
+  const iso = new Date(); const t = `${iso.getFullYear()}-${String(iso.getMonth() + 1).padStart(2, '0')}-${String(iso.getDate()).padStart(2, '0')}`;
+  const o = modal(`<h2>Ghi đơn nghỉ phép thay nhân viên</h2><p class="muted sm">Chị ghi hộ thì đơn tự duyệt, hiện ngay trên Lịch nghỉ và chấm công.</p>
+    <label>Người nghỉ<select id="lw">${active().map((s) => `<option>${esc(s['Họ và tên'])}</option>`).join('')}</select></label>
+    <label>Từ ngày<input id="lf" type="date" min="${t}" value="${t}"></label><label>Đến ngày<input id="lt" type="date" min="${t}" value="${t}"></label>
+    <label>Nghỉ<select id="lh"><option>Cả ngày</option><option>Sáng</option><option>Chiều</option></select></label>
+    <label>Lý do<textarea id="lr" rows="2"></textarea></label>
+    <div class="acts"><button class="btn gh" data-x>Đóng</button><button class="btn" id="ok">Lưu đơn nghỉ</button></div>`);
+  $('#lf', o).onchange = () => { $('#lt', o).min = $('#lf', o).value; if ($('#lt', o).value < $('#lf', o).value) $('#lt', o).value = $('#lf', o).value; };
+  const dmy = (v) => { const [y, m, d] = v.split('-'); return `${d}/${m}/${y}`; };
+  $('#ok', o).onclick = async (e) => {
+    const b = e.currentTarget; if (b.disabled) return;
+    if (!$('#lf', o).value) return toast('Chọn ngày nghỉ', 1);
+    if ($('#lr', o).value.trim().length < 3) return toast('Ghi lý do nghỉ giúp nha', 1);
+    b.disabled = true;
+    try { await call('leave', { who: $('#lw', o).value, from: dmy($('#lf', o).value), to: dmy($('#lt', o).value || $('#lf', o).value), half: $('#lh', o).value, reason: $('#lr', o).value }, 'api.php'); o.remove(); toast('Đã ghi đơn nghỉ'); load(true); }
+    catch (err) { toast(err.message, 1); b.disabled = false; }
+  };
+}
 function quitForm(forOther) {
   const o = modal(`<h2>Đơn nghỉ việc</h2>${forOther ? `<label>Người<select id="qn">${active().map((s) => `<option value="${esc(s['Mã nhân sự'])}">${esc(s['Họ và tên'])}</option>`).join('')}</select></label>` : ''}
     <label>Ngày làm cuối<input id="ql" type="date"></label><label>Lý do<textarea id="qr" rows="2"></textarea></label>
