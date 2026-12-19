@@ -18,7 +18,7 @@ const DT2_MARK = [
 ];
 // Ngày quầy chỉ có đơn thử (chốt quầy, kiểm quầy 19/12)
 const DT2_KEYS = ['pos_close' => ['2026-12-19'], 'pos_kiem' => ['2026-12-19']];
-const DT2_SKIP = '/^(users|users_deleted|secret|config|tries|cache|quyen|sale_perms|ai_keys|tax|vuon_info|cleanup|auto|pos_cfg|demo|lichsu-sync|.*cache.*)$/';
+const DT2_SKIP = '/^(users|users_deleted|secret|config|tries|cache|quyen|sale_perms|ai_keys|tax|vuon_info|cleanup|auto|pos_cfg|demo|lichsu-sync|outbox-log|.*cache.*)$/';
 
 function dt2_hit($v): bool
 {
@@ -46,7 +46,9 @@ function dt2_prune($v, string $path, array &$rm, int $depth)
         $p = $path . '/' . $k;
         if (!$list && dt2_hit((string) $k)) { $rm[] = [$p, mb_substr(json_encode($x, JSON_UNESCAPED_UNICODE), 0, 220)]; continue; }
         if (!dt2_hit($x)) { $out[$k] = $x; continue; }
-        if (is_array($x) && (($depth === 0 && !$list) || (dt2_coll($x) && $depth < 5))) { $out[$k] = dt2_prune($x, $p, $rm, $depth + 1); continue; }
+        // Ở tầng đầu file: khoá dạng mã (có số) mà là bản ghi thì bỏ cả bản ghi; còn lại đi vào trong
+        $top = $depth === 0 && !$list && !(preg_match('/\d/', (string) $k) && !dt2_coll($x));
+        if (is_array($x) && ($top || (dt2_coll($x) && $depth < 5))) { $out[$k] = dt2_prune($x, $p, $rm, $depth + 1); continue; }
         $rm[] = [$p, mb_substr(json_encode($x, JSON_UNESCAPED_UNICODE), 0, 220)];
     }
     if ($list) return array_values($out);
@@ -83,6 +85,11 @@ function dt2_run(bool $run): array
                     $k = preg_replace('/[^0-9a-f-]/', '', (string) ($r['k'] ?? '')); $ext = ($r['ext'] ?? '') === 'png' ? 'png' : 'html';
                     if ($k !== '' && is_file(DATA . "/docs/$k.$ext")) { @copy(DATA . "/docs/$k.$ext", "$bk/docs-$k.$ext"); @unlink(DATA . "/docs/$k.$ext"); }
                 }
+            }
+            // Kho quầy: trả lại số tồn mà đơn thử đã trừ/cộng
+            if ($name === 'pos_stock') {
+                $old = json_decode($raw, true)['log'] ?? [];
+                foreach ($old as $l) if (dt2_hit($l)) foreach (($l['d'] ?? []) as $pc => $q) if (is_numeric($q)) $d['qty'][$pc] = ($d['qty'][$pc] ?? 0) - $q;
             }
             jsave($name, $d);
         }
