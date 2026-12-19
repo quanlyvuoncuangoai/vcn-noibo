@@ -57,6 +57,8 @@
   }
   const key = (d) => d ? `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}` : '';
   const days = (d) => (d ? Math.round((d - today()) / 864e5) : null);
+  /** Đơn nghỉ gửi chưa đủ 7 ngày trước ngày nghỉ (chị chốt 19/12: chỉ nhắc, không chặn) */
+  const leaveLate = (l) => { const g = pdate(l['Gửi lúc']), f = pdate(l['Từ ngày']); return !!(g && f && (f - g) / 864e5 < 7); };
   const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
   const WDL = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
   const fdate = (d) => d ? `${WDL[d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}` : '';
@@ -822,44 +824,58 @@
       const ls = (S.data.leaves || []).map((l) => ({ ...l, _f: pdate(l['Từ ngày']), _t: pdate(l['Đến ngày']) || pdate(l['Từ ngày']) }))
         .sort((a, b) => (a._f || 0) - (b._f || 0));
       const t0 = today();
+      const mine = (l) => boss || l['Người nghỉ'] === S.user.name;
       const up = ls.filter((l) => l._t && l._t >= t0 && !/Đã hủy|Không duyệt/.test(l['Trạng thái']));
       const wait = up.filter((l) => l['Trạng thái'] === 'Chờ duyệt');
-      const past = ls.filter((l) => !up.includes(l)).reverse().slice(0, 20);
+      const past = ls.filter((l) => !up.includes(l) && mine(l)).reverse().slice(0, 20);
+      const act = ls.filter((l) => l._f && !/Đã hủy|Không duyệt/.test(l['Trạng thái']));
+      const offOn = (d) => act.filter((l) => d >= l._f && d <= l._t);
+      const half = (l) => l['Buổi'] && l['Buổi'] !== 'Cả ngày' ? ' (' + esc(l['Buổi']).toLowerCase() + ')' : '';
       const li = (l) => `<li class="click" data-leave="${esc(l['Mã'])}">${whenBox(l._f)}<div class="body">
-          <div class="t">${boss ? esc(l['Người nghỉ']) + ' · ' : ''}${l._f ? WD[l._f.getDay()] + ' ' + ddmm(l._f) : ''}${l._t && l._f && l._t > l._f ? ' – ' + WD[l._t.getDay()] + ' ' + ddmm(l._t) : ''} <span class="small muted">· ${esc(l['Số ngày'])} ngày${l['Buổi'] && l['Buổi'] !== 'Cả ngày' ? ' (' + esc(l['Buổi']).toLowerCase() + ')' : ''}</span></div>
-          <div class="s">${esc(l['Lý do'])}${l['Ghi chú duyệt'] ? ' · 💬 ' + esc(l['Ghi chú duyệt']) : ''}</div></div>${chip(l['Trạng thái'])}</li>`;
+          <div class="t">${boss || l._other ? esc(l['Người nghỉ']) + ' · ' : ''}${l._f ? WD[l._f.getDay()] + ' ' + ddmm(l._f) : ''}${l._t && l._f && l._t > l._f ? ' – ' + WD[l._t.getDay()] + ' ' + ddmm(l._t) : ''} <span class="small muted">· ${esc(l['Số ngày'])} ngày${half(l)}</span></div>
+          <div class="s">${esc(l['Lý do'])}${l['Ghi chú duyệt'] ? ' · 💬 ' + esc(l['Ghi chú duyệt']) : ''}</div></div>${leaveLate(l) ? '<span class="chip amber" title="Gửi chưa đủ 7 ngày trước ngày nghỉ">Báo gấp</span> ' : ''}${chip(l['Trạng thái'])}</li>`;
       const min = new Date(t0); min.setDate(min.getDate() + 7);
+      const note = `<span class="small muted">Nên đăng ký trước <b>1 tuần</b> (từ ${WD[min.getDay()]} ${ddmm(min)}) để chị kịp xếp người. Gần ngày vẫn gửi được, đơn sẽ ghi “Báo gấp”.</span>`;
+      // Tuần này ai nghỉ: 7 ô T2 → CN, ai cũng xem được để tránh xin trùng
+      const wk = new Date(t0); wk.setDate(wk.getDate() - ((wk.getDay() + 6) % 7));
+      const wdays = [...Array(7)].map((_, i) => { const d = new Date(wk); d.setDate(wk.getDate() + i); return d; });
+      const week = `<div class="card" style="margin-bottom:14px"><h2>👥 Tuần này ai nghỉ</h2><div class="lvweek">${wdays.map((d) => { const on = offOn(d);
+          return `<div class="lvd ${days(d) === 0 ? 'today' : ''} ${days(d) < 0 ? 'past' : ''}"><div class="lvh">${WD[d.getDay()]} ${ddmm(d)}</div>${on.length ? on.map((l) => `<div class="ev ${l['Trạng thái'] === 'Đã duyệt' ? 'ok' : 'wait'}" data-leave="${esc(l['Mã'])}">${esc(l['Người nghỉ'])}${half(l)}</div>`).join('') : '<div class="small muted">Đủ người</div>'}</div>`; }).join('')}</div></div>`;
       const lv = S.leaveView || 'lich';
       const seg = `<div class="seg"><button data-lv="lich" class="${lv === 'lich' ? 'on' : ''}">📅 Lịch tháng</button><button data-lv="ds" class="${lv === 'ds' ? 'on' : ''}">☰ Danh sách</button></div>`;
+      const head = `<div class="filters">${seg}${note}<button class="btn sun" id="addl" style="margin-left:auto">＋ Đăng ký nghỉ</button></div>`;
+      const foot = `<p class="small muted">Lưu ở People OS · tab Lịch nghỉ. Ai cũng thấy lịch nghỉ của mọi người (chỉ tên và ngày, không hiện lý do). ${boss ? 'Bấm tên để duyệt hoặc không duyệt.' : 'Đơn của mình còn chờ duyệt thì bấm vào để hủy.'}</p>`;
       if (lv === 'lich') {
         const m = S.leaveMonth || (S.leaveMonth = new Date(t0.getFullYear(), t0.getMonth(), 1));
         const start = new Date(m); start.setDate(1 - ((m.getDay() + 6) % 7));
-        const act = ls.filter((l) => l._f && !/Đã hủy|Không duyệt/.test(l['Trạng thái']));
         const cells = [];
         for (let i = 0; i < 42; i++) {
           const d = new Date(start); d.setDate(start.getDate() + i);
           if (i >= 35 && d.getMonth() !== m.getMonth()) break;
           const inM = d.getMonth() === m.getMonth();
-          const on = act.filter((l) => d >= l._f && d <= l._t);
-          cells.push(`<div class="day ${inM ? '' : 'off'} ${days(d) < 0 ? 'past' : ''} ${days(d) === 0 ? 'today' : ''}" style="cursor:default">
-            ${inM ? `<div class="n">${d.getDate()}${on.length ? `<em>${on.length} nghỉ</em>` : ''}</div>${on.map((l) => `<div class="ev ${l['Trạng thái'] === 'Đã duyệt' ? 'ok' : 'wait'}" data-leave="${esc(l['Mã'])}" title="${esc(l['Lý do'])}">${esc(l['Người nghỉ'])}${l['Buổi'] && l['Buổi'] !== 'Cả ngày' ? ' (' + esc(l['Buổi']).toLowerCase() + ')' : ''}</div>`).join('')}` : ''}</div>`);
+          const on = offOn(d), key = ddmm(d) + '/' + d.getFullYear();
+          cells.push(`<div class="day ${inM ? '' : 'off'} ${days(d) < 0 ? 'past' : ''} ${days(d) === 0 ? 'today' : ''} ${S.leaveDay === key ? 'sel' : ''}" ${inM ? `data-lday="${key}"` : ''}>
+            ${inM ? `<div class="n">${d.getDate()}${on.length ? `<em>${on.length} nghỉ</em>` : ''}</div>${on.length ? `<div class="dots">${on.map((l) => `<i class="${l['Trạng thái'] === 'Đã duyệt' ? 'lv' : 'lw'}"></i>`).join('')}</div>` : ''}${on.map((l) => `<div class="ev ${l['Trạng thái'] === 'Đã duyệt' ? 'ok' : 'wait'}" data-leave="${esc(l['Mã'])}" title="${esc(l['Lý do'] || l['Buổi'] || '')}">${esc(l['Người nghỉ'])}${half(l)}</div>`).join('')}` : ''}</div>`);
         }
         const inMonth = act.filter((l) => l._f <= new Date(m.getFullYear(), m.getMonth() + 1, 0) && l._t >= m);
-        return `<div class="filters">${seg}<span class="small muted">Báo trước ít nhất <b>7 ngày</b> (sớm nhất từ ${WD[min.getDay()]} ${ddmm(min)}).</span>
-            <button class="btn sun" id="addl" style="margin-left:auto">＋ Đăng ký nghỉ</button></div>
+        const sd = S.leaveDay && pdate(S.leaveDay), sdOn = sd ? offOn(sd) : [];
+        const dayBox = sd ? `<div class="card" style="margin-top:10px"><h2>${WD[sd.getDay()]} ${ddmm(sd)} · ${sdOn.length ? sdOn.length + ' người nghỉ' : 'đủ người'}</h2>${sdOn.length ? `<ul class="list">${sdOn.map(li).join('')}</ul>` : '<div class="empty">Không ai nghỉ ngày này.</div>'}</div>` : '';
+        return `${head}
           ${boss && wait.length ? `<div class="banner" style="margin:0 0 10px">⏳ Có <b>${wait.length}</b> đơn nghỉ chờ chị duyệt · bấm tên trên lịch để duyệt</div>` : ''}
+          ${week}
           <div class="card"><div class="cal-head"><button class="nb" data-lm="-1" aria-label="Tháng trước">‹</button><h2>Tháng ${m.getMonth() + 1}/${m.getFullYear()}</h2><button class="nb" data-lm="1" aria-label="Tháng sau">›</button>
             <button class="btn ghost" data-lm="0" style="min-height:38px;padding:6px 14px">Tháng này</button>
             <div class="legend"><span><i style="background:var(--green-2);border:1px solid var(--green)"></i>Đã duyệt</span><span><i style="background:var(--amber-2);border:1px solid var(--amber)"></i>Chờ duyệt</span><span>${inMonth.length} đơn trong tháng</span></div></div>
-          <div class="cal">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((x) => `<div class="dow">${x}</div>`).join('')}${cells.join('')}</div></div>
-          <p class="small muted">Lưu ở People OS · tab Lịch nghỉ. ${boss ? 'Bấm tên trên lịch để duyệt hoặc không duyệt.' : 'Bấm tên mình để xem; đơn còn chờ duyệt thì hủy được.'}</p>`;
+          <div class="cal lvcal">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((x) => `<div class="dow">${x}</div>`).join('')}${cells.join('')}</div>
+          <p class="small muted" style="margin:8px 0 0">Bấm một ngày để xem ai nghỉ ngày đó.</p></div>${dayBox}
+          ${foot}`;
       }
-      return `<div class="filters">${seg}<span class="small muted">Đăng ký nghỉ phải báo trước ít nhất <b>7 ngày</b> (sớm nhất từ ${WD[min.getDay()]} ${ddmm(min)}). Việc gấp thì nhắn trực tiếp chị.</span>
-          <button class="btn sun" id="addl" style="margin-left:auto">＋ Đăng ký nghỉ</button></div>
+      return `${head}
         ${boss && wait.length ? `<div class="card" style="margin-bottom:14px"><h2>⏳ Chờ chị duyệt · ${wait.length}</h2>${list(wait, li)}</div>` : ''}
-        <div class="card" style="margin-bottom:14px"><h2>${boss ? 'Lịch nghỉ sắp tới của mọi người' : 'Lịch nghỉ sắp tới của bạn'}</h2>${list(up, li, 'Chưa có ai đăng ký nghỉ.')}</div>
+        ${week}
+        <div class="card" style="margin-bottom:14px"><h2>Lịch nghỉ sắp tới của mọi người</h2>${list(up, li, 'Chưa có ai đăng ký nghỉ.')}</div>
         ${past.length ? `<div class="card"><h2>Đã qua, đã hủy, không duyệt</h2>${list(past, li)}</div>` : ''}
-        <p class="small muted">Lưu ở People OS · tab Lịch nghỉ. ${boss ? 'Bấm một đơn để duyệt hoặc không duyệt.' : 'Đơn còn chờ duyệt thì bấm vào để hủy.'}</p>`;
+        ${foot}`;
     },
 
     thuchi() {
@@ -1939,6 +1955,7 @@
     const editable = !t._old && (can('viec_sua_khac') || inMyDept(t));
     const hist = rep ? String(t['Báo cáo kết quả'] || '').split('\n').filter(String).slice(0, 5) : [];
     const cl = rep ? { items: [], rest: '' } : checksOf(t['Ghi chú']);
+    const picker = photoPicker();
     const el = sheet(`<form class="form" id="tf"><h2>${esc(t['Công việc'])}</h2>
       <div class="s">${esc([t['Mã'], t['Bộ phận'], t['Người làm']].filter(Boolean).join(' · '))}${rep ? ' · ' + esc(t['Chu kỳ']) : t['Hạn'] ? ' · <b>hạn ' + esc(t['Hạn']) + '</b>' : ''}</div>
       ${t['Kết quả cần đạt'] ? `<div>🎯 ${esc(t['Kết quả cần đạt'])}</div>` : ''}
@@ -1950,12 +1967,11 @@
         : `<label>Trạng thái</label><div class="status-pick">${ST.map((s) => `<button type="button" data-s="${s}" class="${s === st ? 'on' : ''}">${s}</button>`).join('')}</div>`}
       <label>${rep ? 'Ghi chú ngắn (không bắt buộc)' : 'Báo cáo kết quả'}<textarea name="report" placeholder="${rep ? 'Ví dụ: đã tưới, thiếu 1 vòi…' : 'Làm được gì, còn vướng gì…'}">${rep ? '' : esc(t['Báo cáo kết quả'])}</textarea></label>
       ${evidence(t['Bằng chứng'])}
-      ${can('dinh_kem') ? '<label class="drop">📎 Đính kèm ảnh hoặc file (chọn nhiều ảnh cùng lúc, tối đa 10)<input type="file" name="files" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx"><span class="s" id="fl">Chụp ảnh, chọn ảnh, PDF, Word, Excel</span></label>' : ''}
+      ${can('dinh_kem') ? picker.html : ''}
       <div id="tmsg"></div>
       ${t._old ? '<div class="banner" style="margin:0">Đang chờ Google cập nhật bảng mới. Tải lại trang sau ít phút.</div>' : editable ? `<button class="btn">${rep ? '✓ Xong lượt này' : 'Lưu'}</button>` : '<div class="banner" style="margin:0">Việc của bộ phận khác: bạn chỉ xem được.</div>'}</form>`);
     const te = el.querySelector('#tedit'); if (te) te.onclick = (e) => { e.preventDefault(); el.remove(); openTaskForm(t); };
-    const fin = el.querySelector('input[type=file]') || { files: [] };
-    if (fin.tagName) fin.onchange = () => { el.querySelector('#fl').textContent = fin.files.length ? [...fin.files].map((f) => f.name).join(', ') : 'Chụp ảnh, chọn ảnh, PDF, Word, Excel'; };
+    picker.bind(el);
     if (!editable) el.querySelectorAll('[data-s], textarea, [data-ck]').forEach((x) => (x.disabled = true));
     const cks = () => [...el.querySelectorAll('[data-ck]')].map((x) => x.checked);
     el.querySelectorAll('[data-ck]').forEach((x) => (x.onchange = () => { const c = cks(); el.querySelector('#ckn').textContent = c.filter(Boolean).length + '/' + c.length;
@@ -1967,11 +1983,7 @@
       const btn = el.querySelector('#tf .btn'); if (!btn) return; btn.disabled = true;
       const label = btn.textContent;
       try {
-        const files = [];
-        for (const f of [...fin.files].slice(0, 5)) {
-          btn.textContent = 'Đang gửi ' + f.name + '…';
-          files.push(await packFile(f));
-        }
+        const files = await picker.pack(btn);
         btn.textContent = 'Đang lưu…';
         const body = { row: t._row, code, status: rep ? 'Xong lượt này' : st, report: e.target.report.value, files };
         if (cl.items.length) body.checks = cks();
@@ -2026,17 +2038,29 @@
 
   /* ---------- Lịch nghỉ ---------- */
   function openLeaveForm() {
-    const min = new Date(today()); min.setDate(min.getDate() + 7);
+    const t0 = today(), soon = new Date(t0); soon.setDate(soon.getDate() + 7);
     const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const el = sheet(`<form class="form" id="lf"><h2>Đăng ký nghỉ</h2>
-      <div class="s">Người nghỉ: <b>${esc(S.user.name)}</b>. Phải báo trước ít nhất 7 ngày.</div>
-      <label>Từ ngày<input name="from" type="date" required min="${iso(min)}" value="${iso(min)}"></label>
-      <label>Đến ngày<input name="to" type="date" required min="${iso(min)}" value="${iso(min)}"></label>
+      <div class="s">Người nghỉ: <b>${esc(S.user.name)}</b>. Nên đăng ký trước 1 tuần để chị kịp xếp người; gần ngày vẫn gửi được.</div>
+      <label>Từ ngày<input name="from" type="date" required min="${iso(t0)}" value="${iso(soon)}"></label>
+      <label>Đến ngày<input name="to" type="date" required min="${iso(t0)}" value="${iso(soon)}"></label>
+      <div id="lwarn"></div><div id="loff"></div>
       <label>Nghỉ<select name="half"><option>Cả ngày</option><option>Sáng</option><option>Chiều</option></select></label>
       <label>Lý do<textarea name="reason" required placeholder="Ví dụ: về quê đám cưới em gái"></textarea></label>
       <div id="lmsg"></div><button class="btn">Gửi chị duyệt</button></form>`);
     const f = el.querySelector('#lf');
-    f.from.onchange = () => { f.to.min = f.from.value; if (f.to.value < f.from.value) f.to.value = f.from.value; };
+    const ymd = (v) => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+    const check = () => {
+      const a = ymd(f.from.value), b = ymd(f.to.value) || a;
+      const n = a ? Math.round((a - t0) / 864e5) : 99;
+      el.querySelector('#lwarn').innerHTML = a && n < 7 ? `<div class="msg warn">⏰ Còn ${n === 0 ? 'hôm nay' : n + ' ngày'} là tới ngày nghỉ, chưa đủ 1 tuần. Vẫn gửi được, đơn sẽ ghi “Báo gấp”; nhớ nhắn chị và bàn giao việc.</div>` : '';
+      // Ai đã nghỉ trùng những ngày này
+      const who = a ? [...new Set((S.data.leaves || []).filter((l) => !/Đã hủy|Không duyệt/.test(l['Trạng thái']) && l['Người nghỉ'] !== S.user.name)
+        .filter((l) => { const x = pdate(l['Từ ngày']), y = pdate(l['Đến ngày']) || x; return x && x <= b && y >= a; }).map((l) => l['Người nghỉ']))] : [];
+      el.querySelector('#loff').innerHTML = who.length ? `<div class="s">👥 Những ngày này đã có <b>${esc(who.join(', '))}</b> xin nghỉ.</div>` : '';
+    };
+    f.from.onchange = () => { f.to.min = f.from.value; if (f.to.value < f.from.value) f.to.value = f.from.value; check(); };
+    f.to.onchange = check; check();
     f.onsubmit = async (e) => {
       e.preventDefault();
       const btn = f.querySelector('.btn'); if (btn.disabled) return; btn.disabled = true; btn.textContent = 'Đang gửi…';
@@ -2051,7 +2075,7 @@
     const boss = S.user.role === 'chi', own = l['Người nghỉ'] === S.user.name && l['Trạng thái'] === 'Chờ duyệt';
     const el = sheet(`<h2>Đơn nghỉ · ${esc(l['Người nghỉ'])}</h2>
       <div class="s">${esc(l['Từ ngày'])}${l['Đến ngày'] && l['Đến ngày'] !== l['Từ ngày'] ? ' – ' + esc(l['Đến ngày']) : ''} · ${esc(l['Số ngày'])} ngày · ${esc(l['Buổi'])}</div>
-      <p>${esc(l['Lý do'])}</p><div class="s">Gửi lúc ${esc(l['Gửi lúc'])} · ${chip(l['Trạng thái'])}${l['Người duyệt'] ? ' · ' + esc(l['Người duyệt']) : ''}</div>
+      ${l['Lý do'] ? `<p>${esc(l['Lý do'])}</p>` : ''}<div class="s">${l['Gửi lúc'] ? 'Gửi lúc ' + esc(l['Gửi lúc']) + ' · ' : ''}${leaveLate(l) ? '<span class="chip amber">Báo gấp</span> ' : ''}${chip(l['Trạng thái'])}${l['Người duyệt'] ? ' · ' + esc(l['Người duyệt']) : ''}</div>
       ${boss && !/Đã hủy/.test(l['Trạng thái']) ? `<label class="form" style="margin-top:12px">Ghi chú (không bắt buộc)<input id="lnote" maxlength="300"></label>
         <div class="row" style="margin-top:12px"><button class="btn" data-ld="Đã duyệt">✓ Duyệt</button><button class="btn ghost" data-ld="Không duyệt">Không duyệt</button></div>` : ''}
       ${!boss && own ? '<div class="row" style="margin-top:12px"><button class="btn ghost" data-ld="Đã hủy">Hủy đơn này</button></div>' : ''}
@@ -2237,17 +2261,56 @@
     return links.length ? `<div class="s">Đã đính kèm: ${links.map((l, i) => `<a href="${esc(l)}" target="_blank" rel="noopener">file ${i + 1}</a>`).join(' · ')}</div>` : '';
   };
 
-  /** Ảnh: thu nhỏ còn cạnh dài 1600px, JPEG. File khác: giữ nguyên. Trả {name, mime, data base64}. */
+  /**
+   * Ô ảnh báo cáo (chị dặn 19/12): bấm "Chụp thêm ảnh" nhiều lần, chọn nhiều ảnh, gắn file riêng; xem trước, bỏ ảnh chụp hỏng.
+   * Ảnh nén nhẹ (cạnh dài 1280px) trước khi gửi; Drive xếp vào thư mục Báo cáo theo năm, tháng.
+   */
+  const PICK_MAX = 20;
+  function photoPicker() {
+    const list = [];
+    const html = `<div class="pick"><div class="pick-h">📷 Ảnh báo cáo, file đính kèm <span class="small muted" data-pn>(tối đa ${PICK_MAX})</span></div>
+      <div class="pick-b"><label class="pbtn">📷 Chụp thêm ảnh<input type="file" accept="image/*" capture="environment" data-pk="cam" hidden></label>
+      <label class="pbtn">🖼️ Chọn ảnh có sẵn<input type="file" accept="image/*" multiple data-pk="img" hidden></label>
+      <label class="pbtn">📎 Gắn file<input type="file" accept="application/pdf,.doc,.docx,.xls,.xlsx,image/*" multiple data-pk="doc" hidden></label></div>
+      <div class="pick-g" data-pg></div><div class="small muted">Ảnh tự nén nhẹ trước khi gửi, lưu vào thư mục Báo cáo theo đúng năm, tháng trên Drive.</div></div>`;
+    let root = null;
+    const draw = () => {
+      if (!root) return;
+      root.querySelector('[data-pn]').textContent = list.length ? `· ${list.length}/${PICK_MAX}` : `(tối đa ${PICK_MAX})`;
+      root.querySelector('[data-pg]').innerHTML = list.map((x, i) => `<div class="pk">${x.url ? `<img src="${x.url}" alt="">` : `<div class="pk-f">📄<span>${esc(x.f.name)}</span></div>`}<button type="button" data-rm="${i}" aria-label="Bỏ">×</button></div>`).join('');
+      root.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { const [x] = list.splice(+b.dataset.rm, 1); if (x && x.url) URL.revokeObjectURL(x.url); draw(); }));
+    };
+    return {
+      html,
+      bind(el) {
+        root = el.querySelector('.pick'); if (!root) return;
+        root.querySelectorAll('[data-pk]').forEach((inp) => (inp.onchange = () => {
+          for (const f of [...inp.files]) {
+            if (list.length >= PICK_MAX) { S.toast = `Tối đa ${PICK_MAX} ảnh, file mỗi lần báo cáo`; toast(); break; }
+            list.push({ f, url: /^image\//.test(f.type) ? URL.createObjectURL(f) : '' });
+          }
+          inp.value = ''; draw();
+        }));
+      },
+      async pack(btn) {
+        const out = [];
+        for (let i = 0; i < list.length; i++) { btn.textContent = `Đang nén ảnh ${i + 1}/${list.length}…`; out.push(await packFile(list[i].f)); }
+        return out;
+      },
+    };
+  }
+
+  /** Ảnh: nén nhẹ còn cạnh dài 1280px, JPEG chất lượng 0.7 (chị dặn 19/12: ảnh thật nhẹ). File khác: giữ nguyên. Trả {name, mime, data base64}. */
   async function packFile(f) {
     if (f.size > 10 * 1024 * 1024 && !/^image\//.test(f.type)) throw new Error('File quá 10MB: ' + f.name);
     if (/^image\/(jpeg|png|webp|heic|heif)/.test(f.type)) {
       try {
         const bmp = await createImageBitmap(f);
-        const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+        const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
         const c = document.createElement('canvas');
         c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
         c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-        const url = c.toDataURL('image/jpeg', 0.82);
+        const url = c.toDataURL('image/jpeg', 0.7);
         return { name: f.name.replace(/\.[^.]+$/, '') + '.jpg', mime: 'image/jpeg', data: url.split(',')[1] };
       } catch (e) { /* trình duyệt không đọc được ảnh: gửi nguyên file */ }
     }
@@ -2546,7 +2609,8 @@
       const a = document.getElementById('addl'); if (a) a.onclick = openLeaveForm;
       document.querySelectorAll('[data-lv]').forEach((b) => (b.onclick = () => { S.leaveView = b.dataset.lv; render(); }));
       document.querySelectorAll('[data-lm]').forEach((b) => (b.onclick = () => { const v = +b.dataset.lm, m = S.leaveMonth; S.leaveMonth = v ? new Date(m.getFullYear(), m.getMonth() + v, 1) : null; render(); }));
-      document.querySelectorAll('[data-leave]').forEach((li) => (li.onclick = () => openLeave(li.dataset.leave)));
+      document.querySelectorAll('[data-lday]').forEach((b) => (b.onclick = () => { S.leaveDay = S.leaveDay === b.dataset.lday ? null : b.dataset.lday; render(); }));
+      document.querySelectorAll('[data-leave]').forEach((li) => (li.onclick = (e) => { e.stopPropagation(); openLeave(li.dataset.leave); }));
     },
     lich() {
       if (document.getElementById('qf')) BIND.quet();
