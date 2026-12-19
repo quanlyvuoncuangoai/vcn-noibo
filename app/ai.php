@@ -34,6 +34,7 @@ function ai_push(array &$d): void
         api_call('POST', [], ['action' => 'aiSync', 'rows' => $rows]);
         foreach ($d['req'] as &$r) $r['_sync'] = 1;
         unset($r);
+        unset($d['pushErr']);
     } catch (Throwable $e) { $d['pushErr'] = $e->getMessage(); }
 }
 
@@ -43,7 +44,10 @@ function ai_pull(array &$d, bool $force): void
     if (!cfg('api_url') || (!$force && time() - (int) $d['pullAt'] < AI_PULL_EVERY)) return;
     $d['pullAt'] = time();
     try {
-        $rows = api_call('GET', ['what' => 'ai'])['ai'] ?? [];
+        $res = api_call('GET', ['what' => 'ai']);
+        // Bản Apps Script cũ không có 'ai': coi là lỗi, đừng đánh dấu mọi dòng là chưa gửi
+        if (!array_key_exists('ai', $res)) throw new RuntimeException('Apps Script chưa có phần Phòng AI');
+        $rows = $res['ai'];
         if (isset($rows['err'])) throw new RuntimeException((string) $rows['err']);
         $by = [];
         foreach ($rows as $r) $by[(string) ($r['Mã'] ?? '')] = $r;
