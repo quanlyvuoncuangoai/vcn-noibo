@@ -168,11 +168,22 @@ function vSell() {
   const items = (D.menu || []).filter((x) => x.on && x.price > 0).filter((x) => f ? fold(x.name).includes(f) : !UI.cat || x.cat === UI.cat);
   const cats = D.cats.filter((c) => (D.menu || []).some((x) => x.on && x.price > 0 && x.cat === c));
   return `${noAcc}<div class="sell"><div class="box">
-      <div class="srch"><input id="q" placeholder="Tìm món, hoặc quét mã vạch / mã vé / mã ưu đãi rồi Enter" value="${esc(UI.q)}" autocomplete="off"><button class="btn gh" data-custom>＋ Món khác</button></div>
+      <div class="srch"><input id="q" placeholder="Tìm món, hoặc quét mã vạch / mã vé / mã ưu đãi rồi Enter" value="${esc(UI.q)}" autocomplete="off"><button class="btn gh" data-cam title="Quét mã QR vé, mã món bằng camera">📷 Quét đơn</button><button class="btn gh" data-custom>＋ Món khác</button></div>
       <div class="chips"><button data-cat="" class="${!UI.cat ? 'on' : ''}">Tất cả</button>${cats.map((c) => `<button data-cat="${esc(c)}" class="${UI.cat === c ? 'on' : ''}">${esc(c)}</button>`).join('')}</div>
       <div class="grid">${items.map((x) => `<button class="it" data-add="${esc(x.id)}"><b>${esc(x.name)}</b><span>${vnd(x.price)}</span>${cnt[x.id] ? `<i class="q">× ${cnt[x.id]}</i>` : ''}</button>`).join('') || '<div class="empty">Không có món khớp.</div>'}</div>
-      ${D.walkins.length ? `<h3 style="margin:16px 0 6px;font-size:15px">Khách đặt vé web hôm nay · ${D.walkins.length}</h3><table><tbody>${D.walkins.map((w) => `<tr><td><b>${esc(w.name)}</b> <span class="muted sm">${esc(w.code)} · ${w.n} người${w.in ? ' · đã check-in' : ''}</span><div class="sm muted">${esc(w.pkg)}${w.items ? ' · ' + esc(w.items) : ''}</div></td><td class="r">${w.paid ? `<b class="green">đã cọc/trả ${vnd(w.paid)}</b>` : '<span class="muted">chưa cọc</span>'}${w.total ? `<div class="sm muted">tổng ${vnd(w.total)}</div>` : ''}<button class="btn gh sm" data-wk="${esc(w.code)}">Gắn vào đơn</button></td></tr>`).join('')}</tbody></table>` : ''}
+      ${vBooked()}
     </div>${vCart()}</div>`;
+}
+/** Khách đã đặt hôm nay: vé web (khách lẻ) và đoàn trường. Gắn vào đơn để hoá đơn ghi đúng khách, trừ tiền đã trả trước. */
+const cocChip = (w) => w.coc === 'cho' ? '<span class="tag" style="background:#fff2d3">ảnh cọc chờ xác nhận</span>' : w.coc === 'sai' ? '<span class="tag" style="background:#fde8e6">ảnh cọc chưa đúng</span>' : '';
+function vBooked() {
+  const W = D.walkins || [], G = D.groups || [];
+  if (!W.length && !G.length) return '<p class="muted sm" style="margin-top:14px">Hôm nay chưa có khách đặt trước. Khách đưa mã QR vé thì bấm 📷 Quét đơn.</p>';
+  return `<h3 style="margin:16px 0 6px;font-size:15px">Khách đã đặt hôm nay · ${W.length} vé web${G.length ? ' · ' + G.length + ' đoàn' : ''}</h3><table><tbody>
+    ${W.map((w) => `<tr><td><b>${esc(w.name)}</b> <span class="muted sm">${esc(w.code)} · ${w.n} người</span> ${w.in ? '<span class="tag" style="background:#e6f2e7">đã check-in</span>' : ''} ${cocChip(w)}<div class="sm muted">${esc(w.pkg)}${w.items ? ' · ' + esc(w.items) : ''}</div></td>
+      <td class="r">${w.paid ? `<b class="green">đã trả ${vnd(w.paid)}</b>` : '<span class="muted">chưa trả trước</span>'}${w.total ? `<div class="sm muted">tổng ${vnd(w.total)}</div>` : ''}<div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px">${w.in ? '' : `<button class="btn gh sm" data-ci="${esc(w.code)}">✓ Check-in</button>`}<button class="btn gh sm" data-wk="${esc(w.code)}">Gắn vào đơn</button></div></td></tr>`).join('')}
+    ${G.map((g) => `<tr><td><b>🚌 ${esc(g.name)}</b> <span class="muted sm">${esc(g.code)} · ${g.n} khách${g.time ? ' · ' + esc(g.time) : ''}</span><div class="sm muted">Đoàn trường: cô, phụ huynh mua thêm thì gắn vào đây</div></td><td class="r"><button class="btn gh sm" data-gk="${esc(g.code)}">Gắn vào đơn</button></td></tr>`).join('')}
+  </tbody></table>`;
 }
 function vCart() {
   const c = cart(), t = totals();
@@ -272,11 +283,52 @@ function scan(raw) {
   const V = v.toUpperCase(), m = (D.menu || []).find((x) => x.on && [x.bar, x.pcode, x.id].some((k) => k && String(k).toUpperCase() === V));
   if (m) { addItem(m.id); toast('＋ ' + m.name); return true; }
   const w = D.walkins.find((x) => x.code.toUpperCase() === V);
-  if (w) { const c = cart(); c.cust = Object.assign({}, w); if (w.paid) c.pre = String(w.paid); if (!c.label) c.label = w.name; keep(); render(); toast('Đã gắn khách đặt vé ' + w.name + (w.paid ? ', đã trả ' + vnd(w.paid) : '')); return true; }
+  if (w) { attachWalkin(w); if (!w.in) toast('Khách chưa check-in: bấm ✓ Check-in ở danh sách khách đã đặt'); return true; }
   const o = (D.offers || []).find((x) => x.code === V);
   if (o) { cart().promo = o.code; keep(); render(); toast('Áp mã ' + o.code); return true; }
+  if (/^VCN-[A-Z0-9]+-[A-Z0-9]+$/.test(V) || /^\d{9,11}$/.test(V.replace(/\D/g, '')) && V.replace(/\D/g, '').length === V.length) { donModal(V); return true; }
   return false;
 }
+/* ---------- quét đơn bằng camera (iPad, điện thoại): QR vé VCN-…, mã vạch món, mã ưu đãi ---------- */
+let CAM = null, READ = null;
+async function qrReader() {
+  if (READ) return READ;
+  if ('BarcodeDetector' in window) {
+    try { const fm = await window.BarcodeDetector.getSupportedFormats(); const want = ['qr_code', 'code_128', 'ean_13'].filter((f) => fm.includes(f));
+      if (want.includes('qr_code')) { const bd = new window.BarcodeDetector({ formats: want }); return (READ = async (v) => { const r = await bd.detect(v); return r[0] && r[0].rawValue; }); } } catch (e) { /* dùng jsQR */ }
+  }
+  await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'assets/jsqr.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+  const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+  return (READ = async (v) => { const w = v.videoWidth, h = v.videoHeight; if (!w) return null; const k = Math.min(1, 640 / Math.max(w, h)); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    x.drawImage(v, 0, 0, c.width, c.height); const r = window.jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'dontInvert' }); return r && r.data; });
+}
+function camStop() { if (CAM) { CAM.getTracks().forEach((t) => t.stop()); CAM = null; } }
+async function camModal() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast('Máy này không mở được camera. Gõ mã vé vào ô tìm rồi Enter.', 1);
+  try { CAM = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); } catch (e) { return toast('Chưa mở được camera. Cho phép trình duyệt dùng camera rồi bấm lại.', 1); }
+  const ov = modal(`<h2>Quét đơn</h2><p class="muted sm" style="margin:0 0 8px">Đưa mã QR trên vé của khách (hoặc mã vạch món) vào khung.</p><video playsinline muted style="width:100%;border-radius:12px;background:#000"></video>
+    <div class="acts"><button class="btn gh" data-x>Đóng</button></div>`);
+  const v = $('video', ov); v.srcObject = CAM; v.play().catch(() => {});
+  let read; try { read = await qrReader(); } catch (e) { camStop(); ov.remove(); return toast('Chưa tải được bộ đọc QR. Gõ mã vé vào ô tìm.', 1); }
+  const tick = async () => {
+    if (!CAM || !document.body.contains(ov)) return camStop();
+    let t = null; try { t = v.readyState >= 2 ? await read(v) : null; } catch (e) { /* khung lỗi */ }
+    if (t) { if (navigator.vibrate) navigator.vibrate(80); camStop(); ov.remove(); if (!scan(t)) toast('Mã ' + String(t).slice(0, 40) + ' không phải vé, món hay mã ưu đãi', 1); return; }
+    setTimeout(tick, 220);
+  };
+  tick();
+}
+/** Đơn vé web theo mã / SĐT (mọi ngày): xem đơn, check-in, gắn vào đơn đang bán (chỉ đơn hôm nay). */
+async function donModal(q) {
+  let j; try { j = await api('don', null, '&q=' + encodeURIComponent(q)); } catch (e) { return toast(e.message, 1); }
+  if (!j.list.length) return toast('Không thấy đơn vé ' + q + '. Đơn mới đặt có thể chưa về, thử lại sau ít phút.', 1);
+  modal(`<h2>Đơn vé web</h2>${j.list.map((w) => { const today = w.day === j.today;
+    return `<div class="note" style="margin:8px 0"><b>${esc(w.name)}</b> · ${esc(w.code)}${w.huy ? ' · <b class="red">ĐÃ HUỶ</b>' : ''}<br>Ngày đến <b>${dmy(w.day)}</b>${today ? ' (hôm nay)' : ' · <b class="red">không phải hôm nay</b>'} · ${w.n} người<br>${esc(w.pkg)}${w.items ? ' · ' + esc(w.items) : ''}<br>
+      Tổng ${vnd(w.total)} · ${w.paid ? '<b class="green">đã trả ' + vnd(w.paid) + '</b>' : 'chưa trả trước'} ${cocChip(w)}${w.in ? '<br><b class="green">Đã check-in ' + esc(w.in) + '</b>' : ''}
+      ${today && !w.huy ? `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">${w.in ? '' : `<button class="btn sm" data-ci="${esc(w.code)}">✓ Check-in</button>`}<button class="btn gh sm" data-wkx='${esc(JSON.stringify(w))}'>Gắn vào đơn</button></div>` : ''}</div>`; }).join('')}
+    <div class="acts"><button class="btn gh" data-x>Đóng</button></div>`);
+}
+function attachWalkin(w) { const c = cart(); c.cust = Object.assign({}, w); c.pre = w.paid ? String(w.paid) : ''; if (!c.label) c.label = w.name; keep(); render(); toast('Đã gắn ' + w.name + (w.paid ? ', đã trả trước ' + vnd(w.paid) : '')); }
 /* ---------- hộp thoại ---------- */
 function modal(html, bind) {
   const ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = `<div class="md">${html}</div>`;
@@ -387,8 +439,12 @@ document.addEventListener('click', async (e) => {
     if (ds.bf !== undefined) { UI.bf = ds.bf; return render(); }
     if (ds.cfgsave !== undefined) { const j = await api('cfg', { earn: num($('#ce').value), ptVal: num($('#cv').value) }); D.cfg = j.cfg; return toast('Đã lưu cách tích điểm'); }
     if (ds.cust !== undefined) return custModal();
-    if (ds.wk) { const w = D.walkins.find((x) => x.code === ds.wk); if (w) { c.cust = w; if (w.paid) c.pre = String(w.paid); if (!c.label) c.label = w.name; keep(); render(); toast('Đã gắn ' + w.name + ' vào đơn'); } return; }
+    if (ds.wk) { const w = D.walkins.find((x) => x.code === ds.wk); if (w) attachWalkin(w); return; }
     if (ds.custom !== undefined) return customModal();
+    if (ds.cam !== undefined) return camModal();
+    if (ds.wkx) { const w = JSON.parse(ds.wkx); t.closest('.ov') && t.closest('.ov').remove(); return attachWalkin(w); }
+    if (ds.gk) { const g = (D.groups || []).find((x) => x.code === ds.gk); if (g) { c.cust = { code: g.code, name: g.name }; c.pre = ''; if (!c.label) c.label = g.name; keep(); render(); toast('Đã gắn đoàn ' + g.name); } return; }
+    if (ds.ci) { t.disabled = true; const r = await api('checkin', { code: ds.ci }); const w = (D.walkins || []).find((x) => x.code === ds.ci); if (w) w.in = r.at; const ov = t.closest('.ov'); if (ov) ov.remove(); render(); return toast(r.already ? 'Khách đã check-in lúc ' + r.at : 'Đã check-in ' + ds.ci); }
     if (ds.today !== undefined) { location.hash = '#ban'; return load(); }
     if (ds.reprint) { const b = D.bills.find((x) => x.no === ds.reprint); if (b) printBill(b); return; }
     if (ds.void) return voidModal(ds.void);
@@ -427,7 +483,7 @@ document.addEventListener('change', (e) => {
   if (e.target.dataset.mf === 'on') { MDRAFT[+e.target.dataset.i].on = e.target.checked; render(); }
 });
 function custModal() {
-  modal(`<h2>Gắn khách vào đơn</h2>${D.walkins.length ? `<label>Khách đặt vé web hôm nay<select id="wk"><option value="">— chọn —</option>${D.walkins.map((w) => `<option value="${esc(w.code)}">${esc(w.name)} · ${esc(w.code)}${w.paid ? ' · đã trả ' + vnd(w.paid) : ''}</option>`).join('')}</select></label><div class="muted sm" style="margin-top:8px">Hoặc khách không đặt trước:</div>` : ''}
+  modal(`<h2>Gắn khách vào đơn</h2>${D.walkins.length || (D.groups || []).length ? `<label>Khách đã đặt hôm nay<select id="wk"><option value="">— chọn —</option>${D.walkins.map((w) => `<option value="${esc(w.code)}">${esc(w.name)} · ${esc(w.code)}${w.paid ? ' · đã trả ' + vnd(w.paid) : ''}</option>`).join('')}${(D.groups || []).map((g) => `<option value="${esc(g.code)}">🚌 ${esc(g.name)} · ${esc(g.code)}</option>`).join('')}</select></label><div class="muted sm" style="margin-top:8px">Hoặc khách không đặt trước:</div>` : ''}
     <label>Số điện thoại (tích điểm)<input id="cp" inputmode="tel" placeholder="gõ 4 số cuối để tìm khách cũ" autocomplete="off"></label><div id="cl"></div>
     <label>Tên khách<input id="cn" placeholder="vd: Anh Minh"></label><p class="muted sm" style="margin:6px 0 0">Có số điện thoại thì khách được tích điểm (${vnd((D.cfg || {}).earn || 0)} = 1 điểm, 1 điểm trừ ${vnd((D.cfg || {}).ptVal || 0)}).</p>
     <div class="acts"><button class="btn gh" data-x>Huỷ</button><button class="btn" id="ok">Gắn</button></div>`, (ov) => {
@@ -440,7 +496,9 @@ function custModal() {
     $('#ok', ov).onclick = () => {
       const c = cart(), code = ($('#wk', ov) || {}).value, w = D.walkins.find((x) => x.code === code), ph = $('#cp', ov).value.replace(/\D/g, ''), nm = $('#cn', ov).value.trim();
       if (ph && ph.length < 9) return toast('Số điện thoại chưa đủ', 1);
-      if (w) { c.cust = Object.assign({}, w); if (w.paid) c.pre = String(w.paid); if (!c.label) c.label = w.name; }
+      const g = !w && (D.groups || []).find((x) => x.code === code);
+      if (w) { c.cust = Object.assign({}, w); c.pre = w.paid ? String(w.paid) : ''; if (!c.label) c.label = w.name; }
+      else if (g) { c.cust = { code: g.code, name: g.name }; if (!c.label) c.label = g.name; }
       else if (ph || nm) c.cust = { code: '', name: nm || (pick && pick.name) || '' };
       if (c.cust && ph) { c.cust.phone = ph; c.cust.pts = pick && pick.phone === ph ? pick.pts : 0; if (nm) c.cust.name = nm; }
       keep(); ov.remove(); render();
@@ -512,9 +570,10 @@ function vKho() {
   const low = [...used].filter((m) => M[m] && ((K.qty || {})[m] || 0) <= ((K.min || {})[m] || 0) && ((K.min || {})[m] || (K.qty || {})[m] < 0)).length;
   const val = [...used].reduce((t, m) => t + Math.max(0, (K.qty || {})[m] || 0) * ((M[m] || {}).cost || 0), 0);
   const menu = (D.menu || []).filter((x) => x.on), noLink = menu.filter((x) => !x.pcode).length, noBom = menu.filter((x) => x.pcode && !(K.bom || {})[x.pcode]).length;
-  const kind = { ban: 'Bán (tự trừ)', hoan: 'Huỷ / trả (cộng lại)', in: 'Nhập hàng', out: 'Xuất huỷ', check: 'Kiểm kho' };
+  const kind = { ban: 'Bán (tự trừ)', hoan: 'Huỷ / trả (cộng lại)', in: 'Nhập hàng', out: 'Xuất kho', huy: 'Huỷ hàng', check: 'Kiểm kho' };
   return `<div class="box"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;font-size:18px;flex:1">Kho nguyên liệu</h2>
-      ${D.may.kho ? '<button class="btn sm" data-kact="in">＋ Nhập hàng</button><button class="btn gh sm" data-kact="check">Kiểm kho</button><button class="btn gh sm" data-kact="out">Xuất huỷ</button><button class="btn gh sm" data-kact="min">Mức báo sắp hết</button>' : ''}<button class="btn gh sm" data-kref>Lấy công thức mới</button></div>
+      ${D.may.kho ? '<a class="btn sm" href="./#kho" target="_top" title="Cùng trang kho với Phòng Vận hành">📦 Mở Kho đầy đủ</a><button class="btn gh sm" data-kact="in">＋ Nhập hàng</button><button class="btn gh sm" data-kact="out">Xuất kho</button><button class="btn gh sm" data-kact="huy">Huỷ hàng</button><button class="btn gh sm" data-kact="check">Kiểm kho</button><button class="btn gh sm" data-kact="min">Mức báo sắp hết</button>' : ''}<button class="btn gh sm" data-kref>Lấy công thức mới</button></div>
+    ${D.may.kho ? '<p class="muted sm" style="margin:6px 0 0">Quầy và Vận hành nhập, xuất, huỷ, kiểm cùng một kho. Mỗi phiếu tự ghi về Supply OS · tab Nhật ký kho noibo (ai làm, lúc nào, lý do). “Mở Kho đầy đủ” có nhập hàng loạt, kiểm theo nhóm, quét mã, in phiếu.</p>' : ''}
     <div class="kpi"><div class="kc"><div class="n">Nguyên liệu đang theo dõi</div><div class="v">${used.size}</div><div class="sm muted">công thức ${Object.keys(K.bom || {}).length} món · Product OS ${K.at ? new Date(K.at * 1000).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '—'}</div></div>
       <div class="kc"><div class="n">Giá trị tồn (giá kế hoạch)</div><div class="v">${vnd(val)}</div></div>
       <div class="kc"><div class="n">Sắp hết / âm kho</div><div class="v ${low ? 'r' : 'g'}">${low}</div></div>
@@ -528,12 +587,12 @@ function vKho() {
 }
 function khoModal(kind) {
   const K = UI.kho, M = K.mats || {}, ids = Object.keys(M).sort((a, b) => M[a].name.localeCompare(M[b].name));
-  const T = { in: ['Nhập hàng', 'Số lượng nhập'], out: ['Xuất huỷ (hư, hết hạn, đổ vỡ)', 'Số lượng huỷ'], check: ['Kiểm kho', 'Số thực tế đếm được'], min: ['Mức báo sắp hết', 'Còn bằng hoặc dưới mức này thì báo'] }[kind];
+  const T = { in: ['Nhập hàng', 'Số lượng nhập'], out: ['Xuất kho (cho đoàn, workshop, chuyển khu khác)', 'Số lượng xuất'], huy: ['Huỷ hàng (hư, hết hạn, đổ vỡ)', 'Số lượng huỷ'], check: ['Kiểm kho', 'Số thực tế đếm được'], min: ['Mức báo sắp hết', 'Còn bằng hoặc dưới mức này thì báo'] }[kind];
   const lines = [];
   modal(`<h2>${T[0]}</h2><datalist id="mlist">${ids.map((m) => `<option value="${esc(M[m].name)} · ${esc(m)}">`).join('')}</datalist>
     <div id="kl"></div><button class="btn gh sm" id="kadd" style="margin-top:8px">＋ Thêm dòng</button>
     ${kind === 'in' ? `<div class="row2"><label>Nhà cung cấp<input id="ksup"></label><label>Tổng tiền hàng (đ)<input id="kcost" inputmode="numeric"></label></div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="kpaid" style="width:auto"> Đã trả tiền → ghi một dòng chi vào Nhập nhanh cho Tài chính đối soát</label>` : ''}
-    ${kind !== 'min' ? `<label>${kind === 'in' ? 'Ghi chú' : kind === 'out' ? 'Lý do (bắt buộc)' : 'Ghi chú lần kiểm (bắt buộc)'}<input id="knote"></label>` : ''}
+    ${kind !== 'min' ? `<label>${kind === 'in' ? 'Ghi chú' : kind === 'out' || kind === 'huy' ? 'Lý do (bắt buộc)' : 'Ghi chú lần kiểm (bắt buộc)'}<input id="knote"></label>` : ''}
     <div class="acts"><button class="btn gh" data-x>Huỷ</button><button class="btn" id="ok">Lưu</button></div>`, (ov) => {
     const draw = () => { $('#kl', ov).innerHTML = lines.map((l, i) => { const m = M[l.m]; return `<div class="row2" style="margin-top:8px;grid-template-columns:2fr 1fr"><input data-kn="${i}" list="mlist" placeholder="gõ tên nguyên liệu" value="${m ? esc(m.name + ' · ' + l.m) : ''}"><label style="margin:0">${T[1]}${m ? ' (' + esc(m.u) + ')' : ''}<input data-kv="${i}" inputmode="decimal" value="${l.qty || ''}">${m && m.pu && m.per > 1 && kind === 'in' ? `<span class="sm muted">1 ${esc(m.pu)} = ${fq(m.per)} ${esc(m.u)}</span>` : ''}${m && kind === 'check' ? `<span class="sm muted">máy đang ghi ${fq((K.qty || {})[l.m] || 0)}</span>` : ''}</label></div>`; }).join(''); };
     lines.push({ m: '', qty: '' }); draw();

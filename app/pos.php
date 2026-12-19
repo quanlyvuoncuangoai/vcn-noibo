@@ -464,6 +464,12 @@ function pos_bom(bool $force = false): array
     return json_decode(json_encode($c), true);
 }
 function pos_stock(): array { return jload('pos_stock', []) + ['qty' => [], 'min' => [], 'log' => []]; }
+/** Số thứ tự phiếu kho (tăng dần, để gửi Supply OS theo thứ tự). Sổ cũ chưa có số thì đánh số lần lượt trước. */
+function pos_log_id(array &$s): int
+{
+    if (!isset($s['n'])) { $n = 0; foreach ($s['log'] as $i => $l) $s['log'][$i]['id'] = ++$n; $s['n'] = $n; }
+    return ++$s['n'];
+}
 /** Cộng/trừ kho theo danh sách [mã Product OS, số phần]. sign -1 bán, +1 huỷ/trả. Không có công thức thì bỏ qua. */
 function pos_stock_move(array $lines, int $sign, string $ref, string $by): void
 {
@@ -472,7 +478,7 @@ function pos_stock_move(array $lines, int $sign, string $ref, string $by): void
     if (!$d) return;
     $s = pos_stock(); $at = pos_now()->format('d/m/Y H:i');
     foreach ($d as $m => $q) { $s['qty'][$m] = round(($s['qty'][$m] ?? 0) + $sign * $q, 3); }
-    $s['log'][] = ['at' => $at, 'by' => $by, 'k' => $sign < 0 ? 'ban' : 'hoan', 'ref' => $ref, 'd' => array_map(fn($q) => round($sign * $q, 3), $d)];
+    $s['log'][] = ['id' => pos_log_id($s), 'at' => $at, 'by' => $by, 'k' => $sign < 0 ? 'ban' : 'hoan', 'ref' => $ref, 'd' => array_map(fn($q) => round($sign * $q, 3), $d)];
     $s['log'] = array_slice($s['log'], -4000);
     jsave('pos_stock', $s);
 }
@@ -542,13 +548,13 @@ function pos_price_notify(array $alerts, string $by): void
 
 /** Nhập hàng (+), kiểm kho (đặt số thực tế), xuất kho (−), đặt mức tối thiểu. lines: [{m, qty, price?}] theo đơn vị gốc.
  *  Mỗi phiếu có số phiếu (PN/PX/PK-yymmdd-nn). Nhập có giá khác giá cũ thì cập nhật giá và báo chị. */
-function pos_stock_act(string $kind, array $in, string $by): array
+function pos_stock_act(string $kind, array $in, string $by, string $src = 'quay'): array
 {
     $mats = pos_items();
     $note = mb_substr(trim((string) ($in['note'] ?? '')), 0, 200);
-    if (in_array($kind, ['out', 'check'], true) && mb_strlen($note) < 3) throw new RuntimeException($kind === 'out' ? 'Ghi lý do xuất kho' : 'Ghi chú lần kiểm kho (ai kiểm, kiểm gì)');
+    if (in_array($kind, ['out', 'check', 'huy'], true) && mb_strlen($note) < 3) throw new RuntimeException($kind === 'out' ? 'Ghi lý do xuất kho' : ($kind === 'huy' ? 'Ghi lý do huỷ (hư, hết hạn, đổ vỡ…)' : 'Ghi chú lần kiểm kho (ai kiểm, kiểm gì)'));
     $alerts = [];
-    $s = pos_lock(function () use ($kind, $in, $by, $mats, $note, &$alerts) {
+    $s = pos_lock(function () use ($kind, $in, $by, $mats, $note, $src, &$alerts) {
         $s = pos_stock(); $d = []; $pr = []; $was = [];
         foreach (array_slice((array) ($in['lines'] ?? []), 0, 300) as $l) {
             $m = (string) ($l['m'] ?? ''); if (!isset($mats[$m])) continue;
@@ -561,9 +567,9 @@ function pos_stock_act(string $kind, array $in, string $by): array
         }
         if ($kind !== 'min' && !$d) throw new RuntimeException('Chưa có dòng nào');
         if ($kind !== 'min') {
-            $pre = ['in' => 'PN', 'out' => 'PX', 'check' => 'PK'][$kind];
+            $pre = ['in' => 'PN', 'out' => 'PX', 'check' => 'PK', 'huy' => 'PH'][$kind];
             $day = pos_now()->format('ymd'); $s['seq'][$pre . $day] = (int) ($s['seq'][$pre . $day] ?? 0) + 1; $s['seq'] = array_slice($s['seq'], -60, null, true);
-            $row = ['code' => $pre . '-' . $day . '-' . str_pad((string) $s['seq'][$pre . $day], 2, '0', STR_PAD_LEFT), 'at' => pos_now()->format('d/m/Y H:i'), 'by' => $by, 'k' => $kind, 'ref' => $note, 'd' => $d ?: new stdClass()];
+            $row = ['id' => pos_log_id($s), 'code' => $pre . '-' . $day . '-' . str_pad((string) $s['seq'][$pre . $day], 2, '0', STR_PAD_LEFT), 'at' => pos_now()->format('d/m/Y H:i'), 'by' => $by, 'k' => $kind, 'src' => $src === 'vh' ? 'vh' : 'quay', 'ref' => $note, 'd' => $d ?: new stdClass()];
             if ($pr) $row['p'] = $pr;
             if ($was) $row['was'] = $was;
             if ($kind === 'in') { $row['sup'] = mb_substr(trim((string) ($in['sup'] ?? '')), 0, 80);

@@ -368,6 +368,20 @@ try {
             else $r = cfg('api_url') ? api_call('POST', [], $args) : ['id' => $id, 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
+        // Cọc vé web: khách gửi ảnh chuyển khoản qua link coc.php, Sale / Tài chính / chị xác nhận (app/vecoc.php)
+        case 'veCocList':
+        case 'veCoc':
+        case 'veCocLink':
+            require_once __DIR__ . '/app/vecoc.php';
+            $mayCoc = $u['role'] === 'chi' || can($u, 'khach') || can($u, 'taichinh') || can($u, 'quet_don') || can($u, 'lich_le');
+            if (!$mayCoc) out(['ok' => false, 'error' => 'Bạn chưa có quyền xem cọc vé'], 403);
+            if ($action === 'veCocList') out(['ok' => true, 'list' => vc_list()]);
+            $code = strtoupper(trim((string) ($body['code'] ?? $_GET['code'] ?? '')));
+            if (!vc_ok_code($code)) out(['ok' => false, 'error' => 'Mã đặt chỗ không đúng'], 400);
+            if ($action === 'veCocLink') out(['ok' => true, 'link' => vc_link($code)]);
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') out(['ok' => false, 'error' => 'Sai cách gọi'], 405);
+            if (!($u['role'] === 'chi' || can($u, 'khach') || can($u, 'taichinh'))) out(['ok' => false, 'error' => 'Chỉ Sale, Tài chính hoặc chị xác nhận cọc'], 403);
+            out(['ok' => true, 'coc' => vc_decide($code, !empty($body['ok']), (int) preg_replace('/\D/', '', (string) ($body['amt'] ?? '0')), (string) ($body['why'] ?? ''), giver_name($u))]);
         // Lịch khách: check-in khách lẻ tại Vườn. Lưu web trước, đợt gửi kế ghi Sales OS · Đặt vé Web (Check-in lúc, Nhân viên check-in).
         case 'checkin':
             if (!can($u, 'quet_don') && !can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền check-in'], 403);
