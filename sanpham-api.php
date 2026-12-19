@@ -46,7 +46,7 @@ try {
         case 'links':
             // Dự án thật (Strategy OS) và việc Task OS gắn sản phẩm (ghi chú có "SP: mã") hoặc gắn mã dự án, đọc từ bộ đệm chung
             $sd = sheet_data(false);
-            $pj = array_values(array_filter(array_map(fn($p) => ['code' => (string) ($p['Project ID'] ?? ''), 'name' => (string) ($p['Tên dự án chiến lược'] ?? ''), 'st' => (string) ($p['Trạng thái kế hoạch'] ?? ''), 'end' => (string) ($p['Kết thúc dự kiến'] ?? '')], $sd['projects'] ?? []), fn($p) => $p['code'] !== ''));
+            $pj = array_values(array_filter(array_map(fn($p) => ['code' => (string) ($p['Project ID'] ?? ''), 'name' => (string) ($p['Tên dự án chiến lược'] ?? ''), 'st' => (string) ($p['Trạng thái kế hoạch'] ?? ''), 'end' => (string) ($p['Kết thúc dự kiến'] ?? ''), 'rooms' => (string) ($p['Bộ phận đã phân công'] ?? '')], $sd['projects'] ?? []), fn($p) => $p['code'] !== ''));
             $tk = [];
             foreach (($sd['tasks'] ?? []) as $t) {
                 $note = (string) ($t['Ghi chú'] ?? '');

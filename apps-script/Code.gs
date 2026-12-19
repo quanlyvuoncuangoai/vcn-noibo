@@ -1458,7 +1458,7 @@ function projEdit_(b) {
     const changed = editRow_(sh, idx, Number(b.row), 'Mã dự án', b.code, Object.assign({
       out: 'Mục tiêu và đầu ra', owner: 'Người chủ trì', start: 'Bắt đầu dự kiến', end: 'Kết thúc dự kiến',
       budget: 'Ngân sách được duyệt (VND)', status: 'Trạng thái', approve: 'Duyệt', actual: 'Thực tế',
-      strategy: 'Mã chiến lược', name: 'Tên dự án', kpi: 'KPI · Đo bằng gì?', target: 'KPI • Mức cần đạt',
+      strategy: 'Mã chiến lược', name: 'Tên dự án', kpi: 'KPI · Đo bằng gì?', target: 'KPI • Mức cần đạt', depts: 'Bộ phận đã phân công',
     }, DH_MK), b, 'Lịch sử sửa web');
     // Chủ trì: ghi luôn mã nhân sự (Mã chủ trì) nếu khớp tên trong Nguồn và mapping, để Dashboard tự cập nhật
     if (b.owner !== undefined && idx['Mã chủ trì']) {
@@ -1543,7 +1543,7 @@ function projAdd_(b) {
     sh.getRange(row, idx['Năm']).setValue(Number(year));
     sh.getRange(row, idx['Mã dự án']).setValue(code);
     setNew_(sh, idx, row, { strategy: 'Mã chiến lược', name: 'Tên dự án', out: 'Mục tiêu và đầu ra', start: 'Bắt đầu dự kiến', end: 'Kết thúc dự kiến',
-      budget: 'Ngân sách được duyệt (VND)', owner: 'Người chủ trì', kpi: 'KPI · Đo bằng gì?', target: 'KPI • Mức cần đạt' }, b);
+      budget: 'Ngân sách được duyệt (VND)', owner: 'Người chủ trì', kpi: 'KPI · Đo bằng gì?', target: 'KPI • Mức cần đạt', depts: 'Bộ phận đã phân công' }, b);
     sh.getRange(row, idx['Trạng thái']).setValue('Dự thảo');
     if (idx['Duyệt']) sh.getRange(row, idx['Duyệt']).setValue('Chờ duyệt');
     const ns = b.owner ? nsOf_(b.owner) : '';
