@@ -591,3 +591,11 @@ li.task.focus{box-shadow:inset 3px 0 0 var(--sun)}
 .pk-f{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;font-size:22px;padding:4px;text-align:center}
 .pk-f span{font-size:10px;word-break:break-all;line-height:1.2;max-height:36px;overflow:hidden}
 .pk button{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:16px;line-height:1;cursor:pointer}
+/* 19/12: tab Trang phòng / Quy trình cạnh "‹ Các phòng" */
+.rtwrap{display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap}
+.rtabs{display:inline-flex;gap:4px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px}
+.rtabs a{padding:5px 12px;border-radius:999px;font-size:14px;color:var(--brand);text-decoration:none;white-space:nowrap}
+.rtabs a.on{background:var(--brand);color:#fff}
+.qtsteps{margin:6px 0 8px;padding-left:22px}.qtsteps li{margin:6px 0}.qtsteps li span{display:block}
+.qtrow{display:grid;grid-template-columns:1fr 130px 64px auto;gap:6px;margin-bottom:6px}
+@media (max-width:620px){.qtrow{grid-template-columns:1fr 90px 54px auto}}

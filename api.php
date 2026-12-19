@@ -206,17 +206,26 @@ try {
         // Khi khách sang "Đã thắng": tự tạo 1 cụm việc "Chốt đoàn" cho Sale phụ trách (danh sách tick ở cột Ghi chú Task OS).
         // Quy trình (Phòng Sale, Vận hành…): chị tạo, mọi người cùng đọc. Lưu trên web.
         case 'workflows':
-            if (!can($u, 'khach') && !can($u, 'viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
+            // 19/12: ai đăng nhập cũng đọc được quy trình (tab Quy trình của mỗi phòng); chỉ chị tạo, sửa
             if ($body) {
                 if (($u['role'] ?? '') !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị tạo, sửa quy trình'], 403);
                 $list = $body['list'] ?? null;
                 if (!is_array($list) || count($list) > 150 || strlen(json_encode($list)) > 400000) out(['ok' => false, 'error' => 'Danh sách quy trình chưa đúng'], 400);
                 $list = array_values(array_filter($list, fn($w) => is_array($w) && !empty($w['id']) && !empty($w['name']) && is_array($w['steps'] ?? null)));
                 jsave('workflows', ['list' => $list, 'at' => ob_now()->format('Y-m-d H:i'), 'by' => giver_name($u)]);
+                try { wf_sync_push($list, giver_name($u)); } catch (Throwable $e) { /* web đã lưu; Operation OS nhận ở lần lưu sau */ }
                 out(['ok' => true, 'n' => count($list)]);
             }
             $d = jload('workflows', null);
             out(['ok' => true, 'list' => $d['list'] ?? null, 'at' => $d['at'] ?? '']);
+        // Quy trình các phòng: SOP và link workflow gốc đọc từ Operation OS (Operations Playbook, Workflow & SOP). Đệm 6 tiếng, ?refresh=1 lấy mới.
+        case 'sop':
+            $c = jload('sop', null);
+            if (cfg('api_url') && (!is_array($c) || !empty($_GET['refresh']) || time() - (int) ($c['t'] ?? 0) > 21600)) {
+                try { $r = api_call('GET', ['what' => 'sop'])['sop'] ?? null; if (is_array($r)) { $c = ['t' => time(), 'sop' => $r]; jsave('sop', $c); } }
+                catch (Throwable $e) { if (!is_array($c)) out(['ok' => true, 'sop' => ['sops' => [], 'links' => []], 'err' => 'Chưa đọc được Operation OS: ' . $e->getMessage()]); }
+            }
+            out(['ok' => true, 'sop' => $c['sop'] ?? ['sops' => [], 'links' => []], 'at' => (int) ($c['t'] ?? 0)]);
         // Quyền Sale trong Phòng Sale (Customer Sale): chị tick từng Sale được xem trang nào, thấy SĐT, giá vốn.
         case 'salePerms':
             if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);

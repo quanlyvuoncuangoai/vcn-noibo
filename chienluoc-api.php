@@ -88,6 +88,7 @@ try {
             $item = ['id' => 'WF-' . $n, 'name' => $name, 'mode' => 'tasks', 'dept' => $dept, 'steps' => $steps];
             $list[] = $item;
             jsave('workflows', ['list' => $list, 'at' => ob_now()->format('Y-m-d H:i'), 'by' => $by]);
+            try { wf_sync_push($list, $by); } catch (Throwable $e) { /* Operation OS nhận ở lần lưu sau */ }
             cl_out(['ok' => true, 'wf' => $item]);
 
         case 'mkt':

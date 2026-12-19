@@ -291,7 +291,7 @@ function ob_what(array $a): string
     $names = ['addTask' => 'Thêm việc', 'task' => 'Sửa việc', 'leave' => 'Đơn nghỉ', 'leaveDecide' => 'Duyệt đơn nghỉ', 'lead' => 'Thêm khách', 'saleSet' => 'Sửa khách', 'checkin' => 'Check-in khách lẻ', 'custLog' => 'Lịch sử tư vấn', 'saleEdit' => 'Sửa thông tin khách',
         'care' => 'Chăm khách', 'quickEntry' => 'Thu chi', 'request' => 'Đề nghị chi', 'reqDecide' => 'Duyệt chi', 'incident' => 'Sự cố', 'incUpdate' => 'Cập nhật sự cố',
         'feedback' => 'Góp ý', 'fbUpdate' => 'Xử lý góp ý', 'area' => 'Khu vườn', 'decide' => 'Duyệt chi', 'paid' => 'Báo đã trả',
-        'finPlan' => 'Dự toán dự án', 'finTag' => 'Gắn dự án cho khoản thu chi', 'finAcc' => 'Quỹ, tài khoản', 'kiotCount' => 'Quầy đếm tiền', 'kiotSeen' => 'Tài chính xem sửa/xoá Kiot', 'nsSave' => 'Phòng Nhân sự', 'cdBook' => 'Chốt đoàn → Booking Calendar', 'hnvPlan' => 'Phân công hoạt náo viên → Operation OS'];
+        'finPlan' => 'Dự toán dự án', 'finTag' => 'Gắn dự án cho khoản thu chi', 'finAcc' => 'Quỹ, tài khoản', 'kiotCount' => 'Quầy đếm tiền', 'kiotSeen' => 'Tài chính xem sửa/xoá Kiot', 'nsSave' => 'Phòng Nhân sự', 'cdBook' => 'Chốt đoàn → Booking Calendar', 'hnvPlan' => 'Phân công hoạt náo viên → Operation OS', 'wfSync' => 'Quy trình các phòng → Operation OS'];
     $t = $names[$act] ?? $act;
     if ($act === 'finPlan' && !empty($a['f']['text'])) $a['text'] = $a['f']['text'];
     if ($act === 'nsSave') $t .= ' · ' . (['person' => 'Hồ sơ', 'eval' => 'Đánh giá', 'att' => 'Chấm công', 'pay' => 'Lương', 'extra' => 'Khoản trả thêm', 'quit' => 'Nghỉ việc', 'train' => 'Đào tạo'][$a['kind'] ?? ''] ?? '');
@@ -341,4 +341,19 @@ function ob_history(): array
     }
     if (function_exists('mk_load')) { $m = mk_load(); $rooms[] = ['name' => 'Phòng Marketing (Marketing OS)', 'pending' => count($m['queue']), 'failed' => 0, 'last' => $m['last']['at'] ?? null, 'err' => is_string($m['last']['err'] ?? null) ? $m['last']['err'] : '']; }
     return ['log' => array_slice($l, 0, 800), 'rooms' => $rooms, 'days' => OB_LOG_DAYS, 'oldest' => $q['queue'][0]['t'] ?? null, 'every' => OB_EVERY];
+}
+
+/** Quy trình các phòng (data/workflows.json) → Operation OS tab "Quy trình các phòng". Ghi đè cả tab nên chỉ giữ 1 dòng chờ mới nhất. */
+function wf_sync_push(array $list, string $by): void
+{
+    if (!ob_on('vuon')) return;
+    $slim = array_map(fn($w) => ['id' => (string) ($w['id'] ?? ''), 'dept' => (string) ($w['dept'] ?? ''), 'name' => (string) ($w['name'] ?? ''), 'when' => (string) ($w['when'] ?? ''),
+        'who' => (string) ($w['who'] ?? ''), 'sop' => (string) ($w['sop'] ?? ''), 'steps' => array_map(fn($st) => ['t' => (string) ($st['t'] ?? ''), 'who' => (string) ($st['who'] ?? ''), 'due' => (int) ($st['due'] ?? 0)], is_array($w['steps'] ?? null) ? $w['steps'] : [])], $list);
+    ob_locked(function () {
+        $d = ob_load();
+        foreach ($d['queue'] as $q) if (($q['args']['action'] ?? '') === 'wfSync') ob_log_set($q['id'], ['st' => 'Đã thay bằng bản mới hơn']);
+        $d['queue'] = array_values(array_filter($d['queue'], fn($q) => ($q['args']['action'] ?? '') !== 'wfSync'));
+        jsave('outbox', $d);
+    });
+    ob_push('vuon', ['action' => 'wfSync', 'code' => 'QT', 'name' => count($slim) . ' quy trình', 'by' => $by, 'list' => $slim], [], $by);
 }
