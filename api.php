@@ -652,7 +652,7 @@ try {
             $args = ['action' => 'quickEntry', 'type' => (string) $body['type'], 'amount' => (string) $body['amount'],
                     'content' => (string) $body['content'], 'project' => (string) ($body['project'] ?? ''),
                     'method' => (string) ($body['method'] ?? ''), 'date' => (string) ($body['date'] ?? ''), 'by' => $u['name']];
-            if (ob_on('thuchi')) out(['ok' => true, 'result' => qt_quick($args, (string) $u['name'])]);
+            if (ob_on('thuchi')) out(['ok' => true, 'result' => qt_quick($args + ['force' => !empty($body['force'])], (string) $u['name'])]);
             $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => 'NN-DEMO', 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);

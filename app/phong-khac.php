@@ -17,6 +17,19 @@ function qt_quick(array $a, string $by): array
     $amount = qt_amount($a['amount'] ?? '');
     if (!$amount) throw new RuntimeException('Thiếu số tiền');
     if (trim((string) ($a['content'] ?? '')) === '') throw new RuntimeException('Thiếu nội dung');
+    // 19/12: chống ghi 2 lần: cùng người, cùng Thu/Chi, cùng số tiền, cùng nội dung, ghi trong 7 ngày gần đây → báo, bấm Gửi lần nữa mới ghi
+    if (empty($a['force'])) {
+        $fold = fn($t) => mb_strtolower(preg_replace('/\s+/u', ' ', trim((string) $t)));
+        $since = (int) ob_now()->modify('-7 days')->format('ymd');
+        foreach ((sheet_data(false)['quick'] ?? []) as $r) {
+            if (preg_match('/^loại/iu', (string) ($r['Trạng thái'] ?? ''))) continue;
+            if (!preg_match('/^NN-(\d{6})-/', (string) ($r['Mã nhập'] ?? ''), $m) || (int) $m[1] < $since) continue;
+            if (($r['Người nhập'] ?? '') === $by && ($r['Thu / Chi'] ?? '') === $a['type'] && qt_amount($r['Số tiền'] ?? '') === $amount
+                && $fold($r['Nội dung'] ?? '') === $fold($a['content']))
+                throw new RuntimeException('Bạn đã ghi khoản này rồi (ngày ' . ($r['Ngày giao dịch'] ?? '') . ', mã ' . ($r['Mã nhập'] ?? '') . '). Nếu đúng là một khoản khác, bấm Gửi lần nữa.');
+        }
+    }
+    unset($a['force']);
     $code = ob_time_code('NN-', 'ymd-His', 'quick', 'Mã nhập');
     $row = ['Mã nhập' => $code, 'Thời điểm nhập' => ob_stamp(), 'Ngày giao dịch' => ($a['date'] ?? '') ?: ob_now()->format('d/m/Y'),
         'Thu / Chi' => $a['type'], 'Số tiền' => number_format($amount, 0, ',', '.'), 'Nội dung' => mb_substr((string) $a['content'], 0, 500),

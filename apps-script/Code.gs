@@ -2315,6 +2315,13 @@ function finTag_(b) {
       const v = String(b[k]).trim().slice(0, 80);
       if (cell.getDisplayValue() !== v) { cell.setValue(v); changed.push(h); }
     });
+    // 19/12: Nhập nhanh bị nhập trùng → Tài chính đánh "Loại · trùng" (sổ bỏ qua), hoặc trả về "Chờ đối soát"
+    if (b.st !== undefined && src.tab === 'Nhập nhanh' && idx['Trạng thái']) {
+      const st = String(b.st);
+      if (['Loại · trùng', 'Chờ đối soát'].indexOf(st) < 0) throw new Error('Trạng thái không hợp lệ');
+      const cell = sh.getRange(row, idx['Trạng thái']);
+      if (!cell.getFormula() && cell.getDisplayValue() !== st) { cell.setValue(st); changed.push('Trạng thái'); }
+    }
     return { code: b.code, changed };
   } finally { lock.releaseLock(); }
 }
