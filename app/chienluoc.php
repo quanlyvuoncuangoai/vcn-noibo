@@ -149,7 +149,7 @@ function cl_sync(string $by): array
         }
     }
     cache_stale();
-    return cl_locked(function () use ($sent, $errs, $map, $log, $by) {
+    $res = cl_locked(function () use ($sent, $errs, $map, $log, $by) {
         $d = cl_load();
         $keep = [];
         foreach ($d['queue'] as $q) {
@@ -166,11 +166,14 @@ function cl_sync(string $by): array
         }
         foreach ($map as $tmp => $real) foreach (CL_COLS as $c) if (isset($d['state'][$c][$tmp])) { $d['state'][$c][$real] = $d['state'][$c][$tmp]; unset($d['state'][$c][$tmp]); }
         $d['queue'] = $keep;
+        foreach ($map as $tmp => $real) $d['state']['nmap'][$tmp] = $real;
         $d['log'] = array_slice(array_merge($log, $d['log']), 0, 60);
         $d['last'] = ['at' => time(), 'when' => cl_now(), 'n' => count($sent), 'err' => count($errs), 'by' => $by];
         jsave('chienluoc', $d);
         return $d['last'];
     });
+    try { cl_task_fix($map); } catch (Throwable $e) {}
+    return $res;
 }
 
 function cl_what(array $q): string
@@ -335,5 +338,45 @@ function cl_mkt(bool $force = false): array
     } catch (Throwable $e) {
         if ($c) { $c['stale'] = $e->getMessage(); return $c; }
         return ['at' => 0, 'products' => [], 'camps' => [], 'reqs' => [], 'stale' => $e->getMessage()];
+    }
+}
+
+/**
+ * Việc giao từ Phòng Chiến lược vào thẳng hàng chờ Việc (app/viec.php): có mã TASK- ngay, hiện ngay ở trang Việc.
+ * Mã dự án tạm NEW-xxx: dòng trên web giữ mã tạm để dự án thấy việc của mình; Sheets nhận việc chưa có mã dự án,
+ * lúc dự án có mã thật thì cl_task_fix() sửa lại cả hai bên.
+ */
+function cl_task_now(array $fields, string $by): array
+{
+    $pj = (string) ($fields['Mã dự án'] ?? '');
+    $tmp = (bool) preg_match('/^NEW-\d{3,}$/', $pj);
+    if (!$tmp) { $r = qv_add($fields, $by); return ob_find('tasks', 'Mã', $r['code']) ?? ['Mã' => $r['code']] + $fields; }
+    unset($fields['Mã dự án']);
+    $f = qv_fields($fields);
+    if (mb_strlen($f['Công việc'] ?? '') < 4) throw new RuntimeException('Ghi tên việc rõ ràng giúp nha');
+    if (($f['Bộ phận'] ?? '') === '' || ($f['Người làm'] ?? '') === '') throw new RuntimeException('Chọn bộ phận và người làm');
+    $code = ob_next_task_code();
+    $row = array_merge(array_fill_keys(['Chu kỳ', 'Báo cáo kết quả', 'Bằng chứng', 'Cần chị duyệt', 'Loại khách', 'Mã khách', 'Ghi chú', 'Hạn', 'Kết quả cần đạt'], ''), $f,
+        ['Mã dự án' => $pj, 'Mã' => $code, 'Loại' => 'Việc giao', 'Trạng thái' => 'Chưa làm', 'Người giao' => $by, 'Cập nhật lúc' => ob_stamp() . ' · ' . $by . ' giao việc']);
+    ob_push('viec', ['action' => 'addTask', 'code' => $code, 'fields' => $f, 'by' => $by],
+        [['op' => 'add', 'list' => 'tasks', 'key' => 'Mã', 'id' => $code, 'row' => $row]], $by);
+    cl_set('ptask', $code, ['pj' => $pj, 'by' => $by]);
+    return $row;
+}
+
+/** Dự án mới vừa có mã thật: sửa Mã dự án của các việc đã giao lúc còn mã tạm. */
+function cl_task_fix(array $map): void
+{
+    if (!is_file(__DIR__ . '/viec.php')) return;
+    require_once __DIR__ . '/viec.php';
+    $st = cl_load()['state'] ?? []; $pt = $st['ptask'] ?? []; $map = $map + ($st['nmap'] ?? []);
+    foreach ($pt as $code => $x) {
+        $real = $map[$x['pj'] ?? ''] ?? null;
+        if (!$real) continue;
+        try {
+            $t = ob_find('tasks', 'Mã', (string) $code);
+            if ($t) qv_edit($t, ['Mã dự án' => $real], false, (string) ($x['by'] ?? 'Chị Thương'), true);
+            cl_set('ptask', (string) $code, null);
+        } catch (Throwable $e) { /* lần gửi sau thử lại */ }
     }
 }
