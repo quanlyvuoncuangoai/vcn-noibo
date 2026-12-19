@@ -1058,7 +1058,7 @@ pg.addEventListener('submit',async e=>{const f=e.target;
 /* ===== Bản 6 · 17/12 ===== */
 /* --- Hoạt động cấu thành (02_HoatDong) vào danh mục --- */
 const HDST={dung:'Đang kinh doanh',danhgia:'Đánh giá',thu:'Thử nghiệm'};
-HD.forEach(([id,name,g,s,lo,hi,mat])=>{const o=byAll[id];
+HD.forEach(([id,name,g,s,mat,lo,hi])=>{const o=byAll[id];
  if(o){Object.assign(o,{isComp:1,kind:'comp',costLo:lo,hdMat:mat,grp:g,uom:'bé'});if(!o.stage)o.stage=HDST[s];if(o.cost==null)o.cost=hi}
  else{const n={id,name,sp:'A',grp:g,stage:HDST[s],kind:'comp',isComp:1,price:null,cost:hi,costLo:lo,hdMat:mat,ch:'T',img:'',season:'',supply:'Vườn',kiot:'',owner:'',uom:'bé',note:''};ALL.push(n);byAll[id]=n}});
 STC.comp=['cream','Hoạt động cấu thành'];CC.comp='var(--moss)';

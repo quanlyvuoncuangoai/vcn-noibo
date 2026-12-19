@@ -498,7 +498,7 @@ function payModal(kind) {
   }
 }
 function doneCart() {
-  clearTimeout(SYNC); CARTS.splice(CUR, 1); if (!CARTS.length) CARTS.push(newCart()); CUR = Math.min(CUR, CARTS.length - 1); localStorage.setItem('posCarts', JSON.stringify(CARTS)); localStorage.setItem('posCur', CUR);
+  clearTimeout(SYNC); CARTS.splice(CUR, 1); { /* thu xong về đơn trống, không nhảy sang đơn khác đang có món (dễ thu nhầm đơn) */ let e = CARTS.findIndex((x) => !x.lines.length && !x.cust); if (e < 0) { CARTS.push(newCart()); e = CARTS.length - 1; } CUR = e; } localStorage.setItem('posCarts', JSON.stringify(CARTS)); localStorage.setItem('posCur', CUR);
 }
 async function save(pay, got, ov, cash = 0) {
   if (BUSY) return; BUSY = true;

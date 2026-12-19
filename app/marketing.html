@@ -859,7 +859,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const pd = (s) => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
-const vd = (s) => { if (!s) return ''; const d = pd(s); return `${d.getDate()}/${d.getMonth() + 1}`; };
+const vd = (s) => { if (!s) return ''; const d = pd(s); return isNaN(d) ? String(s) : `${d.getDate()}/${d.getMonth() + 1}`; };
 const vdy = (s) => { if (!s) return ''; const d = pd(s); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`; };
 const TODAY = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })();
 const TD = ymd(TODAY);
