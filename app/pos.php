@@ -720,6 +720,37 @@ function pos_items(): array
     return $o;
 }
 
+/* ---------- Kiểm quầy đầu ngày (chị dặn 19/12): nước, bánh kẹo tuổi thơ, nguyên liệu pha nước ---------- */
+/** Hàng ở kho, đánh dấu def = mặc định có trong lần kiểm quầy (nước uống, bánh kẹo, nguyên liệu pha chế). */
+function pos_kiem_items(): array
+{
+    $out = [];
+    foreach (pos_items() as $id => $m) {
+        $t = mb_strtolower($m['cat'] . ' ' . $m['name']);
+        $def = (bool) preg_match('/nước|uống|bánh kẹo|kẹo|bim|snack|pha chế|cà phê|trà|sữa|đường|tắc|sâm|đá viên|siro|syrup|ly |ống hút|kem/u', $t);
+        $out[] = ['m' => (string) $id, 'name' => $m['name'], 'cat' => $m['cat'], 'u' => $m['u'], 'def' => $def];
+    }
+    usort($out, fn($a, $b) => [$b['def'], $a['cat'], $a['name']] <=> [$a['def'], $b['cat'], $b['name']]);
+    return $out;
+}
+function pos_kiem_today(): ?array { return jload('pos_kiem', [])[pos_now()->format('Y-m-d')] ?? null; }
+/** Lưu lần kiểm quầy: ghi phiếu kiểm kho (PK-, về Supply OS) và tóm tắt trong ngày (lệch, sắp hết). */
+function pos_kiem_save(array $in, string $by): array
+{
+    $lines = []; foreach (array_slice((array) ($in['lines'] ?? []), 0, 300) as $l) if (isset($l['m'], $l['qty']) && $l['qty'] !== '' && is_numeric(str_replace(',', '.', (string) $l['qty']))) $lines[] = ['m' => (string) $l['m'], 'qty' => str_replace(',', '.', (string) $l['qty'])];
+    if (!$lines) throw new RuntimeException('Chưa đếm món nào');
+    $now = pos_now(); $note = trim('Kiểm quầy đầu ngày ' . $now->format('d/m') . '. ' . mb_substr(trim((string) ($in['note'] ?? '')), 0, 150));
+    $st0 = pos_stock(); $mats = pos_items();
+    pos_stock_act('check', ['lines' => $lines, 'note' => $note], 'Quầy · ' . $by, 'quay');
+    $st = pos_stock(); $lech = []; $low = [];
+    foreach ($lines as $l) { $m = $l['m']; $was = (float) ($st0['qty'][$m] ?? 0); $q = (float) $l['qty']; $nm = $mats[$m]['name'] ?? $m;
+        if (abs($q - $was) > 0.001) $lech[] = ['n' => $nm, 'was' => $was, 'q' => $q, 'u' => $mats[$m]['u'] ?? ''];
+        if (($st['min'][$m] ?? 0) > 0 && $q <= $st['min'][$m]) $low[] = ['n' => $nm, 'q' => $q, 'min' => $st['min'][$m], 'u' => $mats[$m]['u'] ?? '']; }
+    $row = ['at' => $now->format('H:i'), 'by' => $by, 'code' => $st['last'] ?? '', 'n' => count($lines), 'lech' => $lech, 'low' => $low, 'note' => mb_substr(trim((string) ($in['note'] ?? '')), 0, 150)];
+    pos_lock(function () use ($row, $now) { $k = jload('pos_kiem', []); $k[$now->format('Y-m-d')] = $row; jsave('pos_kiem', array_slice($k, -120, null, true)); });
+    return $row;
+}
+
 /** 19/12 chị dặn: kho có nút xoá. Xoá = ẩn mã khỏi kho và quầy (lịch sử phiếu cũ vẫn giữ). */
 function pos_item_del(string $id, string $by): void
 {
