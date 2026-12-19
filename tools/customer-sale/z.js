@@ -15,7 +15,7 @@ async function zSet(cid, step, body) { S.zFlow = S.zFlow || {}; const r = S.zFlo
   if ('done' in body) Object.assign(s, { done: !!body.done, at: iso(T0), by: me() }); if (body.info) s.info = body.info;
   const st = Z_STEPS.find((x) => x.k === step); if (body.done && st) tickByName(cid, st.re);
   save(); if (!yLive()) return true;
-  try { const j = await liveApi('closeFlow', Object.assign({ cid, step }, body)); S.zFlow[cid] = j.row || S.zFlow[cid]; return true; }
+  try { const j = await liveApi('closeFlow', Object.assign({ cid, step, name: (cust(cid) || {}).name || '' }, body)); S.zFlow[cid] = j.row || S.zFlow[cid]; return true; }
   catch (err) { toast('Chưa lưu được bước chốt đoàn: ' + err.message); return false; } }
 
 // Phiếu đoàn sơ bộ cho Điều hành: lấy từ báo giá mới nhất
@@ -46,7 +46,7 @@ function zMeta(cid) { const c = cust(cid) || {}, lq = zLastQ(cid), q = lq && lq.
     special: [...new Set([q?.special, b?.special].map((x) => String(x || '').trim()).filter(Boolean))].join(' · '),
     kidMeal: q?.kidMeal || '', adultMeal: aQty && q?.adultMeal ? q.adultMeal : '', parents: q ? +q.parents || 0 : 0, diet: q?.diet || '',
     menu: q && typeof qItems === 'function' ? qItems(q).filter((x) => +x.qty > 0).slice(0, 30).map((x) => x.name + ' × ' + x.qty + (x.unit ? ' ' + x.unit : '')) : [], src: typeof zdSrc === 'function' ? zdSrc(c) : '', money: q && typeof zdMoneyTxt === 'function' ? zdMoneyTxt(q) : null }; }
-function zLoadKit() { if (window.ChotDoan || document.getElementById('cdjs')) return; const s = document.createElement('script'); s.id = 'cdjs'; s.src = 'assets/chotdoan.js?v=20261219d'; document.head.appendChild(s); }
+function zLoadKit() { if (window.ChotDoan || document.getElementById('cdjs')) return; const s = document.createElement('script'); s.id = 'cdjs'; s.src = 'assets/chotdoan.js?v=20261219e'; document.head.appendChild(s); }
 function zCard(cid) { const c = cust(cid); if (!c || c.ws !== 'doan') return '';
   const r = zRow(cid);
   const started = /Đồng ý đặt đoàn|Đã đến/.test(c.stage) || Object.keys(r).length || c.dep || S.data.tasks.some((t) => t.key === 'close:' + cid);

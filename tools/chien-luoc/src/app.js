@@ -53,12 +53,13 @@ const sv = (s, ic) => `<svg viewBox="0 0 24 24">${ic}</svg>`;
 const ICON = '<circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3z"/>';
 
 /* ---------- phòng ban ---------- */
-const PH = ['Sản phẩm', 'Marketing', 'Sale', 'Vận hành', 'Supply', 'Tài chính', 'Kế hoạch'];
-const PH_IC = { 'Sản phẩm': '🎁', Marketing: '📣', Sale: '🤝', 'Vận hành': '🌿', Supply: '📦', 'Tài chính': '💰', 'Kế hoạch': '🗂️' };
+// 19/12: Task OS đã có bộ phận Nhân sự → giao việc, đếm việc Nhân sự như các phòng khác
+const PH = ['Sản phẩm', 'Marketing', 'Sale', 'Vận hành', 'Supply', 'Tài chính', 'Kế hoạch', 'Nhân sự'];
+const PH_IC = { 'Sản phẩm': '🎁', Marketing: '📣', Sale: '🤝', 'Vận hành': '🌿', Supply: '📦', 'Tài chính': '💰', 'Kế hoạch': '🗂️', 'Nhân sự': '👥' };
 const DEPT_PH = { 'Chăm vườn': 'Vận hành', 'Điều hành': 'Vận hành', 'Vận hành': 'Vận hành', 'Kho & mua hàng': 'Supply', 'Sale': 'Sale', 'Sản phẩm': 'Sản phẩm', 'Marketing': 'Marketing', 'Quản lý': 'Kế hoạch', 'Tài chính': 'Tài chính', 'Kế toán': 'Tài chính' };
 const toPh = (d) => DEPT_PH[d] || d || 'Kế hoạch';
 // 19/12 chị dặn: dự án chỉ gắn phòng liên quan, không bỏ lên hết các phòng. Ghi ở Strategy OS › Dự án chiến lược, cột "Bộ phận đã phân công".
-const ROOMS_ALL = PH.concat(['Nhân sự']);
+const ROOMS_ALL = PH.slice();
 const roomsOf = (v) => (Array.isArray(v) ? v : String(v || '').split(/[,;\/]/)).map((x) => x.trim()).filter((x) => ROOMS_ALL.includes(x));
 /** Phòng hiện ở dự án/chiến lược: phòng liên quan + phòng đã có việc. Chưa gắn phòng nào thì hiện đủ. */
 function phShown(key, ts) {
@@ -106,6 +107,10 @@ function build() {
     return o;
   });
   Q().filter((q) => q.type === 'projAdd').forEach((q) => PROJS.push({ id: q.id, sid: q.body.strategy, name: q.body.name, out: q.body.out, kpi: q.body.kpi, target: q.body.target, owner: q.body.owner, start: q.body.start, end: q.body.end, depts: q.body.depts || '', status: 'Dự thảo', approve: 'Chờ duyệt', budget: 0, isNew: true, pend: ['all'], err: q.err }));
+  // Vừa gửi Sheets, có mã thật nhưng Sheets chưa đọc lại: vẫn hiện từ bản lưu trên web (state.recent)
+  Object.entries(ST().recent || {}).forEach(([id, r]) => { const b = r.body || {};
+    if (r.type === 'stratAdd' && !strat(id)) STRATS.push({ id, year: b.year, name: b.name, goal: b.goal, target: b.target, owner: b.owner, quarters: b.quarters, status: 'Dự thảo', pend: [] });
+    if (r.type === 'projAdd' && !proj(id) && !PDEL[id]) PROJS.push({ id, sid: b.strategy, name: b.name, out: b.out, kpi: b.kpi, target: b.target, owner: b.owner, start: b.start, end: b.end, depts: b.depts || '', status: 'Dự thảo', approve: 'Chờ duyệt', budget: 0, pend: [] }); });
   TASKS = (RAW.tasks || []).filter((t) => (t['Loại'] === 'Việc giao' || t['Loại'] === 'Chờ duyệt') && !/Đã hủy|Tạm cất/.test(t['Trạng thái'])).map((t) => ({
     id: t['Mã'], kind: t['Loại'], dept: t['Bộ phận'], ph: toPh(t['Bộ phận']), title: t['Công việc'], out: t['Kết quả cần đạt'], who: t['Người làm'], st: t['Trạng thái'], due: pdv(t['Hạn']),
     pj: t['Mã dự án'], note: t['Ghi chú'] || '', ask: t['Cần chị duyệt'] || '' }));
@@ -332,6 +337,7 @@ function banner(id, k, name, tags) {
     <div class="acts">${f ? `<a class="btn gh sm" href="${esc(f)}" target="_blank" rel="noopener">📂 Kho tư liệu</a>` : ''}${khoImg(id) ? `<a class="btn gh sm" href="${esc(khoImg(id))}" target="_blank" rel="noopener">🖼 Thư mục Hình ảnh</a>` : ''}<button class="btn gh sm" data-cover="${esc(id)}">🖼 Đổi ảnh bìa</button></div>`;
 }
 function vStrat(id) {
+  const sn = (ST().nmap || {})[id]; if (!strat(id) && sn && strat(sn)) { setTimeout(() => location.replace('#chienluoc/' + sn), 0); }
   const s = strat(id); if (!s) return `<div class="box"><a class="back" href="#chienluoc">‹ Chiến lược</a><div class="empty">Không tìm thấy chiến lược ${esc(id)}.</div></div>`;
   const t = UI.sub[id] === 'cv' ? 'pb' : UI.sub[id] || 'tt', ps = projsOf(id), ts = tasksS(id);
   let body = '';
@@ -688,6 +694,7 @@ function vProjs() {
 const PTAB = [['tt', 'Thông tin'], ['pb', 'Phòng ban · việc'], ['sp', 'Sản phẩm'], ['mk', 'Marketing'], ['tc', 'Tài chính'], ['qt', 'Quy trình'], ['kho', 'Kho tư liệu']];
 const F_P = [['name', 'Tên dự án'], ['out', 'Mục tiêu và đầu ra'], ['kpi', 'KPI · đo bằng gì'], ['target', 'Mức cần đạt'], ['actual', 'Thực tế'], ['owner', 'Người chủ trì'], ['start', 'Bắt đầu'], ['end', 'Kết thúc'], ['status', 'Trạng thái'], ['sid', 'Chiến lược']];
 function vProj(id) {
+  const nm = (ST().nmap || {})[id]; if (!proj(id) && nm && proj(nm)) { setTimeout(() => location.replace('#duan/' + nm), 0); }
   const p = proj(id); if (!p) return `<div class="box"><a class="back" href="#duan">‹ Dự án</a><div class="empty">Không tìm thấy dự án ${esc(id)}. Nếu vừa tạo, dự án có mã thật sau khi gửi Sheets.</div></div>`;
   const t = UI.sub[id] === 'cv' ? 'pb' : UI.sub[id] || 'tt', ts = tasksP(id), st = pstat(p), s = strat(p.sid);
   let body = '';
@@ -924,7 +931,13 @@ function queueBox() {
   const el = modal('Thay đổi chờ gửi Google Sheets', `<p class="muted" style="margin:0">Mọi thay đổi lưu trên web trước. Cứ 30 phút hệ thống gửi một đợt lên Sheets${last ? `, lần gần nhất ${esc(last.when)} (${last.n} dòng${last.err ? `, ${last.err} lỗi` : ''})` : ''}.</p>
     ${q.length ? q.map((x) => `<div class="row"><div class="t"><b>${esc(cl_what(x))}</b><small>${esc(x.at)} · ${esc(x.by)}</small>${x.err ? `<small class="red">⚠ ${esc(x.err)}</small>` : ''}</div><button class="lnk" data-drop="${esc(x.id)}">Bỏ</button></div>`).join('') : '<div class="empty">Không có gì chờ gửi.</div>'}
     ${(STORE.log || []).length ? `<h2 style="font-size:16px;margin-top:8px">Đã gửi gần đây</h2>${STORE.log.slice(0, 8).map((l) => `<div class="sm">✓ ${esc(l.what)} ${l.code ? '→ ' + esc(l.code) : ''} <span class="muted">${esc(l.at)}</span></div>`).join('')}` : ''}`,
-    q.length ? async () => { const j = await api('sync', {}); STORE.queue = j.queue; STORE.log = j.log; toast(`Đã gửi ${j.result.n} dòng${j.result.err ? `, ${j.result.err} lỗi` : ''}`); await load(true); } : null, 'Gửi ngay');
+    q.length ? async (ov) => {
+      // Dòng đang gửi (chị OK 19/12): gửi mất 30–60 giây, hiện số mục và số giây để biết máy không treo
+      const t0 = Date.now(), bar = document.createElement('div'); bar.className = 'msg'; bar.style.marginTop = '10px'; ov.querySelector('.form').appendChild(bar);
+      const tick = () => { const s = Math.round((Date.now() - t0) / 1000); bar.innerHTML = `⏳ <b>Đang gửi ${q.length} mục lên Google Sheets… ${s} giây</b><br><small class="muted">Thường mất 30–60 giây. Chị cứ để trang mở, xong em báo.</small>`; };
+      tick(); const iv = setInterval(tick, 1000);
+      let j; try { j = await api('sync', {}); } finally { clearInterval(iv); bar.remove(); }
+      STORE.queue = j.queue; STORE.log = j.log; toast(`Đã gửi ${j.result.n} dòng${j.result.err ? `, ${j.result.err} lỗi` : ''}`); await load(true); } : null, 'Gửi ngay');
   el.addEventListener('click', async (e) => { const b = e.target.closest('[data-drop]'); if (!b) return; await api('drop', { id: b.dataset.drop }); STORE.queue = Q().filter((x) => x.id !== b.dataset.drop); el.remove(); render(); queueBox(); });
 }
 function cl_what(q) { const b = q.body; return { stratEdit: 'Sửa chiến lược ' + b.code, projEdit: 'Sửa dự án ' + b.code, projAdd: 'Tạo dự án: ' + b.name, projDel: 'Xoá dự án ' + b.code + (b.name ? ': ' + b.name : ''), addTask: 'Việc: ' + (b.fields || {})['Công việc'], idea: 'Ý tưởng: ' + short(b.text, 60), ideaUpdate: 'Cập nhật ý tưởng ' + b.code, mktReq: 'Yêu cầu Marketing: ' + short(b['Cần Marketing làm gì'], 60) }[q.type] || q.type; }

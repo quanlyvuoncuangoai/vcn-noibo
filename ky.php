@@ -97,13 +97,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $nt = cd_next_task('ky', (string) ($m0['name'] ?? $cid), (string) ($m0['owner'] ?? 'Sale'));
         if ($nt) cd_notify($nt[0], $nt[1], $nt[2], $m0, 'Cô ' . $name, $cid, $nt[3]);
     } else {
-        $s = (int) ($b['s'] ?? 0);
-        if ($s < 1 || $s > 5) $fail('Cô chọn số sao giúp em.');
+        // Chị dặn 19/12: đánh giá chia nhiều mục để tính điểm thưởng Vận hành chính xác. Điểm đoàn = trung bình các mục.
+        $c = [];
+        foreach (RV_CRIT as $ck => $cl) { $v = (int) ($b['c'][$ck] ?? 0); if ($v < 1 || $v > 5) $fail('Cô chấm sao mục "' . $cl . '" giúp em.'); $c[$ck] = $v; }
+        $s = round(array_sum($c) / count($c), 1);
         $t = mb_substr(trim((string) ($b['t'] ?? '')), 0, 1500);
         $at = ob_now()->format('Y-m-d H:i');
-        ob_locked(function () use ($cid, $s, $t, $at) {
+        ob_locked(function () use ($cid, $s, $c, $t, $at) {
             $d = jload('close_flow', []); $r = $d['rows'][$cid];
-            $r['rv'] = ['done' => true, 'at' => $at, 'by' => 'Cô (đánh giá)', 'd' => ['s' => $s, 't' => $t, 'at' => $at]];
+            $iss = $r['rv']['d']['iss'] ?? null; $kc = $r['rv']['d']['kc'] ?? null; $gift = $r['rv']['d']['gift'] ?? null;
+            $r['rv'] = ['done' => true, 'at' => $at, 'by' => 'Cô (đánh giá)', 'd' => array_filter(['s' => $s, 'c' => $c, 't' => $t, 'at' => $at, 'iss' => $iss, 'kc' => $kc, 'gift' => $gift], fn($x) => $x !== null)];
             // Chị chốt 18/12: review xong là khoá hồ sơ lượt này luôn (Sale chưa tích chăm sóc thì tích thay)
             if (empty($r['csk']['done'])) $r['csk'] = ($r['csk'] ?? []) + ['done' => true, 'at' => $at, 'by' => 'Tự tích khi có review'];
             $d['rows'][$cid] = $r;
@@ -111,9 +114,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             jsave('close_flow', $d);
         });
         // Review từ 3 sao trở xuống: mở việc cho chị xử lý ngay (Task OS, bộ phận Quản lý)
-        if ($s <= 3 && ob_on('viec')) {
+        if (($s <= 3 || min($c) <= 2) && ob_on('viec')) {
             require_once __DIR__ . '/app/viec.php';
-            try { qv_add(['Bộ phận' => 'Quản lý', 'Người làm' => 'Chị Thương', 'Công việc' => 'Sự cố từ review ' . $s . ' sao: ' . ($row['meta']['name'] ?? $cid), 'Ghi chú' => $t, 'Hạn' => ob_now()->format('d/m/Y'), 'Loại khách' => 'Đoàn trường', 'Mã khách' => $cid], 'Review khách'); } catch (Throwable $e) {}
+            try { qv_add(['Bộ phận' => 'Quản lý', 'Người làm' => 'Chị Thương', 'Công việc' => 'Sự cố từ review ' . $s . ' sao: ' . ($row['meta']['name'] ?? $cid), 'Ghi chú' => implode(' · ', array_map(fn($k) => RV_CRIT[$k] . ' ' . $c[$k] . '★', array_keys($c))) . ($t !== '' ? "\n" . $t : ''), 'Hạn' => ob_now()->format('d/m/Y'), 'Loại khách' => 'Đoàn trường', 'Mã khách' => $cid], 'Review khách'); } catch (Throwable $e) {}
         }
     }
     try { $rr = jload('close_flow', [])['rows'][$cid] ?? null; if (is_array($rr)) cd_sheet($cid, $rr, 'Cô (ký, đánh giá)'); } catch (Throwable $e) {}
@@ -148,6 +151,7 @@ button{min-height:48px;padding:10px 18px;border-radius:12px;border:0;background:
 .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}.err{color:#b23a35;font-weight:600}.ok{background:#e6f2e7;color:#2d5e37;padding:14px;border-radius:12px}
 .stars button{background:none;color:#d6c8bb;font-size:36px;min-width:52px;padding:0}.stars button.on{color:#f4ab1f}.qr{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.qr svg{width:180px;height:180px;background:#fff}
 .note{font-size:13px;color:#7a6b63}
+.crit{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid #eee5d8;padding:6px 0}.crit .stars button{font-size:30px;min-width:40px}
 </style></head><body><main>
 <div class="hd"><img src="assets/logo.png" alt="Logo Vườn Của Ngoại"><div><b>VƯỜN CỦA NGOẠI</b><?php if (!empty($v['addr'])): ?><small><?= $esc($v['addr']) ?></small><?php endif; ?><?php if (!empty($v['hot'])): ?><small>Hotline: <?= $esc($v['hot']) ?></small><?php endif; ?></div></div>
 <?php if (!$valid && !(is_array($row) && !empty($row[$kind]['done']))): ?>
@@ -157,7 +161,8 @@ button{min-height:48px;padding:10px 18px;border-radius:12px;border:0;background:
 <?php if (!$review && $remain > 0 && !empty($v['acc']) && empty($row['tt']['done'])): ?><h1 style="margin-top:18px">Thanh toán phần còn lại</h1><div id="qr"></div><?php endif; ?>
 <?php elseif ($review): ?>
 <h1><?= $Co ?> thấy buổi trải nghiệm thế nào?</h1><p><?= $esc($m['name'] ?? '') ?><?= $date ? ' · ' . $date : '' ?></p>
-<div class="stars" id="stars"><?php for ($i = 1; $i <= 5; $i++): ?><button type="button" data-s="<?= $i ?>" aria-label="<?= $i ?> sao">★</button><?php endfor; ?></div>
+<p class="note">Mỗi mục <?= $co ?> chấm từ 1 đến 5 sao giúp vườn làm tốt hơn.</p>
+<?php foreach (RV_CRIT as $ck => $cl): ?><div class="crit"><b><?= $esc($cl) ?></b><div class="stars" data-c="<?= $ck ?>"><?php for ($i = 1; $i <= 5; $i++): ?><button type="button" data-s="<?= $i ?>" aria-label="<?= $esc($cl) ?> <?= $i ?> sao">★</button><?php endfor; ?></div></div><?php endforeach; ?>
 <label for="t">Nhận xét của <?= $co ?></label><textarea id="t" rows="4"></textarea>
 <div class="row"><button id="send">Gửi đánh giá</button></div><p class="err" id="err"></p>
 <?php else: ?>
@@ -197,9 +202,9 @@ async function bbImg(){const W=900,c=document.createElement('canvas'),x=c.getCon
  y+=46;const now=new Date();x.fillText('Đại diện nhà trường: '+$('name').value.trim()+'   ·   Ký lúc '+now.toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}),40,y);
  y+=20;const r=pad.width/pad.height,h=220;x.drawImage(pad,40,y,Math.min(W-80,h*r),h);y+=h+20;x.font='16px Arial';x.fillStyle='#888';x.fillText('Mã hồ sơ: '+BB.cid+' · ký điện tử qua link riêng của vườn',40,y);
  const o=document.createElement('canvas');o.width=W;o.height=Math.min(1000,y+30);o.getContext('2d').drawImage(c,0,0);return o.toDataURL('image/png')}
-const st=$('stars');let s=0;
-if(st){st.onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;s=+b.dataset.s;st.querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.s<=s))};
- $('send').onclick=async()=>{if(!s)return err('<?= $Co ?> chọn số sao giúp em.');$('send').disabled=true;try{await post({s,t:$('t').value})}catch(e){err(e.message);$('send').disabled=false}}}
+const SG=document.querySelectorAll('.stars[data-c]'),C={};
+if(SG.length){SG.forEach(st=>st.onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;const v=+b.dataset.s;C[st.dataset.c]=v;st.querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.s<=v))});
+ $('send').onclick=async()=>{const miss=[...SG].find(st=>!C[st.dataset.c]);if(miss)return err('<?= $Co ?> chấm sao mục "'+miss.previousElementSibling.textContent+'" giúp em.');$('send').disabled=true;try{await post({c:C,t:$('t').value})}catch(e){err(e.message);$('send').disabled=false}}}
 const qr=$('qr');
 if(qr&&window.qrcode){const tlv=(i,v)=>i+String(v.length).padStart(2,'0')+v,crc=t=>{let c=0xFFFF;for(let k=0;k<t.length;k++){c^=t.charCodeAt(k)<<8;for(let i=0;i<8;i++)c=(c&0x8000?(c<<1)^0x1021:c<<1)&0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')};
  const amt=<?= json_encode((int) $remain) ?>,bank=<?= json_encode((string) ($v['bank'] ?? '')) ?>,acc=<?= json_encode((string) ($v['acc'] ?? '')) ?>,memo=<?= json_encode(strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $cid), -10)) . ' CON LAI') ?>;

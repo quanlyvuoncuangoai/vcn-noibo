@@ -93,7 +93,10 @@ if ($op === 'vhbonus' && !$post) {
         if (!empty($r['cancel'])) continue;
         if (cd_done($r, 'tt')) {
             $v = $r['vhb'] ?? null; $rev = (float) ($v['rev'] ?? $r['tt']['d']['rev'] ?? $r['com']['rev'] ?? 0);
-            $done[] = $base + ['rev' => $rev, 'rate' => (float) ($v['rate'] ?? $cfg['rate']), 'amt' => (float) ($v['amt'] ?? round($rev * $cfg['rate'] / 100)), 'at' => (string) ($v['at'] ?? $r['tt']['at'] ?? ''), 'pt' => (string) ($v['pt'] ?? ''), 'name2' => (string) ($v['name'] ?? '')];
+            $g = cd_vhb_grade($r); $key = cd_vhb_key((string) $c, $r); $dc = $cfg['dec'][$key] ?? null;
+            $hn = array_values(array_filter((array) ($r['cb']['d']['hnv'] ?? []), 'is_string'));
+            $done[] = $base + ['rev' => $rev, 'rate' => (float) ($v['rate'] ?? $cfg['rate']), 'amt' => (float) ($v['amt'] ?? round($rev * $cfg['rate'] / 100)), 'at' => (string) ($v['at'] ?? $r['tt']['at'] ?? ''), 'pt' => (string) ($v['pt'] ?? ($dc['pt'] ?? '')), 'name2' => (string) ($v['name'] ?? ''),
+                'key' => $key, 'g' => $g, 'dec' => $dc, 'hnv' => $hn, 'test' => (bool) preg_match('/\[THỬ\]|\(thử\)/iu', (string) ($m['name'] ?? ''))];
         } elseif (cd_has_dep($r)) {
             $tot = (float) ($m['total'] ?? 0); $soon[] = $base + ['rev' => $tot, 'amt' => round($tot * $cfg['rate'] / 100)];
         }
@@ -106,7 +109,9 @@ if ($op === 'vhbonus' && !$post) {
     $ext = array_map(fn($x) => ['pt' => $x['Mã khoản'] ?? '', 'ky' => $x['Kỳ lương'] ?? '', 'ns' => $x['Mã nhân sự'] ?? '', 'who' => $nm[$x['Mã nhân sự'] ?? ''] ?? ($x['Họ và tên'] ?? ''),
         'kind' => $x['Loại khoản'] ?? '', 'big' => $x['Mục lớn'] ?? '', 'detail' => $x['Mục chi tiết'] ?? '', 'amt' => (float) ($x['Số tiền (đ)'] ?? 0), 'ref' => $x['Booking ID / Task ID'] ?? '', 'st' => $x['Trạng thái duyệt'] ?? ''], $ext);
     usort($ext, fn($a, $b) => strcmp($b['pt'], $a['pt']));
-    cd_out(['ok' => true, 'cfg' => ['rate' => $cfg['rate'], 'ns' => $cfg['ns'], 'name' => $cfg['name']], 'done' => $done, 'soon' => $soon, 'extra' => array_slice($ext, 0, 80),
+    $hnvN = []; foreach (cd_hnv_all() as $h) $hnvN[(string) $h['id']] = (string) ($h['name'] ?? $h['id']);
+    foreach ($done as &$x) $x['hnvN'] = array_map(fn($i) => $hnvN[$i] ?? $i, $x['hnv']); unset($x);
+    cd_out(['ok' => true, 'months' => $cfg['months'] ?? new stdClass(), 'cfg' => ['rate' => $cfg['rate'], 'ns' => $cfg['ns'], 'name' => $cfg['name']], 'done' => $done, 'soon' => $soon, 'extra' => array_slice($ext, 0, 80),
         'staff' => $staff, 'canAdd' => $chi || can($u, 'nhansu_luong'), 'chi' => $chi, 'csrf' => $_SESSION['csrf'] ?? '']);
 }
 if (!$post) cd_fail('Sai cách gọi');
@@ -171,6 +176,11 @@ try {
                     // Ngày đón chỉ tích được từ ngày đoàn đến (lỗi 19/12: tích trước cả tháng được); chị vẫn tích được khi cần
                     $dd = (string) ($r['meta']['date'] ?? '');
                     if ($k === 'ngay' && !$chi && preg_match('/^\d{4}-\d{2}-\d{2}/', $dd) && substr($dd, 0, 10) > ob_now()->format('Y-m-d')) throw new RuntimeException('Chưa tới ngày đón (' . substr($dd, 8, 2) . '/' . substr($dd, 5, 2) . '), tích bước này vào ngày đoàn đến');
+                    // Chuẩn bị xong phải xếp đủ hoạt náo viên: 1 bạn cho 20 bé (chạy thử 19/12: đoàn cần 4 vẫn tích xong với 2). Chị vẫn tích được khi cần.
+                    if ($k === 'cb' && !$chi) {
+                        $kids = (int) ($r['meta']['kids'] ?? 0); $needH = max(1, (int) ceil($kids / 20)); $hasH = count(array_filter((array) ($s['d']['hnv'] ?? []), 'is_string'));
+                        if ($hasH < $needH) throw new RuntimeException("Đoàn $kids bé cần ít nhất $needH hoạt náo viên, mới xếp $hasH. Xếp thêm ở phần 👥 Hoạt náo viên rồi tích.");
+                    }
                     if ($k === 'tt' && $part === 'vh') { /* chỉ là báo thu, chưa xong bước */ }
                     else {
                         if ($k === 'tt' && empty($s['d']['rep'])) throw new RuntimeException('Chờ Vận hành báo số tiền thu tại vườn');
@@ -268,17 +278,18 @@ try {
             $kinds = ['Khách phàn nàn', 'An toàn', 'Cơ sở vật chất', 'Món / bếp', 'Nhân sự / phối hợp', 'Booking / vé', 'Khác'];
             $kind = in_array($b['kind'] ?? '', $kinds, true) ? (string) $b['kind'] : 'Khác';
             $at = ob_now()->format('Y-m-d H:i');
-            $row = ob_locked(function () use ($cid, $dept, $t, $kind, $by, $at) {
+            $lvl = ($b['lvl'] ?? '') === 'Khẩn' ? 'Khẩn' : 'Thường';
+            $row = ob_locked(function () use ($cid, $dept, $t, $kind, $by, $at, $lvl) {
                 $d = jload('close_flow', []); $r = $d['rows'][$cid] ?? null;
                 if (!is_array($r)) throw new RuntimeException('Không thấy đoàn (hồ sơ đã khoá thì ghi ở Sổ sự cố)');
-                $r['rv']['d']['iss'][] = ['dept' => $dept, 'kind' => $kind, 't' => $t, 'by' => $by, 'at' => $at];
+                $r['rv']['d']['iss'][] = ['dept' => $dept, 'kind' => $kind, 'lvl' => $lvl, 't' => $t, 'by' => $by, 'at' => $at];
                 $d['rows'][$cid] = $r; jsave('close_flow', $d);
                 return $r;
             });
             $name = (string) ($row['meta']['name'] ?? $cid);
             $sc = null;
             if (function_exists('qc_incident') && function_exists('ob_on') && ob_on('suco')) {
-                try { $sc = qc_incident(['kind' => $kind, 'content' => "Đoàn $name ($cid) · kết ca: $t", 'booking' => $cid, 'role' => ['sale' => 'Sale', 'vh' => 'Vận hành', 'tc' => 'Tài chính'][$dept], 'level' => 'Thường'], $by); }
+                try { $sc = qc_incident(['kind' => $kind, 'content' => "Đoàn $name ($cid) · kết ca: $t", 'booking' => $cid, 'role' => ['sale' => 'Sale', 'vh' => 'Vận hành', 'tc' => 'Tài chính'][$dept], 'level' => $lvl], $by); }
                 catch (Throwable $e) { $sc = null; }
             }
             cd_sheet($cid, $row, $by);
@@ -488,6 +499,59 @@ try {
                 foreach (array_slice($todo, 0, 30) as $c) { cd_vh_bonus($c, $by); $back++; }
             }
             cd_out(['ok' => true, 'back' => $back]);
+
+        // Chị chọn trả thưởng cho đoàn tạm giữ: đủ / một nửa / không trả, kèm lý do (chị OK 19/12)
+        case 'vhbDec':
+            if (!$chi) cd_fail('Chỉ chị quyết thưởng', 403);
+            $key = mb_substr((string) ($b['key'] ?? ''), 0, 120); $pay = (string) ($b['pay'] ?? '');
+            if (!in_array($pay, ['du', 'nua', 'khong'], true)) cd_fail('Chọn trả đủ, một nửa hoặc không trả');
+            $why = mb_substr(trim((string) ($b['why'] ?? '')), 0, 300);
+            if ($pay !== 'du' && mb_strlen($why) < 3) cd_fail('Ghi lý do giúp chị');
+            ob_locked(function () use ($key, $pay, $why, $by) { $c = jload('vh_bonus', []); if (!empty($c['dec'][$key]['pt'])) throw new RuntimeException('Đoàn này đã ghi vào People OS');
+                $c['dec'][$key] = ['pay' => $pay, 'why' => $why, 'by' => $by, 'at' => ob_now()->format('Y-m-d H:i')]; jsave('vh_bonus', $c); });
+            cd_out(['ok' => true]);
+
+        // Chị duyệt thưởng cả tháng một lần: đoàn đạt trả đủ (trừ khi chị chọn khác), đoàn tạm giữ theo chị chọn.
+        // Chia đều cho hoạt náo viên trực đoàn (người có mã People OS); phần không có mã về người nhận thưởng Vận hành. Ghi People OS › Khoản trả thêm, Đã duyệt.
+        case 'vhbMonth':
+            if (!$chi) cd_fail('Chỉ chị duyệt thưởng', 403);
+            $ym = (string) ($b['ym'] ?? ''); if (!preg_match('/^\d{4}-\d{2}$/', $ym)) cd_fail('Tháng chưa đúng');
+            $cfg = vhb_cfg(); $F = jload('close_flow', []); $all = [];
+            foreach (($F['rows'] ?? []) as $c => $r) if (is_array($r)) $all[] = [(string) $c, $r];
+            foreach (($F['arch'] ?? []) as $c => $L) if (is_array($L)) foreach ($L as $r) if (is_array($r)) $all[] = [(string) $c, $r];
+            $ppl = []; foreach (cd_hnv_all() as $h) if (($h['src'] ?? '') === 'People OS') $ppl[(string) $h['id']] = (string) $h['name'];
+            $todo = []; $wait = [];
+            foreach ($all as [$c, $r]) {
+                if (!empty($r['cancel']) || !cd_done($r, 'tt') || substr((string) ($r['tt']['at'] ?? ''), 0, 7) !== $ym || !empty($r['vhb']['pt'])) continue;
+                if (preg_match('/\[THỬ\]|\(thử\)/iu', (string) ($r['meta']['name'] ?? ''))) continue; // đoàn thử không tính thưởng
+                $key = cd_vhb_key($c, $r); $dc = $cfg['dec'][$key] ?? null; if (!empty($dc['pt'])) continue;
+                $g = cd_vhb_grade($r);
+                if ($g['st'] === 'cho') { $wait[] = (string) ($r['meta']['name'] ?? $c) . ' (chờ cô đánh giá)'; continue; }
+                $pay = $dc['pay'] ?? ($g['st'] === 'dat' ? 'du' : '');
+                if ($pay === '') { $wait[] = (string) ($r['meta']['name'] ?? $c) . ' (tạm giữ, chị chưa chọn)'; continue; }
+                $todo[] = [$c, $r, $key, $pay, $g, $dc];
+            }
+            if (!$todo) cd_fail($wait ? 'Chưa có đoàn nào duyệt được. Còn: ' . implode('; ', $wait) : 'Tháng này không có đoàn nào cần duyệt thưởng');
+            $n = 0; $sum = 0;
+            foreach ($todo as [$c, $r, $key, $pay, $g, $dc]) {
+                $rev = (float) ($r['vhb']['rev'] ?? $r['tt']['d']['rev'] ?? $r['com']['rev'] ?? 0); $rate = (float) ($r['vhb']['rate'] ?? $cfg['rate']);
+                $amt = round($rev * $rate / 100 * ['du' => 1, 'nua' => 0.5, 'khong' => 0][$pay]);
+                $pts = [];
+                if ($amt > 0) {
+                    $ids = array_values(array_filter((array) ($r['cb']['d']['hnv'] ?? []), fn($i) => is_string($i) && isset($ppl[$i])));
+                    $to = $ids ?: ($cfg['ns'] !== '' ? [$cfg['ns']] : []);
+                    if (!$to) cd_fail('Chị chọn người nhận thưởng Vận hành trước (đoàn ' . ($r['meta']['name'] ?? $c) . ' chưa có hoạt náo viên có mã People OS)');
+                    $each = round($amt / count($to));
+                    $nm = (string) ($r['meta']['name'] ?? $c);
+                    foreach ($to as $ns) $pts[] = vhb_extra($ns, 'Thưởng', $each, 'Thưởng Vận hành theo đoàn', $rate . '% doanh thu đoàn ' . $nm . ($pay === 'nua' ? ' · trả một nửa' : '') . (count($to) > 1 ? ' · chia ' . count($to) . ' người' : ''),
+                        $c, 'Đánh giá ' . ($g['s'] ?? '') . '★ · ' . $g['why'] . ($dc && $dc['why'] !== '' ? ' · chị ghi: ' . $dc['why'] : '') . ' · chị duyệt tháng ' . $ym, $by, true);
+                    $sum += $amt;
+                }
+                ob_locked(function () use ($key, $pay, $pts, $by, $dc) { $x = jload('vh_bonus', []); $x['dec'][$key] = ($dc ?: ['pay' => $pay, 'why' => '', 'by' => $by, 'at' => ob_now()->format('Y-m-d H:i')]) + []; $x['dec'][$key]['pt'] = $pts ? implode(', ', $pts) : 'không trả'; jsave('vh_bonus', $x); });
+                $n++;
+            }
+            ob_locked(function () use ($ym, $by, $n, $sum) { $x = jload('vh_bonus', []); $x['months'][$ym] = ['by' => $by, 'at' => ob_now()->format('Y-m-d H:i'), 'n' => $n, 'sum' => $sum]; jsave('vh_bonus', $x); });
+            cd_out(['ok' => true, 'n' => $n, 'sum' => $sum, 'wait' => $wait]);
 
         // Ghi thưởng / bonus cho người Vận hành, HNV (chị hoặc người có quyền lương) → People OS › Khoản trả thêm
         case 'vhbAdd':

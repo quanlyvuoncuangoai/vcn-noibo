@@ -149,7 +149,7 @@ function cl_sync(string $by): array
         }
     }
     cache_stale();
-    $res = cl_locked(function () use ($sent, $errs, $map, $log, $by) {
+    $res = cl_locked(function () use ($sent, $errs, $map, $log, $by, $items) {
         $d = cl_load();
         $keep = [];
         foreach ($d['queue'] as $q) {
@@ -167,6 +167,13 @@ function cl_sync(string $by): array
         foreach ($map as $tmp => $real) foreach (CL_COLS as $c) if (isset($d['state'][$c][$tmp])) { $d['state'][$c][$real] = $d['state'][$c][$tmp]; unset($d['state'][$c][$tmp]); }
         $d['queue'] = $keep;
         foreach ($map as $tmp => $real) $d['state']['nmap'][$tmp] = $real;
+        // Chiến lược, dự án vừa có mã: giữ bản trên web 15 phút tới khi Sheets đọc lại có dòng mới (chạy thử 19/12: dự án biến mất ~30 giây)
+        $rc = array_filter((array) ($d['state']['recent'] ?? []), fn($x) => time() - (int) ($x['at'] ?? 0) < 900);
+        foreach ($items as $q) if (isset($map[$q['id']]) && isset($sent[$q['id']])) {
+            $bb = $q['body']; if (isset($bb['strategy'], $map[$bb['strategy']])) $bb['strategy'] = $map[$bb['strategy']];
+            $rc[$map[$q['id']]] = ['type' => $q['type'], 'body' => $bb, 'at' => time()];
+        }
+        $d['state']['recent'] = $rc;
         $d['log'] = array_slice(array_merge($log, $d['log']), 0, 60);
         $d['last'] = ['at' => time(), 'when' => cl_now(), 'n' => count($sent), 'err' => count($errs), 'by' => $by];
         jsave('chienluoc', $d);

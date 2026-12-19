@@ -2791,7 +2791,7 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-do
 // Khách đoàn mới tạo trên web → Sales Pipeline (Giai đoạn Mới)
 function onNewCust(c, f) { if (!LIVE.csrf) return;
   const t = S.cfg.custTypes.find((x) => x.name === c.kind) || {};
-  livePush('Đã lưu khách mới (tự gửi về Sales Pipeline)', async () => { const j = await liveApi('lead', { name: c.name, phone: c.phone, segment: t.tpl === 'Trường' ? (c.kind === 'Trung tâm, CLB kỹ năng' ? 'Trung tâm' : 'Trường học') : c.kind, need: c.need, owner: c.owner === AIO ? 'AI chăm sóc' : c.owner, source: 'Nhập trên noibo · ' + (f.ch || ''), note: [f.rep && 'Đại diện: ' + f.rep, f.web && 'Website: ' + f.web].filter(Boolean).join(' · ') });
+  livePush('Đã lưu khách mới (tự gửi về Sales Pipeline)', async () => { const j = await liveApi('lead', { name: c.name, phone: c.phone, segment: t.tpl === 'Trường' ? (c.kind === 'Trung tâm, CLB kỹ năng' ? 'Trung tâm' : 'Trường học') : c.kind, need: c.need, owner: c.owner === AIO ? 'AI chăm sóc' : c.owner, source: 'Nhập trên noibo · ' + (f.ch || ''), contact: f.rep || c.contact || '', note: [f.rep && 'Đại diện: ' + f.rep, f.web && 'Website: ' + f.web].filter(Boolean).join(' · ') });
     const r = j.result || {}; if (r.code) { const old = c.id; c.id = r.code; c.src = 'pipe'; c.row = r.row; c.pipeSt = 'Mới'; S.data.tasks.forEach((x) => { if (x.cid === old) x.cid = r.code; }); render(true); } return j; }); }
 function onOwnerChange(c, nv) { if (!LIVE.csrf || c.src !== 'pipe') return;
   livePush('Đã lưu Sale phụ trách (tự gửi về Sales Pipeline)', () => liveApi('saleSet', { id: c.id, row: c.row, owner: nv === AIO ? 'AI chăm sóc' : nv })); }
@@ -3319,7 +3319,7 @@ async function zSet(cid, step, body) { S.zFlow = S.zFlow || {}; const r = S.zFlo
   if ('done' in body) Object.assign(s, { done: !!body.done, at: iso(T0), by: me() }); if (body.info) s.info = body.info;
   const st = Z_STEPS.find((x) => x.k === step); if (body.done && st) tickByName(cid, st.re);
   save(); if (!yLive()) return true;
-  try { const j = await liveApi('closeFlow', Object.assign({ cid, step }, body)); S.zFlow[cid] = j.row || S.zFlow[cid]; return true; }
+  try { const j = await liveApi('closeFlow', Object.assign({ cid, step, name: (cust(cid) || {}).name || '' }, body)); S.zFlow[cid] = j.row || S.zFlow[cid]; return true; }
   catch (err) { toast('Chưa lưu được bước chốt đoàn: ' + err.message); return false; } }
 
 // Phiếu đoàn sơ bộ cho Điều hành: lấy từ báo giá mới nhất
@@ -3350,7 +3350,7 @@ function zMeta(cid) { const c = cust(cid) || {}, lq = zLastQ(cid), q = lq && lq.
     special: [...new Set([q?.special, b?.special].map((x) => String(x || '').trim()).filter(Boolean))].join(' · '),
     kidMeal: q?.kidMeal || '', adultMeal: aQty && q?.adultMeal ? q.adultMeal : '', parents: q ? +q.parents || 0 : 0, diet: q?.diet || '',
     menu: q && typeof qItems === 'function' ? qItems(q).filter((x) => +x.qty > 0).slice(0, 30).map((x) => x.name + ' × ' + x.qty + (x.unit ? ' ' + x.unit : '')) : [], src: typeof zdSrc === 'function' ? zdSrc(c) : '', money: q && typeof zdMoneyTxt === 'function' ? zdMoneyTxt(q) : null }; }
-function zLoadKit() { if (window.ChotDoan || document.getElementById('cdjs')) return; const s = document.createElement('script'); s.id = 'cdjs'; s.src = 'assets/chotdoan.js?v=20261219d'; document.head.appendChild(s); }
+function zLoadKit() { if (window.ChotDoan || document.getElementById('cdjs')) return; const s = document.createElement('script'); s.id = 'cdjs'; s.src = 'assets/chotdoan.js?v=20261219e'; document.head.appendChild(s); }
 function zCard(cid) { const c = cust(cid); if (!c || c.ws !== 'doan') return '';
   const r = zRow(cid);
   const started = /Đồng ý đặt đoàn|Đã đến/.test(c.stage) || Object.keys(r).length || c.dep || S.data.tasks.some((t) => t.key === 'close:' + cid);
@@ -3581,11 +3581,12 @@ const ZC_DONE = ['Đã tạo báo giá', 'Đã gửi khách', 'Đã duyệt'];
   const saved = q.zcSavedAt ? `<span class="sm" style="color:var(--green)">✓ Đã lưu ${esc(q.zcSavedAt)}</span>` : '';
   const made = ZC_DONE.includes(q.state) || q.locked;
   const bk = S.data.bookings.find((b) => b.cid === q.cid && b.st !== 'huy'), dep = bk && /Đã cọc/.test(bk.dep || ''), hasK = (c.links || []).some((l) => l.type === 'Hợp đồng');
-  const step = (n, on, done, label, attrs) => `<button class="btn sm ${done ? 'ghost' : on ? 'sun' : 'ghost'} zcstep" ${attrs} ${on || done ? '' : 'disabled'}>${done ? '✓' : n + '.'} ${label}</button>`;
+  const why = !made ? 'Tạo file PDF hoặc ảnh PNG báo giá trước' : 'Giữ chỗ trước để có mã booking';
+  const step = (n, on, done, label, attrs) => `<button class="btn sm ${done ? 'ghost' : on ? 'sun' : 'ghost'} zcstep" ${attrs} ${on || done ? '' : `disabled title="${why}"`}>${done ? '✓' : n + '.'} ${label}</button>`;
   const bar = `<div class="zcbar"><div class="row" style="margin-top:8px;gap:6px;align-items:center"><button class="btn sm ghost" data-qsave="1" ${q.locked ? 'disabled' : ''}>💾 Lưu</button>${saved}</div>
     <div class="row" style="margin-top:8px;gap:6px"><button class="btn ${made ? 'ghost' : 'sun'}" style="flex:1" data-zcmake="pdf" ${ok ? '' : 'disabled'}>📄 Tạo file PDF</button><button class="btn ${made ? 'ghost' : 'sun'}" style="flex:1" data-zcmake="img" ${ok ? '' : 'disabled'}>🖼 Tạo ảnh PNG</button></div>
     ${ok ? (yel.length && q.state !== 'Đã duyệt' && !made ? `<div class="sm" style="margin-top:4px;color:var(--amber)">Có ${yel.length} mục Vàng: vẫn tạo được, máy tự gửi chị duyệt kèm.</div>` : '') : `<div class="sm" style="margin-top:4px;color:var(--red)"><b>Cần sửa trước khi tạo:</b> ${red.map((x) => esc(x.l + ': ' + x.t)).join(' · ')}${red.some((x) => /đầu mối|số điện thoại/.test(x.t)) ? ` <button class="btn sm ghost" data-editc="${esc(q.cid)}">✎ Điền đầu mối, SĐT</button>` : ''}</div>`}
-    <div class="zcsteps"><div class="sm" style="font-weight:700;margin:12px 0 6px">Bước tiếp theo</div>
+    <div class="zcsteps"><div class="sm" style="font-weight:700;margin:12px 0 6px">Bước tiếp theo</div>${made ? '' : `<div class="sm" style="margin:-2px 0 6px;color:var(--amber)">🔒 Các nút dưới mở sau khi bấm <b>Tạo file PDF</b> hoặc <b>Tạo ảnh PNG</b> ở trên${ok ? '' : ' (sửa các mục đỏ trước)'}.</div>`}
       ${step(1, made && !q.locked, q.locked, `Đã gửi cho ${TR ? 'trường' : 'khách'}`, 'data-qdo="sent"')}
       <div class="row" style="gap:6px;flex-wrap:nowrap">${step(2, made, !!bk, 'Giữ chỗ (chờ cọc)', `data-act="booking" data-cid="${esc(q.cid)}"`)}${step('2b', made && !!bk, !!q.inv, q.inv ? 'Hoá đơn ' + esc(q.inv.code) : bk ? 'Hoá đơn theo booking' : 'Hoá đơn (sau giữ chỗ)', 'data-zdinv="1"').replace('2b.', '🧾')}</div>
       ${step(3, made, dep, 'Phiếu đặt cọc', `data-act="deposit" data-cid="${esc(q.cid)}"`)}
@@ -3714,7 +3715,7 @@ const ZD_CLOSED = /Đồng ý đặt đoàn|Đã đến|đã chốt/i;
   const steps = [
     { n: 'Liên hệ', done: !/Chưa liên hệ/.test(c.stage || ''), st: c.stage, b: btn('contact') + btn('meet') },
     { n: 'Báo giá', done: !!made, st: lq ? `${lq.id} v${lq.v} · ${lq.state}` : 'Chưa có', b: qBtn + (lq ? btn('quote').replace('>Tạo báo giá<', '>＋ Báo giá mới<') : '') },
-    { n: 'Giữ chỗ (booking)', done: !!bk && !!inv, st: bk ? `Booking ${bk.id || ''} · ngày ${dd(bk.date)} · ${inv ? 'hoá đơn ' + inv.code + (bk.id && inv.code.includes(bk.id) ? ' (cùng mã booking)' : '') : 'chưa lập hoá đơn'}` : 'Chưa giữ chỗ. Giữ chỗ là có mã booking, hoá đơn lập theo đúng mã đó.',
+    { n: 'Giữ chỗ (booking)', done: (!!bk && !!inv) || (!!bk && (dep || cd('hd') || cd('coc'))), st: bk ? `Booking ${bk.id || ''} · ngày ${dd(bk.date)} · ${inv ? 'hoá đơn ' + inv.code + (bk.id && inv.code.includes(bk.id) ? ' (cùng mã booking)' : '') : 'chưa lập hoá đơn'}` : 'Chưa giữ chỗ. Giữ chỗ là có mã booking, hoá đơn lập theo đúng mã đó.',
       b: (bk ? '' : btn('booking').replace(/>([^<]*)<\/button>$/, '>1. Giữ chỗ, lấy mã booking</button>')) + (bk && lq ? `<button class="btn sm ${inv ? 'ghost' : 'sun'}" data-zdinvopen='${esc(JSON.stringify({ q: lq.id, v: lq.v }))}'>🧾 ${inv ? 'Xem hoá đơn ' + esc(inv.code) : '2. Lập hoá đơn theo booking ' + esc(bk.id || '')}</button>` : bk ? '<span class="sm muted">Có báo giá mới lập hoá đơn</span>' : '') + (bk ? btn('booking').replace(/>([^<]*)<\/button>$/, '>Sửa giữ chỗ</button>') : '') },
     { n: 'Hợp đồng, đặt cọc', done: cd('coc'), st: [hasK ? 'Có hợp đồng' : 'Chưa có hợp đồng', cd('coc') ? 'Tài chính đã xác nhận cọc' : cd('hd') ? 'Sale đã báo cọc, chờ Tài chính' : dep ? 'Đã cọc' : bk && bk.dep ? bk.dep : 'Chưa cọc', closed ? c.stage : ''].filter(Boolean).join(' · '),
       b: btn('contract') + btn('deposit') + (closed ? '' : btn('close')), k: mount('hd,coc') || wait('Tạo phiếu cọc là phần Sale tích, Tài chính xác nhận cọc hiện ở đây.') },
@@ -3882,6 +3883,27 @@ document.addEventListener('click', async (e) => { const b = e.target.closest('[d
 VIEWS.splice(Math.max(0, VIEWS.findIndex((v) => v[0] === 'hoahong')), 0, ['baocao', 'Báo cáo doanh thu']);
 XP_VIEWS.splice(XP_VIEWS.findIndex((v) => v[0] === 'hoahong'), 0, ['baocao', 'Báo cáo doanh thu']); XP_DEF.views.push('baocao');
 V.baocao = () => '<style>.kpis b{overflow-wrap:anywhere;font-size:clamp(18px,2.2vw,24px)}</style>' + salesKpis(true) + '<p class="sm muted" style="margin:8px 4px">Doanh thu đoàn dự kiến tính theo báo giá mới nhất của các đoàn đến trong kỳ (tr = triệu đồng). Doanh thu thực thu, lời lỗ xem ở Phòng Tài chính.</p>';
+
+// Việc Sale của bước cũ (Gọi làm quen, Hỏi phản hồi báo giá…) tự xong khi khách đã qua bước đó (chạy thử 19/12)
+const ZD_LATE = /Không tiếp tục|Cần chăm sóc lại/;
+function zdStale() {
+  const st = (S.cfg.stagesDoan || []).map((s) => ({ name: s.name, key: String(s.next || '').toLowerCase().slice(0, 18) })).filter((s) => s.key && !/checklist/.test(s.key));
+  const idx = (n) => (S.cfg.stagesDoan || []).findIndex((s) => s.name === n);
+  S.zdStaleSent = S.zdStaleSent || {};
+  S.data.tasks.forEach((t) => {
+    if (t.done || (t.dept && t.dept !== 'Sale') || /^close:/.test(t.key || '')) return;
+    const c = cust(t.cid); if (!c || c.ws !== 'doan' || ZD_LATE.test(c.stage || '')) return;
+    const txt = String(t.text || '').toLowerCase(), now = idx(c.stage);
+    const hasBk = S.data.bookings.some((b) => b.cid === c.id && b.st !== 'huy');
+    const s = st.find((x) => txt.includes(x.key) || (x.name === 'Chưa liên hệ' && /làm quen/.test(txt)) || (x.name === 'Đã gửi báo giá' && /phản hồi báo giá/.test(txt)));
+    if (!s) return;
+    const at = idx(s.name); if (at < 0 || !((now > at) || (hasBk && at < idx('Đồng ý đặt đoàn')))) return;
+    t.done = true;
+    if (t.tos && t.row && LIVE.csrf && !S.zdStaleSent[t.id]) { S.zdStaleSent[t.id] = 1;
+      liveApi('task', { row: t.row, code: t.id, status: 'Hoàn thành', checks: t.check ? t.check.map(() => true) : null }).catch(() => {}); }
+  });
+}
+{ const _r = render; render = function (...a) { try { zdStale(); } catch (e) {} return _r.apply(this, a); }; }
 
 // ===== Hoa hồng thật (chị dặn 19/12): chỗ CHI hoa hồng và TẠM ỨNG hoa hồng, nối Finance OS dạng thu chi =====
 // Hoa hồng được hưởng lấy từ khung chốt đoàn (chốt lúc Tài chính xác nhận thu đủ). Mỗi lần chi, tạm ứng lưu trên web

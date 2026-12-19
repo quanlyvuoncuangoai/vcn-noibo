@@ -358,7 +358,11 @@ try {
                     $s = $r[$step] ?? [];
                     if (array_key_exists('done', $body)) { $s['done'] = !empty($body['done']); $s['at'] = $at; $s['by'] = $by; }
                     if ($info) $s['info'] = array_map(fn($v) => is_scalar($v) ? mb_substr((string) $v, 0, 300) : '', $info);
-                    $r[$step] = $s; $d['rows'][$cid] = $r;
+                    $r[$step] = $s;
+                    // Việc GẤP cho Vận hành ghi tên trường, không ghi mã (chạy thử 19/12)
+                    $nm = mb_substr(trim((string) ($body['name'] ?? '')), 0, 120);
+                    if ($nm !== '' && trim((string) ($r['meta']['name'] ?? '')) === '') $r['meta'] = array_merge((array) ($r['meta'] ?? []), ['name' => $nm]);
+                    $d['rows'][$cid] = $r;
                     jsave('close_flow', $d);
                     return $r;
                 });
@@ -548,7 +552,7 @@ try {
         case 'lead':
             if (!can($u, 'them_khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền thêm khách'], 403);
             $args = ['action' => 'lead', 'by' => giver_name($u)];
-            foreach (['name' => 150, 'phone' => 40, 'segment' => 60, 'city' => 60, 'need' => 300, 'owner' => 60, 'next' => 300, 'source' => 80, 'note' => 500] as $k => $n)
+            foreach (['name' => 150, 'phone' => 40, 'segment' => 60, 'city' => 60, 'need' => 300, 'owner' => 60, 'next' => 300, 'source' => 80, 'note' => 500, 'contact' => 120] as $k => $n)
                 $args[$k] = mb_substr(trim((string) ($body[$k] ?? '')), 0, $n);
             if (ob_on('sale')) out(['ok' => true, 'result' => qs_lead($args, giver_name($u))]);
             $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => 'OPP-DEMO', 'demo' => true];

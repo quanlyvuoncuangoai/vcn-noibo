@@ -51,8 +51,11 @@ function qs_lead(array $args, string $by): array
         'Tỉnh / thành' => $args['city'] ?? '', 'Nhu cầu / chương trình' => $args['need'] ?? '', 'Số khách dự kiến' => '', 'Giá trị dự kiến' => '',
         'Giai đoạn' => 'Mới', 'Phụ trách' => ($args['owner'] ?? '') ?: $by, 'Hành động tiếp' => $args['next'] ?? '', 'Ngày hành động' => '',
         'Ngày dự kiến chốt' => '', 'Nguồn' => ($args['source'] ?? '') ?: 'Nhập trên noibo', 'Ghi chú' => $args['note'] ?? '',
-        'SĐT liên hệ' => preg_replace('/[^\d |+]/', '', (string) ($args['phone'] ?? ''))];
+        'SĐT liên hệ' => preg_replace('/[^\d |+]/', '', (string) ($args['phone'] ?? '')), 'Người liên hệ' => $args['contact'] ?? ''];
+    $ct = (string) ($args['contact'] ?? ''); unset($args['contact']);
     ob_push('sale', $args + ['code' => $code], [['op' => 'add', 'list' => 'pipeline', 'key' => 'Opportunity ID', 'id' => $code, 'row' => $row]], $by);
+    // Người liên hệ ghi đúng cột "Người liên hệ" của Sales Pipeline (chạy thử 19/12: chỉ nằm trong Ghi chú). Gửi sau dòng thêm khách, cùng đợt.
+    if ($ct !== '') ob_push('sale', ['action' => 'saleEdit', 'row' => 0, 'id' => $code, 'fields' => ['Người liên hệ' => $ct], 'by' => $by, 'name' => $args['name']], [], $by);
     return ['code' => $code, 'row' => 0, 'queued' => true];
 }
 

@@ -186,8 +186,10 @@
     const np = e.target.closest && e.target.closest('[data-navphong]');
     if (np) { if (e.target.closest('.navcar')) { e.preventDefault(); S.navPhong = !(S.navPhong !== undefined ? S.navPhong : route() === 'phong'); return render(); } S.navPhong = true; }
     const el = e.target; if (!el || !el.closest) return;
-    if (el.id === 'obNow') { e.preventDefault(); el.textContent = 'Đang gửi về Google Sheets…';
-      try { const j = await api('obSync', {}); S.outbox = j.outbox; S.toast = 'Đã gửi ' + (j.result.n || 0) + ' thay đổi về Google Sheets'; render(); toast(); load(); }
+    if (el.id === 'obNow') { e.preventDefault(); if (el.dataset.busy) return; el.dataset.busy = 1;
+      const n0 = (S.outbox || {}).pending || '', t0 = Date.now(), iv = setInterval(() => { el.textContent = `⏳ Đang gửi ${n0 ? n0 + ' thay đổi ' : ''}về Google Sheets… ${Math.round((Date.now() - t0) / 1000)} giây (thường 30–60 giây)`; }, 1000);
+      el.textContent = 'Đang gửi về Google Sheets…';
+      try { const j = await api('obSync', {}).finally(() => clearInterval(iv)); S.outbox = j.outbox; S.toast = 'Đã gửi ' + (j.result.n || 0) + ' thay đổi về Google Sheets'; render(); toast(); load(); }
       catch (err) { alertMsg(err.message); render(); } }
     const dr = el.closest('[data-obdrop]');
     if (dr) { e.preventDefault(); if (!dr.dataset.sure) { dr.dataset.sure = 1; dr.textContent = 'Bấm lần nữa để bỏ (không ghi vào Sheets)'; return; }
@@ -357,6 +359,22 @@
     if (!opts.includes(t['Trạng thái'])) opts = [t['Trạng thái']].concat(opts);
     return `<select class="tstq" data-tst="${esc(t['Mã'])}" aria-label="Tình trạng việc">${opts.map((x) => `<option ${x === t['Trạng thái'] ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
   };
+  /** Việc đã nộp (Hôm nay): hiện báo cáo, ảnh/file và 2 nút Duyệt / Làm lại ngay trên thẻ (chạy thử 19/12). */
+  const checkLi = (t) => {
+    const r = repOf(t), files = (String(t['Bằng chứng'] || '').match(/https?:\/\/\S+/g) || []).slice(0, 6);
+    return `<li class="task" style="display:block"><div class="body click" data-task="${esc(t['Mã'])}"><div class="t">${esc(t['Công việc'])} <span class="small muted">${esc(t['Mã'])} · ${esc(t['Bộ phận'] || '')}</span></div>
+      <div class="s">${esc(t['Người làm'] || '')}${t['Kết quả cần đạt'] ? ' · 🎯 ' + esc(String(t['Kết quả cần đạt']).slice(0, 90)) : ''}</div></div>
+      <div class="msg" style="margin:6px 0">${r.r.length ? r.r.slice(0, 3).map((x) => esc(x)).join('<br>') : '<span style="color:var(--red)">Chưa ghi báo cáo</span>'}
+        ${files.length ? '<div style="margin-top:4px">' + files.map((u, i) => /\.(jpe?g|png|webp|gif)(\?|$)/i.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Ảnh ${i + 1}" style="height:64px;border-radius:8px;margin-right:4px;object-fit:cover"></a>` : `<a href="${esc(u)}" target="_blank" rel="noopener">📎 file ${i + 1}</a> `).join('') + '</div>' : r.nf ? `<div class="small muted">${r.nf} file đính kèm · bấm vào việc để xem</div>` : ''}</div>
+      <div class="row" style="gap:6px"><button class="btn" data-ckok="${esc(t['Mã'])}">✓ Duyệt · Hoàn thành</button><button class="btn ghost" data-ckredo="${esc(t['Mã'])}">↩ Làm lại</button></div></li>`;
+  };
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest && e.target.closest('[data-ckok],[data-ckredo]'); if (!b) return; e.preventDefault(); e.stopPropagation();
+    const code = b.dataset.ckok || b.dataset.ckredo, ok = !!b.dataset.ckok;
+    b.closest('li').querySelectorAll('button').forEach((x) => (x.disabled = true)); b.textContent = '⏳ Đang lưu…';
+    try { await taskQuickStatus(code, ok ? 'Hoàn thành' : 'Cần làm lại'); S.toast = ok ? 'Đã duyệt ' + code : 'Đã trả ' + code + ' về làm lại'; toast(); render(); }
+    catch (err) { alertMsg(err.message); render(); }
+  }, true);
   async function taskQuickStatus(code, status) {
     const t = D.tasks().find((x) => x['Mã'] === code); if (!t) throw new Error('Không thấy việc ' + code + ' trên web, tải lại trang');
     await api('task', { row: t._row, code, status, report: '' });
@@ -683,7 +701,7 @@
     const seg = `<div class="seg apseg">${tabs.map(([k, l, n]) => `<button data-aptab="${k}" class="${S.apTab === k ? 'on' : ''}">${l}${n ? ` <b class="cnt">${n}</b>` : ''}</button>`).join('')}</div>`;
     let body;
     if (S.apTab === 'dec') body = list(ap.dec, (t) => decLi(t), 'Không có việc nào chờ chị quyết.');
-    else if (S.apTab === 'check') body = list(ap.check, taskLi, 'Không có việc nào đã nộp chờ chị xem.');
+    else if (S.apTab === 'check') body = list(ap.check, checkLi, 'Không có việc nào đã nộp chờ chị xem.');
     else if (S.apTab === 'leave') body = list(ap.leaves, leaveLi, 'Không có đơn nghỉ chờ duyệt.');
     else if (S.apTab === 'req') body = list(ap.reqs, reqLi, 'Không có đề nghị chi chờ duyệt.');
     else {
@@ -2955,7 +2973,7 @@
       <label>${orig ? 'Sửa gì, vì sao' : 'Nội dung, chi cho việc gì'}<textarea name="content" required placeholder="${orig ? 'Ví dụ: ghi nhầm 1.500.000, đúng là 1.050.000 theo hoá đơn' : 'Ví dụ: mua 20 bao phân bón cho vườn rau'}"></textarea></label>
       ${orig ? '' : `<label>Cần chi trước ngày<input name="due" type="date"></label>
       <label>Mã booking / đơn mua (nếu có)<input name="ref"></label>
-      <label>Dự án (nếu có)<select name="project"><option value="">—</option>${pj.map((p) => `<option>${esc(p['Project ID'])}</option>`).join('')}</select></label>`}
+      <label>Dự án (nếu có)<select name="project"><option value="">—</option>${pj.map((p) => `<option value="${esc(p['Project ID'])}">${esc(p['Project ID'])}${p['Tên dự án chiến lược'] ? ' · ' + esc(String(p['Tên dự án chiến lược']).slice(0, 60)) : ''}</option>`).join('')}</select></label>`}
       <label class="drop">📎 Chứng từ, hoá đơn, báo giá (ảnh hoặc PDF)<input type="file" name="files" multiple accept="image/*,application/pdf"></label>
       <div id="rmsg"></div><button class="btn">Gửi chị duyệt</button></form>`);
     const f = el.querySelector('#rf2');
@@ -2990,17 +3008,31 @@
         ['Quyết định', esc([r['Quyết định'], r['Ngày quyết định']].filter(Boolean).join(' · '))], ['Thanh toán', esc([r['Thanh toán'], r['Ngày thanh toán']].filter(Boolean).join(' · '))],
         ['Sổ dòng tiền', esc([r['Mã dòng tiền đã chi'], r['Kiểm tra']].filter(Boolean).join(' · '))],
         ['Chứng từ', links.map((l, i) => `<a href="${esc(l)}" target="_blank" rel="noopener">file ${i + 1}</a>`).join(' · ')]])}
+      ${reqBudget(r)}
       <div id="amsg" style="margin-top:10px"></div><div class="row" style="margin-top:12px">${acts.join('')}</div>`);
     el.querySelectorAll('[data-act]').forEach((b) => (b.onclick = async () => {
       const act = b.dataset.act;
       if (act === 'sua') { el.remove(); openRequest(r); return; }
-      b.disabled = true;
+      // Bấm xong có dấu đang xử lý, khoá cả hàng nút (chạy thử 19/12: chờ ~5 giây, dễ bấm 2 lần)
+      el.querySelectorAll('[data-act]').forEach((x) => (x.disabled = true)); const t0 = b.textContent; b.textContent = '⏳ Đang lưu…';
+      el.querySelector('#amsg').innerHTML = '<div class="msg">Đang ghi vào sổ, chị chờ vài giây…</div>';
       try {
         if (act === 'paid') await api('paid', { code, method: el.querySelector('#pm2').value });
         else await api('decide', { code, decision: act });
         el.remove(); render(); load();
-      } catch (err) { el.querySelector('#amsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; b.disabled = false; }
+      } catch (err) { el.querySelector('#amsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; b.textContent = t0; el.querySelectorAll('[data-act]').forEach((x) => (x.disabled = false)); }
     }));
+  }
+  /** Phiếu đề nghị chi gắn dự án: hiện đã chi / ngân sách trước khi duyệt (chị OK 19/12). Vượt hoặc chưa có ngân sách thì tô đỏ. */
+  function reqBudget(r) {
+    const id = r['Mã dự án']; if (!id || !can('duyetchi')) return '';
+    const p = D.projects().find((x) => x['Project ID'] === id), bud = p ? num(p['Ngân sách']) : 0, amt = num(r['Số tiền đề nghị']);
+    const spent = Array.isArray(S.data.projMoney) ? S.data.projMoney.filter((m) => m.p === id && !/thu/i.test(m.k)).reduce((a, m) => a + num(m.v), 0) : null;
+    const wait = D.requests().filter((x) => x !== r && x['Mã dự án'] === id && x._st === 'Chờ thanh toán').reduce((a, x) => a + num(x['Số tiền đề nghị']), 0);
+    const after = (spent || 0) + wait + (r._st === 'Chờ duyệt' ? amt : 0), red = !bud || after > bud;
+    return `<div class="msg ${red ? 'err' : ''}" style="margin-top:10px"><b>${esc(id)}${p ? ' · ' + esc(p['Tên dự án chiến lược']) : ''}</b><br>
+      Ngân sách: <b>${bud ? money(bud) : 'chưa có'}</b> · Đã chi: <b>${spent == null ? '—' : money(spent)}</b>${wait ? ' · Đã duyệt chờ chi: <b>' + money(wait) + '</b>' : ''}<br>
+      ${r._st === 'Chờ duyệt' ? 'Nếu duyệt phiếu này: ' : 'Tổng sau phiếu này: '}<b>${money(after)}</b>${bud ? (after > bud ? ' · <b>vượt ' + money(after - bud) + '</b>' : ' · còn ' + money(bud - after)) : ' · dự án chưa có ngân sách, nên hỏi Tài chính trước'}</div>`;
   }
 
   function openQuick() {
@@ -3012,7 +3044,7 @@
       <label>Nội dung<input name="content" placeholder="Mua phân bón, thu cọc trường ABC…" required></label>
       <label>Ngày<input name="date" type="date" value="${iso}"></label>
       <label>Hình thức<select name="method"><option>Tiền mặt</option><option>Chuyển khoản</option><option>Khác</option></select></label>
-      <label>Dự án (nếu có)<select name="project"><option value="">—</option>${pj.map((p) => `<option>${esc(p['Project ID'])}</option>`).join('')}</select></label>
+      <label>Dự án (nếu có)<select name="project"><option value="">—</option>${pj.map((p) => `<option value="${esc(p['Project ID'])}">${esc(p['Project ID'])}${p['Tên dự án chiến lược'] ? ' · ' + esc(String(p['Tên dự án chiến lược']).slice(0, 60)) : ''}</option>`).join('')}</select></label>
       <div id="qmsg"></div><button class="btn">Gửi</button></form>`);
     const f = el.querySelector('#qf');
     let type = 'Chi', force = false; // force: đã báo "ghi rồi", bấm Gửi lần nữa là ghi thật
@@ -3210,7 +3242,7 @@
               <div class="s">${esc([ROOMN[x.room] || x.room, x.by, 'lưu ' + hm(x.t), x.sentAt ? (x.st === 'Đã gửi' ? 'gửi ' : '') + hm(x.sentAt) : ''].filter(Boolean).join(' · '))}</div>${x.err ? `<div class="s" style="color:var(--red)">${esc(x.err)}</div>` : ''}</div><span class="chip ${tone2(x.st)}">${esc(x.st)}</span></li>`).join('')}</ul>` : '<div class="empty">Không có dòng nào.</div>'}
             <p class="small muted" style="margin:8px 0 0">Mọi thay đổi bấm lưu trên web đều ghi ở đây. Dòng đã gửi giữ ${h.days} ngày rồi tự xoá; dòng chưa gửi, dòng lỗi không bao giờ tự xoá.</p>`;
           sl.querySelectorAll('[data-logf]').forEach((b) => (b.onclick = () => { S.logF = b.dataset.logf; drawLog(h); }));
-          const nb = sl.querySelector('#obNow2'); if (nb) nb.onclick = async () => { nb.disabled = true; nb.textContent = 'Đang gửi…'; try { const j = await api('obSync', {}); S.outbox = j.outbox; S.toast = 'Đã gửi ' + (j.result.n || 0) + ' thay đổi về Google Sheets'; toast(); } catch (err) { alertMsg(err.message); } loadLog(); };
+          const nb = sl.querySelector('#obNow2'); if (nb) nb.onclick = async () => { nb.disabled = true; nb.textContent = 'Đang gửi…'; const t0 = Date.now(), iv = setInterval(() => { nb.textContent = '⏳ Đang gửi… ' + Math.round((Date.now() - t0) / 1000) + ' giây'; }, 1000); try { const j = await api('obSync', {}).finally(() => clearInterval(iv)); S.outbox = j.outbox; S.toast = 'Đã gửi ' + (j.result.n || 0) + ' thay đổi về Google Sheets'; toast(); } catch (err) { alertMsg(err.message); } loadLog(); };
         };
         const loadLog = () => api('obLog').then((j) => drawLog(j.history || {})).catch((err) => (sl.innerHTML = `<div class="msg err">${esc(err.message)}</div>`));
         loadLog();
@@ -3712,6 +3744,28 @@
     return '<div class="card" style="border:2px solid #cfe3c4;background:#f6fbf2"><div class="vh-row" style="justify-content:space-between"><h2 style="margin:0">💵 Thưởng Vận hành '+(B.cfg.rate||1)+'% mỗi đoàn thành công</h2>'+(main?'<a class="btn ghost sm" href="#phong-vanhanh" data-vbbgo="1">Xem chi tiết</a>':'<button type="button" class="btn ghost sm" data-vbtab="Thưởng">Xem chi tiết</button>')+'</div>'+
       '<p style="margin:8px 0 0">Tháng này: <b>'+mon.length+' đoàn</b> · thưởng <b>'+vbM(got)+'</b>'+((B.soon||[]).length?' · sắp có <b>'+vbM(soon)+'</b> từ '+B.soon.length+' đoàn đã cọc':'')+(B.cfg.name?' · người nhận: '+esc(B.cfg.name):' · <span style="color:var(--red)">chị chưa chọn người nhận</span>')+'</p></div>';
   }
+  // Thưởng theo đánh giá (chị OK 19/12): đoàn đạt tự chờ chị duyệt; đoàn tạm giữ chị chọn trả đủ / một nửa / không; cuối tháng chị duyệt một lần, chia theo hoạt náo viên trực đoàn
+  function vbBonusMonths(B){
+    const L=(B.done||[]).filter(x=>!x.test),T=(B.done||[]).filter(x=>x.test),by={};L.forEach(x=>{const k=String(x.at||x.date).slice(0,7);(by[k]=by[k]||[]).push(x);});
+    const dd=x=>x.date?x.date.slice(8,10)+'/'+x.date.slice(5,7):'';
+    const ST={dat:['green','Đạt · chờ chị duyệt'],giu:['red','Tạm giữ'],cho:['amber','Chờ cô đánh giá']},PAY={du:'Trả đủ',nua:'Trả một nửa',khong:'Không trả'};
+    const row=x=>{const g=x.g||{st:'cho'},d=x.dec||{},paid=x.pt||d.pt,mul={du:1,nua:.5,khong:0}[d.pay||(g.st==='dat'?'du':'')];
+      const pick=B.chi&&!paid&&g.st!=='cho'?'<div class="vh-row" style="gap:4px;flex-wrap:wrap"><select data-vbbpay="'+esc(x.key)+'">'+(g.st==='giu'&&!d.pay?'<option value="">Chị chọn…</option>':'')+Object.entries(PAY).map(([k,l])=>'<option value="'+k+'"'+((d.pay||(g.st==='dat'?'du':''))===k?' selected':'')+'>'+l+'</option>').join('')+'</select><input data-vbbwhy="'+esc(x.key)+'" placeholder="Lý do (khi không trả đủ)" value="'+esc(d.why||'')+'" style="min-width:140px"><button type="button" class="btn ghost sm" data-vbbdec="'+esc(x.key)+'">Lưu</button></div>':(d.pay?esc(PAY[d.pay])+(d.why?'<div class="small muted">'+esc(d.why)+'</div>':''):'');
+      return '<tr><td><b>'+esc(x.name)+'</b><div class="small muted">'+esc(dd(x))+((x.hnvN||[]).length?' · '+esc(x.hnvN.join(', ')):' · chưa gán hoạt náo viên')+'</div></td><td class="num">'+vbM(x.rev)+'</td><td class="num"><b>'+(mul===undefined?vbM(x.amt):vbM(x.amt*mul))+'</b></td>'+
+        '<td>'+(g.s!=null?'<b>'+g.s+'★</b> ':'')+'<span class="chip '+ST[g.st][0]+'">'+ST[g.st][1]+'</span>'+(g.st==='giu'?'<div class="small" style="color:var(--red)">'+esc(g.why)+'</div>':'')+'</td><td>'+pick+'</td><td>'+(paid?'<span class="chip green">'+esc(paid)+'</span>':'<span class="small muted">chưa ghi</span>')+'</td></tr>';};
+    const months=Object.keys(by).sort().reverse();
+    return (months.length?months.map(ym=>{const a=by[ym],done=(B.months||{})[ym],cho=a.filter(x=>(x.g||{}).st==='cho'&&!x.pt).length,giu=a.filter(x=>(x.g||{}).st==='giu'&&!(x.dec||{}).pay&&!x.pt).length,todo=a.filter(x=>!x.pt&&!(x.dec||{}).pt).length;
+      return '<div class="card"><div class="vh-row" style="justify-content:space-between;flex-wrap:wrap"><h2 style="margin:0">Thưởng tháng '+ym.slice(5)+'/'+ym.slice(0,4)+' · '+a.length+' đoàn</h2>'+
+        (B.chi&&todo?'<button type="button" class="btn" data-vbbmonth="'+ym+'">✓ Duyệt thưởng tháng '+ym.slice(5)+'</button>':done?'<span class="chip green">Chị đã duyệt '+esc(done.at)+'</span>':'')+'</div>'+
+        '<p class="small muted">Đoàn đạt (đánh giá trung bình từ 4★, không mục nào dưới 3★, không sự cố Khẩn) tự vào chờ chị duyệt. Đoàn tạm giữ: chị chọn trả đủ, một nửa hoặc không. Duyệt xong mới ghi People OS, chia đều cho hoạt náo viên trực đoàn.'+(cho?' <b>'+cho+' đoàn chờ cô đánh giá</b> sẽ sang lần duyệt sau.':'')+(giu?' <b style="color:var(--red)">'+giu+' đoàn tạm giữ chờ chị chọn.</b>':'')+'</p>'+
+        '<div class="scroll"><table class="vbt"><thead><tr><th>Đoàn · hoạt náo viên</th><th class="num">Doanh thu</th><th class="num">Thưởng</th><th>Đánh giá</th><th>Chị chọn</th><th>People OS</th></tr></thead><tbody>'+a.map(row).join('')+'</tbody></table></div></div>';}).join(''):'<div class="card"><div class="empty">Chưa có đoàn nào Tài chính xác nhận thu đủ.</div></div>')+
+      (T.length?'<p class="small muted">'+T.length+' đoàn [THỬ] không tính thưởng.</p>':'');
+  }
+  const vbbPost=async body=>{const r=await fetch('chotdoan-api.php',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF':S.csrf},body:JSON.stringify(body)});const j=await r.json();if(!j.ok)throw Error(j.error||'Chưa lưu được');return j;};
+  document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-vbbdec],[data-vbbmonth]');if(!b)return;e.preventDefault();b.disabled=true;
+    try{if(b.dataset.vbbdec){const k=b.dataset.vbbdec,q=s=>document.querySelector('['+s+'="'+CSS.escape(k)+'"]');await vbbPost({op:'vhbDec',key:k,pay:(q('data-vbbpay')||{}).value||'',why:(q('data-vbbwhy')||{}).value||''});S.toast='Đã lưu';}
+      else{const ym=b.dataset.vbbmonth;if(!(await askOk('Duyệt thưởng tháng '+ym.slice(5)+'/'+ym.slice(0,4)+'? Các khoản sẽ ghi vào People OS, đã duyệt.','Duyệt')))return void(b.disabled=false);b.textContent='⏳ Đang ghi People OS…';const j=await vbbPost({op:'vhbMonth',ym});S.toast='Đã duyệt '+j.n+' đoàn · '+vbM(j.sum)+(j.wait&&j.wait.length?' · còn chờ: '+j.wait.join('; '):'');}
+      toast();vbBonLoad(true);}catch(err){b.disabled=false;S.toast=err.message;toast();}});
   function vbBonus(){
     const B=vbBonLoad();
     if(!B)return '<div class="card"><div class="empty">Đang lấy số thưởng…</div></div>';
@@ -3722,8 +3776,7 @@
     return vbBonusMini()+
       (B.chi?'<div class="card"><h2>Cài thưởng theo đoàn</h2><p class="small muted">Ghi vào People OS › Thưởng theo bộ phận (TB-901). Mỗi đoàn Tài chính xác nhận thu đủ thì tự thêm một dòng Khoản trả thêm cho người nhận, chờ chị duyệt.</p><div class="vb-form">'+
         '<label>Người nhận thưởng Vận hành<select id="vbbNs"><option value="">Chọn người</option>'+opt(B.cfg.ns)+'</select></label><label>% doanh thu mỗi đoàn<input id="vbbRate" inputmode="decimal" value="'+esc(rate)+'"></label><button type="button" class="btn" data-vbbcfg="1">Lưu</button></div></div>':'')+
-      '<div class="card"><h2>Đoàn tới thành công · '+(B.done||[]).length+' đoàn · '+vbM(tot)+'</h2>'+((B.done||[]).length?'<div class="scroll"><table class="vbt"><thead><tr><th>Đoàn</th><th>Ngày</th><th class="num">Doanh thu</th><th class="num">Thưởng</th><th>People OS</th></tr></thead><tbody>'+
-        B.done.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(dd(x))+'</td><td class="num">'+vbM(x.rev)+'</td><td class="num"><b>'+vbM(x.amt)+'</b> <span class="small muted">'+x.rate+'%</span></td><td>'+(x.pt?'<span class="chip green">'+esc(x.pt)+'</span>':'<span class="small muted">chưa ghi</span>')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Chưa có đoàn nào Tài chính xác nhận thu đủ.</div>')+'</div>'+
+      vbBonusMonths(B)+
       ((B.soon||[]).length?'<div class="card"><h2>Sắp có · đoàn đã cọc</h2><p class="small muted">Tạm tính theo báo giá × '+rate+'%. Số thật chốt khi Tài chính xác nhận thu đủ.</p>'+B.soon.map(x=>'<div class="vh-line"><b>'+esc(x.name)+'</b> <span class="small muted">'+esc(dd(x))+'</span> · tạm '+vbM(x.amt)+'</div>').join('')+'</div>':'')+
       '<div class="card"><h2>Thưởng, bonus đã ghi · '+(B.extra||[]).length+'</h2><p class="small muted">Lấy từ People OS › Khoản trả thêm (mục Vận hành, hoạt náo viên). Chị duyệt ở Phòng Nhân sự › Lương.</p>'+
         ((B.extra||[]).length?'<div class="scroll"><table class="vbt"><thead><tr><th>Mã</th><th>Kỳ</th><th>Người</th><th>Loại</th><th>Nội dung</th><th class="num">Số tiền</th><th>Duyệt</th></tr></thead><tbody>'+
