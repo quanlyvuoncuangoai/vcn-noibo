@@ -168,7 +168,7 @@ const pill = (t) => { t = t || ''; const c = /Đã duyệt|Đạt|Đang làm|Đa
 /* ---------- khung ---------- */
 const TABS = () => [
   CAN.full && ['tongquan', 'Tổng quan'], CAN.full && ['hoso', 'Hồ sơ'], CAN.full && ['danhgia', 'Đánh giá'], CAN.full && ['chamcong', 'Chấm công'],
-  CAN.luong && ['luong', 'Lương bổng'], (CAN.full || CAN.hnv) && ['daotao', 'Đào tạo'], CAN.full && ['nghi', 'Nghỉ phép, nghỉ việc'], CAN.hnv && ['hnv', 'Hoạt náo viên'], ['toi', 'Của tôi'],
+  CAN.luong && ['luong', 'Lương bổng'], (CAN.full || CAN.hnv) && ['daotao', 'Đào tạo'], CAN.full && ['nghi', 'Nghỉ phép, nghỉ việc'], CAN.hnv && ['hnv', 'Hoạt náo viên'], ['toi', 'Của tôi'], ['hoc', 'Học & thưởng'],
 ].filter(Boolean);
 function render() {
   const tabs = TABS();
@@ -789,7 +789,7 @@ V.toi = () => {
       <div class="sub">${esc(me['Mã nhân sự'])} · ${esc(me['Tên vị trí'] || posName(posOf(me)))} · từ ${esc(me['Ngày bắt đầu'] || '?')}</div></div>${pill(me['Trạng thái'])}</div>
       ${a ? `<div class="ctx">🕒 Chấm công tháng này: <b>${esc(a['Ca quy đổi'] || 0)}</b> ca · nghỉ phép ${esc(a['Nghỉ phép'] || 0)} · ${pill(a['Duyệt tháng'] || 'Chờ xác nhận')}</div>` : ''}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><a class="btn sm gh" href="./#nghi" target="_top">🗓️ Xin nghỉ phép</a><button class="btn sm gh" id="myQuit">🚪 Xin nghỉ việc</button></div></div>
-    <div class="sec">🎓 Đào tạo của em</div><div class="box">${trainList(me, my.trainLog, { self: true, coach: false })}</div>
+    <div class="sec">🎓 Đào tạo, thưởng của em<span class="sp"></span><a class="btn sm" href="#hoc">Mở Học & thưởng →</a></div>
     <div class="sec">⭐ Đánh giá tháng (chị đã duyệt)</div>
     ${ev.length ? `<div class="cards">${ev.map((e) => `<div class="pc"><div style="display:flex"><h3 style="flex:1">Tháng ${esc(e['Tháng'])}</h3><span class="score">${esc(e['Điểm /100'] || '—')}</span></div>${tc(e)}
       ${e['Minh chứng / link'] ? `<div class="ctx">📝 ${esc(e['Minh chứng / link'])}</div>` : ''}${e['Hành động tháng tới'] ? `<div class="note">➡️ Tháng tới: ${esc(e['Hành động tháng tới'])}</div>` : ''}
@@ -798,6 +798,36 @@ V.toi = () => {
     ${pay.length ? `<div class="box tbl"><table><thead><tr><th>Tháng</th><th class="r">Công</th><th class="r">Lương theo công</th><th class="r">Thưởng, phụ cấp</th><th class="r">Tạm ứng, trừ</th><th class="r">Còn lại</th></tr></thead><tbody>${pay.map((p) => `<tr><td>${esc(p['Tháng'])}</td><td class="r">${esc(p['Công tính lương'] || '')}</td><td class="r">${money(p['Lương theo công (đ)'])}</td><td class="r">${money(nz(p['Bonus cao điểm (đ)']) + nz(p['Thưởng kết quả duyệt (đ)']) + nz(p['Phụ cấp / bổ sung duyệt (đ)']))}</td><td class="r">${money(nz(p['Tạm ứng (đ)']) + nz(p['Khoản trừ khác hợp lệ (đ)']))}</td><td class="r"><b>${money(p['Còn lại ước tính (đ)'])}</b></td></tr>`).join('')}</tbody></table></div>` : '<div class="box empty">Chưa có kỳ lương nào được duyệt.</div>'}
     ${(my.quit || []).length ? `<div class="sec">🚪 Đơn nghỉ việc của em</div><div class="box list">${my.quit.map((x) => `<div class="li"><div class="b">Làm tới ${esc(x['Ngày làm cuối'])}<small>${esc(x['Lý do'])}</small></div>${pill(x['Trạng thái'])}${x['Trạng thái'] === 'Chờ duyệt' ? `<button class="btn sm gh" data-unq="${esc(x['Mã'])}">Rút đơn</button>` : ''}</div>`).join('')}</div>` : ''}`;
 };
+/* ---------- Học & thưởng (chị dặn 19/12): mỗi người xem mình cần học gì tiếp, thưởng bộ phận mình, khoản trả thêm của mình ---------- */
+V.hoc = () => {
+  const me = D.me, my = D.my || {};
+  if (!me) return V.toi();
+  const id = me['Mã nhân sự'], ps = pathsOf(me);
+  const steps = ps.flatMap((vt) => trainSteps(vt));
+  const res = (t) => (trainLogOf(id, my.trainLog).find((x) => x['Mã'] === `${id}|${t.vt}-${t.step}`) || {})['Kết quả'] || '';
+  const done = steps.filter((t) => res(t) === 'Đạt'), wait = steps.filter((t) => /chờ xác nhận/i.test(res(t))), todo = steps.filter((t) => res(t) !== 'Đạt' && !/chờ xác nhận/i.test(res(t)));
+  const pct = steps.length ? Math.round(done.length * 100 / steps.length) : 0;
+  const next = todo.slice(0, 3);
+  const ex = (my.extra || []).slice().reverse();
+  const pays = (my.pay || []).filter((p) => nz(p['Bonus cao điểm (đ)']) + nz(p['Thưởng kết quả duyệt (đ)']) + nz(p['Phụ cấp / bổ sung duyệt (đ)'])).slice().reverse();
+  return `<div class="kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:4px 0 12px">
+      <div class="pc"><div class="sub">Đào tạo</div><h3>${done.length}/${steps.length} chặng đạt · ${pct}%</h3></div>
+      <div class="pc"><div class="sub">Chờ người kèm xác nhận</div><h3>${wait.length}</h3></div>
+      <div class="pc"><div class="sub">Còn phải học</div><h3>${todo.length} chặng</h3></div>
+      <div class="pc"><div class="sub">Thưởng bộ phận đang áp dụng</div><h3>${(my.bonus || []).length + (my.policy || []).length}</h3></div></div>
+    <div class="sec">📌 Em cần học tiếp</div>
+    <div class="box list">${next.length ? next.map((t) => `<div class="li"><div class="b"><b>${esc(t.vt)} · Chặng ${esc(t.step)} · ${esc(t.skill)}</b><small>Cần nắm: ${esc(t.learn)}${t.coach ? ' · Người kèm: ' + esc(t.coach) : ''}</small></div></div>`).join('') : steps.length ? '<div class="empty">🎉 Em đã học xong cả lộ trình.</div>' : '<div class="empty">Chưa có lộ trình đào tạo cho vị trí của em.</div>'}</div>
+    <div class="sec">🎓 Lộ trình của em · bấm "Em đã học" khi học xong một chặng</div><div class="box">${trainList(me, my.trainLog, { self: true, coach: false })}</div>
+    <div class="sec">🎁 Thưởng của bộ phận ${esc(my.dept || '')} đang áp dụng</div>
+    <div class="box list">${(my.bonus || []).length ? my.bonus.map((b) => `<div class="li"><div class="b"><b>${esc(b['Loại'] || 'Thưởng')} · ${esc(b['Nội dung'] || '')}</b><small>${[b['Mức'] && 'Mức: ' + b['Mức'], b['Cách tính'] && 'Cách tính: ' + b['Cách tính'], b['Điều kiện'] && 'Điều kiện: ' + b['Điều kiện']].filter(Boolean).map(esc).join(' · ')}</small></div></div>`).join('') : '<div class="empty">Bộ phận của em chưa có khoản thưởng nào đang áp dụng.</div>'}
+      ${(my.policy || []).map((p) => `<div class="li"><div class="b"><b>${esc(p['Hạng mục'] || '')}${p['Vị trí'] ? ' · ' + esc(p['Vị trí']) : ''}</b><small>${esc([p['Mức / chỉ tiêu'], p['Điều kiện / phạm vi']].filter(Boolean).join(' · '))}</small></div></div>`).join('')}</div>
+    <div class="sec">💵 Khoản thưởng, trả thêm của em</div>
+    <div class="box list">${ex.length ? ex.map((x) => `<div class="li"><div class="b"><b>${esc(x['Mục lớn'] || x['Loại khoản'] || 'Khoản trả thêm')}</b> · kỳ ${esc(x['Kỳ lương'] || '')}<small>${esc(x['Mục chi tiết'] || '')}</small></div><b>${money(x['Số tiền (đ)'])}</b> ${pill(x['Trạng thái duyệt'])}</div>`).join('') : ''}
+      ${pays.map((p) => `<div class="li"><div class="b"><b>Thưởng trong lương tháng ${esc(p['Tháng'])}</b><small>Bonus cao điểm ${money(p['Bonus cao điểm (đ)'])} · Thưởng kết quả ${money(p['Thưởng kết quả duyệt (đ)'])} · Phụ cấp ${money(p['Phụ cấp / bổ sung duyệt (đ)'])}</small></div>${pill('Đã duyệt')}</div>`).join('')}
+      ${!ex.length && !pays.length ? '<div class="empty">Chưa có khoản thưởng nào ghi cho em.</div>' : ''}</div>
+    <p class="muted sm">Lấy từ People OS: Đào tạo, Tiến độ đào tạo, Thưởng theo bộ phận, Khoản trả thêm, Lương tháng (kỳ chị đã duyệt). Chỉ em thấy phần của em.</p>`;
+};
+B.hoc = () => bindTrain();
 B.toi = () => {
   bindTrain();
   if ($('#myQuit')) $('#myQuit').onclick = () => quitForm(false);
