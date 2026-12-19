@@ -591,8 +591,14 @@ function pos_close(array $in, string $by): array
     $diff = $count - $start - $s['tm'];
     $note = mb_substr(trim((string) ($in['note'] ?? '')), 0, 200);
     if ($diff !== 0 && $note === '') throw new RuntimeException('Quầy lệch ' . number_format($diff, 0, ',', '.') . 'đ: ghi lý do lệch');
-    $rec = ['at' => pos_now()->format('d/m/Y H:i'), 'by' => $by, 'start' => $start, 'count' => $count, 'tm' => $s['tm'], 'ck' => $s['ck'], 'n' => $s['n'], 'void' => $s['void'], 'diff' => $diff, 'note' => $note];
-    pos_lock(function () use ($day, $rec) { $c = pos_closes(); $c[$day] = $rec; jsave('pos_close', $c); });
+    // Lần chốt trước (đã mở lại) đã ghi bao nhiêu vào Nhập nhanh: chốt lại chỉ ghi phần chênh, không ghi trùng doanh thu.
+    $prevC = pos_closes()[$day] ?? [];
+    $sent = $prevC['sent'] ?? ['TM' => 0, 'CK' => 0];
+    if (!isset($prevC['sent'])) foreach ($prevC['old'] ?? [] as $o) { $sent['TM'] = (int) ($o['tm'] ?? 0); $sent['CK'] = (int) ($o['ck'] ?? 0); }
+    $round = count($prevC['old'] ?? []);
+    $rec = ['at' => pos_now()->format('d/m/Y H:i'), 'by' => $by, 'start' => $start, 'count' => $count, 'tm' => $s['tm'], 'ck' => $s['ck'], 'n' => $s['n'], 'void' => $s['void'], 'diff' => $diff, 'note' => $note,
+        'sent' => ['TM' => $s['tm'], 'CK' => $s['ck']]];
+    pos_lock(function () use ($day, $rec) { $c = pos_closes(); $old = $c[$day]['old'] ?? null; $c[$day] = $rec; if ($old) $c[$day]['old'] = $old; jsave('pos_close', $c); });
     $dmy = substr($day, 8, 2) . '/' . substr($day, 5, 2) . '/' . substr($day, 0, 4);
     if (function_exists('ob_on') && ob_on('taichinh')) {
         if ($bills) ob_push('taichinh', ['action' => 'kiotFile', 'invoices' => array_map('pos_as_kiot', $bills), 'days' => [$day], 'full' => true, 'by' => $by], [], $by);
@@ -600,14 +606,17 @@ function pos_close(array $in, string $by): array
     }
     if (function_exists('ob_on') && ob_on('thuchi')) {
         foreach ([['TM', $s['tm'], 'Tiền mặt'], ['CK', $s['ck'], 'Chuyển khoản']] as [$k, $v, $l]) {
-            if ($v <= 0) continue;
-            $code = 'NN-' . substr($day, 2, 2) . substr($day, 5, 2) . substr($day, 8, 2) . '-Q' . $k;
-            $txt = 'Doanh thu quầy ngày ' . $dmy . ' · ' . $l . ' · ' . $s['n'] . ' hoá đơn' . ($s['void'] ? ' · ' . $s['void'] . ' huỷ' : '');
-            $args = ['action' => 'quickEntry', 'code' => $code, 'type' => 'Thu', 'amount' => (string) $v, 'content' => $txt, 'project' => '', 'cat' => 'Doanh thu khách lẻ',
+            $v -= (int) ($sent[$k] ?? 0);   // chốt lại sau khi mở: chỉ phần chênh
+            if ($v == 0) continue;
+            $type = $v > 0 ? 'Thu' : 'Chi'; $v = abs($v);
+            // Mã đúng dạng NN-yymmdd-nnnnnn để Apps Script nhận mã web, chặn ghi 2 lần (mã "-QTM" cũ bị Apps Script cấp mã mới mỗi lần gửi).
+            $code = 'NN-' . substr($day, 2, 2) . substr($day, 5, 2) . substr($day, 8, 2) . '-99' . sprintf('%03d', $round) . ($k === 'TM' ? '1' : '2');
+            $txt = ($round ? 'Điều chỉnh (mở lại chốt lần ' . $round . ') ' : '') . 'Doanh thu quầy ngày ' . $dmy . ' · ' . $l . ' · ' . $s['n'] . ' hoá đơn' . ($s['void'] ? ' · ' . $s['void'] . ' huỷ' : '') . ($type === 'Chi' ? ' · giảm so với lần chốt trước' : '');
+            $args = ['action' => 'quickEntry', 'code' => $code, 'type' => $type, 'amount' => (string) $v, 'content' => $txt, 'project' => '', 'cat' => 'Doanh thu khách lẻ',
                 'method' => $k === 'TM' ? 'Tiền mặt quầy' : 'Chuyển khoản quầy', 'date' => $dmy, 'by' => $by, 'raw' => $txt];
-            ob_push('thuchi', $args, [['op' => 'add', 'list' => 'quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => ['Thời điểm nhập' => $rec['at'], 'Ngày giao dịch' => $dmy, 'Thu / Chi' => 'Thu',
+            ob_push('thuchi', $args, [['op' => 'add', 'list' => 'quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => ['Thời điểm nhập' => $rec['at'], 'Ngày giao dịch' => $dmy, 'Thu / Chi' => $type,
                 'Số tiền' => (string) $v, 'Nội dung' => $txt, 'Mã dự án' => '', 'Danh mục' => 'Doanh thu khách lẻ', 'Người nhập' => $by, 'Trạng thái' => 'Chờ đối soát']],
-                ['op' => 'add', 'list' => 'fin.quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => ['Thời điểm nhập' => $rec['at'], 'Ngày giao dịch' => $dmy, 'Thu / Chi' => 'Thu',
+                ['op' => 'add', 'list' => 'fin.quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => ['Thời điểm nhập' => $rec['at'], 'Ngày giao dịch' => $dmy, 'Thu / Chi' => $type,
                 'Số tiền' => (string) $v, 'Nội dung' => $txt, 'Mã dự án' => '', 'Danh mục' => 'Doanh thu khách lẻ', 'Người nhập' => $by, 'Trạng thái' => 'Chờ đối soát']]], $by);
         }
     }
