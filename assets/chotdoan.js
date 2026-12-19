@@ -7,7 +7,7 @@
   if (window.ChotDoan) return;
   const API = 'chotdoan-api.php';
   const STEPS = [
-    { k: 'hd', t: 'Sale tạo cọc', who: 'Sale', do: ['Gửi báo giá chốt, hợp đồng và ảnh phiếu cọc (có mã QR chuyển cọc)', 'Gửi chính sách, hướng dẫn, welcome pack', 'Nhận ảnh chuyển khoản của trường, ghi số tiền cọc bên dưới'] },
+    { k: 'hd', t: 'Sale tạo cọc', who: 'Sale', do: ['Gửi báo giá chốt, hợp đồng và ảnh phiếu cọc (có mã QR chuyển cọc)', 'Gửi chính sách, hướng dẫn, welcome pack', 'Nhận ảnh chuyển khoản của trường, ghi số tiền cọc bên dưới', 'Gửi link phương án mưa cho trường'] },
     { k: 'coc', t: 'Tài chính nhận cọc', who: 'Tài chính', do: ['Đối chiếu sao kê ngân hàng', 'Ghi sổ thu cọc, gắn mã đoàn'] },
     { k: 'cb', t: 'Vận hành chuẩn bị', who: 'Vận hành', do: [] },
     { k: 'ngay', t: 'Ngày đón', who: 'Vận hành', do: [] },
@@ -17,10 +17,10 @@
     { k: 'rv', t: 'Kết ca, kết thúc hợp đồng', who: 'Mọi bộ phận', do: ['Sale, Vận hành, Tài chính ghi các sự cố, vấn đề của đoàn (ghi luôn vào Sổ sự cố)', 'Sale gửi link review cho cô, cô chấm sao', 'Từ 3 sao trở xuống tự mở việc cho chị; cô review xong là kết thúc hợp đồng, hồ sơ khoá'] },
   ];
   const OWN = { hd: ['sale'], coc: ['tc'], cb: ['vh'], ngay: ['vh'], ky: ['vh'], tt: ['vh', 'tc'], csk: ['sale'], rv: ['sale', 'vh', 'tc'] };
-  const PREP = [['ct', 'Gửi chương trình, lịch hoạt động cho trường', 'D-3'], ['food', 'Đặt đồ ăn với bếp: suất bé, suất cô, món chay, dị ứng', 'D-5'], ['hnv', 'Book đủ hoạt náo viên', 'D-5'], ['nvl', 'Mua, xuất kho nguyên vật liệu theo hoạt động', 'D-3'], ['goi', 'Gọi cô chốt lại sĩ số, giờ đến, dị ứng', 'D-3'], ['may', 'Kiểm tra máy móc, dụng cụ từng hoạt động', 'D-1'], ['xe', 'Báo bảo vệ bãi đỗ xe, lối vào', 'D-1'], ['mua', 'Phương án mưa', 'D-1']];
+  const PREP = [['ct', 'Gửi chương trình, lịch hoạt động cho trường', 'D-3'], ['food', 'Đặt đồ ăn với bếp: suất bé, suất cô, món chay, dị ứng', 'D-5'], ['hnv', 'Book đủ hoạt náo viên', 'D-5'], ['nvl', 'Mua, xuất kho nguyên vật liệu theo hoạt động', 'D-3'], ['goi', 'Gọi cô chốt lại sĩ số, giờ đến, dị ứng', 'D-3'], ['may', 'Kiểm tra máy móc, dụng cụ từng hoạt động', 'D-1'], ['xe', 'Báo nhà xe đường vào, phương án vào vườn', 'D-1']];
   const DAY = [['don', 'Đón đoàn, điểm danh, nhập số bé thực tế'], ['niem', 'Niêm phong mẫu thức ăn (lưu mẫu 24 giờ)'], ['an', 'Chia suất ăn, đối chiếu suất riêng'], ['xong', 'Kết thúc, thu hồi vật tư, đếm bé lên xe']];
   const CARE = [['d1', 'D+1 · Cảm ơn, gửi album ảnh cho cô'], ['d2', 'D+2 · Gửi link review'], ['d7', 'D+7 · Hỏi cảm nhận phụ huynh, có vấn đề thì ghi Sổ sự cố'], ['d30', 'D+30 · Hỏi lịch năm sau, mời chương trình mới']];
-  const HD_CK = ['gui', 'cs', 'ck'];
+  const HD_CK = ['gui', 'cs', 'ck', 'mua'];
   // Mục tích từng việc theo bước (khoá lưu ở d.ck)
   const CKS = { hd: HD_CK, coc: ['sk', 'so'] };
   const ckMine = () => true;
@@ -298,7 +298,7 @@
       return `<div class="cd-f"><label>Số tiền cọc trường đã chuyển<input type="number" min="0" step="1000" data-cd="val" data-c="${esc(cid)}" data-k="hd" data-key="amt" value="${esc(d.amt || x.dep || '')}" placeholder="${x.total ? 'Gợi ý 30%: ' + vnd(depHint(x)) : 'Ghi số tiền'}"${isCur ? '' : ' disabled'}></label></div>`
         + `<p class="cd-sm">Cọc: <b>${x.dep ? vnd(x.dep) : 'chưa ghi số tiền'}</b>${x.total ? ' · tạm tính ' + vnd(x.total) : ''}</p>`
         + `<div class="cd-tools">${/customer-sale/.test(location.pathname) ? `<button class="cd-btn ghost" data-act="deposit" data-cid="${esc(cid)}">🧾 Tạo phiếu cọc</button>` : ''}<button class="cd-btn ghost" data-cd="cocImg" data-c="${esc(cid)}">🖼 Tạo lại ảnh phiếu cọc</button></div><div id="cdCi-${esc(cid)}">${cocShow(cid, r)}</div>`
-        + (isCur ? tick(cid, 'hd', 'Đã gửi hợp đồng, phiếu cọc, chính sách và báo cọc cho Tài chính', !(allCk && x.dep)) + (allCk && x.dep ? '' : `<p class="cd-sm cd-mut">Còn thiếu: ${[allCk ? '' : 'tích đủ 3 mục ở trên', x.dep ? '' : 'ghi số tiền cọc'].filter(Boolean).join(', ')}.</p>`) : '')
+        + (isCur ? tick(cid, 'hd', 'Đã gửi hợp đồng, phiếu cọc, chính sách và báo cọc cho Tài chính', !(allCk && x.dep)) + (allCk && x.dep ? '' : `<p class="cd-sm cd-mut">Còn thiếu: ${[allCk ? '' : 'tích đủ các mục ở trên', x.dep ? '' : 'ghi số tiền cọc'].filter(Boolean).join(', ')}.</p>`) : '')
         + cancelBox(cid, r);
     }
     if (k === 'coc') return has('tc') && isCur ? `<p>Sale báo cọc <b>${vnd(x.dep)}</b>${r.coc && r.coc.info && r.coc.info.how ? ' · ' + esc(r.coc.info.how) : ''}. Đối chiếu sao kê trước khi tích.</p>` + tick(cid, 'coc', 'Đã đối chiếu sao kê, nhận đủ tiền cọc', !ckAll(r, 'coc')) + (ckAll(r, 'coc') ? '' : '<p class="cd-sm cd-mut">Tích đủ 2 mục ở trên mới xác nhận được.</p>') : '';
@@ -408,7 +408,7 @@
     }
     return '';
   }
-  const WHAT = { cb: ['Đặt đồ ăn, book hoạt náo viên, nguyên vật liệu, máy móc, xe, phương án mưa', 'Điều chỉnh hoạt náo viên và lịch hoạt động', 'Xuất file lịch hoạt động, phân công, phiếu xuất vật tư (tự lưu vào thư mục trường)'], ngay: DAY.map((x) => x[1]), csk: CARE.map((x) => x[1]) };
+  const WHAT = { cb: ['Đặt đồ ăn, book hoạt náo viên, nguyên vật liệu, máy móc, nhà xe đường vào', 'Điều chỉnh hoạt náo viên và lịch hoạt động', 'Xuất file lịch hoạt động, phân công, phiếu xuất vật tư (tự lưu vào thư mục trường)'], ngay: DAY.map((x) => x[1]), csk: CARE.map((x) => x[1]) };
   function summary(r, k) {
     const x = money(r), s = r[k] || {};
     if (!s.done) return '';
