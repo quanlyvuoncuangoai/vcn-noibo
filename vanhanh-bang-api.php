@@ -24,6 +24,14 @@ function vb_day(string $date): array
     $d['closed'] = $d['closed'] ?? null;
     return $d;
 }
+// Order nhân công (chị dặn 19/12): Vận hành đặt cần bao nhiêu người, vai trò gì, ngày nào, cho đoàn nào; xếp tên vào là tự vào ô vai trò của ngày đó
+function vb_orders(array $g): array
+{
+    $from = date('Y-m-d', strtotime('-2 day'));
+    $L = array_values(array_filter($g['orders'] ?? [], fn($o) => ($o['date'] ?? '') >= $from));
+    usort($L, fn($a, $b) => strcmp(($a['date'] ?? '') . ($a['from'] ?? ''), ($b['date'] ?? '') . ($b['from'] ?? '')));
+    return $L;
+}
 function vb_view(array $d): array
 {
     foreach (['daily', 'khu', 'slot', 'hend', 'gend'] as $k) if (!$d[$k]) $d[$k] = new stdClass();
@@ -73,7 +81,7 @@ $leaves = function (string $date) {
 $reply = function (array $d) use ($glob, $hnv, $staff, $leaves, $date) {
     $g = $glob();
     vb_out(['ok' => true, 'day' => vb_view($d), 'camps' => $g['camps'], 'reports' => array_slice(array_reverse($g['reports']), 0, 60),
-        'doneLog' => array_slice(array_reverse($g['doneLog'] ?? []), 0, 60), 'hnv' => $hnv(), 'staff' => $staff(), 'leaves' => $leaves($date)]);
+        'doneLog' => array_slice(array_reverse($g['doneLog'] ?? []), 0, 60), 'orders' => vb_orders($g), 'hnv' => $hnv(), 'staff' => $staff(), 'leaves' => $leaves($date)]);
 };
 $supply = function () use ($chi) {
     require_once __DIR__ . '/app/pos.php';
@@ -181,6 +189,43 @@ try {
             case 'reopen':
                 if (!$chi) throw new RuntimeException('Chỉ chị mở lại ca đã khoá');
                 $d['closed'] = null;
+                break;
+            case 'lord': // đặt order nhân công cho ngày đang xem
+                $role = vb_txt($b['role'] ?? '', 60); $qty = max(1, min(50, (int) ($b['qty'] ?? 0)));
+                if ($role === '') throw new RuntimeException('Chọn vai trò cần người');
+                $g = $glob(); $g['orders'] = $g['orders'] ?? [];
+                $pre = 'LO-' . date('ymd', strtotime($date)) . '-'; $n = 0;
+                foreach ($g['orders'] as $o) if (str_starts_with((string) ($o['id'] ?? ''), $pre)) $n = max($n, (int) substr((string) $o['id'], strlen($pre)));
+                $g['orders'][] = ['id' => $pre . sprintf('%02d', $n + 1), 'date' => $date, 'role' => $role, 'qty' => $qty,
+                    'from' => vb_txt($b['from'] ?? '', 5), 'to' => vb_txt($b['to'] ?? '', 5), 'doan' => vb_txt($b['doan'] ?? '', 120), 'note' => vb_txt($b['note'] ?? '', 300),
+                    'by' => $by, 'at' => $now(), 'st' => 'Chờ người', 'names' => []];
+                $g['orders'] = array_slice($g['orders'], -400); jsave('vhb_glob', $g);
+                return $d;
+            case 'lordSet': // xếp / bỏ tên trong order, huỷ order
+                $g = $glob(); $hit = false;
+                foreach ($g['orders'] ?? [] as $i => $o) {
+                    if (($o['id'] ?? '') !== (string) ($b['id'] ?? '')) continue;
+                    $hit = true;
+                    if (($o['date'] ?? '') !== $date) throw new RuntimeException('Mở đúng ngày của order rồi xếp người');
+                    if (!empty($b['cancel'])) { $o['st'] = 'Huỷ'; $o['cby'] = $by; }
+                    else {
+                        $closedErr();
+                        $nm = vb_txt($b['n'] ?? '', 80); if ($nm === '') throw new RuntimeException('Ghi tên người');
+                        $o['names'] = array_values(array_filter($o['names'] ?? [], fn($x) => $x !== $nm));
+                        foreach ($d['slot'] as $zz => $L) if ($zz === $o['role']) $d['slot'][$zz] = array_values(array_filter($L, fn($x) => $x !== $nm));
+                        if (!empty($b['add'])) {
+                            if (count($o['names']) >= (int) $o['qty']) throw new RuntimeException('Order đã đủ người');
+                            $o['names'][] = $nm;
+                            foreach ($d['slot'] as $zz => $L) $d['slot'][$zz] = array_values(array_filter($L, fn($x) => $x !== $nm));
+                            $d['slot'][$o['role']][] = $nm;
+                        }
+                        $d['slot'] = array_filter($d['slot']);
+                        $o['st'] = count($o['names']) >= (int) $o['qty'] ? 'Đủ người' : 'Chờ người';
+                    }
+                    $g['orders'][$i] = $o;
+                }
+                if (!$hit) throw new RuntimeException('Không thấy order');
+                jsave('vhb_glob', $g);
                 break;
             case 'camp': // chiến dịch cần bao nhiêu người
                 $L = [];
