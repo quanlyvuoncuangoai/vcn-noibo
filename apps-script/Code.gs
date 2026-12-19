@@ -128,6 +128,7 @@ function doPost(e) {
     if (body.action === 'cdBook') return cdBook_(body);
     if (body.action === 'hnvPlan') return hnvPlan_(body);
     if (body.action === 'cdFile') return cdFile_(body);
+    if (body.action === 'nsPath') return nsPath_(body);
     if (body.action === 'supplyLog') return supplyLog_(body);
     if (body.action === 'veCoc') return veCoc_(body);
     if (body.action === 'sos') return sos_(body);
@@ -2839,6 +2840,7 @@ function ns_() {
   // Lộ trình đào tạo: mọi dòng có mã vị trí VTxx và số chặng
   const ts = ss.getSheetByName('Đào tạo'), tv = ts.getRange(1, 1, ts.getLastRow(), 10).getDisplayValues();
   out.train = tv.filter((r) => /^VT\d+$/.test(r[0]) && /^\d+$/.test(r[2])).map((r) => ({ vt: r[0], vtName: r[1], step: r[2], skill: r[3], learn: r[4], practice: r[5], pass: r[6], coach: r[7], files: r[8], kn: r[9] }));
+  try { out.train = nsPathMerge_(out.train); } catch (err) { /* tab web lỗi thì dùng tab Đào tạo gốc */ }
   out.trainLog = table_(P, nsSheet_('train').sh.getName(), 1).filter((o) => o['Mã']).map((o) => pick_(o, NS_TRAIN_COLS));
   out.quit = table_(P, nsSheet_('quit').sh.getName(), 1).filter((o) => o['Mã']).map((o) => pick_(o, NS_QUIT_COLS));
   // Hoạt náo viên: tab riêng trong People OS (mã HNV-)
@@ -3150,3 +3152,38 @@ function histLog_(b) {
   return { done: done, n: done.length };
 }
 
+
+
+/* ---------- Chương trình đào tạo sửa trên noibo (chị dặn 19/12) ----------
+ * Web gửi cả bộ chặng đã thêm/sửa/xoá; ghi đè tab "Lộ trình đào tạo (web)" trong People OS. Tab "Đào tạo" gốc giữ nguyên;
+ * lúc đọc, chặng trong tab web đè lên chặng cùng mã VTxx-chặng, dòng "Đã xoá" thì ẩn. */
+const NS_PATH_TAB = 'Lộ trình đào tạo (web)';
+const NS_PATH_COLS = ['Mã chặng', 'Mã vị trí', 'Tên vị trí', 'Chặng', 'Năng lực', 'Cần nắm', 'Thực hành', 'Điều kiện đạt', 'Người kèm', 'Tài liệu', 'Link học (Drive / NotebookLM)', 'Trạng thái', 'Người sửa', 'Sửa lúc'];
+function nsPath_(b) {
+  const rows = Array.isArray(b.rows) ? b.rows : [];
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const ss = SpreadsheetApp.openById(IDS.PEOPLE);
+    let sh = ss.getSheetByName(NS_PATH_TAB);
+    if (!sh) { sh = ss.insertSheet(NS_PATH_TAB); sh.setFrozenRows(1); }
+    sh.clearContents();
+    const v = [NS_PATH_COLS].concat(rows.filter((r) => /^VT\d+$/.test(String(r.vt || '')) && /^\d+$/.test(String(r.step || ''))).map((r) => [
+      r.vt + '-' + r.step, r.vt, r.vtName || '', "'" + r.step, r.skill || '', r.learn || '', r.practice || '', r.pass || '', r.coach || '', r.files || '', r.link || '',
+      r.del ? 'Đã xoá' : 'Đang dùng', r.by || '', r.at || '']));
+    sh.getRange(1, 1, v.length, NS_PATH_COLS.length).setValues(v);
+    sh.getRange(1, 1, 1, NS_PATH_COLS.length).setFontWeight('bold');
+    return { n: v.length - 1 };
+  } finally { lock.releaseLock(); }
+}
+function nsPathMerge_(train) {
+  const sh = SpreadsheetApp.openById(IDS.PEOPLE).getSheetByName(NS_PATH_TAB);
+  if (!sh || sh.getLastRow() < 2) return train;
+  const map = {}; train.forEach((t) => { map[t.vt + '-' + t.step] = t; });
+  sh.getRange(2, 1, sh.getLastRow() - 1, NS_PATH_COLS.length).getDisplayValues().forEach((r) => {
+    if (!r[0]) return;
+    if (r[11] === 'Đã xoá') { delete map[r[0]]; return; }
+    map[r[0]] = { vt: r[1], vtName: r[2], step: r[3], skill: r[4], learn: r[5], practice: r[6], pass: r[7], coach: r[8], files: r[9], kn: (map[r[0]] || {}).kn || '', link: r[10] };
+  });
+  return Object.keys(map).map((k) => map[k]).sort((a, b) => a.vt < b.vt ? -1 : a.vt > b.vt ? 1 : (+a.step) - (+b.step));
+}

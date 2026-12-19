@@ -93,6 +93,19 @@ details summary{cursor:pointer;color:var(--brand);font-size:13px;font-weight:600
 .d.auto{opacity:.5}.d.late{box-shadow:inset 0 -4px 0 var(--red)}.ck{display:inline-flex;gap:4px;align-items:center;margin:4px 12px 4px 0;font-size:14px;font-weight:400}.ck input{width:auto}
 details.grp{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:8px}details.grp>summary{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink,#222)}details.grp>summary a{color:var(--brand);font-weight:600}details.grp>summary .n{background:var(--red-2);color:var(--red);border-radius:99px;padding:0 8px;font-size:12px}
 .menu button{display:block;width:100%;margin:5px 0;text-align:left}.chipp{cursor:pointer}.mx td,.mx th{text-align:center}.mx td.nm{text-align:left}
+
+.dtl{display:flex;flex-direction:column;gap:10px}
+.dtc{display:flex;gap:12px;background:#fff;border:1px solid var(--line,#eadfce);border-radius:14px;padding:12px 14px}
+.dtn{flex:0 0 36px;height:36px;border-radius:50%;background:var(--sun,#f5a623);color:var(--brand,#6b2a2a);display:grid;place-items:center;font-weight:800}
+.dtb{flex:1;min-width:0}
+.dth{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+.dth b{font-size:15px}
+.dtr{display:grid;grid-template-columns:110px 1fr;gap:8px;font-size:13px;padding:4px 0;border-top:1px dashed var(--line,#eadfce)}
+.dtr span{color:var(--muted,#8a7a6a);font-weight:600}
+.dtr p{margin:0;white-space:pre-line}
+.dtm{font-size:12px;color:var(--muted,#8a7a6a);margin:4px 0}
+.dtlink{margin-top:6px;display:inline-flex;text-decoration:none}
+@media(max-width:600px){.dtr{grid-template-columns:1fr;gap:2px}}
 </style></head><body>
 <div class="wrap" id="app"><div class="empty">Đang mở Phòng Nhân sự…</div></div>
 <script>
@@ -634,7 +647,7 @@ function trainPath(s, vt, log, opts) {
     const res = r['Kết quả'] || '', ok = res === 'Đạt', wait = /chờ xác nhận/i.test(res);
     return `<div class="step ${ok ? 'ok' : wait ? 'wait' : ''}"><div class="no">${ok ? '✓' : esc(t.step)}</div><div><b>Chặng ${esc(t.step)} · ${esc(t.skill)}</b> ${pill(res)}
       ${r['Nhân viên tích'] ? `<div class="muted sm">Đã học: ${esc(r['Nhân viên tích'])}</div>` : ''}${r['Người xác nhận'] ? `<div class="muted sm">Xác nhận: ${esc(r['Người xác nhận'])}</div>` : ''}
-      <details><summary>Nội dung cần nắm, bài thực hành, điều kiện đạt</summary><p><b>Cần nắm:</b> ${esc(t.learn)}</p><p><b>Thực hành:</b> ${esc(t.practice)}</p><p><b>Điều kiện chuyển chặng:</b> ${esc(t.pass)}</p><p><b>Người kèm:</b> ${esc(t.coach)}</p><p><b>Tài liệu:</b> ${esc(t.files)}</p></details></div>
+      <details><summary>Nội dung cần nắm, bài thực hành, điều kiện đạt</summary><p><b>Cần nắm:</b> ${esc(t.learn)}</p><p><b>Thực hành:</b> ${esc(t.practice)}</p><p><b>Điều kiện chuyển chặng:</b> ${esc(t.pass)}</p><p><b>Người kèm:</b> ${esc(t.coach)}</p><p><b>Tài liệu:</b> ${esc(t.files)}</p></details>${linkBtn(t)}</div>
       <div style="display:flex;flex-direction:column;gap:4px">${opts.self && !ok ? `<button class="btn sm ${wait ? 'gh' : 'sun'}" data-tr="${esc(id)}|${esc(t.vt)}|${esc(t.step)}|${wait ? '' : 'Đã học'}">${wait ? 'Bỏ tích' : '☑ Em đã học'}</button>` : ''}
       ${opts.coach ? `<button class="btn sm gr" data-tr="${esc(id)}|${esc(t.vt)}|${esc(t.step)}|Đạt" ${ok ? 'disabled' : ''}>Đạt</button><button class="btn sm gh" data-tr="${esc(id)}|${esc(t.vt)}|${esc(t.step)}|Học lại">Học lại</button>` : ''}</div></div>`;
   }).join('');
@@ -645,6 +658,33 @@ function bindTrain() {
     b.disabled = true;
     try { await call('train', { ns, vt, step, result }); toast(result === 'Đạt' ? 'Đã xác nhận đạt' : result ? 'Đã tích, chờ người kèm xác nhận' : 'Đã bỏ tích'); load(); } catch (e) { toast(e.message, 1); b.disabled = false; }
   }));
+}
+// Nút mở bài học: link Drive, NotebookLM, YouTube… gắn ở từng chặng (chị dặn 19/12)
+const linkBtn = (t) => { const l = String(t.link || '').trim(); if (!/^https:\/\//.test(l)) return '';
+  const k = /notebooklm/i.test(l) ? '🧠 Mở sổ NotebookLM' : /youtu/i.test(l) ? '▶️ Xem video' : /docs\.google|drive\.google/i.test(l) ? '📘 Mở tài liệu Drive' : '🔗 Mở bài học';
+  return `<div><a class="btn sm dtlink" href="${esc(l)}" target="_blank" rel="noopener">${k}</a></div>`; };
+function stepForm(vt, t) {
+  const posOpts = (D.pos || []).map((p) => `<option value="${esc(p.code)}" ${p.code === vt ? 'selected' : ''}>${esc(p.code)} · ${esc(p.name)}</option>`).join('');
+  const v = (k) => esc((t && t[k]) || '');
+  const o = modal(`<h2>${t ? 'Sửa chặng ' + esc(t.step) : 'Thêm chặng'}${vt ? ' · ' + esc(vt) + ' ' + esc(posName(vt)) : ''}</h2>
+    ${vt ? '' : `<label>Vị trí<select id="sv">${posOpts}</select></label>`}
+    <label>Tên chặng (năng lực cần đạt)<input id="s_skill" value="${v('skill')}" placeholder="Ví dụ: Đón khách, giới thiệu vườn trong 3 phút"></label>
+    <label>Cần nắm<textarea id="s_learn" rows="3">${v('learn')}</textarea></label>
+    <label>Bài thực hành<textarea id="s_practice" rows="2">${v('practice')}</textarea></label>
+    <label>Điều kiện đạt (chuyển chặng)<textarea id="s_pass" rows="2">${v('pass')}</textarea></label>
+    <label>Người kèm<input id="s_coach" value="${v('coach')}"></label>
+    <label>Tài liệu (tên, ghi chú)<input id="s_files" value="${v('files')}"></label>
+    <label>Link bài học (Drive, NotebookLM, YouTube)<input id="s_link" type="url" value="${v('link')}" placeholder="https://notebooklm.google.com/notebook/… hoặc link Drive"></label>
+    <p class="muted sm">Mẹo: gom tài liệu của chặng vào một thư mục Drive, tạo sổ NotebookLM từ thư mục đó (hỏi đáp, tóm tắt, podcast), bấm Chia sẻ để ai có link cũng xem được, rồi dán link vào đây. Nhân viên bấm là mở học.</p>
+    <div class="acts"><button class="btn gh" data-x>Đóng</button><button class="btn" id="ok">${t ? 'Lưu' : 'Thêm chặng'}</button></div>`, true);
+  $('#ok', o).onclick = async (e) => {
+    const b = e.currentTarget; if (b.disabled) return;
+    const vv = vt || $('#sv', o).value;
+    const body = { vt: vv, step: t ? t.step : '', vtName: posName(vv) };
+    ['skill', 'learn', 'practice', 'pass', 'coach', 'files', 'link'].forEach((k) => (body[k] = $('#s_' + k, o).value));
+    b.disabled = true;
+    try { await call('path', body); o.remove(); toast(t ? 'Đã lưu chặng' : 'Đã thêm chặng'); S.path = vv; S.tv = 'lotrinh'; load(); } catch (err) { toast(err.message, 1); b.disabled = false; }
+  };
 }
 const stepRes = (id, t) => ((D.trainLog || []).find((x) => x['Mã'] === `${id}|${t.vt}-${t.step}`) || {})['Kết quả'] || '';
 V.daotao = () => {
@@ -660,6 +700,7 @@ V.daotao = () => {
       const groups = depts().filter((g) => vts.some((v) => deptOf(v) === g));
       const rest = vts.filter((v) => !groups.includes(deptOf(v)));
       return sw + groups.map((g) => `<div class="sec">${esc(g)}</div><div class="cards">${vts.filter((v) => deptOf(v) === g).map(card).join('')}</div>`).join('') + (rest.length ? `<div class="cards">${rest.map(card).join('')}</div>` : '')
+        + (CAN.full ? `<div style="margin:12px 0"><button class="btn sm" id="pNew">＋ Tạo lộ trình cho vị trí khác</button></div>` : '')
         + `<p class="muted sm">Người mới tự vào lộ trình của vị trí chính. Muốn học thêm lộ trình bộ phận khác (vd. Trang học thêm Sale) thì bấm vào lộ trình → "＋ Thêm người", một lần là có đủ các chặng.</p>`;
     }
     const st = trainSteps(S.path), inP = ppl.filter((s) => pathsOf(s).includes(S.path));
@@ -670,7 +711,10 @@ V.daotao = () => {
       ${inP.map((s) => { const id = s['Mã nhân sự'], ok = st.filter((t) => stepRes(id, t) === 'Đạt').length, extra = posOf(s) !== S.path;
         return `<tr><td class="nm"><a href="javascript:void 0" data-pw="${esc(id)}"><b>${esc(s['Họ và tên'])}</b></a><div class="muted sm">${extra ? 'gán thêm' : 'vị trí chính'}</div></td>${st.map((t) => `<td>${cell(stepRes(id, t))}</td>`).join('')}<td>${ok}/${st.length}</td>
           <td>${extra ? `<button class="btn sm gh" data-prm="${esc(id)}">Bỏ</button>` : ''}</td></tr>`; }).join('') || `<tr><td colspan="${st.length + 3}" class="empty">Chưa có ai trong lộ trình này.</td></tr>`}</tbody></table></div></div>
-      <div class="sec">Các chặng</div><div class="box">${st.map((t) => `<div class="step"><div class="no">${esc(t.step)}</div><div><b>${esc(t.skill)}</b><details><summary>Nội dung cần nắm, bài thực hành, điều kiện đạt</summary><p><b>Cần nắm:</b> ${esc(t.learn)}</p><p><b>Thực hành:</b> ${esc(t.practice)}</p><p><b>Điều kiện chuyển chặng:</b> ${esc(t.pass)}</p><p><b>Người kèm:</b> ${esc(t.coach)}</p><p><b>Tài liệu:</b> ${esc(t.files)}</p></details></div><div></div></div>`).join('')}</div>
+      <div class="sec">📚 Chương trình học · ${st.length} chặng<span class="sp"></span>${CAN.full ? '<button class="btn sm" id="stAdd">＋ Thêm chặng</button>' : ''}</div>
+      <div class="dtl">${st.map((t) => `<div class="dtc"><div class="dtn">${esc(t.step)}</div><div class="dtb"><div class="dth"><b>${esc(t.skill)}</b>${CAN.full ? `<span class="sp"></span><button class="btn sm gh" data-sted="${esc(t.step)}">✏️ Sửa</button><button class="btn sm gh" data-stdel="${esc(t.step)}">🗑 Xoá</button>` : ''}</div>
+        ${t.learn ? `<div class="dtr"><span>Cần nắm</span><p>${esc(t.learn)}</p></div>` : ''}${t.practice ? `<div class="dtr"><span>Thực hành</span><p>${esc(t.practice)}</p></div>` : ''}${t.pass ? `<div class="dtr"><span>Điều kiện đạt</span><p>${esc(t.pass)}</p></div>` : ''}
+        <div class="dtm">${t.coach ? `👤 Người kèm: <b>${esc(t.coach)}</b>` : ''}${t.files ? ` · 📎 ${esc(t.files)}` : ''}</div>${linkBtn(t)}</div></div>`).join('') || '<div class="box empty">Lộ trình chưa có chặng nào. Bấm “＋ Thêm chặng”.</div>'}</div>
       <p class="muted sm">Bấm tên một người để tích từng chặng (Đạt / Học lại).</p>`;
   }
   if (!S.who || !ppl.some((s) => s['Mã nhân sự'] === S.who)) S.who = (ppl[0] || {})['Mã nhân sự'] || '';
@@ -686,6 +730,14 @@ B.daotao = () => {
   $$('[data-path]').forEach((c) => (c.onclick = () => { S.path = c.dataset.path; render(); }));
   $$('[data-pw]').forEach((c) => (c.onclick = () => { S.tv = 'nguoi'; S.who = c.dataset.pw; render(); }));
   if ($('#pBack')) $('#pBack').onclick = () => { S.path = ''; render(); };
+  if ($('#stAdd')) $('#stAdd').onclick = () => stepForm(S.path, null);
+  if ($('#pNew')) $('#pNew').onclick = () => stepForm('', null);
+  $$('[data-sted]').forEach((b) => (b.onclick = () => stepForm(S.path, trainSteps(S.path).find((t) => String(t.step) === b.dataset.sted))));
+  $$('[data-stdel]').forEach((b) => (b.onclick = async () => {
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Bấm lần nữa để xoá'; return; }
+    b.disabled = true;
+    try { await call('pathDel', { vt: S.path, step: b.dataset.stdel }); toast('Đã xoá chặng'); load(); } catch (e) { toast(e.message, 1); b.disabled = false; }
+  }));
   const setExtra = (s, list) => save('person', { 'Mã nhân sự': s['Mã nhân sự'] }, { 'Lộ trình đào tạo thêm': list.join(', ') }, 'Đã cập nhật lộ trình');
   $$('[data-prm]').forEach((b) => (b.onclick = async () => { const s = byId(b.dataset.prm); b.disabled = true; await setExtra(s, extraPaths(s).filter((v) => v !== S.path)); }));
   if ($('#pAdd')) $('#pAdd').onclick = () => {
