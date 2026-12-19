@@ -588,7 +588,19 @@ function pos_items(): array
             'price' => (float) ($v['price'] ?? ($m['cost'] ?? 0)), 'sup' => (string) ($v['sup'] ?? ''), 'src' => 'pos'];
     }
     foreach ($k['items'] ?? [] as $id => $m) $o[$id] = $m + ['src' => 'vh', 'price' => 0, 'sup' => ''];
+    foreach (array_keys($k['hide'] ?? []) as $id) unset($o[$id]);
     return $o;
+}
+
+/** 19/12 chị dặn: kho có nút xoá. Xoá = ẩn mã khỏi kho và quầy (lịch sử phiếu cũ vẫn giữ). */
+function pos_item_del(string $id, string $by): void
+{
+    if (!isset(pos_items()[$id])) throw new RuntimeException('Không thấy mã hàng');
+    pos_lock(function () use ($id, $by) {
+        $k = jload('kho_items', []);
+        $k['hide'][$id] = ['by' => $by, 'at' => pos_now()->format('d/m/Y H:i')];
+        jsave('kho_items', $k);
+    });
 }
 
 /** Thêm hàng mới hoặc sửa nhóm, giá, nhà cung cấp. Đổi giá thì ghi báo chị. Trả về [mã, báo giá đổi hoặc null]. */
