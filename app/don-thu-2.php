@@ -1,0 +1,97 @@
+<?php
+declare(strict_types=1);
+/**
+ * Dọn dữ liệu thử đợt 2 (chị dặn 19/12 23:29): trường "mầm non ABC", "trung tâm anh ngữ ABC", khách rác aaa/bbb,
+ * đoàn [THỬ] Hoa Sen, lượt thử Child Nature (CS-SCH-5653367907), quầy thử 19/12, chiến lược/dự án [THỬ]…
+ * Chỉ bỏ mục có mã hoặc chữ trong DT2_MARK. Trường thật "Mầm non ABC - Mỹ Phước 2" (SCH-D8321BD1EB) không đụng tới.
+ * Xem trước rồi mới chạy: api.php?a=donThu2 (chỉ chị). Mỗi file đổi được chép nguyên bản vào data/backup-don-1912/.
+ * Google Sheets xoá riêng (đã sao lưu CSV trong thư mục dự án).
+ */
+const DT2_ID = 'thu-1912';
+const DT2_MARK = [
+    '[thử]', '(thử)', '( thử)',
+    'opp-20261218-01', 'opp-20261218-02', 'opp-20261218-03', 'opp-20261218-04', 'opp-20261219-01', 'opp-20261219-02',
+    'cs-sch-5653367907',
+    'hd-191226-001', 'hd-191226-002', 'hd-191226-003', 'kl-191226-001',
+    '2027-c17', '2027-s05', 'sc-261219-145853', 'yc_20261219_151802',
+    'nn-261219-110411', 'nn-261219-155245', 'nn-261219-155247', 'nn-261219-892141',
+];
+// Ngày quầy chỉ có đơn thử (chốt quầy, kiểm quầy 19/12)
+const DT2_KEYS = ['pos_close' => ['2026-12-19'], 'pos_kiem' => ['2026-12-19']];
+const DT2_SKIP = '/^(users|users_deleted|secret|config|tries|cache|quyen|sale_perms|ai_keys|tax|vuon_info|cleanup|auto|pos_cfg|demo|lichsu-sync|.*cache.*)$/';
+
+function dt2_hit($v): bool
+{
+    $s = is_string($v) ? $v : json_encode($v, JSON_UNESCAPED_UNICODE);
+    if (!is_string($s) || $s === '') return false;
+    $s = mb_strtolower($s, 'UTF-8');
+    foreach (DT2_MARK as $m) if (strpos($s, $m) !== false) return true;
+    return false;
+}
+
+/** Danh sách (list) hoặc bảng mã → bản ghi (đa số giá trị là mảng): đi vào trong. Bản ghi (đa số giá trị là chữ, số): bỏ cả bản ghi. */
+function dt2_coll($v): bool
+{
+    if (!is_array($v) || !$v) return false;
+    if (array_is_list($v)) return true;
+    $n = 0; foreach ($v as $x) if (is_array($x)) $n++;
+    return $n >= 0.8 * count($v);
+}
+
+function dt2_prune($v, string $path, array &$rm, int $depth)
+{
+    if (!is_array($v)) return $v;
+    $list = array_is_list($v); $out = [];
+    foreach ($v as $k => $x) {
+        $p = $path . '/' . $k;
+        if (!$list && dt2_hit((string) $k)) { $rm[] = [$p, mb_substr(json_encode($x, JSON_UNESCAPED_UNICODE), 0, 220)]; continue; }
+        if (!dt2_hit($x)) { $out[$k] = $x; continue; }
+        if (is_array($x) && (($depth === 0 && !$list) || (dt2_coll($x) && $depth < 5))) { $out[$k] = dt2_prune($x, $p, $rm, $depth + 1); continue; }
+        $rm[] = [$p, mb_substr(json_encode($x, JSON_UNESCAPED_UNICODE), 0, 220)];
+    }
+    if ($list) return array_values($out);
+    return $out ?: new stdClass();
+}
+
+/** $run = false: chỉ xem trước. */
+function dt2_run(bool $run): array
+{
+    $flag = jload('cleanup', []);
+    if ($run && !empty($flag[DT2_ID])) return ['done' => $flag[DT2_ID]];
+    $files = array_merge(glob(DATA . '/*.json') ?: [], glob(DATA . '/vhb_*.json') ?: []);
+    $res = [];
+    $work = function () use ($files, $run, &$res) {
+        foreach (array_unique($files) as $f) {
+            $name = basename($f, '.json');
+            if (preg_match(DT2_SKIP, $name)) continue;
+            $raw = (string) @file_get_contents($f);
+            $d = json_decode($raw, true);
+            if (!is_array($d)) continue;
+            $rm = [];
+            foreach (DT2_KEYS[$name] ?? [] as $k) if (isset($d[$k])) { $rm[] = ["/$k", mb_substr(json_encode($d[$k], JSON_UNESCAPED_UNICODE), 0, 220)]; unset($d[$k]); }
+            if (dt2_hit($d)) $d = dt2_prune($d, '', $rm, 0);
+            if (!$rm) continue;
+            $res[$name] = $rm;
+            if (!$run) continue;
+            $bk = DATA . '/backup-don-1912';
+            if (!is_dir($bk)) mkdir($bk, 0750, true);
+            if (!is_file("$bk/$name.json")) file_put_contents("$bk/$name.json", $raw);
+            // Tủ hồ sơ: bỏ luôn file biên bản, phiếu, ảnh của dòng đã xoá
+            if ($name === 'doclinks') {
+                $old = json_decode($raw, true)['rows'] ?? [];
+                foreach ($old as $r) if (dt2_hit([$r['cid'] ?? '', $r['name'] ?? '', $r['code'] ?? '']) || dt2_hit($r)) {
+                    $k = preg_replace('/[^0-9a-f-]/', '', (string) ($r['k'] ?? '')); $ext = ($r['ext'] ?? '') === 'png' ? 'png' : 'html';
+                    if ($k !== '' && is_file(DATA . "/docs/$k.$ext")) { @copy(DATA . "/docs/$k.$ext", "$bk/docs-$k.$ext"); @unlink(DATA . "/docs/$k.$ext"); }
+                }
+            }
+            jsave($name, $d);
+        }
+    };
+    if ($run) ob_locked($work); else $work();
+    if ($run) {
+        $flag[DT2_ID] = ['at' => ob_stamp(), 'removed' => array_map('count', $res) ?: new stdClass()];
+        jsave('cleanup', $flag);
+        cache_stale();
+    }
+    return $res;
+}
