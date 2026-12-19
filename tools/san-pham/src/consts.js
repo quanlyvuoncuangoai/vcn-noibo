@@ -8,7 +8,9 @@ const STC={improve:['bad','Cần cải tiến'],dev:['sky','Đang phát triển'
 const CC={improve:'var(--bad)',dev:'var(--sky)',ready:'var(--amber)',good:'var(--ok)',off:'light-dark(#a09d8a,#5c5a4c)'};
 const stTag=p=>{const k=cls(p);return `<span class="tag ${STC[k][0]}">${k==='off'?esc(p.stage):STC[k][1]}</span>`};
 const ini=n=>esc(n.split(/\s|·/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase());
+const upPic=id=>S.edits[id]?.pic||S.newprod[id]?.pic||'';
 const picOf=(p,tag)=>{const id=p.id,t=tag?`<span class="st">${stTag(p)}</span>`:'';
+ if(upPic(id))return `<div class="pc"><img src="${esc(upPic(id))}" alt="${esc(p.name)}" loading="lazy"><small class="real">Ảnh đại diện</small>${t}</div>`;
  if(IMG.has(id))return `<div class="pc"><img src="img/${id}.jpg" alt="${esc(p.name)}" loading="lazy"><small class="${REAL[id]?'real':''}">${REAL[id]||'Ảnh minh họa AI'}</small>${t}</div>`;
  if(p.img==='illus1')return `<div class="pc"><img src="com-que-1.jpg" alt="${esc(p.name)}" loading="lazy"><small>Ảnh minh họa</small>${t}</div>`;
  if(p.img==='illus2')return `<div class="pc"><img src="com-que-2.png" alt="${esc(p.name)}" loading="lazy"><small>Ảnh minh họa</small>${t}</div>`;

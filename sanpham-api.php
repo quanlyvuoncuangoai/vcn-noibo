@@ -145,6 +145,25 @@ try {
             $n = mk_put([['tab' => 'Mã ưu đãi', 'id' => $code, 'cols' => $cols]]);
             sp_out(['ok' => true, 'code' => $code, 'pending' => $n]);
 
+        case 'img':
+            // Ảnh đại diện sản phẩm (chị dặn 19/12): lưu data/sp-img/<mã>.jpg, đọc qua ?a=img&id=
+            $id = (string) ($_GET['id'] ?? ($body['id'] ?? ''));
+            if (!preg_match('/^[A-Za-z0-9:_-]{2,40}$/', $id)) sp_out(['ok' => false, 'error' => 'Mã sản phẩm không hợp lệ'], 400);
+            $dir = __DIR__ . '/data/sp-img';
+            $fn = $dir . '/' . str_replace(':', '_', $id) . '.jpg';
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                if (!is_file($fn)) { http_response_code(404); exit; }
+                header('Content-Type: image/jpeg'); header('Cache-Control: private, max-age=86400');
+                readfile($fn); exit;
+            }
+            $raw = (string) ($body['jpg'] ?? '');
+            if (!preg_match('~^data:image/jpeg;base64,~', $raw)) sp_out(['ok' => false, 'error' => 'Ảnh phải là JPEG'], 400);
+            $bin = base64_decode(substr($raw, 23), true);
+            if ($bin === false || strlen($bin) < 200 || strlen($bin) > 1500000 || substr($bin, 0, 3) !== "\xFF\xD8\xFF") sp_out(['ok' => false, 'error' => 'Ảnh hỏng hoặc quá lớn (tối đa 1,5 MB)'], 400);
+            if (!is_dir($dir)) mkdir($dir, 0775, true);
+            file_put_contents($fn, $bin);
+            sp_out(['ok' => true, 'url' => 'sanpham-api.php?a=img&id=' . rawurlencode($id) . '&v=' . time()]);
+
         case 'toOS':
             // Chị duyệt giá món đang phát triển: đưa món từ R&D vào Product OS (01_Master), trả mã thật
             if (!$isChi) sp_out(['ok' => false, 'error' => 'Chỉ chị đưa món vào Product OS'], 403);
