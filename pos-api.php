@@ -68,7 +68,7 @@ try {
             $q = (string) ($_GET['day'] ?? '');
             if ($q !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $q) && $q <= $day) $day = $q;
             $bills = pos_bills($day);
-            pos_out(['ok' => true, 'day' => $day, 'today' => pos_now()->format('Y-m-d'), 'menu' => pos_menu(), 'cats' => POS_CATS, 'bills' => $bills, 'sum' => pos_sum($bills),
+            pos_out(['ok' => true, 'day' => $day, 'today' => pos_now()->format('Y-m-d'), 'menu' => pos_menu(), 'cats' => POS_CATS, 'shipVia' => POS_SHIP_VIA, 'shipSt' => POS_SHIP_ST, 'bills' => $bills, 'sum' => pos_sum($bills),
                 'close' => pos_closes()[$day] ?? null, 'open' => pos_open_list() ?: new stdClass(), 'offers' => array_values(pos_offers()), 'cfg' => pos_cfg(), 'products' => $may['menu'] ? array_values(pos_products()) : [], 'walkins' => pos_walkins($day), 'groups' => pos_groups($day), 'vuon' => vuon_info(),
                 'csrf' => $_SESSION['csrf'] ?? '', 'name' => $u['name'], 'by' => $by, 'may' => $may]);
 
@@ -188,6 +188,22 @@ try {
             if (!function_exists('mk_refresh')) require_once __DIR__ . '/app/marketing.php';
             try { mk_refresh(); } catch (Throwable $e) { pos_out(['ok' => false, 'error' => 'Chưa đọc được Product OS: ' . $e->getMessage()], 502); }
             pos_out(['ok' => true, 'menu' => pos_menu(), 'products' => array_values(pos_products())]);
+
+        case 'menuAdd':
+            // nhân viên quầy thêm sản phẩm mới vào danh sách (giá do người thêm ghi, lưu tên người thêm)
+            if (!$post || !$may['ban']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền bán hàng ở quầy'], 403);
+            $it = pos_menu_add(is_array($b['item'] ?? null) ? $b['item'] : [], $by); pos_out(['ok' => true, 'item' => $it, 'menu' => pos_menu()]);
+
+        case 'ship':
+            pos_out(['ok' => true, 'list' => pos_ship_list(), 'sts' => POS_SHIP_ST]);
+
+        case 'shipSt':
+            if (!$post || !$may['ban']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền bán hàng ở quầy'], 403);
+            pos_out(['ok' => true, 'bill' => pos_ship_set($b, $by)]);
+
+        case 'custNew':
+            if (!$post || !$may['ban']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền bán hàng ở quầy'], 403);
+            pos_out(['ok' => true, 'cust' => pos_cust_new($b, $by)]);
 
         case 'menuSave':
             if (!$post || !$may['menu']) pos_out(['ok' => false, 'error' => 'Chỉ chị và Tài chính sửa thực đơn, giá'], 403);
