@@ -425,7 +425,7 @@
     const row = (t) => { const o = repOf(t), done = /Hoàn thành|Chờ kiểm tra/.test(t['Trạng thái']);
       const rc = o.has ? `<span class="rep ok">✓ ${o.r.length ? esc(o.r[0].replace(/^[^:]*:\s*/, '').slice(0, 60)) : 'có file'}</span>${o.nf ? ` <span class="small muted">📎 ${o.nf}</span>` : ''}${o.r.length > 1 ? ` <span class="small muted">· ${o.r.length} lần</span>` : ''}`
         : `<span class="rep ${done ? 'no' : 'na'}">${done ? '⚠️ Chưa báo cáo' : '—'}</span>`;
-      return `<tr class="click" data-task="${esc(t['Mã'])}"><td><div class="t">${esc(t['Công việc'])}</div><div class="small muted">${esc([t['Mã'], t['Bộ phận']].filter(Boolean).join(' · '))}</div></td>
+      return `<tr class="click" data-task="${esc(t['Mã'])}"><td><div class="t">${esc(t['Công việc'])}</div><div class="small muted">${esc([t['Mã'], DEPT_ROOM[t['Bộ phận']] ? DEPT_ROOM[t['Bộ phận']] + ' (' + t['Bộ phận'] + ')' : t['Bộ phận']].filter(Boolean).join(' · '))}</div></td>
         <td class="who">${esc(t['Người làm'] || '')}</td><td class="dl">${t._d ? `<b>${ddmm(t._d)}</b>` : '<span class="small muted">—</span>'}${t['Cập nhật lúc'] ? `<span class="small muted">sửa ${esc(String(t['Cập nhật lúc']).split(' · ')[0])}</span>` : ''}</td>
         <td class="st">${tstQuick(t) || chip(t['Trạng thái'] || 'Chưa làm')}</td><td class="rp">${rc}</td></tr>`; };
     return `<div class="dtabs" style="margin-bottom:10px">${segs.map(([k, l]) => `<button class="chipb ${F === k ? 'on' : ''}" data-taf="${k}">${l} · ${giao.filter(grp[k]).length}</button>`).join('')}</div>
@@ -454,9 +454,9 @@
     const label = `${ddmm(ds[0])} – ${ddmm(ds[6])}`;
     const nav = `<div class="calnav"><button class="btn ghost" data-tw="-1">‹</button><b>${cur ? 'Tuần này · ' : ''}${label}</b><button class="btn ghost" data-tw="1">›</button>${cur ? '' : '<button class="btn ghost" data-tw="0">Về tuần này</button>'}
       <span class="small muted" style="margin-left:auto">${later ? `${later} việc hạn sau tuần này` : ''}${before ? ` · ${before} việc hạn trước tuần này` : ''}</span></div>`;
-    const head = `<div class="tcal-h">Bộ phận</div>${cur ? '<div class="tcal-h late">Trễ hạn</div>' : ''}${ds.map((d) => `<div class="tcal-h${same(d, t0) ? ' today' : ''}">${WD[d.getDay()]} ${ddmm(d)}</div>`).join('')}`;
+    const head = `<div class="tcal-h">Phòng</div>${cur ? '<div class="tcal-h late">Trễ hạn</div>' : ''}${ds.map((d) => `<div class="tcal-h${same(d, t0) ? ' today' : ''}">${WD[d.getDay()]} ${ddmm(d)}</div>`).join('')}`;
     const rows = depts.map((dep) => {
-      const mine = (a) => a.filter((t) => t['Bộ phận'] === dep);
+      const mine = (a) => a.filter((t) => roomName(t['Bộ phận']) === dep);
       return `<div class="tcal-d">${esc(dep)}</div>${cur ? `<div class="tcal-c late">${mine(late).map(chipT).join('')}</div>` : ''}${ds.map((d) => `<div class="tcal-c${same(d, t0) ? ' today' : ''}">${mine(inWeek).filter((t) => same(t._d, d)).map(chipT).join('')}</div>`).join('')}`;
     }).join('');
     // Điện thoại: xếp theo ngày, trong ngày chia bộ phận
@@ -482,9 +482,14 @@
   // 19/12 chị dặn: Hôm nay không còn ô "Xem Hôm nay của"; xem việc theo người ở trang Việc
   const hnPick = () => '';
   const dailyLine = () => { const a = hnDaily(), n = a.filter((t) => t._done).length; return a.length ? `<a class="banner" href="#viec" style="display:block;margin:0 0 8px">🔁 Việc hằng ngày: <b>${n}/${a.length}</b> xong hôm nay</a>` : ''; };
-  const byDept = (ts) => { const L = DEPT_LIST(); return L.concat([...new Set(ts.map((t) => t['Bộ phận']))].filter((d) => !L.includes(d)))
-    .map((d) => [d, ts.filter((t) => (t['Bộ phận'] || '') === d)]).filter(([, a]) => a.length); };
-  const deptHead = (d) => { const n = deptPeople(deptInfo(d)); return n ? `<div class="small muted" style="margin:-6px 0 8px">👤 ${esc(n)}</div>` : ''; };
+  // 19/12 chị duyệt: trang Việc chia theo tên phòng mới (Vận hành gồm Điều hành + Chăm vườn, Supply = Kho & mua hàng), cột Bộ phận ở Task OS giữ nguyên
+  const DEPT_ROOM = { 'Điều hành': 'Vận hành', 'Chăm vườn': 'Vận hành', 'Kho & mua hàng': 'Supply' };
+  const ROOM_ORDER = ['Vận hành', 'Sale', 'Sản phẩm', 'Marketing', 'Supply', 'Tài chính', 'Kế hoạch', 'Nhân sự', 'Quản lý'];
+  const roomName = (d) => DEPT_ROOM[d] || d || 'Chưa rõ phòng';
+  const ROOM_LIST = () => { const have = [...new Set(DEPT_LIST().map(roomName))]; return ROOM_ORDER.filter((r) => have.includes(r)).concat(have.filter((r) => !ROOM_ORDER.includes(r))); };
+  const byDept = (ts) => { const L = ROOM_LIST(); return L.concat([...new Set(ts.map((t) => roomName(t['Bộ phận'])))].filter((d) => !L.includes(d)))
+    .map((d) => [d, ts.filter((t) => roomName(t['Bộ phận']) === d)]).filter(([, a]) => a.length); };
+  const deptHead = (d) => { const n = [...new Set(deptTable().filter((x) => roomName(x['Bộ phận']) === d).flatMap((x) => String(deptPeople(x)).split(',').map((y) => y.trim()).filter((y) => y && y !== 'Đang chờ')))].join(', '); return n ? `<div class="small muted" style="margin:-6px 0 8px">👤 ${esc(n)}</div>` : ''; };
 
   const LVL = { 'Khẩn': 'red', 'Cao': 'sun', 'Thường': '' };
   const incLi = (x) => `<li class="click" data-inc="${esc(x['Mã sự cố'])}"><div class="body">
@@ -951,7 +956,7 @@
       const boss = can('viec_all');               // chỉ chị (hoặc người chị bật quyền) thấy việc cả nhà và bộ lọc
       const dsel = boss ? (S.taskDept || '') : '';
       const psel = boss ? (S.taskWho || '') : '';
-      const all = D.tasks().filter((t) => !dsel || t['Bộ phận'] === dsel).filter((t) => !psel || whoList(t['Người làm']).some((p) => pkey(p) === pkey(psel))).filter(matchQ);
+      const all = D.tasks().filter((t) => !dsel || roomName(t['Bộ phận']) === dsel).filter((t) => !psel || whoList(t['Người làm']).some((p) => pkey(p) === pkey(psel))).filter(matchQ);
       const daily = all.filter((t) => t['Loại'] === 'Hằng ngày'), rec = all.filter((t) => t['Loại'] === 'Định kỳ');
       const giao = all.filter((t) => t['Loại'] === 'Việc giao');
       const open = giao.filter((t) => !/Hoàn thành|Đã hủy|Tạm cất/.test(t['Trạng thái'])).sort((a, b) => (a._d || 9e15) - (b._d || 9e15));
@@ -995,7 +1000,7 @@
       }
       const doneLine = doneN ? `<div class="banner" style="margin:0 0 10px">✓ Đã xong <b>${doneN}</b> việc${kind === 'giao' ? ' trong 3 ngày qua' : kind === 'ngay' ? ' hôm nay' : ' trong kỳ này'}</div>` : '';
       const who = boss ? [...new Set(D.tasks().flatMap((t) => whoList(t['Người làm'])).map((p) => p.replace(/\s+/g, ' ')))].sort((a, b) => a.localeCompare(b, 'vi')) : [];
-      const filters = boss ? `<select id="tdept"><option value="">Tất cả bộ phận</option>${DEPT_LIST().map((d) => `<option ${d === dsel ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
+      const filters = boss ? `<select id="tdept"><option value="">Tất cả phòng</option>${ROOM_LIST().map((d) => `<option ${d === dsel ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
           <select id="twho"><option value="">Tất cả mọi người</option>${who.map((p) => `<option ${p === psel ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : '';
       const layout = kind === 'giao' ? `<div class="seg"><button data-tl="lich" class="${view === 'lich' ? 'on' : ''}">📅 Lịch</button><button data-tl="bang" class="${view === 'bang' ? 'on' : ''}">☰ Bảng</button></div>` : '';
       return `<div class="filters"><div class="seg">${tabs.map(([k, n, c]) => `<button data-tk="${k}" class="${kind === k ? 'on' : ''}">${n}${c ? ` <b class="cnt">${c}</b>` : ''}</button>`).join('')}</div>
@@ -1253,7 +1258,7 @@
   const ROOMS = [
     { key: 'chienluoc', perm: 'chienluoc', ic: '🧭', name: 'Phòng Chiến lược', desc: 'Ý tưởng, emergent, chiến lược và dự án chờ chị chốt', depts: ['Quản lý'] },
     { key: 'kehoach', perm: 'phongban', ic: '🗂️', name: 'Phòng Kế hoạch', desc: 'Tải việc từng bộ phận, việc trễ, lịch nghỉ', depts: [] },
-    { key: 'taichinh', perm: 'taichinh', ic: '💰', name: 'Phòng Tài chính', desc: 'Dự toán từng dự án, thực chi, duyệt chi, lợi nhuận', depts: [] },
+    { key: 'taichinh', perm: 'taichinh', ic: '💰', name: 'Phòng Tài chính', desc: 'Dự toán từng dự án, thực chi, duyệt chi, lợi nhuận', depts: ['Tài chính'] },
     { key: 'sanpham', perm: 'sanpham', ic: '🎁', name: 'Phòng Sản phẩm', desc: 'Sản phẩm, kit, combo, shop online', depts: ['Sản phẩm'] },
     { key: 'marketing', perm: 'marketing', ic: '📣', name: 'Phòng Marketing', desc: 'Nội dung, live, quảng cáo', depts: ['Marketing'] },
     { key: 'sale', perm: 'phong_sale', ic: '🤝', name: 'Phòng Sale', desc: 'Khách đang theo đuổi, khách cần chăm, booking', depts: ['Sale'] },
