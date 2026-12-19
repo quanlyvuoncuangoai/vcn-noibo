@@ -256,12 +256,17 @@ function vSell() {
 }
 /** Khách đã đặt hôm nay: vé web (khách lẻ) và đoàn trường. Gắn vào đơn để hoá đơn ghi đúng khách, trừ tiền đã trả trước. */
 const cocChip = (w) => w.coc === 'cho' ? '<span class="tag" style="background:#fff2d3">ảnh cọc chờ xác nhận</span>' : w.coc === 'sai' ? '<span class="tag" style="background:#fde8e6">ảnh cọc chưa đúng</span>' : '';
+/** Đơn vé web thường chỉ cọc: hiện rõ đã cọc bao nhiêu, còn phải thu bao nhiêu. */
+const wkLeft = (w) => Math.max(0, (w.total || 0) - (w.paid || 0));
+const wkMoney = (w) => !w.paid ? `<span class="red">chưa cọc</span>${w.total ? ` · <b>còn thu ${vnd(w.total)}</b>` : ''}`
+  : w.total && wkLeft(w) ? `<b class="green">đã cọc ${vnd(w.paid)}</b> · <b class="red">còn thu ${vnd(wkLeft(w))}</b>`
+  : `<b class="green">đã trả đủ ${vnd(w.paid)}</b>`;
 function vBooked() {
   const W = D.walkins || [], G = D.groups || [];
   if (!W.length && !G.length) return '<p class="muted sm" style="margin-top:14px">Hôm nay chưa có khách đặt trước. Khách đưa mã QR vé thì bấm 📷 Quét đơn.</p>';
   return `<h3 style="margin:16px 0 6px;font-size:15px">Khách đã đặt hôm nay · ${W.length} vé web${G.length ? ' · ' + G.length + ' đoàn' : ''}</h3><table><tbody>
     ${W.map((w) => `<tr><td><b>${esc(w.name)}</b> <span class="muted sm">${esc(w.code)} · ${w.n} người</span> ${w.in ? '<span class="tag" style="background:#e6f2e7">đã check-in</span>' : ''} ${cocChip(w)}<div class="sm muted">${esc(w.pkg)}${w.items ? ' · ' + esc(w.items) : ''}</div></td>
-      <td class="r">${w.paid ? `<b class="green">đã trả ${vnd(w.paid)}</b>` : '<span class="muted">chưa trả trước</span>'}${w.total ? `<div class="sm muted">tổng ${vnd(w.total)}</div>` : ''}<div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px">${w.in ? '' : `<button class="btn gh sm" data-ci="${esc(w.code)}">✓ Check-in</button>`}<button class="btn gh sm" data-wk="${esc(w.code)}">Gắn vào đơn</button></div></td></tr>`).join('')}
+      <td class="r">${wkMoney(w)}${w.total ? `<div class="sm muted">tổng đơn ${vnd(w.total)}</div>` : ''}<div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px">${w.in ? '' : `<button class="btn gh sm" data-ci="${esc(w.code)}">✓ Check-in</button>`}<button class="btn gh sm" data-wk="${esc(w.code)}">Gắn vào đơn</button></div></td></tr>`).join('')}
     ${G.map((g) => `<tr><td><b>🚌 ${esc(g.name)}</b> <span class="muted sm">${esc(g.code)} · ${g.n} khách${g.time ? ' · ' + esc(g.time) : ''}</span><div class="sm muted">Đoàn trường: cô, phụ huynh mua thêm thì gắn vào đây</div></td><td class="r"><button class="btn gh sm" data-gk="${esc(g.code)}">Gắn vào đơn</button></td></tr>`).join('')}
   </tbody></table>`;
 }
@@ -289,7 +294,7 @@ function vSellPhone() {
       <label>Số điện thoại (tích điểm)<input id="p1phone" inputmode="tel" value="${esc(P.phone)}" placeholder="gõ 4 số cuối để tìm khách cũ" autocomplete="off"></label><div id="p1list"></div>
       <button class="btn" data-p1go style="width:100%;margin-top:12px">Tiếp: chọn món →</button>
       ${W.length || G.length ? `<h3 style="margin:16px 0 2px;font-size:15px">Hoặc khách đã đặt hôm nay</h3>
-        ${W.map((w) => `<div class="bk"><div><b>${esc(w.name)}</b> <span class="muted sm">${esc(w.code)} · ${w.n} người</span> ${w.in ? '<span class="tag g">đã check-in</span>' : ''} ${cocChip(w)}<div class="sm muted">${w.paid ? '<b class="green">đã trả ' + vnd(w.paid) + '</b>' : 'chưa trả trước'}${w.items ? ' · ' + esc(w.items) : ''}</div></div>${w.in ? '' : `<button class="btn gh sm" data-ci="${esc(w.code)}">Check-in</button>`}<button class="btn sm" data-wk="${esc(w.code)}">Chọn</button></div>`).join('')}
+        ${W.map((w) => `<div class="bk"><div><b>${esc(w.name)}</b> <span class="muted sm">${esc(w.code)} · ${w.n} người</span> ${w.in ? '<span class="tag g">đã check-in</span>' : ''} ${cocChip(w)}<div class="sm muted">${wkMoney(w)}${w.items ? ' · ' + esc(w.items) : ''}</div></div>${w.in ? '' : `<button class="btn gh sm" data-ci="${esc(w.code)}">Check-in</button>`}<button class="btn sm" data-wk="${esc(w.code)}">Chọn</button></div>`).join('')}
         ${G.map((g) => `<div class="bk"><div><b>🚌 ${esc(g.name)}</b><div class="sm muted">${esc(g.code)} · ${g.n} khách</div></div><button class="btn sm" data-gk="${esc(g.code)}">Chọn</button></div>`).join('')}` : '<p class="muted sm" style="margin-top:12px">Khách đưa mã QR vé thì bấm 📷 Quét đơn ở trên.</p>'}</div>`;
 }
 let P1T = null;
@@ -312,7 +317,11 @@ function vCart() {
   return `<div class="box cart"><div class="orders">${CARTS.map((x, i) => `<button data-ord="${i}" class="${i === CUR ? 'on' : ''}">${esc(x.label || 'Đơn ' + (i + 1))}${x.lines.length ? ' · ' + x.lines.reduce((a, l) => a + l.qty, 0) : ''}</button>`).join('')}<button data-ordnew title="Mở thêm đơn (bàn khác)">＋ Đơn</button></div>
     <div class="row2"><input id="lbl" placeholder="Tên khách / số bàn" value="${esc(c.label)}"><div>${c.cust ? `<span class="tag b">${esc(c.cust.name)}${c.cust.code ? ' · ' + esc(c.cust.code) : ''}${c.cust.phone ? ' · ' + (c.cust.pts || 0) + ' điểm' : ''}</span> <button class="btn gh sm" data-uncust>Bỏ</button>` : '<button class="btn gh sm" data-cust style="width:100%">Gắn khách</button>'}</div></div>
     ${c.ship && c.ship.on ? `<div class="note" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><div style="flex:1">🛵 <b>Đơn giao · ${esc(c.ship.via)}</b><div class="sm">${esc(c.ship.name)} · ${esc(c.ship.phone)}<br>${esc(c.ship.addr)}${c.ship.note ? '<br>' + esc(c.ship.note) : ''}</div></div><button class="btn gh sm" data-ship>Sửa</button><button class="btn gh sm" data-unship>Bỏ</button></div>` : `<button class="btn gh sm" data-ship style="width:100%;margin-top:8px">🛵 Bán giao hàng (ship): nhập người nhận, địa chỉ</button>`}
-    ${c.cust && (c.cust.items || c.cust.paid) ? `<div class="note">${c.cust.items ? `<b>Món khách đặt trước:</b> ${esc(c.cust.items)}` : ''}${c.cust.paid ? `${c.cust.items ? '<br>' : ''}Khách đã trả trước <b>${vnd(c.cust.paid)}</b> cho đơn vé web. Món mua thêm ở quầy khách trả riêng, <b>không trừ</b> tiền này.${num(c.pre) ? ` <button class="btn gh sm" data-prefill="0">Bỏ trừ</button>` : `<div style="margin-top:6px"><button class="btn gh sm" data-prefill="1">Đơn này là món khách đã đặt trước: trừ ${vnd(c.cust.paid)}</button></div>`}` : ''}</div>` : ''}
+    ${c.cust && c.cust.kind === 'le' && (c.cust.items || c.cust.paid || c.cust.total) ? `<div class="note"><b>Đơn vé web ${esc(c.cust.code)}</b>${c.cust.pkg ? ' · ' + esc(c.cust.pkg) : ''}${c.cust.items ? `<br>Món đặt trước: ${esc(c.cust.items)}` : ''}
+      <br>${c.cust.total ? `Tổng đơn <b>${vnd(c.cust.total)}</b> · ` : ''}${wkMoney(c.cust)}
+      ${c.lines.some((l) => l.wk) ? `<div class="sm" style="margin-top:6px">Đã đưa đơn vé vào hoá đơn này, trừ ${c.cust.paid ? 'cọc ' + vnd(c.cust.paid) : '0đ'}. <button class="btn gh sm" data-wkbill="0">Bỏ</button></div>`
+        : c.cust.total && wkLeft(c.cust) ? `<div style="margin-top:6px"><button class="btn sm" data-wkbill="1">Thu phần còn lại của đơn vé: ${vnd(wkLeft(c.cust))}</button></div><div class="sm muted" style="margin-top:4px">Món mua thêm ở quầy khách trả riêng, không trừ tiền cọc.</div>`
+        : `<div class="sm muted" style="margin-top:4px">Món mua thêm ở quầy khách trả riêng, không trừ tiền ${c.cust.paid ? 'khách đã trả' : 'cọc'}.</div>`}</div>` : ''}
     <div>${c.lines.map((l, i) => `<div class="ln"><div class="click" data-note="${i}" title="Bấm để ghi chú món"><b>${esc(lineN(l))}</b>${partsOf(l).length ? `<small>gồm ${esc(partsTxt(partsOf(l)))}</small>` : ''}<small>${vnd(lineP(l))}${l.note ? ` · <b style="color:var(--amber)">${esc(l.note)}</b>` : ' · <u>ghi chú</u>'}${(l.sent || 0) >= l.qty ? ' · ✓ đã báo bếp' : (l.sent ? ` · đã báo bếp ${l.sent}` : '')}</small></div><div class="qty"><button data-qm="${i}">−</button><span>${l.qty}</span><button data-qp="${i}">+</button></div><b>${vnd(lineP(l) * l.qty)}</b></div>`).join('') || '<div class="empty">Bấm món bên trái để thêm.</div>'}</div>
     ${(D.offers || []).length ? `<label>Mã ưu đãi<select id="promo"><option value="">— không dùng mã —</option>${D.offers.map((o) => `<option value="${esc(o.code)}" ${c.promo === o.code ? 'selected' : ''}>${esc(o.code)} · ${esc(o.name)} · ${o.pct ? o.pct + '%' : vnd(o.amt)}${o.to ? ' · tới ' + dmy(o.to) : ''}</option>`).join('')}</select></label>${t.offer && t.offer.who ? `<div class="sm muted">Áp cho: ${esc(t.offer.who)}</div>` : ''}` : ''}
     ${c.promo ? '' : `<label>Khách đưa mã (web, voucher)<input id="pcin" placeholder="gõ mã rồi Enter" autocomplete="off" style="text-transform:uppercase"></label>`}
@@ -448,12 +457,12 @@ async function donModal(q) {
   if (!j.list.length) return toast('Không thấy đơn vé ' + q + '. Đơn mới đặt có thể chưa về, thử lại sau ít phút.', 1);
   modal(`<h2>Đơn vé web</h2>${j.list.map((w) => { const today = w.day === j.today;
     return `<div class="note" style="margin:8px 0"><b>${esc(w.name)}</b> · ${esc(w.code)}${w.huy ? ' · <b class="red">ĐÃ HUỶ</b>' : ''}<br>Ngày đến <b>${dmy(w.day)}</b>${today ? ' (hôm nay)' : ' · <b class="red">không phải hôm nay</b>'} · ${w.n} người<br>${esc(w.pkg)}${w.items ? ' · ' + esc(w.items) : ''}<br>
-      Tổng ${vnd(w.total)} · ${w.paid ? '<b class="green">đã trả ' + vnd(w.paid) + '</b>' : 'chưa trả trước'} ${cocChip(w)}${w.in ? '<br><b class="green">Đã check-in ' + esc(w.in) + '</b>' : ''}
+      Tổng ${vnd(w.total)} · ${wkMoney(w)} ${cocChip(w)}${w.in ? '<br><b class="green">Đã check-in ' + esc(w.in) + '</b>' : ''}
       ${today && !w.huy ? `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">${w.in ? '' : `<button class="btn sm" data-ci="${esc(w.code)}">✓ Check-in</button>`}<button class="btn gh sm" data-wkx='${esc(JSON.stringify(w))}'>Gắn vào đơn</button></div>` : ''}</div>`; }).join('')}
     <div class="acts"><button class="btn gh" data-x>Đóng</button></div>`);
 }
 // 19/12 chị dặn: tiền khách trả trước cho vé web KHÔNG tự trừ vào món mua thêm ở quầy. Chỉ trừ khi bạn quầy bấm lại đúng món khách đã đặt trước (nút trong giỏ).
-function attachWalkin(w) { const c = cart(); c.cust = Object.assign({}, w); c.step = 2; c.pre = ''; if (!c.label) c.label = w.name; keep(); render(); toast('Đã gắn ' + w.name + (w.paid ? ', đã trả trước ' + vnd(w.paid) : '')); }
+function attachWalkin(w) { const c = cart(); c.lines = c.lines.filter((l) => !l.wk); c.cust = Object.assign({}, w); c.step = 2; c.pre = ''; if (!c.label) c.label = w.name; keep(); render(); toast('Đã gắn ' + w.name + (w.paid ? ', đã cọc ' + vnd(w.paid) + (wkLeft(w) ? ', còn thu ' + vnd(wkLeft(w)) : '') : '')); }
 /* ---------- hộp thoại ---------- */
 function modal(html, bind) {
   const ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = `<div class="md">${html}</div>`;
@@ -584,8 +593,11 @@ document.addEventListener('click', async (e) => {
     if (ds.qflush !== undefined) return flushQ();
     if (ds.qdrop) { if (!await ask('Bỏ hoá đơn này khỏi hàng chờ? Tiền đã thu thì phải bán lại đơn khác cho khớp két.', 'Bỏ hoá đơn')) return; qSet(qGet().filter((x) => x.body.key !== ds.qdrop)); return showNet(); }
     if (ds.tamtinh !== undefined) return printDraft();
-    if (ds.prefill !== undefined) { c.pre = ds.prefill === '1' && c.cust && c.cust.paid ? String(c.cust.paid) : ''; keep(); return render(); }
-    if (ds.uncust !== undefined) { c.cust = null; c.pre = ''; c.pts = ''; keep(); return render(); }
+    // thu phần còn lại đơn vé web: thêm một dòng giá = tổng đơn, trừ tiền cọc đã trả
+    if (ds.wkbill !== undefined) { c.lines = c.lines.filter((l) => !l.wk); c.pre = '';
+      if (ds.wkbill === '1' && c.cust && c.cust.total) { c.lines.unshift({ id: 'X', wk: c.cust.code, name: 'Đơn vé web ' + c.cust.code + (c.cust.pkg ? ' · ' + c.cust.pkg : ''), price: c.cust.total, qty: 1 }); c.pre = c.cust.paid ? String(c.cust.paid) : ''; }
+      keep(); return render(); }
+    if (ds.uncust !== undefined) { c.lines = c.lines.filter((l) => !l.wk); c.cust = null; c.pre = ''; c.pts = ''; keep(); return render(); }
     if (ds.rr) return reportPreset(ds.rr);
     if (ds.labels !== undefined) return printLabels();
     if (ds.autolink !== undefined) {
@@ -686,6 +698,7 @@ function custModal() {
       const c = cart(), code = ($('#wk', ov) || {}).value, w = D.walkins.find((x) => x.code === code), ph = $('#cp', ov).value.replace(/\D/g, ''), nm = $('#cn', ov).value.trim();
       if (ph && ph.length < 9) return toast('Số điện thoại chưa đủ', 1);
       const g = !w && (D.groups || []).find((x) => x.code === code);
+      c.lines = c.lines.filter((l) => !l.wk);
       if (w) { c.cust = Object.assign({}, w); c.pre = ''; if (!c.label) c.label = w.name; }
       else if (g) { c.cust = { code: g.code, name: g.name }; if (!c.label) c.label = g.name; }
       else if (ph || nm) {
