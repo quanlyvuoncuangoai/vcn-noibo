@@ -1,5 +1,5 @@
 /* ===== DỮ LIỆU MẪU (bản thật đọc từ Customer & Sales OS) ===== */
-const C = (id, ws, name, o) => Object.assign({ id, ws, name, tl: [], links: [], req: '' }, o);
+const C = (id, ws, name, o) => Object.assign({ id, ws, name: String(name || ''), phone: '', tl: [], links: [], req: '' }, o);
 const DATA0 = {
   customers: [
     C('SCH-A1', 'doan', 'Trường MN Hướng Dương', { kind: 'Trường mầm non', contact: 'Cô Lan · Hiệu phó', phone: '0274 xxx 101', addr: 'Thuận An, Bình Dương', need: 'Trải nghiệm cả ngày khối lá, khoảng 80 bé', budget: '≈ 250.000/bé', owner: 'Ngọc', stage: 'Đã gửi báo giá', last: D(-6), next: 'Gọi hỏi phản hồi báo giá', nextDate: D(0), kids: 80, back: false, km: '0–15 km' }),

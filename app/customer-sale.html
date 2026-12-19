@@ -534,7 +534,7 @@ const SCHEMA = {
   roles: { t: 'Phân quyền (máy chủ chặn, không chỉ ẩn)', f: [['name', 'Vai trò'], ['cost', 'Thấy giá vốn, lời'], ['approve', 'Duyệt báo giá'], ['allCust', 'Thấy mọi khách'], ['ref', 'Thấy phí giới thiệu']] },
 };
 /* ===== DỮ LIỆU MẪU (bản thật đọc từ Customer & Sales OS) ===== */
-const C = (id, ws, name, o) => Object.assign({ id, ws, name, tl: [], links: [], req: '' }, o);
+const C = (id, ws, name, o) => Object.assign({ id, ws, name: String(name || ''), phone: '', tl: [], links: [], req: '' }, o);
 const DATA0 = {
   customers: [
     C('SCH-A1', 'doan', 'Trường MN Hướng Dương', { kind: 'Trường mầm non', contact: 'Cô Lan · Hiệu phó', phone: '0274 xxx 101', addr: 'Thuận An, Bình Dương', need: 'Trải nghiệm cả ngày khối lá, khoảng 80 bé', budget: '≈ 250.000/bé', owner: 'Ngọc', stage: 'Đã gửi báo giá', last: D(-6), next: 'Gọi hỏi phản hồi báo giá', nextDate: D(0), kids: 80, back: false, km: '0–15 km' }),
@@ -1313,7 +1313,9 @@ function newCust(ws) {
 const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '');
 function dupOf(name, phone) {
   const p = phone.replace(/\D/g, '');
-  return S.data.customers.filter((c) => (p.length >= 3 && c.phone.replace(/\D/g, '').slice(-3) === p.slice(-3) && c.phone.replace(/\D/g, '').slice(0, 3) === p.slice(0, 3)) || (fold(name).length > 3 && fold(c.name).includes(fold(name))));
+  // Khách lấy từ Booking Calendar (BKC-…) có thể không có SĐT: coi như rỗng, không để lỗi chặn nút Tạo
+  return S.data.customers.filter((c) => { const cp = String(c.phone || '').replace(/\D/g, '');
+    return (p.length >= 3 && cp.length >= 3 && cp.slice(-3) === p.slice(-3) && cp.slice(0, 3) === p.slice(0, 3)) || (fold(name).length > 3 && fold(c.name).includes(fold(name))); });
 }
 /* ---------- Bổ sung vòng 2 ---------- */
 const ymd = () => iso(T0).replace(/-/g, '');
