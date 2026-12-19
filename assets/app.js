@@ -60,6 +60,8 @@
   const key = (d) => d ? `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}` : '';
   const days = (d) => (d ? Math.round((d - today()) / 864e5) : null);
   /** Đơn nghỉ gửi chưa đủ 7 ngày trước ngày nghỉ (chị chốt 19/12: chỉ nhắc, không chặn) */
+  /** Đơn đã xoá hoặc đã sửa (thành đơn mới) thì ẩn khỏi mọi danh sách */
+  const leaveGone = (l) => l['Trạng thái'] === 'Đã hủy' && /^Đã (xoá|sửa)/.test(l['Ghi chú duyệt'] || '');
   const leaveLate = (l) => { const g = pdate(l['Gửi lúc']), f = pdate(l['Từ ngày']); return !!(g && f && (f - g) / 864e5 < 7); };
   const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
   const WDL = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
@@ -924,7 +926,7 @@
 
     nghi() {
       const boss = S.user.role === 'chi';
-      const ls = (S.data.leaves || []).map((l) => ({ ...l, _f: pdate(l['Từ ngày']), _t: pdate(l['Đến ngày']) || pdate(l['Từ ngày']) }))
+      const ls = (S.data.leaves || []).filter((l) => !leaveGone(l)).map((l) => ({ ...l, _f: pdate(l['Từ ngày']), _t: pdate(l['Đến ngày']) || pdate(l['Từ ngày']) }))
         .sort((a, b) => (a._f || 0) - (b._f || 0));
       const t0 = today();
       const mine = (l) => boss || l['Người nghỉ'] === S.user.name;
@@ -940,9 +942,10 @@
       const min = new Date(t0); min.setDate(min.getDate() + 7);
       const note = `<span class="small muted">Nên đăng ký trước <b>1 tuần</b> (từ ${WD[min.getDay()]} ${ddmm(min)}) để chị kịp xếp người. Gần ngày vẫn gửi được, đơn sẽ ghi “Báo gấp”.</span>`;
       // Tuần này ai nghỉ: 7 ô T2 → CN, ai cũng xem được để tránh xin trùng
-      const wk = new Date(t0); wk.setDate(wk.getDate() - ((wk.getDay() + 6) % 7));
+      const wo = S.leaveWeek || 0;
+      const wk = new Date(t0); wk.setDate(wk.getDate() - ((wk.getDay() + 6) % 7) + wo * 7);
       const wdays = [...Array(7)].map((_, i) => { const d = new Date(wk); d.setDate(wk.getDate() + i); return d; });
-      const week = `<div class="card" style="margin-bottom:14px"><h2>👥 Tuần này ai nghỉ</h2><div class="lvweek">${wdays.map((d) => { const on = offOn(d);
+      const week = `<div class="card" style="margin-bottom:14px"><div class="cal-head"><button class="nb" data-lwk="-1" aria-label="Tuần trước">‹</button><h2>👥 ${wo === 0 ? 'Tuần này' : wo === 1 ? 'Tuần sau' : wo === -1 ? 'Tuần trước' : 'Tuần ' + ddmm(wdays[0]) + ' – ' + ddmm(wdays[6])} ai nghỉ</h2><button class="nb" data-lwk="1" aria-label="Tuần sau">›</button>${wo !== 1 ? '<button class="btn ghost" data-lwk="' + (1 - wo) + '" style="min-height:38px;padding:6px 14px">Tuần sau</button>' : ''}${wo ? '<button class="btn ghost" data-lwk="0" style="min-height:38px;padding:6px 14px">Tuần này</button>' : ''}</div><div class="lvweek">${wdays.map((d) => { const on = offOn(d);
           return `<div class="lvd ${days(d) === 0 ? 'today' : ''} ${days(d) < 0 ? 'past' : ''}"><div class="lvh">${WD[d.getDay()]} ${ddmm(d)}</div>${on.length ? on.map((l) => `<div class="ev ${l['Trạng thái'] === 'Đã duyệt' ? 'ok' : 'wait'}" data-leave="${esc(l['Mã'])}">${esc(l['Người nghỉ'])}${half(l)}</div>`).join('') : '<div class="small muted">Đủ người</div>'}</div>`; }).join('')}</div></div>`;
       const lv = S.leaveView || 'lich';
       const seg = `<div class="seg"><button data-lv="lich" class="${lv === 'lich' ? 'on' : ''}">📅 Lịch tháng</button><button data-lv="ds" class="${lv === 'ds' ? 'on' : ''}">☰ Danh sách</button></div>`;
@@ -2285,17 +2288,25 @@
   }
 
   /* ---------- Lịch nghỉ ---------- */
-  function openLeaveForm() {
+  /** Đăng ký nghỉ, hoặc sửa đơn cũ (old). Chị ghi hộ được người khác. */
+  function openLeaveForm(old) {
     const t0 = today(), soon = new Date(t0); soon.setDate(soon.getDate() + 7);
     const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const el = sheet(`<form class="form" id="lf"><h2>Đăng ký nghỉ</h2>
-      <div class="s">Người nghỉ: <b>${esc(S.user.name)}</b>. Nên đăng ký trước 1 tuần để chị kịp xếp người; gần ngày vẫn gửi được.</div>
-      <label>Từ ngày<input name="from" type="date" required min="${iso(t0)}" value="${iso(soon)}"></label>
-      <label>Đến ngày<input name="to" type="date" required min="${iso(t0)}" value="${iso(soon)}"></label>
+    const boss = S.user.role === 'chi';
+    const d0 = old ? pdate(old['Từ ngày']) : soon, d1 = old ? (pdate(old['Đến ngày']) || d0) : soon;
+    const lo = d0 && d0 < t0 ? d0 : t0;
+    const names = boss ? [...new Set(deptTable().flatMap((d) => deptPeople(d).split(/\s*,\s*/)).concat((S.data.leaves || []).map((l) => l['Người nghỉ'])).map((x) => String(x || '').trim()).filter(Boolean))].sort() : [];
+    const who0 = old ? old['Người nghỉ'] : S.user.name;
+    const el = sheet(`<form class="form" id="lf"><h2>${old ? 'Sửa đơn nghỉ' : 'Đăng ký nghỉ'}</h2>
+      ${boss ? `<label>Người nghỉ (chị ghi hộ thì đơn tự duyệt)<input name="who" list="lwho" required maxlength="60" value="${esc(who0)}"><datalist id="lwho">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></label>`
+        : `<div class="s">Người nghỉ: <b>${esc(S.user.name)}</b>. Nên đăng ký trước 1 tuần để chị kịp xếp người; gần ngày vẫn gửi được.</div>`}
+      ${old ? '<div class="s">Sửa xong, đơn cũ được thay bằng đơn mới' + (boss ? '.' : ' và chờ chị duyệt lại.') + '</div>' : ''}
+      <label>Từ ngày<input name="from" type="date" required min="${iso(lo)}" value="${iso(d0)}"></label>
+      <label>Đến ngày<input name="to" type="date" required min="${iso(lo)}" value="${iso(d1)}"></label>
       <div id="lwarn"></div><div id="loff"></div>
-      <label>Nghỉ<select name="half"><option>Cả ngày</option><option>Sáng</option><option>Chiều</option></select></label>
-      <label>Lý do<textarea name="reason" required placeholder="Ví dụ: về quê đám cưới em gái"></textarea></label>
-      <div id="lmsg"></div><button class="btn">Gửi chị duyệt</button></form>`);
+      <label>Nghỉ<select name="half">${['Cả ngày', 'Sáng', 'Chiều'].map((x) => `<option ${old && old['Buổi'] === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <label>Lý do<textarea name="reason" required placeholder="Ví dụ: về quê đám cưới em gái">${old ? esc(old['Lý do'] || '') : ''}</textarea></label>
+      <div id="lmsg"></div><button class="btn">${old ? 'Lưu đơn đã sửa' : boss ? 'Lưu đơn nghỉ' : 'Gửi chị duyệt'}</button></form>`);
     const f = el.querySelector('#lf');
     const ymd = (v) => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
     const check = () => {
@@ -2303,31 +2314,45 @@
       const n = a ? Math.round((a - t0) / 864e5) : 99;
       el.querySelector('#lwarn').innerHTML = a && n < 7 ? `<div class="msg warn">⏰ Còn ${n === 0 ? 'hôm nay' : n + ' ngày'} là tới ngày nghỉ, chưa đủ 1 tuần. Vẫn gửi được, đơn sẽ ghi “Báo gấp”; nhớ nhắn chị và bàn giao việc.</div>` : '';
       // Ai đã nghỉ trùng những ngày này
-      const who = a ? [...new Set((S.data.leaves || []).filter((l) => !/Đã hủy|Không duyệt/.test(l['Trạng thái']) && l['Người nghỉ'] !== S.user.name)
+      const me = f.who ? f.who.value.trim() : S.user.name;
+      const who = a ? [...new Set((S.data.leaves || []).filter((l) => !/Đã hủy|Không duyệt/.test(l['Trạng thái']) && l['Người nghỉ'] !== me && (!old || l['Mã'] !== old['Mã']))
         .filter((l) => { const x = pdate(l['Từ ngày']), y = pdate(l['Đến ngày']) || x; return x && x <= b && y >= a; }).map((l) => l['Người nghỉ']))] : [];
       el.querySelector('#loff').innerHTML = who.length ? `<div class="s">👥 Những ngày này đã có <b>${esc(who.join(', '))}</b> xin nghỉ.</div>` : '';
     };
     f.from.onchange = () => { f.to.min = f.from.value; if (f.to.value < f.from.value) f.to.value = f.from.value; check(); };
-    f.to.onchange = check; check();
+    f.to.onchange = check; if (f.who) f.who.onchange = check; check();
     f.onsubmit = async (e) => {
       e.preventDefault();
-      const btn = f.querySelector('.btn'); if (btn.disabled) return; btn.disabled = true; btn.textContent = 'Đang gửi…';
+      const btn = f.querySelector('.btn'); if (btn.disabled) return; const label = btn.textContent; btn.disabled = true; btn.textContent = 'Đang gửi…';
       try {
-        await api('leave', { from: toDMY(f.from.value), to: toDMY(f.to.value), half: f.half.value, reason: f.reason.value });
-        el.remove(); S.toast = 'Đã gửi đơn nghỉ, chờ chị duyệt'; toast(); load();
-      } catch (err) { el.querySelector('#lmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = 'Gửi chị duyệt'; }
+        const body = { from: toDMY(f.from.value), to: toDMY(f.to.value), half: f.half.value, reason: f.reason.value };
+        if (f.who) body.who = f.who.value.trim();
+        if (old) body.code = old['Mã'];
+        await api(old ? 'leaveEdit' : 'leave', body);
+        el.remove(); S.toast = old ? 'Đã sửa đơn nghỉ' : boss ? 'Đã ghi đơn nghỉ' : 'Đã gửi đơn nghỉ, chờ chị duyệt'; toast(); load();
+      } catch (err) { el.querySelector('#lmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = label; }
     };
   }
   function openLeave(code) {
     const l = (S.data.leaves || []).find((x) => x['Mã'] === code); if (!l) return;
-    const boss = S.user.role === 'chi', own = l['Người nghỉ'] === S.user.name && l['Trạng thái'] === 'Chờ duyệt';
+    const boss = S.user.role === 'chi', mine = l['Người nghỉ'] === S.user.name;
+    const canEd = (boss || mine) && !l._other && l['Trạng thái'] !== 'Đã hủy';
     const el = sheet(`<h2>Đơn nghỉ · ${esc(l['Người nghỉ'])}</h2>
       <div class="s">${esc(l['Từ ngày'])}${l['Đến ngày'] && l['Đến ngày'] !== l['Từ ngày'] ? ' – ' + esc(l['Đến ngày']) : ''} · ${esc(l['Số ngày'])} ngày · ${esc(l['Buổi'])}</div>
       ${l['Lý do'] ? `<p>${esc(l['Lý do'])}</p>` : ''}<div class="s">${l['Gửi lúc'] ? 'Gửi lúc ' + esc(l['Gửi lúc']) + ' · ' : ''}${leaveLate(l) ? '<span class="chip amber">Báo gấp</span> ' : ''}${chip(l['Trạng thái'])}${l['Người duyệt'] ? ' · ' + esc(l['Người duyệt']) : ''}</div>
       ${boss && !/Đã hủy/.test(l['Trạng thái']) ? `<label class="form" style="margin-top:12px">Ghi chú (không bắt buộc)<input id="lnote" maxlength="300"></label>
         <div class="row" style="margin-top:12px"><button class="btn" data-ld="Đã duyệt">✓ Duyệt</button><button class="btn ghost" data-ld="Không duyệt">Không duyệt</button></div>` : ''}
-      ${!boss && own ? '<div class="row" style="margin-top:12px"><button class="btn ghost" data-ld="Đã hủy">Hủy đơn này</button></div>' : ''}
+      ${canEd ? '<div class="row" style="margin-top:12px"><button class="btn ghost" data-led="1">✏️ Sửa đơn</button><button class="btn ghost" data-ldel="1">🗑 Xoá đơn</button></div>' : ''}
+      ${!canEd && !boss ? '<div class="s" style="margin-top:10px">Đơn của người khác: bạn chỉ xem được.</div>' : ''}
       <div id="ldmsg"></div>`);
+    const ed = el.querySelector('[data-led]'); if (ed) ed.onclick = () => { el.remove(); openLeaveForm(l); };
+    const del = el.querySelector('[data-ldel]');
+    if (del) del.onclick = async () => {
+      if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'Bấm lần nữa để xoá'; del.classList.add('danger'); return; }
+      del.disabled = true; del.textContent = 'Đang xoá…';
+      try { await api('leaveDel', { code }); l['Trạng thái'] = 'Đã hủy'; l['Ghi chú duyệt'] = 'Đã xoá'; el.remove(); render(); S.toast = 'Đã xoá đơn nghỉ'; toast(); load(); }
+      catch (err) { el.querySelector('#ldmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; del.disabled = false; del.textContent = '🗑 Xoá đơn'; }
+    };
     el.querySelectorAll('[data-ld]').forEach((b) => (b.onclick = async () => {
       el.querySelectorAll('[data-ld]').forEach((x) => (x.disabled = true));
       try {
@@ -2884,7 +2909,8 @@
       document.querySelectorAll('[data-area]').forEach((r) => (r.onclick = () => openArea(r.dataset.area)));
     },
     nghi() {
-      const a = document.getElementById('addl'); if (a) a.onclick = openLeaveForm;
+      const a = document.getElementById('addl'); if (a) a.onclick = () => openLeaveForm();
+      document.querySelectorAll('[data-lwk]').forEach((b) => (b.onclick = () => { const v = +b.dataset.lwk; S.leaveWeek = v ? (S.leaveWeek || 0) + v : 0; render(); }));
       document.querySelectorAll('[data-lv]').forEach((b) => (b.onclick = () => { S.leaveView = b.dataset.lv; render(); }));
       document.querySelectorAll('[data-lm]').forEach((b) => (b.onclick = () => { const v = +b.dataset.lm, m = S.leaveMonth; S.leaveMonth = v ? new Date(m.getFullYear(), m.getMonth() + v, 1) : null; render(); }));
       document.querySelectorAll('[data-lday]').forEach((b) => (b.onclick = () => { S.leaveDay = S.leaveDay === b.dataset.lday ? null : b.dataset.lday; render(); }));

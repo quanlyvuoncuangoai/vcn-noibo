@@ -137,7 +137,7 @@ function qv_dmy(string $v): ?DateTime
 }
 
 /** Đăng ký nghỉ (giống addLeave_): NÊN báo trước 7 ngày (chỉ nhắc, chị chốt 19/12), vẫn nhận đơn gần ngày; không lùi về quá khứ, tối đa 31 ngày, có lý do. */
-function qv_leave(array $b, string $by): array
+function qv_leave(array $b, string $by, ?string $actor = null): array
 {
     $from = qv_dmy((string) ($b['from'] ?? ''));
     $to = qv_dmy((string) ($b['to'] ?? '')) ?: $from;
@@ -150,12 +150,12 @@ function qv_leave(array $b, string $by): array
     $reason = mb_substr(trim((string) ($b['reason'] ?? '')), 0, 500);
     if (mb_strlen($reason) < 3) throw new RuntimeException('Ghi lý do nghỉ giúp nha');
     $half = in_array($b['half'] ?? '', ['Cả ngày', 'Sáng', 'Chiều'], true) ? (string) $b['half'] : 'Cả ngày';
-    $code = 'NGHI-' . ob_now()->format('ymd-His');
+    $code = qv_leave_code();
     $row = ['Mã' => $code, 'Người nghỉ' => $by, 'Từ ngày' => $from->format('d/m/Y'), 'Đến ngày' => $to->format('d/m/Y'),
         'Số ngày' => (string) ($half === 'Cả ngày' ? $days : $days / 2), 'Buổi' => $half, 'Lý do' => $reason, 'Trạng thái' => 'Chờ duyệt',
         'Gửi lúc' => ob_stamp(), 'Người duyệt' => '', 'Ghi chú duyệt' => ''];
     ob_push('viec', ['action' => 'leave', 'code' => $code, 'from' => $from->format('d/m/Y'), 'to' => $to->format('d/m/Y'), 'half' => $half, 'reason' => $reason, 'by' => $by],
-        [['op' => 'add', 'list' => 'leaves', 'key' => 'Mã', 'id' => $code, 'row' => $row]], $by);
+        [['op' => 'add', 'list' => 'leaves', 'key' => 'Mã', 'id' => $code, 'row' => $row]], $actor ?? $by);
     return ['code' => $code, 'queued' => true];
 }
 
@@ -168,4 +168,34 @@ function qv_leave_decide(array $l, string $status, string $note, string $by): ar
     ob_push('viec', ['action' => 'leaveDecide', 'row' => (int) ($l['_row'] ?? 0), 'code' => $code, 'status' => $status, 'note' => $note, 'by' => $by],
         [['op' => 'set', 'list' => 'leaves', 'key' => 'Mã', 'id' => $code, 'cols' => $cols]], $by);
     return ['code' => $code, 'queued' => true];
+}
+
+/** Mã đơn nghỉ NGHI-yymmdd-HHMMSS (đúng mẫu Apps Script); trùng giây (sửa đơn = huỷ + tạo, chị ghi hộ nhiều đơn) thì lùi giây cho khỏi trùng. */
+function qv_leave_code(): string
+{
+    static $used = [];
+    $t = ob_now();
+    $have = array_flip(array_map(fn($l) => (string) ($l['Mã'] ?? ''), sheet_data(false)['leaves'] ?? []));
+    for ($i = 0; $i < 120; $i++) {
+        $c = 'NGHI-' . $t->format('ymd-His');
+        if (!isset($used[$c]) && !isset($have[$c])) { $used[$c] = 1; return $c; }
+        $t->modify('-1 second');
+    }
+    return 'NGHI-' . ob_now()->format('ymd-His');
+}
+
+/**
+ * Sửa, xoá đơn nghỉ (chị dặn 19/12) bằng 2 việc Apps Script đã có: đơn cũ chuyển "Đã hủy" kèm ghi chú "Đã sửa → mã mới" / "Đã xoá",
+ * đơn sửa ghi thành đơn mới. Chị sửa đơn đã duyệt hoặc chị ghi hộ thì đơn mới tự "Đã duyệt". Trang ẩn các đơn đã xoá, đã sửa.
+ */
+function qv_leave_edit(array $l, array $b, string $who, bool $boss, string $actor): array
+{
+    $new = qv_leave($b, $who, $actor);
+    qv_leave_decide($l, 'Đã hủy', 'Đã sửa → ' . $new['code'], $actor);
+    if ($boss) qv_leave_decide(['Mã' => $new['code']], 'Đã duyệt', '', $actor);
+    return $new;
+}
+function qv_leave_del(array $l, string $actor): array
+{
+    return qv_leave_decide($l, 'Đã hủy', 'Đã xoá', $actor);
 }
