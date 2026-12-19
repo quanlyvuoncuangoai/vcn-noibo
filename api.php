@@ -729,6 +729,12 @@ try {
         case 'decide':
         case 'paid':
             if (!can($u, $action === 'paid' ? 'thanhtoan' : 'duyetchi')) out(['ok' => false, 'error' => 'Bạn chưa có quyền làm việc này'], 403);
+            // Hạn mức duyệt chi (Phòng Nhân sự › Trao quyền): khoản lớn hơn hạn mức phải để chị duyệt
+            if ($action === 'decide' && ($body['decision'] ?? '') === 'Đồng ý' && ($u['role'] ?? '') !== 'chi' && ($lim = qy_limit((string) $u['phone'])) !== null) {
+                $rq = ob_find('requests', 'Mã yêu cầu', (string) ($body['code'] ?? ''));
+                $amt = qt_amount($rq['Số tiền đề nghị'] ?? '');
+                if (!$rq || $amt > $lim) out(['ok' => false, 'error' => 'Khoản ' . number_format($amt, 0, ',', '.') . 'đ vượt hạn mức duyệt của bạn (' . number_format($lim, 0, ',', '.') . 'đ). Để chị duyệt nha.'], 403);
+            }
             $args = ['action' => $action, 'code' => (string) ($body['code'] ?? ''), 'decision' => (string) ($body['decision'] ?? ''),
                     'method' => (string) ($body['method'] ?? ''), 'by' => $u['name']];
             if (ob_on('thuchi')) out(['ok' => true, 'result' => qt_decide($action, $args, (string) $u['name'])]);

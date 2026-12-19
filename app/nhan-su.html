@@ -187,7 +187,7 @@ const pill = (t) => { t = t || ''; const c = /Đã duyệt|Đạt|Đang làm|Đa
 /* ---------- khung ---------- */
 const TABS = () => [
   CAN.full && ['tongquan', 'Tổng quan'], CAN.full && ['hoso', 'Hồ sơ'], CAN.full && ['danhgia', 'Đánh giá'], CAN.full && ['chamcong', 'Chấm công'],
-  CAN.luong && ['luong', 'Lương bổng'], (CAN.full || CAN.hnv) && ['daotao', 'Đào tạo'], CAN.full && ['nghi', 'Nghỉ phép, nghỉ việc'], CAN.hnv && ['hnv', 'Hoạt náo viên'], ['toi', 'Của tôi'], ['hoc', 'Học & thưởng'],
+  CAN.luong && ['luong', 'Lương bổng'], (CAN.full || CAN.hnv) && ['daotao', 'Đào tạo'], CAN.full && ['nghi', 'Nghỉ phép, nghỉ việc'], CAN.hnv && ['hnv', 'Hoạt náo viên'], ['toi', 'Của tôi'], ['hoc', 'Học & thưởng'], CAN.chi && ['quyen', '🔑 Trao quyền'],
 ].filter(Boolean);
 function render() {
   const tabs = TABS();
@@ -861,6 +861,89 @@ V.hnv = () => {
 B.hnv = () => {
   $('#hNew').onclick = () => personForm(null, 'HNV');
   $$('[data-h]').forEach((c) => (c.onclick = () => personForm(byId(c.dataset.h))));
+};
+
+/* ---------- Trao quyền (chỉ chị): quyền theo người, mẫu theo vị trí, quyền tạm có hạn, hạn mức duyệt chi, sổ thay đổi ---------- */
+const QYDAY = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : s; };
+async function qyLoad() { try { S.qy = await call('quyen'); } catch (e) { S.qy = { err: e.message }; } if (S.tab === 'quyen') render(); }
+const qyGroups = () => { const g = {}; Object.entries(S.qy.perms || {}).forEach(([k, v]) => { const [grp, t] = String(v).split('|'); (g[grp] = g[grp] || []).push([k, t]); }); return g; };
+const qyPick = (cur, id) => `<div id="${id}" style="max-height:52vh;overflow:auto">${Object.entries(qyGroups()).map(([g, ps]) => `<div class="sec" style="margin:10px 0 4px">${esc(g)}</div>${ps.map(([k, t]) => `<label class="ck" style="display:flex;gap:6px"><input type="checkbox" value="${esc(k)}" ${cur.includes(k) ? 'checked' : ''}>${esc(t)}</label>`).join('')}`).join('')}</div>`;
+const qyVals = (o, id) => $$(`#${id} input:checked`, o).map((i) => i.value);
+const qyPname = (k) => String((S.qy.perms || {})[k] || k).split('|')[1] || k;
+function qyStaffOf(u) { const hit = staff().filter((s) => (s['Họ và tên'] || '').trim().toLowerCase() === u.name.trim().toLowerCase()); if (hit.length === 1) return hit[0]; const k = staff().filter((s) => sameName(s['Họ và tên'], u.name)); return k.length === 1 ? k[0] : null; }
+V.quyen = () => {
+  if (!S.qy) return '<div class="box empty">Đang đọc quyền…</div>';
+  if (S.qy.err) return `<div class="warn">${esc(S.qy.err)}</div>`;
+  const q = S.qy, us = q.users.filter((u) => u.role !== 'chi');
+  const left = (d) => Math.round((new Date(d + 'T23:59:59') - new Date()) / 864e5);
+  // Cảnh báo: đã nghỉ việc mà tài khoản còn mở; quyền tạm sắp hết; người có quyền duyệt chi mà chưa đặt hạn mức
+  const warn = [];
+  us.filter((u) => u.active).forEach((u) => {
+    const s = qyStaffOf(u);
+    const quit = s && /nghỉ|thôi/i.test(s['Trạng thái'] || '') ? 'Hồ sơ: ' + s['Trạng thái'] : (D.quit || []).some((x) => s && x['Mã nhân sự'] === s['Mã nhân sự'] && x['Trạng thái'] === 'Đã duyệt' && pdate(x['Ngày làm cuối']) && pdate(x['Ngày làm cuối']) < now) ? 'Đã qua ngày làm cuối' : '';
+    if (quit) warn.push(`<div class="li"><div class="b">⛔ <b>${esc(u.name)}</b> đã nghỉ việc (${esc(quit)}) mà tài khoản còn mở</div><button class="btn sm" data-qlock="${esc(u.phone)}">Khoá tài khoản</button></div>`);
+    if (u.perms.includes('duyetchi') && u.limit === null) warn.push(`<div class="li"><div class="b">💸 <b>${esc(u.name)}</b> duyệt chi không giới hạn số tiền</div><button class="btn sm gh" data-qlim="${esc(u.phone)}">Đặt hạn mức</button></div>`);
+  });
+  q.grants.filter((g) => left(g.until) <= 1).forEach((g) => warn.push(`<div class="li"><div class="b">⏰ Quyền tạm của <b>${esc(g.name)}</b> hết hạn ${left(g.until) <= 0 ? 'cuối hôm nay' : 'ngày mai'}</div></div>`));
+  const rows = us.map((u) => {
+    const s = qyStaffOf(u), gs = q.grants.filter((g) => g.phone === u.phone);
+    const grp = {}; u.perms.forEach((k) => { const g = String(q.perms[k] || '').split('|')[0]; grp[g] = (grp[g] || 0) + 1; });
+    return `<tr><td><b>${esc(u.name)}</b> ${u.active ? '' : '<span class="pill r">Đã khoá</span>'}<div class="muted sm">${esc(u.roleName)}${s ? ' · ' + esc(posOf(s) + ' ' + posName(posOf(s))) : ' · chưa ghép hồ sơ'}</div></td>
+      <td>${Object.entries(grp).map(([g, n]) => `<span class="pill">${esc(g)} ${n}</span>`).join(' ') || '<span class="muted">Chưa có quyền</span>'}
+        ${gs.map((g) => `<div class="sm" style="margin-top:4px">⏳ Tạm tới ${QYDAY(g.until)}: ${esc(g.perms.map(qyPname).join(', '))}</div>`).join('')}</td>
+      <td class="r">${u.perms.includes('duyetchi') ? (u.limit === null ? '<span class="muted">Không giới hạn</span>' : money(u.limit)) : '<span class="muted">—</span>'}</td>
+      <td class="r" style="white-space:nowrap"><button class="btn sm gh" data-qedit="${esc(u.phone)}">✏️ Quyền</button> <button class="btn sm gh" data-qtmp="${esc(u.phone)}">⏳ Trao tạm</button>${u.perms.includes('duyetchi') ? ` <button class="btn sm gh" data-qlim="${esc(u.phone)}">💸 Hạn mức</button>` : ''}</td></tr>`;
+  }).join('');
+  const pos = (D.pos || []).filter((p) => p.code);
+  return `<div class="note">Trao quyền thay cho việc tick trong Quản trị. Quản trị giữ việc tạo tài khoản, đặt PIN. Mọi thay đổi ở đây đều ghi vào sổ bên dưới.</div>
+    ${warn.length ? `<div class="sec">Cần chị xem · ${warn.length}</div><div class="box list">${warn.join('')}</div>` : ''}
+    <div class="sec">Ai đang có quyền gì<span class="sp"></span><span class="muted sm">Quyền tạm hết hạn tự tắt, không cần bấm</span></div>
+    <div class="box tbl"><table><thead><tr><th>Người</th><th>Quyền đang có</th><th class="r">Hạn mức duyệt chi</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="sec">Mẫu quyền theo vị trí<span class="sp"></span><span class="muted sm">Người mới vào vị trí nào thì bấm Áp, khỏi tick từng ô</span></div>
+    <div class="box tbl"><table><tbody>${pos.map((p) => { const t = q.pos[p.code] || []; return `<tr><td><b>${esc(p.code)}</b> · ${esc(p.name)}</td><td>${t.length ? `${t.length} quyền` : '<span class="muted">Chưa có mẫu</span>'}</td>
+      <td class="r" style="white-space:nowrap"><button class="btn sm gh" data-qpos="${esc(p.code)}">✏️ Sửa mẫu</button>${t.length ? ` <button class="btn sm" data-qapply="${esc(p.code)}">Áp cho người ở vị trí này</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
+    <div class="sec">Sổ thay đổi quyền · ${q.log.length}</div>
+    <div class="box list">${q.log.map((l) => `<div class="li"><div class="b">${esc(l.t)}<div class="muted sm">${esc(l.at)} · ${esc(l.by)}</div></div></div>`).join('') || '<div class="empty">Chưa có thay đổi nào.</div>'}</div>`;
+};
+B.quyen = () => {
+  if (!S.qy) { qyLoad(); return; }
+  const q = S.qy; if (q.err) return;
+  const U = (ph) => q.users.find((u) => u.phone === ph);
+  const go = async (a, body, msg, btn) => { if (btn) btn.disabled = true; try { const r = await call(a, body); toast(msg(r)); S.qy = null; await qyLoad(); return true; } catch (e) { toast(e.message, 1); if (btn) btn.disabled = false; return false; } };
+  $$('[data-qedit]').forEach((b) => (b.onclick = () => {
+    const u = U(b.dataset.qedit);
+    const o = modal(`<h2>Quyền của ${esc(u.name)}</h2><div class="muted sm">Quyền tạm (nếu có) tính riêng, không nằm ở đây.</div>${qyPick(u.perms, 'qp')}
+      <div class="acts"><button class="btn gh" data-x>Huỷ</button><button class="btn gr" id="ok">Lưu</button></div>`, 1);
+    $('#ok', o).onclick = async (e) => { if (await go('qyPerms', { phone: u.phone, perms: qyVals(o, 'qp') }, () => 'Đã lưu quyền. Người đó thấy ngay lần mở trang kế.', e.target)) o.remove(); };
+  }));
+  $$('[data-qtmp]').forEach((b) => (b.onclick = () => {
+    const u = U(b.dataset.qtmp), d = new Date(Date.now() + 3 * 864e5), iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const o = modal(`<h2>Trao quyền tạm cho ${esc(u.name)}</h2><div class="muted sm">Hết ngày chọn là quyền tự tắt. Chỉ tick quyền người đó chưa có.</div>
+      <label>Tới hết ngày</label><input type="date" id="tu" value="${iso}" min="${q.today}"><label>Lý do</label><input id="tw" placeholder="VD: chị đi vắng, Duy duyệt chi thay">
+      ${qyPick([], 'qp')}<div class="acts"><button class="btn gh" data-x>Huỷ</button><button class="btn gr" id="ok">Trao quyền</button></div>`, 1);
+    $$('#qp input', o).forEach((i) => { if (u.perms.includes(i.value)) { i.disabled = true; i.parentNode.style.opacity = .45; } });
+    $('#ok', o).onclick = async (e) => { if (await go('qyGrant', { phone: u.phone, perms: qyVals(o, 'qp'), until: $('#tu', o).value, why: $('#tw', o).value }, () => 'Đã trao quyền tạm', e.target)) o.remove(); };
+  }));
+  $$('[data-qlim]').forEach((b) => (b.onclick = () => {
+    const u = U(b.dataset.qlim);
+    const o = modal(`<h2>Hạn mức duyệt chi · ${esc(u.name)}</h2><div class="muted sm">Phiếu đề nghị chi lớn hơn số này thì ${esc(u.name)} không bấm Đồng ý được, phải để chị duyệt. Để trống = không giới hạn.</div>
+      <label>Tối đa mỗi phiếu (đồng)</label><input id="la" inputmode="numeric" value="${u.limit === null ? '' : u.limit}" placeholder="VD: 2000000">
+      <div class="acts"><button class="btn gh" data-x>Huỷ</button><button class="btn gr" id="ok">Lưu</button></div>`);
+    $('#ok', o).onclick = async (e) => { if (await go('qyLimit', { phone: u.phone, amount: $('#la', o).value }, () => 'Đã lưu hạn mức', e.target)) o.remove(); };
+  }));
+  $$('[data-qlock]').forEach((b) => (b.onclick = () => {
+    const u = U(b.dataset.qlock);
+    const o = modal(`<h2>Khoá tài khoản ${esc(u.name)}?</h2><div class="muted sm">Người này đăng xuất ngay trên mọi máy, quyền tạm cũng tắt. Mở lại được ở Quản trị.</div>
+      <div class="acts"><button class="btn gh" data-x>Huỷ</button><button class="btn gr" id="ok">Khoá</button></div>`);
+    $('#ok', o).onclick = async (e) => { if (await go('qyLock', { phone: u.phone, why: 'đã nghỉ việc' }, () => 'Đã khoá tài khoản', e.target)) o.remove(); };
+  }));
+  $$('[data-qpos]').forEach((b) => (b.onclick = () => {
+    const vt = b.dataset.qpos;
+    const o = modal(`<h2>Mẫu quyền ${esc(vt)} · ${esc(posName(vt))}</h2>${qyPick(q.pos[vt] || [], 'qp')}
+      <div class="acts"><button class="btn gh" data-x>Huỷ</button><button class="btn gr" id="ok">Lưu mẫu</button></div>`, 1);
+    $('#ok', o).onclick = async (e) => { if (await go('qyPos', { vt, perms: qyVals(o, 'qp') }, () => 'Đã lưu mẫu quyền', e.target)) o.remove(); };
+  }));
+  $$('[data-qapply]').forEach((b) => (b.onclick = () => go('qyApply', { vt: b.dataset.qapply }, (r) => (r.result.n || []).length ? 'Đã thêm quyền cho ' + r.result.n.join(', ') : 'Mọi người ở vị trí này đã đủ quyền', b)));
 };
 
 /* ---------- Của tôi ---------- */
