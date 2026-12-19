@@ -534,7 +534,7 @@ try {
             if ($cust !== '') $note .= "\nKhách: " . $cust;
             $extra = mb_substr(trim((string) ($body['note'] ?? '')), 0, 1000);
             if ($extra !== '') $note .= "\n" . $extra;
-            $dept = in_array($body['dept'] ?? '', ['Sale', 'Điều hành', 'Quản lý'], true) ? (string) $body['dept'] : 'Sale';
+            $dept = in_array($body['dept'] ?? '', ['Sale', 'Điều hành', 'Quản lý', 'Tài chính'], true) ? (string) $body['dept'] : 'Sale';
             $fields = ['Bộ phận' => $dept, 'Công việc' => $title, 'Người làm' => $who, 'Hạn' => $due, 'Ghi chú' => $note,
                 'Kết quả cần đạt' => mb_substr(trim((string) ($body['result'] ?? '')), 0, 1000)];
             if (in_array($body['custKind'] ?? '', ['Đoàn trường', 'Đoàn khách', 'Khách lẻ'], true)) $fields['Loại khách'] = (string) $body['custKind'];
