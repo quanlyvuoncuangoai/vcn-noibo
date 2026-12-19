@@ -137,9 +137,10 @@
 
   function frame(title, content) {
     const cur = route();
-    const nav = pagesFor().filter((p) => p.nav !== false).map((p) => `<a href="#${p.id}" class="${p.id === cur ? 'on' : ''}"><span class="ic">${IC[p.id]}</span>${p.name}</a>`).join('');
+    const nav = pagesFor().filter((p) => p.nav !== false && !(p.id === 'toi' && S.user?.role === 'chi')).map((p) => `<a href="#${p.id}" class="${p.id === cur ? 'on' : ''}"><span class="ic">${IC[p.id]}</span>${p.name}</a>`).join('');
+    // 19/12 14:04 chị dặn: menu Của tôi chị không cần (nhân viên vẫn có)
     // Menu trái: "Các phòng" xổ xuống danh sách phòng người này được vào, mỗi phòng có số việc cần xử lý
-    const sideNav = pagesFor().filter((p) => p.nav !== false).map((p) => {
+    const sideNav = pagesFor().filter((p) => p.nav !== false && !(p.id === 'toi' && S.user?.role === 'chi')).map((p) => {
       if (p.id !== 'phong') { const n = topBadge(p.id); return `<a href="#${p.id}" class="${p.id === cur ? 'on' : ''}"><span class="ic">${IC[p.id]}</span>${p.name}${n ? `<span class="navn">${n}</span>` : ''}</a>`; }
       const open = S.navPhong !== undefined ? S.navPhong : cur === 'phong';
       const sub = location.hash.slice(1).split('-')[1] || '';
@@ -364,7 +365,7 @@
   }
   document.addEventListener('change', async (e) => {
     const sel = e.target.closest('select.tstq'); if (!sel) return;
-    if (sel.value === 'Đã hủy' && !confirm('Hủy việc này? Việc sẽ không còn trong danh sách cần làm.')) { render(); return; }
+    if (sel.value === 'Đã hủy' && !(await askOk('Hủy việc này? Việc sẽ không còn trong danh sách cần làm.', 'Hủy việc'))) { render(); return; }
     sel.disabled = true;
     try { await taskQuickStatus(sel.dataset.tst, sel.value); S.toast = 'Đã đổi sang "' + sel.value + '"'; toast(); render(); }
     catch (err) { S.toast = err.message; toast(); render(); }
@@ -1178,17 +1179,21 @@
     },
 
     quantri() {
-      return `${S.user.role === 'chi' ? `<div class="sec" style="margin-top:0">🔄 Lịch sử gửi về Google Sheets</div><div id="synclog" class="card" style="margin-bottom:18px"><div class="empty">Đang tải…</div></div><div class="sec">🕘 Lịch sử sửa · tất cả các phòng</div><div style="margin-bottom:18px">${lsView('all')}</div><div class="sec">Người dùng</div>` : ''}<div class="filters"><span class="muted" style="flex:1">Ai được vào hệ thống, vai trò gì. Bấm vào một người để sửa, đặt lại PIN hoặc khoá.</span><button class="btn sun" id="add">＋ Thêm người</button></div>
-        <div id="ul" class="users"><div class="card empty">Đang tải…</div></div>
-        <div class="sec">Ai thuộc bộ phận nào, vào được phòng nào</div>
-        <div id="roommap" class="card" style="overflow-x:auto"><div class="empty">Đang tải…</div></div>
-        <div class="sec">Quyền mặc định theo vai trò (tick riêng cho từng người khi bấm vào thẻ)</div>
-        <div class="roles" id="roles"></div>
-        ${S.user.role === 'chi' ? `<div class="sec">Kết nối Google</div><form class="card form" id="cf" style="max-width:560px">
+      // 19/12 14:06 chị dặn: Quản trị chia tab cho dễ nhìn (các phần vẫn vẽ sẵn, chỉ ẩn phần chưa chọn)
+      const boss = S.user.role === 'chi';
+      const T = [['nguoi', '👥 Người dùng'], ['phong', '🚪 Ai vào phòng nào'], ['vaitro', '🔑 Quyền theo vai trò']].concat(boss ? [['gui', '🔄 Lịch sử gửi Sheets'], ['sua', '🕘 Lịch sử sửa'], ['ketnoi', '🔗 Kết nối Google']] : []);
+      const cur = T.some(([k]) => k === S.qtTab) ? S.qtTab : 'nguoi';
+      const P = (k, html) => `<div data-qtp="${k}"${k === cur ? '' : ' hidden'}>${html}</div>`;
+      return `<div class="filters"><div class="seg">${T.map(([k, n]) => `<button data-qtab="${k}" class="${k === cur ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+        ${P('nguoi', `<div class="filters"><span class="muted" style="flex:1">Ai được vào hệ thống, vai trò gì. Bấm vào một người để sửa, đặt lại PIN hoặc khoá.</span><button class="btn sun" id="add">＋ Thêm người</button></div>
+        <div id="ul" class="users"><div class="card empty">Đang tải…</div></div>`)}
+        ${P('phong', `<p class="small muted" style="margin-top:0">Ai thuộc bộ phận nào, vào được phòng nào</p><div id="roommap" class="card" style="overflow-x:auto"><div class="empty">Đang tải…</div></div>`)}
+        ${P('vaitro', `<p class="small muted" style="margin-top:0">Quyền mặc định theo vai trò (tick riêng cho từng người khi bấm vào thẻ ở tab Người dùng)</p><div class="roles" id="roles"></div>`)}
+        ${boss ? P('gui', `<div id="synclog" class="card"><div class="empty">Đang tải…</div></div>`) + P('sua', `<div>${lsView('all')}</div>`) + P('ketnoi', `<form class="card form" id="cf" style="max-width:560px">
           <p class="small muted" style="margin:0">Chỉ dùng khi đổi khoá hoặc triển khai lại Apps Script. Web kiểm với Google trước khi lưu.</p>
           <label>Link Apps Script<input name="url" required autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label>
           <label>Khoá<input name="key" type="password" required autocomplete="off"></label>
-          <div id="cmsg"></div><button class="btn">Lưu kết nối</button></form>` : ''}`;
+          <div id="cmsg"></div><button class="btn">Lưu kết nối</button></form>`) : ''}`;
     },
   };
 
@@ -2309,6 +2314,15 @@
 
 
   /* ---------- hộp thoại ---------- */
+  /** Hỏi lại ngay trên trang (khung trình duyệt trong app Claude, iPad có khi chặn confirm() nên bấm Hủy không ăn). */
+  function askOk(msg, ok = 'Đồng ý') {
+    return new Promise((res) => {
+      const el = sheet(`<h2 style="margin-top:0">${esc(msg).replace(/\n/g, '<br>')}</h2><div class="row"><button type="button" class="btn sun" data-askok>${esc(ok)}</button></div>`);
+      let done = false; const fin = (v) => { if (done) return; done = true; el.remove(); res(v); };
+      el.querySelector('[data-askok]').onclick = () => fin(true);
+      new MutationObserver((_, mo) => { if (!el.isConnected) { mo.disconnect(); fin(false); } }).observe(document.body, { childList: true });
+    });
+  }
   function sheet(html) {
     const el = document.createElement('div');
     el.className = 'sheet';
@@ -3172,6 +3186,9 @@
       document.querySelectorAll('[data-idea]').forEach((li) => (li.onclick = () => openIdea(li.dataset.idea)));
     },
     quantri() {
+      document.querySelectorAll('[data-qtab]').forEach((b) => (b.onclick = () => { S.qtTab = b.dataset.qtab;
+        document.querySelectorAll('[data-qtab]').forEach((x) => x.classList.toggle('on', x === b));
+        document.querySelectorAll('[data-qtp]').forEach((x) => { x.hidden = x.dataset.qtp !== S.qtTab; }); }));
       const sl = document.getElementById('synclog');
       if (sl) {
         const hm = (t) => t ? new Date(t * 1000).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '';
@@ -3737,7 +3754,7 @@
       (id&&it.src==='pos'?'<p class="small muted">Tên, đơn vị của nguyên vật liệu này lấy từ Product OS (Phòng Sản phẩm sửa).</p>':'');}
   function vbTon(){const s=vb.sup,L=vbItems();let val=0;
     const rows=L.map(([m,x])=>{const q=+(s.qty[m]||0),mn=s.min[m],low=mn!==undefined&&q<+mn;val+=Math.max(0,q)*(+x.price||0);
-      return '<tr class="'+(low?'vb-low':'')+'"><td><small class="muted">'+esc(m)+'</small></td><td><b>'+esc(x.name)+'</b>'+(x.sup?'<div class="small muted">'+esc(x.sup)+'</div>':'')+'</td><td>'+vbType(x)+'</td><td>'+esc(x.cat||'')+'</td><td class="num"><b>'+vbQ(q)+'</b> '+esc(x.u)+(low?'<div class="small" style="color:var(--red)">dưới mức '+vbQ(+mn)+'</div>':'')+'</td><td class="num">'+(x.price?vbVnd(x.price):'')+'</td><td><button type="button" class="btn ghost" data-vbiedit="'+esc(m)+'">Sửa</button></td></tr>'+
+      return '<tr class="'+(low?'vb-low':'')+'"><td><small class="muted">'+esc(m)+'</small></td><td><b>'+esc(x.name)+'</b>'+(x.sup?'<div class="small muted">'+esc(x.sup)+'</div>':'')+'</td><td>'+vbType(x)+'</td><td>'+esc(x.cat||'')+'</td><td class="num"><b>'+vbQ(q)+'</b> '+esc(x.u)+(low?'<div class="small" style="color:var(--red)">dưới mức '+vbQ(+mn)+'</div>':'')+'</td><td class="num">'+(x.price?vbVnd(x.price):'')+'</td><td style="white-space:nowrap"><button type="button" class="btn ghost sm" data-vbiedit="'+esc(m)+'" title="Sửa" aria-label="Sửa '+esc(x.name)+'">✏️</button> <button type="button" class="btn ghost sm" data-vbidel="'+esc(m)+'" title="Xoá" aria-label="Xoá '+esc(x.name)+'">🗑</button></td></tr>'+
         (vb.iedit===m?'<tr><td colspan="7">'+vbItemForm(x,m)+'</td></tr>':'');}).join('');
     const nN=L.filter(([,x])=>x.type!=='hh').length;
     return '<div class="card"><div class="vh-row" style="justify-content:space-between"><h2 style="margin:0">Tồn kho · '+L.length+' mã</h2><button type="button" class="btn" data-vbinew="1">＋ Thêm hàng mới</button></div>'+
@@ -3981,7 +3998,7 @@
     on('[data-vbhend]',el=>{const c=el.dataset.vbhend,v=p=>root.querySelector('#vb'+p+CSS.escape(c));
       if(!v('O').value){S.toast='Đếm số trẻ lúc về';toast();return;}
       vbSend('hend',{code:c,kin:+v('I').value,kout:+v('O').value,tram:v('T').checked?1:0,dungcu:v('D').checked?1:0,bangiao:v('B').checked?1:0,hnv:v('H').value,note:v('N').value});});
-    on('[data-vbclose]',()=>{if(!confirm('Khoá ca '+ddmm(vbDate())+' và gửi báo cáo cho chị? Khoá rồi không sửa được.'))return;const day=vb.data.day;vbSend('close',{guests:+root.querySelector('#vbG').value||0,note:root.querySelector('#vbR').value,daily:VB_DAILY.filter(x=>day.daily[x[2]]).length+'/'+VB_DAILY.length});});
+    on('[data-vbclose]',async()=>{if(!await askOk('Khoá ca '+ddmm(vbDate())+' và gửi báo cáo cho chị? Khoá rồi không sửa được.'))return;const day=vb.data.day;vbSend('close',{guests:+root.querySelector('#vbG').value||0,note:root.querySelector('#vbR').value,daily:VB_DAILY.filter(x=>day.daily[x[2]]).length+'/'+VB_DAILY.length});});
     on('[data-vbday]',el=>{const[iso,t]=el.dataset.vbday.split('|');const [y,m,d]=iso.split('-');vh.day=new Date(+y,m-1,+d);vh.doc=null;vh.err='';vh.pick='';vb.open='';if(t==='Supply'){vb.supDay='';vb.ks='doan';}vb.tab=t;render();});
     on('[data-vbshow]',el=>{vb.show=vb.show===el.dataset.vbshow?'':el.dataset.vbshow;render();});
     on('[data-vbgo]',el=>{const[t,k]=el.dataset.vbgo.split('|');vb.tab=t;if(k)vb.ks=k;vb.open='';render();scrollTo(0,0);});
@@ -4004,6 +4021,8 @@
     on('[data-vbinew]',el=>{keep();vb.inew={};vb.inewFor=el.dataset.vbinew==='1'?'':el.dataset.vbinew;render();});
     on('[data-vbmiss]',el=>{keep();const x=vb.bulkMiss[+el.dataset.vbmiss];vb.bulkOpen=1;vb.inew={name:x.name,price:x.price,_q:x.qty,_i:+el.dataset.vbmiss};vb.inewFor=SK();render();});
     const post=async body=>{const r=await fetch('vanhanh-bang-api.php',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF':S.csrf},body:JSON.stringify(body)});const j=await r.json();if(!j.ok)throw Error(j.error||'Chưa lưu được');vb.sup=j;return j;};
+    on('[data-vbidel]',async el=>{if(vb.busy)return;const id=el.dataset.vbidel,nm=(vb.sup.mats[id]||{}).name||id;if(!await askOk('Xoá '+nm+' khỏi kho? Phiếu nhập, xuất cũ vẫn giữ.','Xoá'))return;vb.busy=true;
+      try{await post({a:'itemDel',id});S.toast='Đã xoá '+nm+' khỏi kho';toast();}catch(e){S.toast=e.message;toast();}finally{vb.busy=false;render();}});
     on('[data-vbisave]',async el=>{if(vb.busy)return;keep();const id=el.dataset.vbisave,box=el.closest('[data-vbitemf]'),v=k=>box.querySelector('[data-vbi="'+k+'"]')?.value;
       const item={id,name:v('name')||'',type:v('type'),cat:v('cat'),u:v('u')||'',price:v('price')||0,sup:v('sup')||''};vb.busy=true;
       try{const before=new Set(Object.keys(vb.sup.mats));await post({a:'item',item});
@@ -4038,7 +4057,7 @@
     const v0=root.querySelector('#vbVid');if(v0&&vb.cam&&v0.srcObject!==vb.cam){v0.srcObject=vb.cam;v0.play().catch(()=>{});}
     const la=root.querySelector('#vbLbAll');if(la)la.onchange=()=>root.querySelectorAll('[data-vblb]').forEach(x=>x.checked=la.checked);
     on('[data-vblabel]',()=>{const ids=[...root.querySelectorAll('[data-vblb]:checked')].map(x=>x.dataset.vblb);if(!ids.length){S.toast='Chọn nguyên vật liệu cần in tem';toast();return;}vbLabels(ids);});
-    on('[data-vbreopen]',()=>{if(confirm('Mở lại ca đã khoá?'))vbSend('reopen',{});});
+    on('[data-vbreopen]',async()=>{if(await askOk('Mở lại ca đã khoá?'))vbSend('reopen',{});});
   }
   function vhBind(){
     const root=document.getElementById('vh');

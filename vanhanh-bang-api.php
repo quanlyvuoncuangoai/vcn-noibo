@@ -50,8 +50,8 @@ if ($post && !csrf_ok()) vb_fail('Phiên đã cũ, tải lại trang', 403);
 $b = $post ? (json_decode((string) file_get_contents('php://input'), true) ?: []) : $_GET;
 $a = (string) ($b['a'] ?? 'day');
 $date = (string) ($b['date'] ?? '');
-if ($khoOnly && !in_array($a, ['supply', 'kho', 'item'], true)) vb_fail('Bạn chỉ có quyền kho', 403);
-if (!in_array($a, ['supply', 'kho', 'item'], true) && (!preg_match('/^20\d\d-\d\d-\d\d$/D', $date) || date('Y-m-d', strtotime($date) ?: 0) !== $date)) vb_fail('Ngày không hợp lệ');
+if ($khoOnly && !in_array($a, ['supply', 'kho', 'item', 'itemDel'], true)) vb_fail('Bạn chỉ có quyền kho', 403);
+if (!in_array($a, ['supply', 'kho', 'item', 'itemDel'], true) && (!preg_match('/^20\d\d-\d\d-\d\d$/D', $date) || date('Y-m-d', strtotime($date) ?: 0) !== $date)) vb_fail('Ngày không hợp lệ');
 
 $glob = fn() => jload('vhb_glob', []) + ['camps' => [], 'reports' => []];
 // Mọi hoạt náo viên (web + People OS), kể cả bạn đã nghỉ để Vận hành sửa, dùng lại
@@ -118,6 +118,12 @@ if ($a === 'kho') {
         ob_push('thuchi', ['action' => 'quickEntry', 'code' => $code, 'type' => 'Chi', 'amount' => (string) $cost, 'content' => $txt, 'project' => '', 'cat' => 'Nguyên vật liệu', 'method' => (string) ($b['method'] ?? 'Tiền mặt'), 'date' => $dmy, 'by' => $by, 'raw' => $txt],
             [['op' => 'add', 'list' => 'quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => $row], ['op' => 'add', 'list' => 'fin.quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => $row]], $by);
     }
+    $supply();
+}
+if ($a === 'itemDel') {
+    require_once __DIR__ . '/app/pos.php';
+    try { pos_item_del((string) ($b['id'] ?? ''), 'Vận hành · ' . $by); }
+    catch (RuntimeException $e) { vb_fail($e->getMessage(), 409); }
     $supply();
 }
 // Thêm hàng mới vào kho hoặc sửa nhóm, giá, nhà cung cấp (giá đổi thì báo chị)
