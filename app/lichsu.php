@@ -78,7 +78,7 @@ const LS_NAMES = [
     'vanhanh-bang-api.php' => ['camp' => 'Chiến dịch cần người', 'close' => 'Khoá ca', 'done' => 'Báo xong việc hằng ngày', 'hend' => 'HNV kết ca', 'item' => 'Sửa hàng kho', 'kho' => 'Phiếu kho',
         'khu' => 'Kiểm khu', 'khurep' => 'Báo cáo các khu', 'reopen' => 'Mở lại ca', 'slot' => 'Xếp người vào khu, trạm', 'supply' => 'Kho', 'tick' => 'Tích việc hằng ngày'],
     'vanhanh-api.php' => ['tick' => 'Tích việc', 'save' => 'Lưu checklist'],
-    'chotdoan-api.php' => ['cancel' => 'Huỷ đoàn / phiếu cọc', 'done' => 'Tích xong bước', 'file' => 'Lưu file', 'finish' => 'Hoàn tất đơn', 'hnvAdd' => 'Thêm hoạt náo viên',
+    'chotdoan-api.php' => ['cancel' => 'Huỷ đoàn / phiếu cọc', 'done' => 'Tích xong bước', 'file' => 'Lưu file', 'finish' => 'Hoàn tất đơn', 'hnvAdd' => 'Thêm hoạt náo viên', 'hnvEdit' => 'Sửa hoạt náo viên', 'vhAck' => 'Vận hành nhận đoàn mới cọc',
         'issue' => 'Ghi vướng mắc', 'link' => 'Tạo link', 'lock' => 'Khoá lượt', 'meta' => 'Sửa thông tin đoàn', 'photo' => 'Ảnh đoàn', 'photoFolder' => 'Thư mục ảnh',
         'reopen' => 'Mở lại đơn', 'save' => 'Lưu', 'sos' => 'Báo SOS', 'sosDone' => 'Xong SOS', 'task' => 'Việc của đoàn', 'undo' => 'Bỏ tích', 'vuon' => 'Gửi Vận hành'],
     'pos-api.php' => ['bill' => 'Bán hàng (hoá đơn)', 'cfg' => 'Cài đặt quầy', 'checkin' => 'Check-in', 'close' => 'Chốt quầy', 'cust' => 'Sửa khách quầy', 'custNew' => 'Thêm khách quầy',
