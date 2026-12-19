@@ -2995,7 +2995,7 @@ const xLastQ = (cid) => S.data.quotes.filter((q) => q.cid === cid && !/Đã thay
   try { const j = await liveApi('quotes'); const have = new Set(S.data.quotes.map((q) => q.id + '-v' + q.v));
     (j.rows || []).forEach((r) => { const k = r.id + '-v' + r.v, i = S.data.quotes.findIndex((q) => q.id + '-v' + q.v === k); if (i >= 0) S.data.quotes[i] = Object.assign(S.data.quotes[i], r); else S.data.quotes.push(r); });
     // bản chỉ có trên máy này thì đẩy lên tủ chung
-    S.data.quotes.filter((q) => !(j.rows || []).some((r) => r.id === q.id && r.v === q.v)).forEach((r) => { const c = cust(r.cid); liveApi('quoteSave', { row: Object.assign({}, r, { owner: c ? c.owner : '', cname: c ? c.name : '' }) }).catch(() => {}); });
+    S.data.quotes.filter((q) => !(j.rows || []).some((r) => r.id === q.id && r.v === q.v)).forEach((r) => { const c = cust(r.cid); if (!c) return; /* bản mẫu cũ còn trên máy (khách không có thật): không đẩy lên */ liveApi('quoteSave', { row: Object.assign({}, r, { owner: c ? c.owner : '', cname: c ? c.name : '' }) }).catch(() => {}); });
     render(); } catch (err) { /* tủ báo giá chưa đọc được: giữ bản trên máy */ } }; }
 { const _li = itemLi; itemLi = (x) => { let h = _li(x); if (x[0] !== 'c' || S.view !== 'homnay') return h; const q = xLastQ(x[1].id); if (!q) return h;
   return h.replace(/<\/li>$/, `<button type="button" class="btn sm ghost xq" data-q="${esc(q.id)}" data-qv="${q.v}" title="Mở báo giá trong tủ báo giá">📄 ${esc(q.id)} v${q.v} · ${esc(q.state)}</button></li>`); }; }

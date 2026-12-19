@@ -279,16 +279,22 @@ try {
             if (strlen(json_encode($q)) > 120000) out(['ok' => false, 'error' => 'Báo giá quá lớn'], 400);
             $key = $q['id'] . '-v' . (int) $q['v'];
             $q['by'] = $q['by'] ?? giver_name($u); $q['savedAt'] = ob_now()->format('Y-m-d H:i');
-            ob_locked(function () use ($key, $q, $u) {
+            try { $r = ob_locked(function () use ($key, $q, $u) {
                 $d = jload('quotes', []); $d['rows'] = $d['rows'] ?? [];
                 $old = $d['rows'][$key] ?? null;
-                if ($old && ($u['role'] ?? '') !== 'chi' && !empty($old['locked'])) throw new RuntimeException('Báo giá đã khoá, chỉ chị sửa');
+                if ($old && ($u['role'] ?? '') !== 'chi' && !empty($old['locked'])) {
+                    // Máy Sale gửi lại bản đã khoá lúc mở trang: nội dung không đổi thì coi như đã lưu, khỏi báo lỗi mỗi lần tải trang
+                    $strip = fn($r) => array_diff_key((array) $r, ['by' => 1, 'savedAt' => 1, 'owner' => 1, 'cname' => 1]);
+                    if (json_encode($strip($old)) === json_encode($strip($q))) return 'same';
+                    throw new DomainException('Báo giá đã khoá, chỉ chị sửa');
+                }
                 if ($old && !empty($old['by'])) $q['by'] = $old['by'];
                 $d['rows'][$key] = $q;
                 if (count($d['rows']) > 3000) $d['rows'] = array_slice($d['rows'], -3000, null, true);
                 jsave('quotes', $d);
-            });
-            out(['ok' => true, 'key' => $key]);
+                return 'saved';
+            }); } catch (DomainException $e) { out(['ok' => false, 'error' => $e->getMessage()], 409); }
+            out(['ok' => true, 'key' => $key, 'same' => $r === 'same']);
         // Lịch sử tư vấn: mỗi thao tác với khách (liên hệ, báo giá, giữ chỗ, hợp đồng, lịch hẹn…) một dòng ở Customer & Sales OS · Lịch sử tư vấn.
         case 'custLog':
             if (!can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền sửa khách'], 403);
