@@ -178,7 +178,7 @@ try {
                     if ($k === 'ngay' && !$chi && preg_match('/^\d{4}-\d{2}-\d{2}/', $dd) && substr($dd, 0, 10) > ob_now()->format('Y-m-d')) throw new RuntimeException('Chưa tới ngày đón (' . substr($dd, 8, 2) . '/' . substr($dd, 5, 2) . '), tích bước này vào ngày đoàn đến');
                     // Chuẩn bị xong phải xếp đủ hoạt náo viên: 1 bạn cho 20 bé (chạy thử 19/12: đoàn cần 4 vẫn tích xong với 2). Chị vẫn tích được khi cần.
                     if ($k === 'cb' && !$chi) {
-                        $kids = (int) ($r['meta']['kids'] ?? 0); $needH = max(1, (int) ceil($kids / 20)); $hasH = count(array_filter((array) ($s['d']['hnv'] ?? []), 'is_string'));
+                        $kids = (int) ($r['meta']['kids'] ?? 0); $needH = max(1, (int) ceil($kids / 25)); $hasH = count(array_filter((array) ($s['d']['hnv'] ?? []), 'is_string'));
                         if ($hasH < $needH) throw new RuntimeException("Đoàn $kids bé cần ít nhất $needH hoạt náo viên, mới xếp $hasH. Xếp thêm ở phần 👥 Hoạt náo viên rồi tích.");
                     }
                     if ($k === 'tt' && $part === 'vh') { /* chỉ là báo thu, chưa xong bước */ }
@@ -460,6 +460,19 @@ try {
                 $d['rows'][$cid] = $r; jsave('close_flow', $d); return $r;
             });
             cd_sheet($cid, $row, $by);
+            cd_out(['ok' => true, 'row' => cd_view($row, $roles)]);
+
+        // Duy góp ý 19/12: Vận hành thiếu hoạt náo viên thì gửi yêu cầu cho Phòng Nhân sự (một việc trong Task OS, chống gửi trùng trong ngày)
+        case 'hnvReq':
+            if (!$chi && !in_array('vh', $roles, true)) cd_fail('Vận hành gửi yêu cầu hoạt náo viên', 403);
+            $cid = (string) ($b['cid'] ?? ''); $n = max(1, min(20, (int) ($b['n'] ?? 1)));
+            $r = jload('close_flow', [])['rows'][$cid] ?? null; if (!$r) cd_fail('Không thấy đoàn');
+            $m = $r['meta'] ?? []; $day = ob_now()->format('Y-m-d');
+            if (($r['hreq']['day'] ?? '') === $day && (int) ($r['hreq']['n'] ?? 0) >= $n) cd_fail('Hôm nay đã gửi yêu cầu cho đoàn này rồi, Phòng Nhân sự đang tìm', 409);
+            $dd = preg_match('/^(\d{4})-(\d\d)-(\d\d)/', (string) ($m['date'] ?? ''), $mm) ? "$mm[3]/$mm[2]" : '';
+            cd_notify('Nhân sự', 'Chị Thương', 'Tìm thêm ' . $n . ' hoạt náo viên cho đoàn ' . ($m['name'] ?? $cid) . ($dd ? ' ngày ' . $dd : ''), $m, $by, $cid,
+                ['Đoàn ' . (int) ($m['kids'] ?? 0) . ' bé, cần 1 hoạt náo viên cho 25 bé', 'Gọi bạn trong danh sách Hoạt náo viên (People OS) hoặc tìm người mới', 'Thêm bạn vào Phòng Nhân sự › Hoạt náo viên, báo Vận hành xếp vào đoàn']);
+            $row = ob_locked(function () use ($cid, $n, $day, $by) { $d = jload('close_flow', []); $d['rows'][$cid]['hreq'] = ['day' => $day, 'n' => $n, 'by' => $by]; jsave('close_flow', $d); return $d['rows'][$cid]; });
             cd_out(['ok' => true, 'row' => cd_view($row, $roles)]);
 
         // Kho hoạt náo viên trên web: Vận hành chỉ nhập tên, SĐT, kỹ năng. Hồ sơ, lương nằm ở People OS, Vận hành không xem.
