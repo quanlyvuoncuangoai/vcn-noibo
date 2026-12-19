@@ -187,6 +187,13 @@ function cl_what(array $q): string
 }
 
 /** Số dòng còn chờ gửi (để trang chính báo chung với hàng chờ các phòng). */
+/** Phòng liên quan của dự án (19/12): chỉ nhận tên phòng có thật, ghi "Sale, Marketing" vào cột Bộ phận đã phân công. */
+const CL_ROOMS = ['Sản phẩm', 'Marketing', 'Sale', 'Vận hành', 'Supply', 'Tài chính', 'Kế hoạch', 'Nhân sự'];
+function cl_rooms($v): string
+{
+    $a = is_array($v) ? $v : preg_split('/[,;\/]/u', (string) $v);
+    return implode(', ', array_values(array_unique(array_filter(array_map('trim', $a), fn($x) => in_array($x, CL_ROOMS, true)))));
+}
 function cl_pending(): int { return count(cl_load()['queue']); }
 
 /**
@@ -195,7 +202,7 @@ function cl_pending(): int { return count(cl_load()['queue']); }
  */
 const CL_PROJ_COLS = ['name' => 'Tên dự án chiến lược', 'strategy' => 'Mã chiến lược', 'out' => 'Mục đích và đầu ra', 'kpi' => 'KPI', 'target' => 'Mức mục tiêu',
     'actual' => 'Kết quả thực tế', 'owner' => 'Người chủ trì', 'start' => 'Bắt đầu dự kiến', 'end' => 'Kết thúc dự kiến', 'budget' => 'Ngân sách',
-    'approve' => 'Duyệt', 'status' => 'Trạng thái kế hoạch', 'aud' => 'Đối tượng', 'insight' => 'Insight', 'msg' => 'Thông điệp', 'kw' => 'Từ khoá', 'cta' => 'CTA'];
+    'approve' => 'Duyệt', 'status' => 'Trạng thái kế hoạch', 'depts' => 'Bộ phận đã phân công', 'aud' => 'Đối tượng', 'insight' => 'Insight', 'msg' => 'Thông điệp', 'kw' => 'Từ khoá', 'cta' => 'CTA'];
 function cl_overlay(array $d): array
 {
     foreach (cl_load()['queue'] as $q) {

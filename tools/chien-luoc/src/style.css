@@ -185,3 +185,10 @@ details.camp table.kt td,details.camp table.kt th{padding:4px 18px 4px 0}
 .wrap>.top.vp-band{margin-top:-18px}
 .kc[class*=vc] .v{color:var(--vf)}.kc[class*=vc] .n,.kc[class*=vc] .u{color:#5a4a42}
 .vp-tiles+.box{margin-top:0}
+/* 19/12: phòng liên quan của dự án */
+.chks{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.chk{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:#fff;cursor:pointer;font-weight:500}
+.chk input{width:auto;margin:0}
+.lbl{font-weight:600;margin-top:6px}
+.tile.add{border-style:dashed;background:transparent}
+.mx td.off{background:repeating-linear-gradient(45deg,transparent,transparent 5px,rgba(0,0,0,.035) 5px,rgba(0,0,0,.035) 10px)}
