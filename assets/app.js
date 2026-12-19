@@ -522,7 +522,7 @@
   ];
   function shortcuts() {
     const pend = can('duyetchi') ? D.requests().filter((r) => r._st === 'Chờ duyệt').length : 0;
-    const a = SHORTCUTS.filter(([k, , , p]) => (!p || can(p)) && !(k === 'nghi' && S.user.role === 'chi'));
+    const a = SHORTCUTS.filter(([k, , , p]) => !p || can(p));
     return `<div class="shortcuts">${a.map(([k, ic, n]) => `<button class="sc" data-sc="${k}"><span>${ic}</span>${n}${k === 'duyetchi' && pend ? ` <b class="cnt">${pend}</b>` : ''}</button>`).join('')}</div>`;
   }
   function runShortcut(k) {
