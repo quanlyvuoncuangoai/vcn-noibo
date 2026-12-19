@@ -211,7 +211,9 @@ function qrText(amt, memo) {
   return p + crc(p);
 }
 function qrSvg(text, cell = 5) { if (!window.qrcode) return ''; const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag(cell, 2); }
-const memoOf = (c) => 'VCN ' + c.key.slice(-6).toUpperCase();
+// Nội dung chuyển khoản theo số hoá đơn sắp ra (chạy thử 19/12: mã ngẫu nhiên khó đối soát). Lưu kèm hoá đơn (b.memo) để tra.
+const memoOf = (c) => { const day = (D && D.day) || '', n = Math.max(0, ...((D && D.bills) || []).filter((b) => b.day === day).map((b) => +(String(b.no).match(/-(\d+)$/) || [])[1] || 0)) + 1;
+  return 'VCN HD' + day.slice(8, 10) + day.slice(5, 7) + day.slice(2, 4) + String(n).padStart(3, '0'); };
 const bankName = () => (BANKS.find((b) => b[0] === (D.vuon || {}).bank) || [, ''])[1];
 
 /* ---------- khung trang ---------- */
@@ -337,7 +339,7 @@ function vBills() {
     ${UI.bitems ? `<table style="margin-bottom:14px"><thead><tr><th>Món, vé</th><th class="r">Số lượng</th><th class="r">Tiền</th></tr></thead><tbody>${items.map(([n, x]) => `<tr><td>${esc(n)}</td><td class="r"><b>${x.q.toLocaleString('vi-VN')}</b></td><td class="r">${vnd(x.v)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Chưa bán món nào.</td></tr>'}</tbody></table>` : ''}
     ${bills.length ? `<table><thead><tr><th>Giờ · số</th><th>Món</th><th class="r">Tiền</th><th></th></tr></thead><tbody>${bills.map((b) => `<tr class="${b.st === 'void' ? 'void' : ''}"><td><b>${esc(b.at)}</b> ${esc(b.no)}<div class="sm muted">${esc(b.by)}${b.table ? ' · ' + esc(b.table) : ''}${b.cust && b.cust.name ? ' · ' + esc(b.cust.name) : ''}</div></td>
       <td class="sm">${b.items.map((x) => esc(x.name) + ' × ' + x.qty).join('; ')}${b.disc ? `<div class="muted">giảm ${vnd(b.disc)}: ${esc(b.discWhy)}</div>` : ''}${(b.ret || []).map((r) => `<div class="red">↩ Trả ${esc(r.items.map((x) => x.name + ' × ' + x.qty).join('; '))} · hoàn ${vnd(r.amt)} · ${esc(r.why)} · ${esc(r.by)} ${esc(r.at)}</div>`).join('')}</td>
-      <td class="r"><b>${vnd(b.total)}</b><div class="sm">${payTag(b)}</div></td>
+      <td class="r"><b>${vnd(b.total)}</b><div class="sm">${payTag(b)}</div>${b.memo ? `<div class="sm muted">ND: ${esc(b.memo)}</div>` : ''}</td>
       <td class="r keep">${b.st === 'void' ? `<span class="tag r">Đã huỷ</span><div class="sm muted" style="white-space:normal;max-width:180px">${esc(b.void.by)} · ${esc(b.void.at)}<br>${esc(b.void.why)}</div>` : `<button class="btn gh sm" data-reprint="${esc(b.no)}">In lại</button> ${D.may.huy || D.may.chi ? `<button class="btn gh sm" data-ret="${esc(b.no)}">Trả hàng</button> <button class="btn gh sm" data-void="${esc(b.no)}">Huỷ</button>` : ''}`}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Chưa có hoá đơn.</div>'}
     <p class="muted sm">Hoá đơn đã lưu không sửa, không xoá được. Huỷ phải ghi lý do; ai huỷ, lúc nào đều lưu và Phòng Tài chính thấy ngay.</p></div>`;
 }
@@ -505,7 +507,7 @@ async function save(pay, got, ov, cash = 0) {
   const c = cart(), btn = $('#ok', ov); if (btn) { btn.disabled = true; btn.textContent = 'Đang lưu…'; }
   let body = null;
   try {
-    const j = await api('bill', body = { key: c.key, cash, items: c.lines.map((l) => l.id === 'X' ? { id: 'X', name: l.name, price: l.price, qty: l.qty, note: l.note || '' } : { id: l.id, qty: l.qty, note: l.note || '' }), disc: c.promo ? '' : c.disc, discWhy: c.promo ? '' : c.discWhy, promo: c.promo || '', ptsUse: totals(c).use, prepaid: c.pre, pay, got, cust: c.cust ? { code: c.cust.code || '', name: c.cust.name, phone: c.cust.phone || '' } : {}, table: c.label, ship: c.ship && c.ship.on ? c.ship : null });
+    const j = await api('bill', body = { key: c.key, cash, items: c.lines.map((l) => l.id === 'X' ? { id: 'X', name: l.name, price: l.price, qty: l.qty, note: l.note || '' } : { id: l.id, qty: l.qty, note: l.note || '' }), disc: c.promo ? '' : c.disc, discWhy: c.promo ? '' : c.discWhy, promo: c.promo || '', ptsUse: totals(c).use, prepaid: c.pre, pay, got, cust: c.cust ? { code: c.cust.code || '', name: c.cust.name, phone: c.cust.phone || '' } : {}, table: c.label, ship: c.ship && c.ship.on ? c.ship : null, memo: pay === 'TM' ? '' : memoOf(c) });
     ov.remove();
     const b = j.bill; D.bills.push(b); D.sum = sumOf(D.bills); if (b.ship) shipLoad(true);
     if (autoPrint()) printBill(b);
@@ -550,7 +552,7 @@ function printBill(b) {
     ${rows(b.items)}<hr><table><tr><td>Tạm tính</td><td class="r">${vnd(b.sub)}</td></tr>${b.disc ? `<tr><td>Giảm giá${b.promo ? ' (' + esc(b.promo) + ')' : ''}</td><td class="r">−${vnd(b.disc)}</td></tr>` : ''}${b.pre ? `<tr><td>Đã trả trước</td><td class="r">−${vnd(b.pre)}</td></tr>` : ''}
     ${b.ptsV ? `<tr><td>Dùng ${b.ptsUse} điểm</td><td class="r">−${vnd(b.ptsV)}</td></tr>` : ''}
     <tr class="t"><td>THANH TOÁN</td><td class="r">${vnd(b.total)}</td></tr>${b.pay === 'HH' ? `<tr><td>Tiền mặt (khách đưa ${vnd(b.got)})</td><td class="r">${vnd(b.tmA)}</td></tr><tr><td>Chuyển khoản</td><td class="r">${vnd(b.ckA)}</td></tr>${b.got > b.tmA ? `<tr><td>Tiền thối</td><td class="r">${vnd(b.got - b.tmA)}</td></tr>` : ''}`
-      : `<tr><td>${b.pay === 'CK' ? 'Chuyển khoản' : 'Tiền mặt'}</td><td class="r">${vnd(b.pay === 'TM' ? b.got : b.total)}</td></tr>${b.pay === 'TM' && b.got > b.total ? `<tr><td>Tiền thối</td><td class="r">${vnd(b.got - b.total)}</td></tr>` : ''}`}</table>${String(b.no).startsWith('CHỜ-') ? '<div class="c" style="font-size:11px">Lưu lúc mất mạng, số hoá đơn có khi gửi lên máy chủ</div>' : ''}
+      : `<tr><td>${b.pay === 'CK' ? 'Chuyển khoản' : 'Tiền mặt'}</td><td class="r">${vnd(b.pay === 'TM' ? b.got : b.total)}</td></tr>${b.pay === 'TM' && b.got > b.total ? `<tr><td>Tiền thối</td><td class="r">${vnd(b.got - b.total)}</td></tr>` : ''}`}</table>${b.memo ? `<div>Nội dung chuyển khoản: ${esc(b.memo)}</div>` : ''}${String(b.no).startsWith('CHỜ-') ? '<div class="c" style="font-size:11px">Lưu lúc mất mạng, số hoá đơn có khi gửi lên máy chủ</div>' : ''}
     ${b.cust && b.cust.phone ? `<div style="margin-top:4px">Điểm tích luỹ: +${b.ptsEarn || 0} · còn ${b.ptsAfter ?? ''} điểm</div>` : ''}
     ${(b.ret || []).map((r) => `<hr><div>Trả hàng ${esc(r.at)}: ${esc(r.items.map((x) => x.name + ' × ' + x.qty).join('; '))}</div><table><tr><td>Hoàn tiền (${esc(r.why)})</td><td class="r">−${vnd(r.amt)}</td></tr></table>`).join('')}
     ${b.st === 'void' ? `<h1>ĐÃ HUỶ</h1>` : ''}`);
@@ -938,7 +940,7 @@ function vShip() {
       <div class="sm">${esc(b.ship.addr)}</div><div class="sm muted">${esc(b.no)} · ${dmy(b.day)} ${esc(b.at)} · ${esc(b.ship.via)} · ${b.pay}${b.ship.note ? ' · ' + esc(b.ship.note) : ''}</div><div class="sm" style="margin:4px 0">${b.items.map((x) => esc(x.name) + ' × ' + x.qty).join('; ')}</div>
       ${b.st === 'void' ? '<span class="tag r">Hoá đơn đã huỷ</span>' : `<select data-shs="${esc(b.no)}">${sts.map((k) => `<option ${k === b.ship.st ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>`}<div class="sm muted">${(b.ship.log || []).slice(-1).map((x) => esc(x.st) + ' · ' + esc(x.by) + ' ' + esc(x.at)).join('')}</div></div>`).join('') : show.length ? `<table><thead><tr><th>Hoá đơn</th><th>Người nhận</th><th>Món</th><th class="r">Tiền</th><th>Tình trạng</th></tr></thead><tbody>${show.map((b) => `<tr class="${b.st === 'void' ? 'void' : ''}"><td><b>${esc(b.no)}</b><div class="sm muted">${dmy(b.day)} ${esc(b.at)} · ${esc(b.by)}</div></td>
       <td><b>${esc(b.ship.name || '—')}</b> · <a href="tel:${esc(b.ship.phone)}">${esc(b.ship.phone)}</a><div class="sm">${esc(b.ship.addr)}</div><div class="sm muted">${esc(b.ship.via)}${b.ship.note ? ' · ' + esc(b.ship.note) : ''}</div></td>
-      <td class="sm">${b.items.map((x) => esc(x.name) + ' × ' + x.qty).join('; ')}</td><td class="r"><b>${vnd(b.total)}</b><div class="sm">${payTag(b)}</div></td>
+      <td class="sm">${b.items.map((x) => esc(x.name) + ' × ' + x.qty).join('; ')}</td><td class="r"><b>${vnd(b.total)}</b><div class="sm">${payTag(b)}</div>${b.memo ? `<div class="sm muted">ND: ${esc(b.memo)}</div>` : ''}</td>
       <td class="keep">${b.st === 'void' ? '<span class="tag r">Hoá đơn đã huỷ</span>' : `<select data-shs="${esc(b.no)}" style="min-width:150px">${sts.map((k) => `<option ${k === b.ship.st ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>`}<div class="sm muted">${(b.ship.log || []).slice(-2).map((x) => esc(x.st) + ' · ' + esc(x.by) + ' ' + esc(x.at) + (x.note ? ' · ' + esc(x.note) : '')).join('<br>')}</div></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Không có đơn giao nào ở mục này.</div>'}
     <p class="muted sm">Đơn giao tạo ở tab Bán hàng: bấm “🛵 Bán giao hàng” trong đơn, ghi người nhận, SĐT, địa chỉ, hình thức giao. Đổi tình trạng ở đây, ai đổi lúc nào đều lưu.</p></div>`;
 }

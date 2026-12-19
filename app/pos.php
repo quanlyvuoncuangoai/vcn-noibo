@@ -376,7 +376,7 @@ function pos_bill_save(array $in, string $by): array
         'ptsUse' => $ptsUse, 'ptsV' => $ptsV, 'ptsEarn' => $phone !== '' && $cfg['earn'] > 0 ? intdiv($total, $cfg['earn']) : 0,
         'pre' => $pre, 'total' => $total, 'pay' => $pay, 'tmA' => $tmA, 'ckA' => $total - $tmA,
         'got' => $pay === 'TM' ? max($total, (int) preg_replace('/\D/', '', (string) ($in['got'] ?? '0'))) : ($pay === 'HH' ? max($tmA, (int) preg_replace('/\D/', '', (string) ($in['got'] ?? '0'))) : $total),
-        'cust' => $cust, 'table' => mb_substr(trim((string) ($in['table'] ?? '')), 0, 30), 'st' => 'ok', 'key' => mb_substr((string) ($in['key'] ?? ''), 0, 40)] + ($ship ? ['ship' => $ship] : []) + ($off ? ['off' => pos_now()->format('d/m H:i')] : []);
+        'cust' => $cust, 'table' => mb_substr(trim((string) ($in['table'] ?? '')), 0, 30), 'st' => 'ok', 'key' => mb_substr((string) ($in['key'] ?? ''), 0, 40), 'memo' => $pay === 'TM' ? '' : mb_substr(preg_replace('/[^A-Za-z0-9 ]/', '', (string) ($in['memo'] ?? '')), 0, 40)] + ($ship ? ['ship' => $ship] : []) + ($off ? ['off' => pos_now()->format('d/m H:i')] : []);
     return pos_lock(function () use ($bill, $day) {
         $k = pos_month_key($day); $d = jload($k, ['bills' => [], 'seq' => []]);
         // bấm 2 lần (mạng chậm): cùng khoá máy quầy thì trả lại hoá đơn đã lưu
@@ -750,6 +750,8 @@ function pos_items(): array
     try { $mats = pos_bom()['mats'] ?? []; } catch (Throwable $e) { $mats = jload('pos_bom', [])['mats'] ?? []; }
     foreach ($mats as $id => $m) {
         $v = $over[$id] ?? [];
+        // Dòng chi phí (nhân sự, phí đối tác, thuê…) của công thức Product OS không phải hàng trong kho (chạy thử 19/12)
+        if (!isset($v['cat']) && (preg_match('/chi phí|phí đối tác|nhân sự|nhân công|thuê|dịch vụ|vận chuyển|khấu hao/iu', (string) ($m['cat'] ?? '')) || preg_match('/^(chi phí|phí )/iu', (string) ($m['name'] ?? '')))) continue;
         $o[$id] = ['name' => (string) $m['name'], 'type' => $v['type'] ?? 'nvl', 'cat' => $v['cat'] ?? ((string) ($m['cat'] ?? '') ?: 'NVL món ăn'), 'u' => (string) ($m['u'] ?? ''),
             'price' => (float) ($v['price'] ?? ($m['cost'] ?? 0)), 'sup' => (string) ($v['sup'] ?? ''), 'src' => 'pos'];
     }

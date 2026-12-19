@@ -123,7 +123,7 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-do
 // Khách đoàn mới tạo trên web → Sales Pipeline (Giai đoạn Mới)
 function onNewCust(c, f) { if (!LIVE.csrf) return;
   const t = S.cfg.custTypes.find((x) => x.name === c.kind) || {};
-  livePush('Đã lưu khách mới (tự gửi về Sales Pipeline)', async () => { const j = await liveApi('lead', { name: c.name, phone: c.phone, segment: t.tpl === 'Trường' ? (c.kind === 'Trung tâm, CLB kỹ năng' ? 'Trung tâm' : 'Trường học') : c.kind, need: c.need, owner: c.owner === AIO ? 'AI chăm sóc' : c.owner, source: 'Nhập trên noibo · ' + (f.ch || ''), note: [f.rep && 'Đại diện: ' + f.rep, f.web && 'Website: ' + f.web].filter(Boolean).join(' · ') });
+  livePush('Đã lưu khách mới (tự gửi về Sales Pipeline)', async () => { const j = await liveApi('lead', { name: c.name, phone: c.phone, segment: t.tpl === 'Trường' ? (c.kind === 'Trung tâm, CLB kỹ năng' ? 'Trung tâm' : 'Trường học') : c.kind, need: c.need, owner: c.owner === AIO ? 'AI chăm sóc' : c.owner, source: 'Nhập trên noibo · ' + (f.ch || ''), contact: f.rep || c.contact || '', note: [f.rep && 'Đại diện: ' + f.rep, f.web && 'Website: ' + f.web].filter(Boolean).join(' · ') });
     const r = j.result || {}; if (r.code) { const old = c.id; c.id = r.code; c.src = 'pipe'; c.row = r.row; c.pipeSt = 'Mới'; S.data.tasks.forEach((x) => { if (x.cid === old) x.cid = r.code; }); render(true); } return j; }); }
 function onOwnerChange(c, nv) { if (!LIVE.csrf || c.src !== 'pipe') return;
   livePush('Đã lưu Sale phụ trách (tự gửi về Sales Pipeline)', () => liveApi('saleSet', { id: c.id, row: c.row, owner: nv === AIO ? 'AI chăm sóc' : nv })); }

@@ -86,7 +86,7 @@ const ZD_CLOSED = /Đồng ý đặt đoàn|Đã đến|đã chốt/i;
   const steps = [
     { n: 'Liên hệ', done: !/Chưa liên hệ/.test(c.stage || ''), st: c.stage, b: btn('contact') + btn('meet') },
     { n: 'Báo giá', done: !!made, st: lq ? `${lq.id} v${lq.v} · ${lq.state}` : 'Chưa có', b: qBtn + (lq ? btn('quote').replace('>Tạo báo giá<', '>＋ Báo giá mới<') : '') },
-    { n: 'Giữ chỗ (booking)', done: !!bk && !!inv, st: bk ? `Booking ${bk.id || ''} · ngày ${dd(bk.date)} · ${inv ? 'hoá đơn ' + inv.code + (bk.id && inv.code.includes(bk.id) ? ' (cùng mã booking)' : '') : 'chưa lập hoá đơn'}` : 'Chưa giữ chỗ. Giữ chỗ là có mã booking, hoá đơn lập theo đúng mã đó.',
+    { n: 'Giữ chỗ (booking)', done: (!!bk && !!inv) || (!!bk && (dep || cd('hd') || cd('coc'))), st: bk ? `Booking ${bk.id || ''} · ngày ${dd(bk.date)} · ${inv ? 'hoá đơn ' + inv.code + (bk.id && inv.code.includes(bk.id) ? ' (cùng mã booking)' : '') : 'chưa lập hoá đơn'}` : 'Chưa giữ chỗ. Giữ chỗ là có mã booking, hoá đơn lập theo đúng mã đó.',
       b: (bk ? '' : btn('booking').replace(/>([^<]*)<\/button>$/, '>1. Giữ chỗ, lấy mã booking</button>')) + (bk && lq ? `<button class="btn sm ${inv ? 'ghost' : 'sun'}" data-zdinvopen='${esc(JSON.stringify({ q: lq.id, v: lq.v }))}'>🧾 ${inv ? 'Xem hoá đơn ' + esc(inv.code) : '2. Lập hoá đơn theo booking ' + esc(bk.id || '')}</button>` : bk ? '<span class="sm muted">Có báo giá mới lập hoá đơn</span>' : '') + (bk ? btn('booking').replace(/>([^<]*)<\/button>$/, '>Sửa giữ chỗ</button>') : '') },
     { n: 'Hợp đồng, đặt cọc', done: cd('coc'), st: [hasK ? 'Có hợp đồng' : 'Chưa có hợp đồng', cd('coc') ? 'Tài chính đã xác nhận cọc' : cd('hd') ? 'Sale đã báo cọc, chờ Tài chính' : dep ? 'Đã cọc' : bk && bk.dep ? bk.dep : 'Chưa cọc', closed ? c.stage : ''].filter(Boolean).join(' · '),
       b: btn('contract') + btn('deposit') + (closed ? '' : btn('close')), k: mount('hd,coc') || wait('Tạo phiếu cọc là phần Sale tích, Tài chính xác nhận cọc hiện ở đây.') },
@@ -254,3 +254,24 @@ document.addEventListener('click', async (e) => { const b = e.target.closest('[d
 VIEWS.splice(Math.max(0, VIEWS.findIndex((v) => v[0] === 'hoahong')), 0, ['baocao', 'Báo cáo doanh thu']);
 XP_VIEWS.splice(XP_VIEWS.findIndex((v) => v[0] === 'hoahong'), 0, ['baocao', 'Báo cáo doanh thu']); XP_DEF.views.push('baocao');
 V.baocao = () => '<style>.kpis b{overflow-wrap:anywhere;font-size:clamp(18px,2.2vw,24px)}</style>' + salesKpis(true) + '<p class="sm muted" style="margin:8px 4px">Doanh thu đoàn dự kiến tính theo báo giá mới nhất của các đoàn đến trong kỳ (tr = triệu đồng). Doanh thu thực thu, lời lỗ xem ở Phòng Tài chính.</p>';
+
+// Việc Sale của bước cũ (Gọi làm quen, Hỏi phản hồi báo giá…) tự xong khi khách đã qua bước đó (chạy thử 19/12)
+const ZD_LATE = /Không tiếp tục|Cần chăm sóc lại/;
+function zdStale() {
+  const st = (S.cfg.stagesDoan || []).map((s) => ({ name: s.name, key: String(s.next || '').toLowerCase().slice(0, 18) })).filter((s) => s.key && !/checklist/.test(s.key));
+  const idx = (n) => (S.cfg.stagesDoan || []).findIndex((s) => s.name === n);
+  S.zdStaleSent = S.zdStaleSent || {};
+  S.data.tasks.forEach((t) => {
+    if (t.done || (t.dept && t.dept !== 'Sale') || /^close:/.test(t.key || '')) return;
+    const c = cust(t.cid); if (!c || c.ws !== 'doan' || ZD_LATE.test(c.stage || '')) return;
+    const txt = String(t.text || '').toLowerCase(), now = idx(c.stage);
+    const hasBk = S.data.bookings.some((b) => b.cid === c.id && b.st !== 'huy');
+    const s = st.find((x) => txt.includes(x.key) || (x.name === 'Chưa liên hệ' && /làm quen/.test(txt)) || (x.name === 'Đã gửi báo giá' && /phản hồi báo giá/.test(txt)));
+    if (!s) return;
+    const at = idx(s.name); if (at < 0 || !((now > at) || (hasBk && at < idx('Đồng ý đặt đoàn')))) return;
+    t.done = true;
+    if (t.tos && t.row && LIVE.csrf && !S.zdStaleSent[t.id]) { S.zdStaleSent[t.id] = 1;
+      liveApi('task', { row: t.row, code: t.id, status: 'Hoàn thành', checks: t.check ? t.check.map(() => true) : null }).catch(() => {}); }
+  });
+}
+{ const _r = render; render = function (...a) { try { zdStale(); } catch (e) {} return _r.apply(this, a); }; }

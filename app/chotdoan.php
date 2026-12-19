@@ -16,6 +16,29 @@ const CD_STEPS = [
     'rv'   => ['t' => 'Kết ca, kết thúc hợp đồng', 'who' => ['co', 'sale'], 'next' => ''],
 ];
 const CD_RATES = ['tu' => 4, 'cu' => 3, 'data' => 2]; // % hoa hồng theo nguồn khách (chị chốt 18/12)
+/** Các mục cô chấm sao ở trang đánh giá (chị dặn 19/12: nhiều mục để tính điểm thưởng chính xác). */
+const RV_CRIT = ['don' => 'Đón tiếp, hướng dẫn', 'hnv' => 'Hoạt náo viên', 'hd' => 'Hoạt động, trò chơi', 'an' => 'Đồ ăn', 'at' => 'An toàn', 'vs' => 'Vệ sinh, khu vực', 'gio' => 'Đúng giờ, đúng lịch'];
+
+/**
+ * Thưởng Vận hành theo đánh giá (chị OK 19/12):
+ *  - 'cho': chưa có đánh giá của cô → chưa tính.
+ *  - 'dat': điểm trung bình ≥ 4, không mục nào ≤ 2, không sự cố Khẩn → tự vào "Chờ chị duyệt".
+ *  - 'giu': còn lại → tạm giữ, chị chọn trả đủ / một nửa / không trả, ghi lý do.
+ */
+function cd_vhb_grade(array $r): array
+{
+    $d = $r['rv']['d'] ?? []; $khan = 0;
+    foreach ((array) ($d['iss'] ?? []) as $x) if (($x['lvl'] ?? '') === 'Khẩn') $khan++;
+    if (!cd_done($r, 'rv') || !isset($d['s'])) return ['st' => 'cho', 'why' => 'Chờ cô đánh giá', 's' => null, 'khan' => $khan];
+    $s = (float) $d['s']; $min = !empty($d['c']) ? min(array_map('intval', (array) $d['c'])) : (int) round($s);
+    $why = [];
+    if ($s < 4) $why[] = 'điểm ' . $s . '★';
+    if ($min <= 2) { $low = []; foreach ((array) ($d['c'] ?? []) as $k => $v) if ((int) $v <= 2) $low[] = (RV_CRIT[$k] ?? $k) . ' ' . $v . '★'; $why[] = 'mục thấp: ' . implode(', ', $low ?: [$min . '★']); }
+    if ($khan) $why[] = $khan . ' sự cố Khẩn';
+    return ['st' => $why ? 'giu' : 'dat', 'why' => $why ? implode(' · ', $why) : 'Đạt', 's' => $s, 'khan' => $khan];
+}
+/** Khoá quyết định thưởng của một lượt đoàn: mã đoàn + lúc Tài chính xác nhận thu đủ. */
+function cd_vhb_key(string $cid, array $r): string { return $cid . '|' . (string) ($r['tt']['at'] ?? ''); }
 
 /** Bộ phận người dùng được bấm. */
 function cd_roles(array $u): array
@@ -154,10 +177,7 @@ function cd_vh_bonus(string $cid, string $by): void
             $r['vhb'] = ['rev' => $rev, 'rate' => $rate, 'amt' => round($rev * $rate / 100), 'at' => ob_now()->format('Y-m-d H:i'), 'ns' => $cfg['ns'], 'name' => $cfg['name']];
             $d['rows'][$cid] = $r; jsave('close_flow', $d); return $r;
         });
-        if (!$r || $r['vhb']['amt'] <= 0 || $cfg['ns'] === '') return;
-        $n = (string) ($r['meta']['name'] ?? $cid);
-        $pt = vhb_extra($cfg['ns'], 'Thưởng', $r['vhb']['amt'], 'Thưởng Vận hành theo đoàn', $rate . '% doanh thu đoàn ' . $n, $cid, 'Tài chính xác nhận thu đủ ' . $r['vhb']['at'] . ' · doanh thu ' . number_format($r['vhb']['rev'], 0, ',', '.') . 'đ', $by, false);
-        ob_locked(function () use ($cid, $pt) { $d = jload('close_flow', []); if (isset($d['rows'][$cid]['vhb'])) { $d['rows'][$cid]['vhb']['pt'] = $pt; jsave('close_flow', $d); } });
+        // Từ 19/12: chưa ghi People OS ở đây. Đợi cô đánh giá, chị duyệt cả tháng một lần (op vhbMonth) rồi mới ghi, chia theo hoạt náo viên trực đoàn.
     } catch (Throwable $e) { /* thưởng ghi sau được */ }
 }
 

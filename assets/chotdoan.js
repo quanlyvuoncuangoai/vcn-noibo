@@ -128,6 +128,10 @@
     const L = acts.map((a, i) => { const nx = acts.slice(i + 1).find((y) => y.at != null && a.at != null && y.at > a.at); const same = acts.filter((y) => y.at != null && y.at === a.at).length || 1; return { t: a.t, m: nx ? Math.max(5, Math.round((nx.at - a.at) / same / 5) * 5) : 30, h: [] }; });
     if (!L.length || !/đón đoàn/i.test(L[0].t)) L.unshift({ t: 'Đón đoàn, điểm danh', m: 20, h: [] });
     if (!/tổng kết|lên xe/i.test(L[L.length - 1].t)) L.push({ t: 'Tổng kết, đếm bé, lên xe', m: 20, h: [] });
+    // Lịch mặc định kết thúc đúng giờ hẹn của đoàn (chạy thử 19/12: đặt tới 15:00 mà lịch ra 15:20): bớt dần từ cuối, mỗi mục còn tối thiểu 10 phút
+    const e = /(\d{1,2}):(\d\d)/.exec((r.meta || {}).to || ''), end = e ? +e[1] * 60 + +e[2] : 0;
+    if (end) { let over = startMin(r) + L.reduce((a, x) => a + x.m, 0) - end;
+      for (let i = L.length - 1; over > 0 && i >= 0; i--) { const cut = Math.min(over, Math.max(0, L[i].m - 10)); L[i].m -= cut; over -= cut; } }
     return L; };
   const hm = (x) => String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0');
   const startMin = (r) => { const m = /(\d{1,2}):(\d\d)/.exec((r.meta || {}).from || ''); return m ? +m[1] * 60 + +m[2] : 480; };
@@ -311,11 +315,11 @@
     if (k === 'coc') return has('tc') && isCur ? `<p>Sale báo cọc <b>${vnd(x.dep)}</b>${r.coc && r.coc.info && r.coc.info.how ? ' · ' + esc(r.coc.info.how) : ''}. Đối chiếu sao kê trước khi tích.</p>` + tick(cid, 'coc', 'Đã đối chiếu sao kê, nhận đủ tiền cọc', !ckAll(r, 'coc')) + (ckAll(r, 'coc') ? '' : '<p class="cd-sm cd-mut">Tích đủ 2 mục ở trên mới xác nhận được.</p>') : '';
     if (k === 'cb') {
       const d = D(r, 'cb'), ids = d.hnv || [], need = Math.max(1, Math.ceil((x.kids || 0) / 20));
-      const ok = PREP.every(([q]) => q === 'hnv' ? (ids.length >= need || (d.prep || {}).hnv) : (d.prep || {})[q]);
+      const ok = PREP.every(([q]) => q === 'hnv' ? (ids.length >= need || (chi() && (d.prep || {}).hnv)) : (d.prep || {})[q]);
       const lock = !isCur && !chi();
       const T = st.tool[cid] || '';
       const head = `<p class="cd-sm">Đoàn ${x.kids} bé, ${esc(m.teachers || 0)} thầy cô · cọc đã đóng <b>${vnd(x.dep)}</b>${m.special ? ' · <b>Yêu cầu riêng:</b> ' + esc([...new Set(String(m.special).split(' · '))].join(' · ')) : ''}</p>`
-      const chk = PREP.map(([q, t, due]) => box(cid, 'cb', 'prep.' + q, q === 'hnv' ? (ids.length >= need || (d.prep || {}).hnv) : (d.prep || {})[q], `${esc(t)}${q === 'hnv' ? ` <small class="cd-mut">(đã xếp ${ids.length}/${need})</small>` : ''} <span class="cd-tag">${due}</span>`, lock)).join('')
+      const chk = PREP.map(([q, t, due]) => box(cid, 'cb', 'prep.' + q, q === 'hnv' ? (ids.length >= need || (chi() && (d.prep || {}).hnv)) : (d.prep || {})[q], `${esc(t)}${q === 'hnv' ? ` <small class="cd-mut">(đã xếp ${ids.length}/${need})</small>` : ''} <span class="cd-tag">${due}</span>`, q === 'hnv' ? (lock || !chi()) : lock)).join('')
       const tools = (has('vh') ? '<p class="cd-sm" style="margin:2px 0 6px"><b>Bấm để làm từng phần:</b></p><div class="cd-tools cd-big">' + [['hnv', '👥 Hoạt náo viên, lịch hoạt động (' + ids.length + '/' + need + ')'], ['bep', '🍲 Phiếu gửi bếp'], ['nvl', '🧺 Nguyên vật liệu'], ['in', '📄 Xuất file']].map(([t, n]) => `<button class="cd-btn cd-tl${T === t ? '' : ' ghost'}" data-cd="tool" data-c="${esc(cid)}" data-t="${t}">${n}</button>`).join('') + '</div>' : '<p class="cd-sm cd-mut">Lịch hoạt động, hoạt náo viên, phiếu bếp, nguyên vật liệu do Vận hành làm.</p>');
       let h = '';
       if (!has('vh') && T) { /* Sale, Tài chính không mở công cụ Vận hành */ }
@@ -401,8 +405,8 @@
     }
     if (k === 'rv') {
       const d = D(r, 'rv'), DN = { sale: 'Sale', vh: 'Vận hành', tc: 'Tài chính' }, my = ['sale', 'vh', 'tc'].filter(has), kh = khach(r);
-      const iss = `<div class="cd-panel"><p class="cd-sm"><b>Sự cố, vấn đề của đoàn (${(d.iss || []).length})</b></p>${(d.iss || []).map((x) => `<p class="cd-sm" style="margin:2px 0">• <b>${esc(DN[x.dept] || x.dept)}</b> · ${esc(x.kind || '')}: ${esc(x.t)} <span class="cd-mut">(${esc(x.by || '')} ${esc(at(x.at))})</span></p>`).join('') || '<p class="cd-sm cd-mut">Chưa bộ phận nào ghi.</p>'}`
-        + (my.length && !done(r, 'rv') ? `<div class="cd-f cd-g3"><label>Bộ phận<select id="cdId-${esc(cid)}">${my.map((x) => `<option value="${x}">${DN[x]}</option>`).join('')}</select></label><label>Loại<select id="cdIk-${esc(cid)}">${['Khách phàn nàn', 'An toàn', 'Cơ sở vật chất', 'Món / bếp', 'Nhân sự / phối hợp', 'Booking / vé', 'Khác'].map((x) => `<option>${x}</option>`).join('')}</select></label></div><div class="cd-f"><label>Chuyện gì xảy ra<textarea id="cdIt-${esc(cid)}" rows="2" placeholder="Vd: thiếu 3 suất chay, xe đến trễ 20 phút…"></textarea></label></div><p><button class="cd-btn" data-cd="issue" data-c="${esc(cid)}">Ghi vấn đề</button></p>` : '') + '</div>';
+      const iss = `<div class="cd-panel"><p class="cd-sm"><b>Sự cố, vấn đề của đoàn (${(d.iss || []).length})</b></p>${(d.iss || []).map((x) => `<p class="cd-sm" style="margin:2px 0">• ${x.lvl === 'Khẩn' ? '<b style="color:#b3261e">⚠ Khẩn</b> · ' : ''}<b>${esc(DN[x.dept] || x.dept)}</b> · ${esc(x.kind || '')}: ${esc(x.t)} <span class="cd-mut">(${esc(x.by || '')} ${esc(at(x.at))})</span></p>`).join('') || '<p class="cd-sm cd-mut">Chưa bộ phận nào ghi.</p>'}`
+        + (my.length && !done(r, 'rv') ? `<div class="cd-f cd-g3"><label>Bộ phận<select id="cdId-${esc(cid)}">${my.map((x) => `<option value="${x}">${DN[x]}</option>`).join('')}</select></label><label>Loại<select id="cdIk-${esc(cid)}">${['Khách phàn nàn', 'An toàn', 'Cơ sở vật chất', 'Món / bếp', 'Nhân sự / phối hợp', 'Booking / vé', 'Khác'].map((x) => `<option>${x}</option>`).join('')}</select></label><label>Mức<select id="cdIl-${esc(cid)}"><option>Thường</option><option>Khẩn</option></select></label></div><div class="cd-f"><label>Chuyện gì xảy ra<textarea id="cdIt-${esc(cid)}" rows="2" placeholder="Vd: thiếu 3 suất chay, xe đến trễ 20 phút…"></textarea></label></div><p><button class="cd-btn" data-cd="issue" data-c="${esc(cid)}">Ghi vấn đề</button></p>` : '') + '</div>';
       const KC = { sale: [['link', 'Gửi link đánh giá cho trường'], ['qua', 'Tặng quà cô (ghi quà gì bên dưới)'], ['cam', 'Cảm ơn cô, hẹn lịch năm sau']], vh: [['don', 'Dọn khu, thu hồi dụng cụ'], ['kho', 'Kiểm lại vật tư, nguyên vật liệu còn dư nhập kho'], ['qua', 'Tặng quà cô, bé lúc tiễn đoàn'], ['hnv', 'Hoạt náo viên báo kết ca, rút kinh nghiệm']] };
       const kc = d.kc || {}, kcHtml = '<div class="cd-panel"><p class="cd-sm"><b>Kết ca</b> · mỗi bộ phận tích phần của mình</p><div class="cd-g2">' + ['sale', 'vh'].map((dp) => `<div><p class="cd-sm" style="margin:0 0 4px"><b>${DN[dp]}</b> ${KC[dp].every(([q]) => (kc[dp] || {})[q]) ? '<span class="cd-tag">xong</span>' : ''}</p>` + KC[dp].map(([q, t]) => box(cid, 'rv', 'kc.' + dp + '.' + q, (kc[dp] || {})[q], esc(t), !(has(dp) || chi()) || done(r, 'rv'))).join('') + '</div>').join('') + '</div>'
         + `<div class="cd-f cd-in"><label>Quà tặng cô<input data-cd="val" data-c="${esc(cid)}" data-k="rv" data-key="gift" value="${esc(d.gift || '')}" placeholder="Vd: giỏ rau, móc khoá cho 3 cô"${(has('sale') || has('vh') || chi()) && !done(r, 'rv') ? '' : ' disabled'}></label></div></div>`;
@@ -537,7 +541,7 @@
     if (a === 'vuonOpen') { st.tool.vuon = !st.tool.vuon; return paint(); }
     if (a === 'vuonSave') { const g = (i) => (document.getElementById(i) || {}).value || ''; return act({ op: 'vuon', addr: g('cdVa'), hot: g('cdVh'), bank: g('cdVb'), acc: g('cdVc'), own: g('cdVo') }, 'Đã lưu thông tin vườn').catch(() => {}); }
     if (a === 'issue') { const g = (i) => (document.getElementById(i + '-' + cid) || {}).value || ''; if (g('cdIt').trim().length < 5) return flash('Ghi rõ chuyện gì xảy ra giúp nha', true);
-      return act({ op: 'issue', cid, dept: g('cdId'), kind: g('cdIk'), t: g('cdIt').trim() }, 'Đã ghi vấn đề, có trong Sổ sự cố').catch(() => {}); }
+      return act({ op: 'issue', cid, dept: g('cdId'), kind: g('cdIk'), lvl: g('cdIl'), t: g('cdIt').trim() }, 'Đã ghi vấn đề, có trong Sổ sự cố').catch(() => {}); }
     if (a === 'undo') return act({ op: 'undo', cid, step: b.dataset.k }, 'Đã mở lại bước').catch(() => {});
     if (a === 'link') { try { const j = await act({ op: 'link', cid, kind: b.dataset.kind }); st.tool[b.dataset.kind + ':' + cid] = location.origin + location.pathname.replace(/[^/]*$/, '') + j.url; paint(); } catch (x) { /* đã báo */ } return; }
     if (a === 'hnvAdd') { const box = b.closest('details') || document, g = (i) => ((box.querySelector('#' + CSS.escape(i + '-' + cid)) || {}).value || '').trim(); const name = g('cdHn');
