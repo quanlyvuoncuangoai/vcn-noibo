@@ -7,9 +7,9 @@ function posRows() {
   (P.bills || []).forEach((b) => {
     const dead = b.st === 'void', items = b.items.map((x) => x.name + ' × ' + x.qty).join('; ');
     inv.push({ 'Mã hoá đơn': b.no, 'Ngày bán': posDmy(b.day), 'Giờ bán': b.at, 'Trạng thái': dead ? 'Đã huỷ' : 'Hoàn thành', 'Món': items, 'Thu ngân': b.by, 'Bàn / phòng': [b.table, b.cust && b.cust.name].filter(Boolean).join(' · '),
-      'Khách cần trả': String(b.total), 'Tiền mặt': b.pay === 'TM' ? String(b.total) : '0', 'Chuyển khoản': b.pay === 'CK' ? String(b.total) : '0', 'Thẻ / khác': '0', 'Giảm giá': String(b.disc + b.pre), _pos: 1 });
+      'Khách cần trả': String(b.total), 'Tiền mặt': String(b.tmA != null ? b.tmA : b.pay === 'CK' ? 0 : b.total), 'Chuyển khoản': String(b.ckA != null ? b.ckA : b.pay === 'CK' ? b.total : 0), 'Thẻ / khác': '0', 'Giảm giá': String(b.disc + b.pre), _pos: 1 });
     if (dead) log.push({ 'Loại': 'Huỷ hoá đơn ở quầy', 'Mã hoá đơn': b.no, 'Ngày bán': posDmy(b.day) + ' ' + b.at, 'Thu ngân': b.by, 'Lúc phát hiện': b.void.at + ' · ' + b.void.by,
-      'Trước': items + ' · ' + vnd(b.total) + (b.pay === 'CK' ? ' chuyển khoản' : ' tiền mặt'), 'Sau': 'Lý do: ' + b.void.why, 'Chênh tiền': '-' + b.total, 'Tài chính xem': seen[b.no] || '', _row: 'pos:' + b.no });
+      'Trước': items + ' · ' + vnd(b.total) + (b.pay === 'HH' ? ' (tiền mặt ' + vnd(b.tmA) + ', chuyển khoản ' + vnd(b.ckA) + ')' : b.pay === 'CK' ? ' chuyển khoản' : ' tiền mặt'), 'Sau': 'Lý do: ' + b.void.why, 'Chênh tiền': '-' + b.total, 'Tài chính xem': seen[b.no] || '', _row: 'pos:' + b.no });
   });
   Object.entries(P.close || {}).forEach(([d, c]) => { if (c && c.at) days.push({ 'Ngày thu/chốt': posDmy(d), 'TM kiểm đếm': String(c.count), 'Tiền mặt đầu ngày': String(c.start), 'Người chốt': c.by + ' · ' + c.at + (c.note ? ' · ' + c.note : ''), _pos: 1 }); });
   return { inv, log, days };
@@ -59,7 +59,7 @@ function salesSum() {
   const kind = UI.sk || 'm', r = period(kind, UI.so || 0);
   const bk = BK.filter((b) => inR(b.d, r) && !b.test && !b.cancel), ws = WALK.filter((w) => inR(w.d, r) && !w.test);
   const pb = (POS().bills || []).filter((b) => inR(new Date(b.day + 'T00:00'), r)), ok = pb.filter((b) => b.st !== 'void'), dead = pb.filter((b) => b.st === 'void');
-  const qRev = ok.reduce((t, b) => t + posNet(b), 0), tm = ok.filter((b) => b.pay !== 'CK').reduce((t, b) => t + posNet(b), 0);
+  const qRev = ok.reduce((t, b) => t + posNet(b), 0), tm = ok.reduce((t, b) => t + posSplit(b)[0], 0);
   const ret = ok.reduce((t, b) => t + (b.ret || []).reduce((s, x) => s + (x.amt || 0), 0), 0);
   const items = {}; ok.forEach((b) => (b.items || []).forEach((x) => { items[x.name] = (items[x.name] || 0) + (x.qty || 0); }));
   const top = Object.entries(items).sort((a, b) => b[1] - a[1]).slice(0, 5);

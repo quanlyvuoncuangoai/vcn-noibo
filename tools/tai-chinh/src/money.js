@@ -167,6 +167,8 @@ const INVEST = /xây dựng|thiết bị/i;
 const notPnl = (a) => /tạm ứng|hoàn ứng|vay|trả nợ|chuyển nội bộ/i.test(a.kind || '') || /^(thu hoàn tạm ứng|hoàn tiền chị|trả nợ|chị ứng|tạm ứng)/i.test(String(a.text || '').trim()) || /chờ quyết toán/i.test(a.text || '');
 const isQuay = (a) => /-Q(TM|CK)$/.test(a.code || '') || /\bquầy\b|kiot/i.test(a.text || '');
 const posNet = (b) => b.st === 'void' ? 0 : b.total - (b.ret || []).reduce((t, x) => t + (x.amt || 0), 0);
+/** Hoá đơn quầy: [tiền mặt, chuyển khoản] còn lại sau trả hàng. Hoá đơn mới có tmA/ckA (trả hai cách), hoá đơn cũ theo pay. */
+const posSplit = (b) => { if (b.st === 'void') return [0, 0]; let tm = b.tmA != null ? b.tmA : (b.pay === 'CK' ? 0 : b.total), ck = b.ckA != null ? b.ckA : b.total - tm; (b.ret || []).forEach((r) => { if (r.pay === 'CK') ck -= r.amt || 0; else tm -= r.amt || 0; }); return [tm, ck]; };
 function pnlOf(r) {
   const inA = ACT.filter((a) => inR(a.d, r));
   const P = POS(), posBills = (P.bills || []).filter((b) => inR(new Date(b.day + 'T00:00'), r) && b.st !== 'void');
@@ -181,7 +183,7 @@ function pnlOf(r) {
     if (INVEST.test(a.cat || '')) return L.dt.push(a);
     const c = a.cat || NOCAT; (L.chi[c] = L.chi[c] || []).push(a);
   });
-  posBills.forEach((b) => L.quay.push({ d: new Date(b.day + 'T00:00'), text: 'Hoá đơn quầy ' + b.no + ' · ' + b.items.map((x) => x.name + ' × ' + x.qty).join(', '), code: b.no, k: 'Thu', v: posNet(b), cat: b.pay === 'CK' ? 'Chuyển khoản' : 'Tiền mặt', pos: 1 }));
+  posBills.forEach((b) => L.quay.push({ d: new Date(b.day + 'T00:00'), text: 'Hoá đơn quầy ' + b.no + ' · ' + b.items.map((x) => x.name + ' × ' + x.qty).join(', '), code: b.no, k: 'Thu', v: posNet(b), cat: b.pay === 'HH' ? 'Tiền mặt + chuyển khoản' : b.pay === 'CK' ? 'Chuyển khoản' : 'Tiền mặt', pos: 1 }));
   const rev = sumV(L.doan) + sumV(L.le) + sumV(L.quay) + sumV(L.khac), op = Object.values(L.chi).reduce((t, a) => t + sumV(a), 0), inv = sumV(L.dt);
   return { L, rev, op, inv, profit: rev - op, inA };
 }

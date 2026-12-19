@@ -308,7 +308,9 @@ function pos_closed(string $day): bool { return !empty(pos_closes()[$day]['at'])
 
 /**
  * Lưu hoá đơn. Giá lấy theo thực đơn trên máy chủ (không tin giá máy quầy gửi), trừ dòng "Khác" gõ tay.
- * pay: TM (tiền mặt) | CK (chuyển khoản, QR). Số hoá đơn HD-ddmmyy-001 theo ngày.
+ * pay: TM (tiền mặt) | CK (chuyển khoản, QR) | HH (trả hai cách: cash = phần tiền mặt, còn lại chuyển khoản). Lưu tmA/ckA = tiền mỗi cách.
+ * Bán khi mất mạng: máy quầy giữ hoá đơn, có mạng gửi lên kèm off = giờ bán thật (ms); máy chủ ghi đúng ngày giờ bán nếu trong 3 ngày qua.
+ * Số hoá đơn HD-ddmmyy-001 theo ngày.
  */
 function pos_bill_save(array $in, string $by): array
 {
@@ -343,10 +345,21 @@ function pos_bill_save(array $in, string $by): array
     $ptsV = min($sub - $disc - $pre, $ptsUse * $cfg['ptVal']);
     if ($ptsUse && $ptsV < $ptsUse * $cfg['ptVal']) $ptsUse = intdiv($ptsV, max(1, $cfg['ptVal'])); $ptsV = $ptsUse * $cfg['ptVal'];
     $total = $sub - $disc - $pre - $ptsV;
-    $pay = in_array($in['pay'] ?? '', ['TM', 'CK'], true) ? $in['pay'] : 'TM';
+    $pay = in_array($in['pay'] ?? '', ['TM', 'CK', 'HH'], true) ? $in['pay'] : 'TM';
+    $tmA = $pay === 'CK' ? 0 : $total;
+    if ($pay === 'HH') {
+        $tmA = (int) preg_replace('/\D/', '', (string) ($in['cash'] ?? '0'));
+        if ($tmA <= 0 || $tmA >= $total) throw new RuntimeException('Trả hai cách: phần tiền mặt phải lớn hơn 0 và nhỏ hơn ' . number_format($total, 0, ',', '.') . 'đ');
+    }
     if ($disc && $discWhy === '') throw new RuntimeException('Giảm giá phải ghi lý do');
-    $now = pos_now(); $day = $now->format('Y-m-d');
-    if (pos_closed($day)) throw new RuntimeException('Hôm nay đã chốt quầy. Nhờ chị mở lại chốt ngày rồi bán tiếp.');
+    $now = pos_now(); $off = false;
+    // hoá đơn bán lúc mất mạng: lấy giờ bán thật của máy quầy (không trước 3 ngày, không sau bây giờ)
+    if (!empty($in['off']) && is_numeric($in['off'])) {
+        $ts = (int) floor(((float) $in['off']) / 1000);
+        if ($ts > $now->getTimestamp() - 3 * 86400 && $ts <= $now->getTimestamp() + 60) { $now = (new DateTimeImmutable('@' . min($ts, $now->getTimestamp())))->setTimezone($now->getTimezone()); $off = true; }
+    }
+    $day = $now->format('Y-m-d');
+    if (pos_closed($day)) throw new RuntimeException($off ? 'Ngày ' . $now->format('d/m') . ' đã chốt quầy. Nhờ chị mở lại chốt ngày đó rồi gửi lại hoá đơn bán lúc mất mạng.' : 'Hôm nay đã chốt quầy. Nhờ chị mở lại chốt ngày rồi bán tiếp.');
     $cust = ['code' => mb_substr(preg_replace('/[^A-Za-z0-9-]/', '', (string) ($in['cust']['code'] ?? '')), 0, 30), 'name' => mb_substr(trim((string) ($in['cust']['name'] ?? '')), 0, 80)] + ($phone !== '' ? ['phone' => $phone] : []);
     // Đơn giao (ship): người nhận, SĐT, địa chỉ, hình thức giao, tình trạng
     $ship = null;
@@ -361,8 +374,9 @@ function pos_bill_save(array $in, string $by): array
     }
     $bill = ['day' => $day, 'at' => $now->format('H:i'), 'by' => $by, 'items' => $items, 'sub' => $sub, 'disc' => $disc, 'discWhy' => $discWhy, 'promo' => $promo !== '' ? $promo : '',
         'ptsUse' => $ptsUse, 'ptsV' => $ptsV, 'ptsEarn' => $phone !== '' && $cfg['earn'] > 0 ? intdiv($total, $cfg['earn']) : 0,
-        'pre' => $pre, 'total' => $total, 'pay' => $pay, 'got' => $pay === 'TM' ? max($total, (int) preg_replace('/\D/', '', (string) ($in['got'] ?? '0'))) : $total,
-        'cust' => $cust, 'table' => mb_substr(trim((string) ($in['table'] ?? '')), 0, 30), 'st' => 'ok', 'key' => mb_substr((string) ($in['key'] ?? ''), 0, 40)] + ($ship ? ['ship' => $ship] : []);
+        'pre' => $pre, 'total' => $total, 'pay' => $pay, 'tmA' => $tmA, 'ckA' => $total - $tmA,
+        'got' => $pay === 'TM' ? max($total, (int) preg_replace('/\D/', '', (string) ($in['got'] ?? '0'))) : ($pay === 'HH' ? max($tmA, (int) preg_replace('/\D/', '', (string) ($in['got'] ?? '0'))) : $total),
+        'cust' => $cust, 'table' => mb_substr(trim((string) ($in['table'] ?? '')), 0, 30), 'st' => 'ok', 'key' => mb_substr((string) ($in['key'] ?? ''), 0, 40)] + ($ship ? ['ship' => $ship] : []) + ($off ? ['off' => pos_now()->format('d/m H:i')] : []);
     return pos_lock(function () use ($bill, $day) {
         $k = pos_month_key($day); $d = jload($k, ['bills' => [], 'seq' => []]);
         // bấm 2 lần (mạng chậm): cùng khoá máy quầy thì trả lại hoá đơn đã lưu
@@ -416,15 +430,25 @@ function pos_sum(array $bills): array
     $s = ['n' => 0, 'tm' => 0, 'ck' => 0, 'total' => 0, 'void' => 0, 'voidV' => 0, 'disc' => 0];
     foreach ($bills as $b) {
         if (($b['st'] ?? '') === 'void') { $s['void']++; $s['voidV'] += (int) $b['total']; continue; }
-        $s['n']++; $s['total'] += (int) $b['total']; $s['disc'] += (int) $b['disc'];
-        if (($b['pay'] ?? '') === 'CK') $s['ck'] += (int) $b['total']; else $s['tm'] += (int) $b['total'];
-        foreach (($b['ret'] ?? []) as $r) {
-            $s['ret'] = ($s['ret'] ?? 0) + (int) $r['amt']; $s['total'] -= (int) $r['amt'];
-            if (($r['pay'] ?? '') === 'CK') $s['ck'] -= (int) $r['amt']; else $s['tm'] -= (int) $r['amt'];
-        }
+        $s['n']++; $s['disc'] += (int) $b['disc'];
+        [$tm, $ck] = pos_split($b); $s['tm'] += $tm; $s['ck'] += $ck; $s['total'] += $tm + $ck;
+        foreach (($b['ret'] ?? []) as $r) $s['ret'] = ($s['ret'] ?? 0) + (int) $r['amt'];
     }
     $s['ret'] = $s['ret'] ?? 0;
     return $s;
+}
+
+/**
+ * Tiền mặt và chuyển khoản còn lại của một hoá đơn (sau trả hàng): [tm, ck].
+ * Hoá đơn cũ chỉ có pay TM/CK; hoá đơn mới có tmA/ckA (trả hai cách thì cả hai > 0). Trả hàng trừ vào cách hoàn tiền r.pay.
+ */
+function pos_split(array $b): array
+{
+    $t = (int) $b['total'];
+    if (isset($b['tmA'])) { $tm = (int) $b['tmA']; $ck = (int) ($b['ckA'] ?? $t - $tm); }
+    else { $tm = ($b['pay'] ?? '') === 'CK' ? 0 : $t; $ck = $t - $tm; }
+    foreach (($b['ret'] ?? []) as $r) { if (($r['pay'] ?? '') === 'CK') $ck -= (int) $r['amt']; else $tm -= (int) $r['amt']; }
+    return [$tm, $ck];
 }
 
 /** Cài đặt tích điểm (chị đặt): earn = bao nhiêu đồng được 1 điểm, ptVal = 1 điểm trừ bao nhiêu đồng. */
@@ -486,7 +510,7 @@ function pos_report(string $from, string $to): array
             $net = pos_net($b); $r = (int) $b['total'] - $net;
             $s['n']++; $s['rev'] += $net; $s['disc'] += (int) $b['disc']; $s['ret'] += $r; unset($s);
             $tot['n']++; $tot['rev'] += $net; $tot['disc'] += (int) $b['disc']; $tot['ret'] += $r; $tot['pts'] += (int) ($b['ptsV'] ?? 0);
-            if (($b['pay'] ?? '') === 'CK') $tot['ck'] += $net; else $tot['tm'] += $net;
+            [$tm, $ck] = pos_split($b); $tot['tm'] += $tm; $tot['ck'] += $ck;
             $h = substr((string) $b['at'], 0, 2); $hours[$h] = ($hours[$h] ?? 0) + $net; $days[$b['day']] = ($days[$b['day']] ?? 0) + $net;
             $back = []; foreach (($b['ret'] ?? []) as $rr) foreach ($rr['items'] as $x) $back[$x['i']] = ($back[$x['i']] ?? 0) + $x['qty'];
             foreach ($b['items'] as $i => $x) {
@@ -528,7 +552,10 @@ function pos_return(array $in, string $by, bool $chi): array
             }
             if (!$items) throw new RuntimeException('Chọn món khách trả');
             $amt = min($amt, pos_net($b));
-            $r = ['items' => $items, 'amt' => $amt, 'why' => $why, 'by' => $by, 'at' => pos_now()->format('d/m/Y H:i'), 'pay' => ($b['pay'] ?? 'TM')];
+            $rp = ($b['pay'] ?? 'TM') === 'HH' ? (($in['pay'] ?? '') === 'CK' ? 'CK' : 'TM') : ($b['pay'] ?? 'TM');
+            if (($b['pay'] ?? '') === 'HH') { [$tm, $ck] = pos_split($b); $left = $rp === 'CK' ? $ck : $tm;
+                if ($amt > $left) throw new RuntimeException('Khách trả ' . ($rp === 'CK' ? 'chuyển khoản' : 'tiền mặt') . ' chỉ còn ' . number_format($left, 0, ',', '.') . 'đ: chọn hoàn cách kia'); }
+            $r = ['items' => $items, 'amt' => $amt, 'why' => $why, 'by' => $by, 'at' => pos_now()->format('d/m/Y H:i'), 'pay' => $rp];
             $b['ret'][] = $r; jsave($k, $d);
             pos_stock_move(array_map(fn($x) => [$b['items'][$x['i']]['pc'] ?? '', $x['qty'], $b['items'][$x['i']]['parts'] ?? []], $items), 1, 'Trả hàng ' . $no, $by);
             return $b;
@@ -570,7 +597,9 @@ function pos_as_kiot(array $b): array
     return ['code' => $b['no'], 'purchaseDate' => $b['day'] . 'T' . $b['at'] . ':00+07:00', 'statusValue' => ($b['st'] ?? '') === 'void' ? 'Đã huỷ · ' . ($b['void']['why'] ?? '') : 'Hoàn thành',
         'customerName' => $b['cust']['name'] ?? '', 'customerCode' => $b['cust']['code'] ?? '', 'tableName' => $b['table'] ?? '', 'soldByName' => $b['by'] ?? '', 'branchName' => 'Quầy noibo',
         'total' => pos_net($b), 'discount' => (int) $b['disc'] + (int) $b['pre'] + (int) ($b['ptsV'] ?? 0), 'totalPayment' => pos_net($b),
-        'payments' => [['method' => ($b['pay'] ?? '') === 'CK' ? 'Transfer' : 'Cash', 'amount' => pos_net($b)]],
+        'payments' => (function () use ($b) { [$tm, $ck] = pos_split($b); $p = [];
+            if ($tm) $p[] = ['method' => 'Cash', 'amount' => $tm]; if ($ck) $p[] = ['method' => 'Transfer', 'amount' => $ck];
+            return $p ?: [['method' => ($b['pay'] ?? '') === 'CK' ? 'Transfer' : 'Cash', 'amount' => 0]]; })(),
         'invoiceDetails' => array_merge(array_map(fn($x) => ['productCode' => $x['id'], 'productName' => $x['name'] . (!empty($x['note']) ? ' (' . $x['note'] . ')' : ''), 'quantity' => $x['qty'], 'price' => $x['price'], 'discount' => 0], $b['items']),
             empty($b['ret']) ? [] : [['productCode' => 'TRA', 'productName' => 'Trả hàng: ' . implode('; ', array_map(fn($r) => $r['why'], $b['ret'])), 'quantity' => 1, 'price' => -array_sum(array_column($b['ret'], 'amt')), 'discount' => 0]])];
 }
