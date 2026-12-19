@@ -24,7 +24,7 @@ const ofForm=(p,o)=>{const e=!!o['Mã']&&st.of9?.edit;return `<form id="foff9" d
  <label class="full">Link sản phẩm / trang đặt<input id="of_url" type="url" value="${esc(o['Link']||'')}" placeholder="https://"></label>
  <label class="full">Ghi chú<textarea id="of_note" rows="2">${esc(o['Ghi chú']||'')}</textarea></label></div>
  <div class="row"><button class="btn" type="submit">${e?'Lưu ưu đãi':'Tạo ưu đãi'}</button><button class="btn ghost" type="button" data-of9="">Huỷ</button></div>
- <p class="small">Ưu đãi vào danh sách ưu đãi chung: Phòng Marketing và Sale thấy ngay, Marketing OS › Mã ưu đãi nhận theo đợt 30 phút. Mã mới ở trạng thái "Chưa duyệt" chờ chị duyệt bên Phòng Marketing.</p></form>`};
+ <p class="small">Ưu đãi vào danh sách ưu đãi chung: Phòng Marketing và Sale thấy ngay, Marketing OS › Mã ưu đãi nhận theo đợt 10 phút. Mã mới ở trạng thái "Chưa duyệt" chờ chị duyệt bên Phòng Marketing.</p></form>`};
 const offCard=p=>{if(!window.SPLIVE)return '';if(!OFS){loadOfs();return '<div class="card" style="margin-bottom:16px"><div class="empty">Đang đọc ưu đãi chung…</div></div>'}
  const pend=new Set(OFS.pending||[]),mine=(OFS.offers||[]).filter(o=>o['Gắn mã']===p.id),gen=(OFS.offers||[]).filter(o=>!o['Gắn mã']&&!o['Thuộc chiến dịch']&&o['Tình trạng']==='Đang chạy');
  const cur=st.of9&&st.of9.id===p.id?st.of9:null;

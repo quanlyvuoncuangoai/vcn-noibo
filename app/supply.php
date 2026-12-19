@@ -11,7 +11,7 @@ declare(strict_types=1);
  */
 require_once __DIR__ . '/pos.php';
 
-const SUP_EVERY = 1800;
+const SUP_EVERY = 600; // 10 phút (19/12)
 const SUP_KINDS = ['in' => 'Nhập hàng', 'out' => 'Xuất kho', 'huy' => 'Huỷ hàng', 'check' => 'Kiểm kho'];
 
 function sup_state(): array { return jload('supply_sync', []) + ['sent' => 0, 'at' => 0, 'n' => 0, 'err' => '', 'try' => 0]; }

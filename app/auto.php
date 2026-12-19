@@ -16,6 +16,7 @@ function auto_mods(): void
 function auto_due(): bool
 {
     if (!cfg('api_url')) return false;
+    if (is_file(DATA . '/ob_fast')) return true; // có khoản tiền vừa lưu
     $f = DATA . '/auto.json';
     $last = is_file($f) ? (int) ((json_decode((string) @file_get_contents($f), true) ?: [])['check'] ?? 0) : 0;
     return time() - $last >= AUTO_CHECK;
@@ -30,6 +31,7 @@ function auto_run(string $by = 'Tự động'): array
     if (!$lk || !flock($lk, LOCK_EX | LOCK_NB)) return ['skip' => 'Đang gửi ở nơi khác'];
     $log = [];
     try {
+        @unlink(DATA . '/ob_fast');
         $prev = json_decode((string) @file_get_contents(DATA . '/auto.json'), true) ?: [];
         @file_put_contents(DATA . '/auto.json', json_encode(['check' => time()] + $prev, JSON_UNESCAPED_UNICODE));
         auto_mods();
