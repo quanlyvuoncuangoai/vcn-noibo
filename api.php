@@ -389,6 +389,22 @@ try {
             if ($_SERVER['REQUEST_METHOD'] !== 'POST') out(['ok' => false, 'error' => 'Sai cách gọi'], 405);
             if (!($u['role'] === 'chi' || can($u, 'khach') || can($u, 'taichinh'))) out(['ok' => false, 'error' => 'Chỉ Sale, Tài chính hoặc chị xác nhận cọc'], 403);
             out(['ok' => true, 'coc' => vc_decide($code, !empty($body['ok']), (int) preg_replace('/\D/', '', (string) ($body['amt'] ?? '0')), (string) ($body['why'] ?? ''), giver_name($u))]);
+        // Xoá trường (chị dặn 19/12: thông tin trường mới có sửa, chưa có xoá). Chỉ chị xoá; dòng Pipeline chuyển sang tab ẩn "Khách đã xoá".
+        case 'saleDel':
+            if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị xoá khách'], 403);
+            $id = (string) ($body['id'] ?? '');
+            $why = mb_substr(trim((string) ($body['why'] ?? '')), 0, 300);
+            $p = null;
+            foreach ((sheet_data(false)['pipeline'] ?? []) as $x) if (($x['Opportunity ID'] ?? '') === $id) { $p = $x; break; }
+            if (!$p) out(['ok' => false, 'error' => 'Không tìm thấy khách, tải lại trang'], 404);
+            $fl = jload('close_flow', [])['rows'][$id] ?? null;
+            if (is_array($fl) && !empty($fl['coc']['done'])) out(['ok' => false, 'error' => 'Trường đã đóng cọc, huỷ đoàn và hoàn cọc trong khung chốt đoàn trước rồi mới xoá'], 409);
+            $args = ['action' => 'saleDel', 'row' => (int) ($p['_row'] ?? 0), 'id' => $id, 'by' => giver_name($u), 'why' => $why, 'name' => (string) ($p['Khách hàng'] ?? '')];
+            if (ob_on('sale')) { ob_push('sale', $args, [['op' => 'del', 'list' => 'pipeline', 'key' => 'Opportunity ID', 'id' => $id]], giver_name($u)); $r = ['id' => $id, 'queued' => true]; }
+            else $r = cfg('api_url') ? api_call('POST', [], $args) : ['id' => $id, 'demo' => true];
+            if (is_array($fl)) ob_locked(function () use ($id) { $d = jload('close_flow', []); unset($d['rows'][$id]); jsave('close_flow', $d); });
+            cache_stale();
+            out(['ok' => true, 'result' => $r]);
         // Lịch khách: check-in khách lẻ tại Vườn. Lưu web trước, đợt gửi kế ghi Sales OS · Đặt vé Web (Check-in lúc, Nhân viên check-in).
         case 'checkin':
             if (!can($u, 'quet_don') && !can($u, 'khach')) out(['ok' => false, 'error' => 'Bạn chưa có quyền check-in'], 403);

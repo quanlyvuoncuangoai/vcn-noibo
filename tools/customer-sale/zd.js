@@ -92,8 +92,8 @@ const ZD_CLOSED = /Đồng ý đặt đoàn|Đã đến|đã chốt/i;
       b: btn('contract') + btn('deposit') + (closed ? '' : btn('close')), k: mount('hd,coc') || wait('Tạo phiếu cọc là phần Sale tích, Tài chính xác nhận cọc hiện ở đây.') },
     { n: 'Vận hành chuẩn bị', done: cd('cb'), st: cd('cb') ? 'Vận hành đã chuẩn bị xong' : cd('coc') ? 'Vận hành đang chuẩn bị: gửi chương trình cho trường, đồ ăn, hoạt náo viên, nguyên vật liệu' : 'Mở khi Tài chính xác nhận cọc', b: '', k: mount('cb') },
     { n: 'Ngày đón, cô ký', done: cd('ky'), st: cd('ky') ? 'Cô đã ký biên bản' : cd('ngay') ? 'Chờ cô ký' : cd('cb') ? 'Chờ ngày đón' + (bk ? ' ' + dd(bk.date) : '') : 'Mở khi Vận hành chuẩn bị xong', b: '', k: mount('ngay,ky') },
-    { n: 'Thanh toán còn lại', done: cd('tt'), st: cd('tt') ? 'Tài chính đã xác nhận thu đủ' : cd('ky') ? 'Vận hành thu phần còn lại, Tài chính đối soát' : 'Mở khi cô ký xong', b: '', k: mount('tt') + (typeof zbFinish === 'function' ? zbFinish(id) : '') },
-    { n: 'Chăm sóc, kết ca', done: cd('rv'), st: cd('rv') ? 'Đã kết thúc hợp đồng' : cd('tt') ? 'Sale chăm sóc, các bộ phận ghi sự cố, cô review' : 'Mở khi thu đủ tiền', b: '', k: mount('csk,rv') + (typeof zbArchive === 'function' ? zbArchive(id) : '') },
+    { n: 'Thanh toán còn lại', done: cd('tt'), st: cd('tt') ? 'Tài chính đã xác nhận thu đủ' : cd('ky') ? 'Vận hành thu phần còn lại, Tài chính đối soát' : 'Mở khi cô ký xong', b: '', k: mount('tt') },
+    { n: 'Chăm sóc, kết ca', done: cd('rv'), st: cd('rv') ? 'Đã kết thúc hợp đồng' : cd('tt') ? 'Sale chăm sóc, các bộ phận ghi sự cố, cô review' : 'Mở khi thu đủ tiền', b: '', k: mount('csk,rv') + (typeof zbFinish === 'function' ? zbFinish(id) : '') + (typeof zbArchive === 'function' ? zbArchive(id) : '') },
   ];
   S.zdSig = S.zdSig || {}; S.zdSig[id] = ['hd', 'coc', 'cb', 'ngay', 'ky', 'tt', 'csk', 'rv'].map((k) => cd(k) ? 1 : 0).join('');
   const cur = steps.findIndex((x) => !x.done), open = S.zdOpen[id] !== undefined ? S.zdOpen[id] : (cur < 0 ? steps.length - 1 : cur);
@@ -225,3 +225,26 @@ xQuoteImg = async function () { const q = S.q; if (!q) return;
   const a = document.createElement('a'); a.download = `Bao-gia-${q.id}-v${q.v}.png`; a.href = url; document.body.appendChild(a); a.click(); a.remove();
   toast('Đã tải ảnh báo giá ' + q.id + ' v' + q.v + ', đang lưu vào tủ hồ sơ khách');
   return url; };
+
+// ===== Đợt 19/12 09:09 =====
+// ---- Nút SOS mỗi trường (chị dặn): cần Founder vào xử lý thì bấm, hiện ở Hôm nay của chị, ghi Founder OS tab SOS ----
+{ const _c = c360; c360 = function (id) { _c(id); const c = cust(id); if (!c || c.ws !== 'doan' || !yLive()) return;
+  const box = document.querySelector('.drawer .zdacts'); if (!box || box.querySelector('.zdsos')) return;
+  const d = document.createElement('details'); d.className = 'zdsos';
+  d.innerHTML = `<summary>🆘 SOS gọi Founder</summary><p class="sm muted">Chuyện vượt quyền Sale, cần chị vào xử lý ngay (trường phàn nàn nặng, đổi giá lớn, sự cố an toàn…). Chị thấy ở Hôm nay, ghi vào Founder OS.</p><textarea id="zdSosT" rows="2" placeholder="Vd: cô hiệu trưởng muốn giảm 15% mới chốt, em cần chị gọi lại trong hôm nay"></textarea><button class="btn sm" style="background:#b3261e;color:#fff" data-zdsos="${esc(id)}">Gửi SOS cho chị</button>`;
+  box.appendChild(d); }; }
+// ---- Xoá trường (chỉ chị): nằm trong form Sửa thông tin; dòng Pipeline chuyển sang tab ẩn "Khách đã xoá" ----
+{ const _e = editCust; editCust = function (cid) { _e(cid); const c = cust(cid), box = document.querySelector('.mbox'); if (!box || !c || !isBoss() || !yLive() || c.src !== 'pipe') return;
+  const d = document.createElement('details'); d.className = 'zddel';
+  d.innerHTML = `<summary>🗑 Xoá trường này</summary><p class="sm muted">Xoá khỏi Sales Pipeline (dòng cũ chép sang tab ẩn "Khách đã xoá" để cần thì lấy lại). Trường đã đóng cọc thì huỷ đoàn, hoàn cọc trước.</p><input id="zdDelWhy" placeholder="Lý do xoá (vd: trùng với dòng khác, nhập sai)"><button class="btn sm" style="background:#b3261e;color:#fff" data-zddel="${esc(cid)}">Xoá trường</button>`;
+  box.appendChild(d); }; }
+document.addEventListener('click', async (e) => { const b = e.target.closest('[data-zdsos],[data-zddel]'); if (!b) return; e.stopPropagation(); e.preventDefault();
+  if (b.dataset.zdsos) { const id = b.dataset.zdsos, c = cust(id), t = ($('#zdSosT') || {}).value || ''; if (t.trim().length < 5) return toast('Ghi rõ chuyện cần chị xử lý giúp nha'); b.disabled = true;
+    try { const r = await fetch('chotdoan-api.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': S.cd.csrf || LIVE.csrf }, body: JSON.stringify({ op: 'sos', cid: id, name: c ? c.name : '', dept: 'sale', t: t.trim() }) });
+      const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Lỗi'); tl(id, 'SOS gọi Founder: ' + t.trim()); toast('Đã gửi SOS, chị thấy ngay ở Hôm nay'); $('#zdSosT').value = ''; b.closest('details').open = false; }
+    catch (err) { toast('Chưa gửi được SOS: ' + err.message); } finally { b.disabled = false; } return; }
+  const id = b.dataset.zddel, c = cust(id); if (!c) return;
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Bấm lần nữa để xoá ' + c.name; return; }
+  b.disabled = true;
+  try { await liveApi('saleDel', { id, why: ($('#zdDelWhy') || {}).value || '' }); S.data.customers = S.data.customers.filter((x) => x.id !== id); save(); closeLayer(); render(true); toast('Đã xoá ' + c.name + ' (lưu bản cũ ở tab "Khách đã xoá")'); }
+  catch (err) { b.disabled = false; toast('Chưa xoá được: ' + err.message); } }, true);

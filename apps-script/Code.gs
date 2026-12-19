@@ -128,6 +128,8 @@ function doPost(e) {
     if (body.action === 'cdFile') return cdFile_(body);
     if (body.action === 'supplyLog') return supplyLog_(body);
     if (body.action === 'veCoc') return veCoc_(body);
+    if (body.action === 'sos') return sos_(body);
+    if (body.action === 'saleDel') return saleDel_(body);
     throw new Error('Thao tác không hợp lệ');
   });
 }
@@ -2009,6 +2011,9 @@ function cdFile_(b) {
       props.setProperty('CDF_' + cid, f.getId());
       CD_SUBS.forEach((n) => childFolder_(f, n));
     }
+    // Thư mục ảnh đoàn (chị dặn 19/12): ai có link cũng xem và bỏ ảnh vào được; Vận hành gửi hoạt náo viên, Sale gửi trường
+    let photo = '';
+    if (b.photo) { const pf = childFolder_(f, '5. Ảnh đoàn'); try { pf.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.EDIT); } catch (e) { /* tên miền chặn chia sẻ thì vẫn trả link */ } photo = pf.getUrl(); }
     const files = Array.isArray(b.files) ? b.files.slice(0, 10) : [];
     const sub = clean(b.sub);
     const to = sub ? childFolder_(f, sub) : f;
@@ -2017,7 +2022,50 @@ function cdFile_(b) {
       if (bytes.length > 10 * 1024 * 1024) throw new Error('File quá 10MB: ' + x.name);
       return to.createFile(Utilities.newBlob(bytes, x.mime || 'application/octet-stream', clean(x.name) || 'file')).getUrl();
     });
-    return { ok: true, folder: f.getUrl(), urls: urls };
+    return { ok: true, folder: f.getUrl(), photo: photo, urls: urls };
+  } finally { lock.releaseLock(); }
+}
+
+/* SOS (chị dặn 19/12): trường nào cần Founder vào xử lý thì bấm SOS; ghi file "VCN · Founder OS" tab SOS (tự tạo nếu chưa có) */
+const SOS_HEAD = ['Mã SOS', 'Thời gian', 'Mã trường', 'Tên trường', 'Chuyện cần Founder', 'Người gửi', 'Bộ phận', 'Trạng thái', 'Founder xử lý', 'Cập nhật'];
+function founderOs_() {
+  const props = PropertiesService.getScriptProperties();
+  let ss = null; const id = props.getProperty('FOUNDER_OS_ID');
+  if (id) { try { ss = SpreadsheetApp.openById(id); } catch (e) { ss = null; } }
+  if (!ss) { ss = SpreadsheetApp.create('VCN · Founder OS'); props.setProperty('FOUNDER_OS_ID', ss.getId()); const s0 = ss.getSheets()[0]; s0.setName('SOS'); }
+  let sh = ss.getSheetByName('SOS');
+  if (!sh) sh = ss.insertSheet('SOS');
+  if (sh.getLastRow() < 1) { sh.getRange(1, 1, 1, SOS_HEAD.length).setValues([SOS_HEAD]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  return { ss: ss, sh: sh };
+}
+function sos_(b) {
+  const code = String(b.code || '').trim();
+  if (!/^SOS-[\w-]{4,40}$/.test(code)) throw new Error('Mã SOS không hợp lệ');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const o = founderOs_(), sh = o.sh, n = sh.getLastRow();
+    const codes = n > 1 ? sh.getRange(2, 1, n - 1, 1).getValues().map((r) => String(r[0])) : [];
+    const i = codes.indexOf(code), now = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
+    const row = [code, String(b.at || now), String(b.cid || ''), String(b.name || ''), String(b.t || '').slice(0, 1500), String(b.by || ''), String(b.dept || ''), String(b.st || 'Mở'), String(b.fix || '').slice(0, 1000), now];
+    if (i >= 0) sh.getRange(i + 2, 8, 1, 3).setValues([[row[7], row[8], row[9]]]);
+    else sh.appendRow(row);
+    return { ok: true, code: code, url: o.ss.getUrl() };
+  } finally { lock.releaseLock(); }
+}
+/* Xoá trường (chỉ chị, 19/12): chuyển dòng Sales Pipeline sang tab "Khách đã xoá" rồi xoá, cần thì chép lại được */
+function saleDel_(b) {
+  const lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    const ss = SpreadsheetApp.openById(IDS.SALES), sh = ss.getSheetByName('Sales Pipeline');
+    const idx = headerIndex_(sh, 5);
+    const row = rowByCode_(sh, idx, b.row, b.id, 'Opportunity ID', 6);
+    if (!row) return { ok: true, id: b.id, gone: true };
+    const w = sh.getLastColumn(), vals = sh.getRange(row, 1, 1, w).getDisplayValues()[0], head = sh.getRange(5, 1, 1, w).getDisplayValues()[0];
+    let bin = ss.getSheetByName('Khách đã xoá');
+    if (!bin) { bin = ss.insertSheet('Khách đã xoá'); bin.getRange(1, 1, 1, w + 3).setValues([['Xoá lúc', 'Người xoá', 'Lý do'].concat(head)]).setFontWeight('bold'); bin.hideSheet(); }
+    bin.appendRow([Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm'), String(b.by || ''), String(b.why || '')].concat(vals));
+    sh.deleteRow(row);
+    return { ok: true, id: b.id };
   } finally { lock.releaseLock(); }
 }
 

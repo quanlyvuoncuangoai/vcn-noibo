@@ -498,6 +498,28 @@
     }).catch(() => { S.apMkt = { err: 1, camps: [], content: [], offers: [] }; }).finally(() => { S.apMktLoading = false; if (route() === 'homnay') render(); });
     return null;
   }
+  /* SOS (chị dặn 19/12): bộ phận bấm SOS trong hồ sơ trường khi cần Founder vào xử lý; hiện ở Hôm nay của chị và Phòng Vận hành. */
+  function sosLoad() {
+    if (S.sos || S.sosLoading) return S.sos;
+    S.sosLoading = true;
+    fetch('chotdoan-api.php?op=sos', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => { S.sos = j.ok ? j.sos || [] : []; })
+      .catch(() => { S.sos = []; }).finally(() => { S.sosLoading = false; if (['homnay', 'phong'].includes(route())) render(); });
+    return null;
+  }
+  function sosCard() {
+    const L = sosLoad() || [];
+    if (!L.length) return '';
+    const boss = S.user.role === 'chi';
+    return `<div class="card" style="border:2px solid #e2a29b;background:#fff6f5"><h2>🆘 SOS cần chị xử lý · ${L.length}</h2>${L.map((x) => `<div class="vh-line"><b>${esc(x.name || x.cid)}</b> <span class="small muted">${esc(x.dept)} · ${esc(x.by)} · ${esc(String(x.at || '').slice(11, 16))} ${esc(String(x.at || '').slice(8, 10) + '/' + String(x.at || '').slice(5, 7))}</span><div>${esc(x.t)}</div>`
+      + (boss ? `<div class="row" style="gap:6px;margin-top:6px"><input id="sosFix-${esc(x.code)}" placeholder="Chị xử lý thế nào (không bắt buộc)" style="flex:1;min-width:160px"><button class="btn sm" data-sosdone="${esc(x.code)}">Đã xử lý</button></div>` : '')
+      + '</div>').join('')}<p class="small muted" style="margin:8px 0 0">Ghi cả vào Founder OS, tab SOS.</p></div>`;
+  }
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-sosdone]'); if (!b) return; e.preventDefault(); const code = b.dataset.sosdone; b.disabled = true;
+    try { const r = await fetch('chotdoan-api.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': S.csrf }, body: JSON.stringify({ op: 'sosDone', code, fix: (document.getElementById('sosFix-' + code) || {}).value || '' }) });
+      const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Lỗi'); S.sos = (S.sos || []).filter((x) => x.code !== code); render(); }
+    catch (err) { b.disabled = false; S.toast = 'Chưa đóng được SOS: ' + err.message; toast(); }
+  });
   /* Phòng Tài chính: tóm tắt cọc chờ xác nhận, chờ chuyển tiền, ngân sách chờ duyệt (taichinh-api.php?a=sum), lấy khi mở trang. */
   function apFin() {
     if (S.apFin || S.apFinLoading || !can('taichinh')) return S.apFin;
@@ -747,6 +769,7 @@
           <a class="st" href="#viec"><b>${mine.length}</b><span>việc ${esc(who)}${late ? ` · ${late} trễ` : ''}</span></a>
         </div></div>
       ${shortcuts()}
+      ${boss && self ? sosCard() : ''}
       ${ap ? apCard(ap) : ''}
       ${cocMay() ? (cocLoad(), (S.cocList || []).filter((x) => x.st === 'cho').length ? `<a class="banner" style="display:block;margin-bottom:14px" href="#quet">📸 <b>${(S.cocList || []).filter((x) => x.st === 'cho').length} ảnh cọc vé web</b> khách đã gửi, chờ xác nhận. Bấm để xem.</a>` : '') : ''}
       <div class="grid g2">
@@ -3111,7 +3134,7 @@
     const step=(n,t,sub,ok)=>'<div class="vb-step'+(ok?' ok':'')+'"><span>'+(ok?'✓':n)+'</span><div><b>'+esc(t)+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</div></div>';
     return '<div class="sec">Lịch tuần này: bấm một ngày để xem đoàn, khách lẻ ngày đó</div>'+vbWeek('Hôm nay')+
       '<div class="vb-stats">'+stat(doan.length,'🚌 đoàn · '+peopleTxt(people(doan)),'brand')+stat(pl.nl+pl.be+pl.nho,'👨‍👩‍👧 khách lẻ · '+le.length+' đơn','sun')+stat(done+'/'+VB_DAILY.length,'việc Vận hành đã tích',done<VB_DAILY.length?'amber':'green')+
-        stat(ar.length,'khu cần xử lý',ar.length?'amber':'green','khu')+stat(inc.length,'sự cố đang mở',inc.length?'red':'green','inc')+stat(off.length,'người nghỉ hôm nay',off.length?'amber':'green','off')+'</div>'+more+
+        stat(ar.length,'khu cần xử lý',ar.length?'amber':'green','khu')+stat(inc.length,'sự cố đang mở',inc.length?'red':'green','inc')+stat(off.length,'người nghỉ hôm nay',off.length?'amber':'green','off')+'</div>'+more+sosCard()+
       step(1,'Kiểm tình trạng từng khu vực','Đã kiểm '+kn+'/'+zones.length+' khu'+(kbad?' · '+kbad+' khu cần xử lý':''),kn===zones.length)+
       '<div class="card"><div class="vb-chips">'+zones.map(z=>{const k=kd[z];return '<span class="chip '+(!k?'':k.st==='Ổn'?'green':'red')+'">'+esc(z)+(k?' · '+esc(k.st):' · chưa kiểm')+'</span>';}).join(' ')+'</div><p><button type="button" class="btn" data-vbtab="Khu &amp; sự cố">Đi kiểm khu</button></p></div>'+
       step(2,'Bàn giao việc cho nhân sự',work.length+' người đi làm'+(off.length?' · '+off.length+' người nghỉ: '+esc(off.map(p=>p.name).join(', ')):''),!!day.daily['Bàn giao việc cho nhân sự hôm nay'])+

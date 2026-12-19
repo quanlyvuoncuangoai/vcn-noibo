@@ -114,6 +114,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $m = $row['meta'] ?? [];
+// Khách trường gọi "cô", khách đoàn người lớn gọi "anh/chị" (chị dặn 19/12: mẫu hợp cả 2 dạng khách)
+$co = ((int) ($m['kids'] ?? 0) > 0 || preg_match('/trường|mầm non|tiểu học|thcs|lớp/iu', (string) ($m['name'] ?? ''))) ? 'cô' : 'anh/chị';
+$Co = $co === 'cô' ? 'Cô' : 'Anh/chị';
 $day = $row['ngay']['d'] ?? [];
 $v = vuon_info();
 $esc = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
@@ -141,14 +144,14 @@ button{min-height:48px;padding:10px 18px;border-radius:12px;border:0;background:
 </style></head><body><main>
 <div class="hd"><img src="assets/logo.png" alt="Logo Vườn Của Ngoại"><div><b>VƯỜN CỦA NGOẠI</b><?php if (!empty($v['addr'])): ?><small><?= $esc($v['addr']) ?></small><?php endif; ?><?php if (!empty($v['hot'])): ?><small>Hotline: <?= $esc($v['hot']) ?></small><?php endif; ?></div></div>
 <?php if (!$valid && !(is_array($row) && !empty($row[$kind]['done']))): ?>
-<h1>Link không còn dùng được</h1><p>Link đã hết hạn hoặc không đúng. Cô nhờ nhân viên vườn gửi lại link mới giúp em.</p>
+<h1>Link không còn dùng được</h1><p>Link đã hết hạn hoặc không đúng. <?= $Co ?> nhờ nhân viên vườn gửi lại link mới giúp em.</p>
 <?php elseif (!empty($row[$kind]['done'])): ?>
-<h1>Cảm ơn cô</h1><div class="ok"><?= $review ? 'Vườn đã nhận đánh giá của cô.' : 'Biên bản đã được ký lúc ' . $esc($row['ky']['at'] ?? '') . '.' ?></div>
+<h1>Cảm ơn <?= $co ?></h1><div class="ok"><?= $review ? 'Vườn đã nhận đánh giá của ' . $co . '.' : 'Biên bản đã được ký lúc ' . $esc($row['ky']['at'] ?? '') . '.' ?></div>
 <?php if (!$review && $remain > 0 && !empty($v['acc']) && empty($row['tt']['done'])): ?><h1 style="margin-top:18px">Thanh toán phần còn lại</h1><div id="qr"></div><?php endif; ?>
 <?php elseif ($review): ?>
-<h1>Cô thấy buổi trải nghiệm thế nào?</h1><p><?= $esc($m['name'] ?? '') ?><?= $date ? ' · ' . $date : '' ?></p>
+<h1><?= $Co ?> thấy buổi trải nghiệm thế nào?</h1><p><?= $esc($m['name'] ?? '') ?><?= $date ? ' · ' . $date : '' ?></p>
 <div class="stars" id="stars"><?php for ($i = 1; $i <= 5; $i++): ?><button type="button" data-s="<?= $i ?>" aria-label="<?= $i ?> sao">★</button><?php endfor; ?></div>
-<label for="t">Nhận xét của cô</label><textarea id="t" rows="4"></textarea>
+<label for="t">Nhận xét của <?= $co ?></label><textarea id="t" rows="4"></textarea>
 <div class="row"><button id="send">Gửi đánh giá</button></div><p class="err" id="err"></p>
 <?php else: ?>
 <h1>Biên bản nhận đoàn</h1><p><?= $esc($m['name'] ?? '') ?><?= $date ? ' · ' . $date : '' ?></p>
@@ -189,7 +192,7 @@ async function bbImg(){const W=900,c=document.createElement('canvas'),x=c.getCon
  const o=document.createElement('canvas');o.width=W;o.height=Math.min(1000,y+30);o.getContext('2d').drawImage(c,0,0);return o.toDataURL('image/png')}
 const st=$('stars');let s=0;
 if(st){st.onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;s=+b.dataset.s;st.querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.s<=s))};
- $('send').onclick=async()=>{if(!s)return err('Cô chọn số sao giúp em.');$('send').disabled=true;try{await post({s,t:$('t').value})}catch(e){err(e.message);$('send').disabled=false}}}
+ $('send').onclick=async()=>{if(!s)return err('<?= $Co ?> chọn số sao giúp em.');$('send').disabled=true;try{await post({s,t:$('t').value})}catch(e){err(e.message);$('send').disabled=false}}}
 const qr=$('qr');
 if(qr&&window.qrcode){const tlv=(i,v)=>i+String(v.length).padStart(2,'0')+v,crc=t=>{let c=0xFFFF;for(let k=0;k<t.length;k++){c^=t.charCodeAt(k)<<8;for(let i=0;i<8;i++)c=(c&0x8000?(c<<1)^0x1021:c<<1)&0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')};
  const amt=<?= json_encode((int) $remain) ?>,bank=<?= json_encode((string) ($v['bank'] ?? '')) ?>,acc=<?= json_encode((string) ($v['acc'] ?? '')) ?>,memo=<?= json_encode(strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $cid), -10)) . ' CON LAI') ?>;
