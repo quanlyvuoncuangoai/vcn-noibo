@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phòng AI · Vườn Của Ngoại</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fbf8f3;--card:#fff;--ink:#2b1d1a;--muted:#7a6b63;--line:#efe7dc;--gy:#f3efe9;--brand:#6e2b2b;--brand-2:#8f3a36;--sun:#f4ab1f;--sun-2:#fff3d6;
+  --green:#3d7a4a;--green-2:#e6f2e7;--amber:#a86a00;--amber-2:#fff1d1;--red:#b23a35;--red-2:#fde7e5;--sh:0 1px 2px rgba(60,30,20,.05),0 4px 18px rgba(60,30,20,.06);
+  font-family:"Be Vietnam Pro",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1280px;margin:0 auto;padding:14px 14px 40px}
+.muted{color:var(--muted)}.sm{font-size:13px}.red{color:var(--red)}.green{color:var(--green)}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.top h1{margin:0;font-size:22px;font-weight:800;line-height:1.15}.top small{display:block;color:var(--muted);font-size:13px}
+.logo{width:44px;height:44px;border-radius:13px;background:var(--brand);display:grid;place-items:center;flex:none;color:#fff;font-size:22px}
+.tabs{display:flex;gap:4px;overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:14px;padding:4px;margin-left:auto;scrollbar-width:none}
+.tabs a{flex:none;padding:8px 14px;border-radius:10px;text-decoration:none;color:var(--muted);font-weight:600;white-space:nowrap}
+.tabs a.on{background:var(--brand);color:#fff}.tabs .n{background:var(--sun);color:var(--brand);border-radius:999px;padding:0 7px;font-size:12px;margin-left:6px}
+/* 18/12: dải nâu, tab trên dải nâu như Phòng Sale (assets/phong.css) */
+.wrap>.top.vp-band{margin-top:-14px}.top.vp-band{margin-bottom:14px!important;padding-bottom:0!important}.top.vp-band .vp-tabs{flex-basis:100%;margin:4px 0 0!important;padding-top:4px!important;box-shadow:none!important;clip-path:none}.top.vp-band small a{color:#fff}
+.btn{border:0;border-radius:12px;padding:10px 16px;background:var(--brand);color:#fff;font-weight:700;cursor:pointer;min-height:44px}
+.btn.sun{background:var(--sun);color:var(--brand)}.btn.gr{background:var(--green)}
+.btn.gh{background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:600}
+.btn.sm{min-height:34px;padding:6px 12px;font-size:14px;border-radius:10px}.btn:disabled{opacity:.45;cursor:default}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;box-shadow:var(--sh)}
+input,select,textarea{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff;width:100%}
+label{display:block;font-size:13px;color:var(--muted);margin:8px 0 0}label input,label select,label textarea{margin-top:3px;color:var(--ink)}
+.note{background:var(--sun-2);border-radius:12px;padding:10px 12px;font-size:14px;margin:8px 0}
+.warn{background:var(--red-2);color:var(--red);border-radius:12px;padding:10px 12px;font-size:14px;margin:8px 0}
+.empty{color:var(--muted);text-align:center;padding:22px 8px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;z-index:99;max-width:92vw}.toast.err{background:var(--red)}
+.sec{font-weight:800;font-size:16px;margin:18px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sec .sp{flex:1}
+.pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;background:var(--gy);white-space:nowrap}.pill.g{background:var(--green-2);color:var(--green)}.pill.a{background:var(--amber-2);color:var(--amber)}.pill.r{background:var(--red-2);color:var(--red)}.pill.b{background:#e6eef7;color:#2c5b86}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}@media(max-width:640px){.row3{grid-template-columns:1fr}}
+.rq{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px;box-shadow:var(--sh)}
+.rq .h{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.rq .h .sp{flex:1}.rq p{margin:6px 0;white-space:pre-wrap}
+.rq .res{background:var(--green-2);border-radius:12px;padding:8px 10px;margin-top:6px;white-space:pre-wrap;font-size:14px}
+.chat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.chat .q{font-weight:600}.chat .a{white-space:pre-wrap;margin-top:6px;font-size:14px}.chat img{max-width:260px;border-radius:12px;margin:6px 6px 0 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}.seg button{border:0;background:#fff;padding:8px 14px;cursor:pointer;font-weight:600}.seg button.on{background:var(--brand);color:#fff}
+.ck{display:inline-flex;gap:6px;align-items:center;font-size:14px;color:var(--ink);margin:8px 12px 0 0}.ck input{width:auto}
+.ov{position:fixed;inset:0;background:rgba(43,29,26,.45);display:grid;place-items:center;z-index:50;padding:12px}
+.md{background:#fff;border-radius:20px;max-width:460px;width:100%;max-height:92vh;overflow:auto;padding:18px 18px 16px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.md h2{margin:0 0 8px;font-size:19px}.md .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.md .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+</style></head><body>
+<div class="wrap" id="app"><div class="empty">Đang mở Phòng AI…</div></div>
+<script>
+(() => {
+const API = 'ai-api.php';
+let CSRF = '', D = null;
+const S = { tab: '', prov: 'openai', img: false, f: 'mo' };
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const link = (s) => esc(s).replace(/https:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+function toast(m, err) { const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), err ? 6000 : 2800); }
+async function call(a, body) {
+  const r = await fetch(API + '?a=' + a, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': CSRF }, body: JSON.stringify(body), credentials: 'same-origin' } : { credentials: 'same-origin' });
+  let j; try { j = await r.json(); } catch (e) { throw new Error('Máy chủ trả về lỗi (' + r.status + ')'); }
+  if (!j.ok) throw new Error(j.error || 'Lỗi');
+  return j;
+}
+async function load(refresh) {
+  try { D = await call('data' + (refresh ? '&refresh=1' : '')); CSRF = D.csrf || CSRF; render(); }
+  catch (e) { $('#app').innerHTML = `<div class="warn">${esc(e.message)}</div>`; }
+}
+function modal(html) {
+  const o = document.createElement('div'); o.className = 'ov'; o.innerHTML = `<div class="md">${html}</div>`;
+  o.onclick = (e) => { if (e.target === o) o.remove(); }; document.body.appendChild(o);
+  $$('[data-x]', o).forEach((b) => (b.onclick = () => o.remove()));
+  return o;
+}
+const stPill = (t) => `<span class="pill ${t === 'Xong' ? 'g' : t === 'Đang làm' ? 'b' : t === 'Cần chị' ? 'a' : t === 'Đã huỷ' ? '' : 'r'}">${esc(t || 'Mới')}</span>`;
+const TABS = () => [['yeucau', '🧠 Việc cho Claude'], ['hoi', '💬 Hỏi ChatGPT, Gemini'], D.chi && ['caidat', '⚙️ Cài đặt']].filter(Boolean);
+function render() {
+  const tabs = TABS(), h = location.hash.slice(1);
+  S.tab = tabs.some((t) => t[0] === h) ? h : (S.tab || 'yeucau');
+  const at = D.pullAt ? new Date(D.pullAt * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
+  $('#app').innerHTML = `<div class="top vp-band"><div class="logo vp-name">🤖</div><div class="vp-keep"><h1 class="vp-name">Phòng AI</h1><small>Claude đọc yêu cầu mỗi sáng · kết quả đọc lúc ${at || '—'} · <a href="javascript:void 0" id="rf">↻ Đọc lại</a></small></div>
+    <nav class="tabs vp-tabs">${tabs.map(([k, n]) => `<a href="#${k}" class="${k === S.tab ? 'on' : ''}">${esc(n)}</a>`).join('')}</nav></div>
+    ${D.err ? `<div class="warn">Chưa nối được Task OS: ${esc(D.err)}. Yêu cầu vẫn lưu trên web, lần sau tự gửi lại.</div>` : ''}
+    <div id="body">${V[S.tab]()}</div>`;
+  $('#rf').onclick = () => load(true);
+  (B[S.tab] || (() => {}))();
+}
+window.addEventListener('hashchange', () => { if (D) render(); });
+const V = {}, B = {};
+
+/* ---------- Việc cho Claude ---------- */
+V.yeucau = () => {
+  const open = D.req.filter((r) => !['Xong', 'Đã huỷ'].includes(r['Trạng thái']));
+  const list = S.f === 'mo' ? open : D.req;
+  return `<div class="box"><div class="sec" style="margin-top:0">Ghi yêu cầu cho Claude</div>
+      <div class="muted sm">Mỗi sáng Claude tự đọc các yêu cầu "Mới", làm, rồi ghi kết quả ngay dưới yêu cầu. Việc nào cần chị quyết thì Claude ghi "Cần chị".</div>
+      <label>Yêu cầu<textarea id="rt" rows="4" placeholder="VD: Mỗi thứ Hai tổng hợp doanh thu quầy tuần trước, so với tuần trước nữa, ghi vào Phòng Tài chính"></textarea></label>
+      <div class="row3"><label>Phòng<select id="rr">${D.rooms.map((r) => `<option>${esc(r)}</option>`).join('')}</select></label>
+        <label>Loại<select id="rk">${D.kinds.map((r) => `<option>${esc(r)}</option>`).join('')}</select></label>
+        <label>Ưu tiên<select id="rp"><option>Thường</option><option>Gấp</option></select></label></div>
+      <div class="acts" style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn" id="radd">Gửi cho Claude</button></div></div>
+    <div class="sec">Yêu cầu · ${open.length} đang mở<span class="sp"></span><span class="seg"><button data-f="mo" class="${S.f === 'mo' ? 'on' : ''}">Đang mở</button><button data-f="all" class="${S.f === 'all' ? 'on' : ''}">Tất cả ${D.req.length}</button></span></div>
+    ${list.map((r) => `<div class="rq"><div class="h">${stPill(r['Trạng thái'])}${r['Ưu tiên'] === 'Gấp' ? '<span class="pill r">Gấp</span>' : ''}<b>${esc(r['Phòng'])}</b><span class="muted sm">· ${esc(r['Loại'])} · ${esc(r['Người gửi'])} · ${esc(r['Gửi lúc'])}</span><span class="sp"></span>
+        ${r['Trạng thái'] === 'Mới' ? `<button class="btn sm gh" data-cancel="${esc(r['Mã'])}">Huỷ</button>` : ''}${['Xong', 'Cần chị', 'Đã huỷ'].includes(r['Trạng thái']) ? `<button class="btn sm gh" data-again="${esc(r['Mã'])}">Gửi lại</button>` : ''}${D.chi ? ` <button class="btn sm gh" data-note="${esc(r['Mã'])}">Ghi chú</button>` : ''}</div>
+      <p>${esc(r['Yêu cầu'])}</p>${r['Ghi chú chị'] ? `<div class="note">Chị: ${esc(r['Ghi chú chị'])}</div>` : ''}
+      ${r['Kết quả'] ? `<div class="res">${link(r['Kết quả'])}${r['Link'] ? `<div style="margin-top:4px">${link(r['Link'])}</div>` : ''}<div class="muted sm" style="margin-top:4px">Claude · ${esc(r['Claude cập nhật lúc'])}</div></div>` : ''}
+      <div class="muted sm">${esc(r['Mã'])}</div></div>`).join('') || '<div class="empty">Chưa có yêu cầu.</div>'}`;
+};
+B.yeucau = () => {
+  $('#radd').onclick = async (e) => {
+    e.target.disabled = true;
+    try { const r = await call('add', { text: $('#rt').value, room: $('#rr').value, kind: $('#rk').value, pri: $('#rp').value }); toast('Đã gửi ' + r.code + '. Claude đọc vào sáng mai.'); load(); }
+    catch (err) { toast(err.message, 1); e.target.disabled = false; }
+  };
+  $$('[data-f]').forEach((b) => (b.onclick = () => { S.f = b.dataset.f; render(); }));
+  const set = async (body, msg) => { try { await call('set', body); toast(msg); load(); } catch (e) { toast(e.message, 1); } };
+  $$('[data-cancel]').forEach((b) => (b.onclick = () => set({ code: b.dataset.cancel, status: 'Đã huỷ' }, 'Đã huỷ yêu cầu')));
+  $$('[data-again]').forEach((b) => (b.onclick = () => set({ code: b.dataset.again, status: 'Mới' }, 'Đã gửi lại cho Claude')));
+  $$('[data-note]').forEach((b) => (b.onclick = () => {
+    const r = D.req.find((x) => x['Mã'] === b.dataset.note);
+    const o = modal(`<h2>Ghi chú cho Claude</h2><div class="muted sm">${esc(r['Yêu cầu']).slice(0, 200)}</div><label>Ghi chú<textarea id="nt" rows="4">${esc(r['Ghi chú chị'])}</textarea></label>
+      <div class="acts"><button class="btn gh" data-x>Huỷ</button><button class="btn gr" id="ok">Lưu</button></div>`);
+    $('#ok', o).onclick = async () => { o.remove(); set({ code: r['Mã'], note: $('#nt', o).value }, 'Đã lưu ghi chú'); };
+  }));
+};
+
+/* ---------- Hỏi ChatGPT, Gemini ---------- */
+V.hoi = () => {
+  const has = D.keys[S.prov], model = D.cfg[S.prov + (S.img ? '_img' : '')] || '';
+  return `<div class="box"><div class="sec" style="margin-top:0">Hỏi nhanh<span class="sp"></span><span class="seg"><button data-p="openai" class="${S.prov === 'openai' ? 'on' : ''}">ChatGPT</button><button data-p="gemini" class="${S.prov === 'gemini' ? 'on' : ''}">Gemini</button></span></div>
+      ${has ? '' : `<div class="note">Chưa có khoá ${S.prov === 'openai' ? 'ChatGPT' : 'Gemini'}. ${D.chi ? 'Chị vào tab Cài đặt để dán khoá.' : 'Nhờ chị dán khoá trong Cài đặt.'}</div>`}
+      <label>Câu hỏi hoặc mô tả ảnh<textarea id="q" rows="4" placeholder="${S.img ? 'VD: Ảnh món trà tắc mật ong trong ly thuỷ tinh, nền vườn xanh, ánh sáng tự nhiên, vuông' : 'VD: Viết 3 câu mở bài Facebook cho gói Trải nghiệm nông trại cuối tuần'}"></textarea></label>
+      <label class="ck"><input type="checkbox" id="im" ${S.img ? 'checked' : ''}> Tạo ảnh</label><span class="muted sm">Model: ${esc(model || 'chưa chọn')}</span>
+      <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn" id="ask" ${has ? '' : 'disabled'}>Hỏi</button></div></div>
+    <div class="sec">Đã hỏi gần đây</div>
+    ${D.chat.map((c) => `<div class="chat"><div class="muted sm">${c.prov === 'openai' ? 'ChatGPT' : 'Gemini'} · ${esc(c.model)} · ${esc(c.by)} · ${esc(c.at)}</div><div class="q">${esc(c.q)}</div>
+      ${c.a ? `<div class="a">${link(c.a)}</div>` : ''}${(c.img || []).map((u) => `<a href="${esc(u)}" target="_blank" download><img src="${esc(u)}" alt="Ảnh AI tạo"></a>`).join('')}</div>`).join('') || '<div class="empty">Chưa hỏi gì.</div>'}`;
+};
+B.hoi = () => {
+  $$('[data-p]').forEach((b) => (b.onclick = () => { S.prov = b.dataset.p; render(); }));
+  $('#im').onchange = (e) => { S.img = e.target.checked; const q = $('#q').value; render(); $('#q').value = q; };
+  $('#ask').onclick = async (e) => {
+    e.target.disabled = true; e.target.textContent = 'Đang hỏi…';
+    try { const r = await call('ask', { prov: S.prov, prompt: $('#q').value, img: S.img }); D.chat.unshift(r.chat); render(); }
+    catch (err) { toast(err.message, 1); e.target.disabled = false; e.target.textContent = 'Hỏi'; }
+  };
+};
+
+/* ---------- Cài đặt (chỉ chị) ---------- */
+V.caidat = () => {
+  const sel = (k, lab) => `<label>${lab}<div style="display:flex;gap:6px"><input id="m_${k}" value="${esc(D.cfg[k] || '')}" list="l_${k.split('_')[0]}" placeholder="Bấm Lấy danh sách rồi chọn"></div></label>`;
+  return `<div class="box"><div class="sec" style="margin-top:0">🔑 Khoá API</div>
+      <div class="muted sm">Chị tự dán khoá ở đây (đừng gửi khoá qua chat). Khoá lưu trên máy chủ noibo, không ai xem lại được, trang chỉ hiện 4 số cuối. Tiền dùng tính vào tài khoản ChatGPT / Google của chị.</div>
+      <label>Khoá ChatGPT (OpenAI) ${D.keys.openai ? `· đang có ${esc(D.keys.openai)}` : ''}<input id="k_openai" type="password" autocomplete="off" placeholder="${D.keys.openai ? 'Để trống = giữ khoá cũ' : 'sk-...'}"></label>
+      ${D.keys.openai ? '<label class="ck"><input type="checkbox" id="d_openai"> Xoá khoá ChatGPT</label>' : ''}
+      <label>Khoá Gemini (Google AI Studio) ${D.keys.gemini ? `· đang có ${esc(D.keys.gemini)}` : ''}<input id="k_gemini" type="password" autocomplete="off" placeholder="${D.keys.gemini ? 'Để trống = giữ khoá cũ' : 'AIza...'}"></label>
+      ${D.keys.gemini ? '<label class="ck"><input type="checkbox" id="d_gemini"> Xoá khoá Gemini</label>' : ''}
+      <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn" id="ksave">Lưu khoá</button></div></div>
+    <div class="box" style="margin-top:12px"><div class="sec" style="margin-top:0">Model dùng<span class="sp"></span><button class="btn sm gh" data-ml="openai">Lấy danh sách ChatGPT</button><button class="btn sm gh" data-ml="gemini">Lấy danh sách Gemini</button></div>
+      <datalist id="l_openai"></datalist><datalist id="l_gemini"></datalist>
+      ${sel('openai', 'ChatGPT trả lời chữ')}${sel('openai_img', 'ChatGPT tạo ảnh')}${sel('gemini', 'Gemini trả lời chữ')}${sel('gemini_img', 'Gemini tạo ảnh (ảnh món quầy)')}
+      <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn" id="msave">Lưu model</button></div></div>
+    <div class="note" style="margin-top:12px">Claude chạy mỗi sáng: đọc tab "Yêu cầu AI" trong Task OS (yêu cầu ở đây tự lên đó), làm từng yêu cầu "Mới", ghi Trạng thái, Kết quả, Link. Việc sửa noibo thì Claude tự làm, tự đưa lên như mọi lần.</div>`;
+};
+B.caidat = () => {
+  $('#ksave').onclick = async (e) => {
+    e.target.disabled = true;
+    try { await call('keys', { openai: $('#k_openai').value, gemini: $('#k_gemini').value, del: { openai: !!($('#d_openai') || {}).checked, gemini: !!($('#d_gemini') || {}).checked } }); toast('Đã lưu khoá'); load(); }
+    catch (err) { toast(err.message, 1); e.target.disabled = false; }
+  };
+  $$('[data-ml]').forEach((b) => (b.onclick = async () => {
+    b.disabled = true;
+    try { const r = await call('models&p=' + b.dataset.ml); $('#l_' + b.dataset.ml).innerHTML = r.models.map((m) => `<option value="${esc(m)}">`).join(''); toast(`Có ${r.models.length} model. Bấm vào ô để chọn.`); }
+    catch (err) { toast(err.message, 1); }
+    b.disabled = false;
+  }));
+  $('#msave').onclick = async () => {
+    try { await call('cfg', { openai: $('#m_openai').value, openai_img: $('#m_openai_img').value, gemini: $('#m_gemini').value, gemini_img: $('#m_gemini_img').value }); toast('Đã lưu model'); load(); }
+    catch (err) { toast(err.message, 1); }
+  };
+};
+
+load();
+})();
+</script>
+</body></html>
