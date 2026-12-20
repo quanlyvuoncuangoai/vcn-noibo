@@ -481,7 +481,10 @@ function meter(act, commit, plan) {
   return `<div class="meter ${over ? 'r' : ''}"><i style="width:${Math.min(100, pct(act, max))}%"></i>${commit ? `<i class="c" style="left:${pct(act, max)}%;width:${Math.min(100 - pct(act, max), pct(commit, max))}%"></i>` : ''}${plan ? `<span class="mk" style="left:calc(${Math.min(100, pct(plan, max))}% - 1px)" title="Dự toán ${vnd(plan)}"></span>` : ''}</div>`;
 }
 const profitCls = (n) => n > 0 ? 'pos' : n < 0 ? 'neg' : '';
-const reqTag = (r) => ({ wait: '<span class="tag y">Chờ duyệt</span>', ok: '<span class="tag b">Đã duyệt · chờ trả</span>', paid: '<span class="tag g">Đã trả</span>', no: '<span class="tag r">Không duyệt</span>' }[r.st]);
+/* Chờ chi (chị dặn 20/12): phiếu chờ duyệt vượt mức quản lý được chi (hạn mức cao nhất ở Trao quyền), chờ chị duyệt */
+const reqOver = (r) => r.st === 'wait' && ME.lim != null && r.v > ME.lim;
+const rqKey = (r) => (reqOver(r) ? 'over' : r.st);
+const reqTag = (r) => reqOver(r) ? '<span class="tag r">Chờ chi · vượt mức quản lý, chờ chị</span>' : ({ wait: '<span class="tag y">Chờ duyệt</span>', ok: '<span class="tag b">Đã duyệt · chờ trả</span>', paid: '<span class="tag g">Đã trả</span>', no: '<span class="tag r">Không duyệt</span>' }[r.st]);
 const projLink = (id) => id ? `<a href="#duan/${encodeURIComponent(id)}">${esc(short(projName(id), 40))}</a>` : '<span class="muted">Chung</span>';
 function reqCard(r) {
   const isUrl = /^https?:\/\//.test(r.proof || '');
@@ -598,15 +601,16 @@ function vProj(id) {
 function vReqs() {
   const f = UI.rq, pf = UI.rqp;
   const base = REQ.filter((r) => !pf || (pf === 'none' ? !r.proj : r.proj === pf));
-  const cnt = (k) => base.filter((r) => k === 'all' || r.st === k).length;
-  const list = base.filter((r) => f === 'all' || r.st === f).sort((a, b) => f === 'wait' ? (a.due || a.d || 0) - (b.due || b.d || 0) : (b.d || 0) - (a.d || 0));
+  const cnt = (k) => base.filter((r) => k === 'all' || rqKey(r) === k).length;
+  const list = base.filter((r) => f === 'all' || rqKey(r) === f).sort((a, b) => f === 'wait' || f === 'over' ? (a.due || a.d || 0) - (b.due || b.d || 0) : (b.d || 0) - (a.d || 0));
   const budW = TASKS.filter(budWait);
   const projOpts = [...new Set(REQ.map((r) => r.proj).filter(Boolean))];
   return `${budW.length ? `<div class="box"><div class="sech"><h2>Đề xuất ngân sách dự án <small>${budW.length} chờ duyệt</small></h2></div>
     ${budW.map((t) => { const p = PROJ[t.pj]; return `<div class="req wait"><div><b>${esc(t.title)}</b><div class="meta">${projLink(t.pj)}${p && p.budget ? ' · đang duyệt ' + vnd(p.budget) : ''}${t.due ? ' · cần trước ' + dm(t.due) : ''}</div><div class="meta">${esc(t.out)}</div></div><div class="amt">${vnd(budAmt(t))}</div>${ME.chi ? `<div class="acts"><button class="btn sm" data-bud="${esc(t.id)}|ok">Duyệt ngân sách</button><button class="btn gh sm" data-bud="${esc(t.id)}|no">Không duyệt</button></div>` : ''}</div>`; }).join('')}</div>` : ''}
   <div class="box"><div class="sech"><h2>Đề nghị chi & tạm ứng</h2>${can('denghi') ? '<button class="btn sm" data-newreq="">＋ Đề nghị chi</button>' : ''}</div>
-    <div class="filters"><div class="seg2">${[['all', 'Tất cả'], ['wait', 'Chờ duyệt'], ['ok', 'Đã duyệt · chờ trả'], ['paid', 'Đã trả'], ['no', 'Không duyệt']].map(([k, l]) => `<button data-rq="${k}" class="${f === k ? 'on' : ''}">${l}<span class="c">${cnt(k)}</span></button>`).join('')}</div>
+    <div class="filters"><div class="seg2">${[['all', 'Tất cả'], ['wait', 'Chờ duyệt'], ['over', 'Chờ chi'], ['ok', 'Đã duyệt · chờ trả'], ['paid', 'Đã trả'], ['no', 'Không duyệt']].map(([k, l]) => `<button data-rq="${k}" class="${f === k ? 'on' : ''}">${l}<span class="c">${cnt(k)}</span></button>`).join('')}</div>
       <select id="rqp"><option value="">Mọi dự án</option><option value="none" ${pf === 'none' ? 'selected' : ''}>Chưa gắn dự án</option>${projOpts.map((x) => `<option value="${esc(x)}" ${pf === x ? 'selected' : ''}>${esc(short(projName(x), 40))}</option>`).join('')}</select></div>
+    ${f === 'over' ? `<p class="muted sm" style="margin:0 0 10px">${ME.lim != null ? 'Chờ chi: phiếu lớn hơn <b>' + vnd(ME.lim) + '</b>, mức cao nhất quản lý được tự duyệt chi. Các khoản này chờ chị duyệt.' : 'Chưa đặt hạn mức chi cho quản lý nào nên chưa có khoản Chờ chi. Chị đặt ở Phòng Nhân sự › Trao quyền.'}</p>` : ''}
     ${list.length ? `<p class="muted sm" style="margin:0 0 10px">${list.length} phiếu · ${vnd(list.reduce((t, r) => t + r.v, 0))}</p>` + list.map(reqCard).join('') : '<div class="empty">Không có phiếu ở mục này.</div>'}
     <p class="muted sm" style="margin:12px 0 0">Phiếu ghi ở Financial OS · YeuCauChi. Đồng ý, không duyệt, báo đã trả lưu trên web ngay, Sheets nhận ở đợt gửi tới. Sổ 06 chỉ ghi khi tiền đã chuyển thật.</p></div>`;
 }
@@ -836,7 +840,7 @@ async function load(refresh, quiet) {
   const j = await api('data', null, refresh ? '&refresh=1' : '');
   const sig = (x) => x.at + '|' + JSON.stringify(x.pend || []) + '|' + JSON.stringify(x.data).length;
   const same = quiet && RAW && sig({ at: AT, pend: [...PEND], data: RAW }) === sig(j);
-  CSRF = j.csrf || CSRF; ME = { name: j.name, by: j.by, perms: j.perms || [], chi: !!j.chi }; RAW = j.data; AT = j.at; OB = j.outbox; PEND = new Set(j.pend || []); LOADED = Date.now();
+  CSRF = j.csrf || CSRF; ME = { name: j.name, by: j.by, perms: j.perms || [], chi: !!j.chi, lim: j.spendLimit == null ? null : num(j.spendLimit) }; RAW = j.data; AT = j.at; OB = j.outbox; PEND = new Set(j.pend || []); LOADED = Date.now();
   if (!same) render();
   if (j.stale) toast('Đang xem bản lưu cũ: ' + j.stale, 1);
   if (RAW.fin && RAW.fin.err) toast('Financial OS: ' + RAW.fin.err, 1);

@@ -40,6 +40,19 @@ function qy_limit(string $phone): ?int
     return $v === null || $v === '' ? null : (int) $v;
 }
 
+/** Mức chi lớn nhất mà quản lý (người được đặt hạn mức) tự duyệt được. Khoản đề nghị lớn hơn = "Chờ chi" (chị duyệt).
+ *  null = chưa đặt hạn mức cho ai. */
+function qy_spend_limit(): ?int
+{
+    $all = users(); $m = null;
+    foreach (qy_data()['limit'] as $ph => $v) {
+        $x = $all[$ph] ?? null;
+        if ($v === null || $v === '' || !$x || empty($x['active']) || ($x['role'] ?? '') === 'chi') continue;
+        $m = max($m ?? 0, (int) $v);
+    }
+    return $m;
+}
+
 function qy_log(array &$d, string $by, string $t): void
 {
     $d['log'][] = ['at' => (new DateTimeImmutable('now', new DateTimeZone('Asia/Ho_Chi_Minh')))->format('d/m/Y H:i'), 'by' => $by, 't' => $t];
