@@ -522,12 +522,17 @@
     if (q !== 'Đồng ý') return 'Chờ duyệt';
     return r['Thanh toán'] === 'Đã thanh toán' || r['Mã dòng tiền đã chi'] ? 'Đã thanh toán' : 'Chờ thanh toán';
   }
+  /* Chờ chi (chị dặn 20/12): phiếu chờ duyệt có số tiền vượt mức quản lý được chi (hạn mức cao nhất ở Phòng Nhân sự › Trao quyền), phải chờ chị duyệt.
+     myOver: vượt hạn mức của chính người đang xem (quản lý có hạn mức). */
+  const spendLim = () => (S.user && S.user.spendLimit != null && S.user.spendLimit !== '' ? num(S.user.spendLimit) : null);
+  const reqOver = (r) => r._st === 'Chờ duyệt' && spendLim() != null && num(r['Số tiền đề nghị']) > spendLim();
+  const myOver = (r) => S.user && S.user.limit != null && S.user.limit !== '' && num(r['Số tiền đề nghị']) > num(S.user.limit);
   const reqType = (r) => r['Loại phiếu'] || (/^TU_/.test(r['Mã yêu cầu']) ? 'Tạm ứng' : /^SUA_/.test(r['Mã yêu cầu']) ? 'Sửa phiếu' : 'Đề nghị chi');
   const reqLi = (r) => `<li class="click" data-req="${esc(r['Mã yêu cầu'])}"><div class="body">
       <div class="row"><span class="chip ${reqType(r) === 'Tạm ứng' ? 'blue' : reqType(r) === 'Sửa phiếu' ? 'red' : 'sun'}">${esc(reqType(r))}</span><span class="small muted">${esc(r['Mã yêu cầu'])} · ${esc(r['Ngày yêu cầu'])} · ${esc(r['Người yêu cầu'])}</span></div>
       <div class="t" style="margin-top:3px">${esc(r['Nội dung'])}</div>
       ${r['Hạn chi'] ? `<div class="s">Hạn chi ${esc(r['Hạn chi'])}</div>` : ''}</div>
-      <div style="text-align:right"><div class="num out">${money(r['Số tiền đề nghị'])}</div>${chip(r._st === 'Chờ thanh toán' ? 'Đã duyệt · chờ thanh toán' : r._st)}</div></li>`;
+      <div style="text-align:right"><div class="num out">${money(r['Số tiền đề nghị'])}</div>${reqOver(r) ? '<span class="chip red" title="Vượt mức quản lý được chi, chờ chị duyệt">Chờ chi</span>' : chip(r._st === 'Chờ thanh toán' ? 'Đã duyệt · chờ thanh toán' : r._st)}</div></li>`;
 
   /** Khách cần chăm: gọn còn tên, điện thoại (bấm gọi), tình trạng, lưu ý. Bấm dòng để sửa ngay. */
   const careLi = (c) => `<li class="click" data-care="${esc(c['Customer ID'])}"><div class="body">
@@ -545,7 +550,7 @@
     ['nghi', '🗓️', 'Xin nghỉ', ''], ['ytuong', '💡', 'Ghi ý tưởng', 'chienluoc'], ['gopy', '💬', 'Góp ý', 'gopy'],
   ];
   function shortcuts() {
-    const pend = can('duyetchi') ? D.requests().filter((r) => r._st === 'Chờ duyệt').length : 0;
+    const pend = can('duyetchi') ? D.requests().filter((r) => r._st === 'Chờ duyệt' && !myOver(r)).length : 0;
     const a = SHORTCUTS.filter(([k, , , p]) => !p || can(p));
     return `<div class="shortcuts">${a.map(([k, ic, n]) => `<button class="sc" data-sc="${k}"><span>${ic}</span>${n}${k === 'duyetchi' && pend ? ` <b class="cnt">${pend}</b>` : ''}</button>`).join('')}</div>`;
   }
@@ -566,7 +571,7 @@
     const dec = (S.data.tasks || []).filter((t) => t['Loại'] === 'Chờ duyệt' && !/Đã hủy|Hoàn thành/.test(t['Trạng thái'])).map(normTask);
     const check = D.openTasks().filter((t) => /Chờ kiểm tra|Chờ duyệt/.test(t['Trạng thái']));
     const leaves = (S.data.leaves || []).filter((l) => l['Trạng thái'] === 'Chờ duyệt');
-    const reqs = can('duyetchi') ? D.requests().filter((r) => r._st === 'Chờ duyệt') : [];
+    const reqs = can('duyetchi') ? D.requests().filter((r) => r._st === 'Chờ duyệt' && !myOver(r)) : [];
     return { dec, check, leaves, reqs, n: dec.length + check.length + leaves.length + reqs.length };
   }
   const decLi = (t) => `<li class="click" data-dec="${esc(t['Mã'])}"><div class="body">
@@ -1113,12 +1118,18 @@
               <div style="text-align:right"><div class="num ${x['Thu / Chi'] === 'Thu' ? 'in' : 'out'}">${x['Thu / Chi'] === 'Thu' ? '+' : '−'}${money(x['Số tiền'])}</div>${dup(x) ? '<span class="chip red">Có thể trùng</span>' : chip(x['Trạng thái'])}</div></li>`).join('')}</ul>` : '<div class="empty">Chưa có khoản nào.</div>'}</div>
           <p class="small muted">${can('thuchi_all') ? 'Của cả nhà.' : 'Chỉ các khoản bạn nhập.'} Khoản mới vào tab Nhập nhanh ở trạng thái Chờ đối soát.</p>`;
       }
-      const rs = D.requests();
-      const wait = rs.filter((r) => r._st === 'Chờ duyệt'), topay = rs.filter((r) => r._st === 'Chờ thanh toán');
+      const rs = D.requests(), L = spendLim();
+      const over = rs.filter(reqOver), wait = rs.filter((r) => r._st === 'Chờ duyệt' && !reqOver(r)), topay = rs.filter((r) => r._st === 'Chờ thanh toán');
+      const sumv = (a) => money(a.reduce((t, r) => t + num(r['Số tiền đề nghị']), 0));
+      const RG = { all: ['Tất cả', rs], wait: ['Chờ duyệt', wait], over: ['Chờ chi', over], pay: ['Chờ thanh toán', topay], done: ['Đã xong', rs.filter((r) => !['Chờ duyệt', 'Chờ thanh toán'].includes(r._st))] };
+      const rv = RG[S.rqView] ? S.rqView : 'all';
       return `<div class="filters">${seg}${btns}</div>
-        <div class="sum"><div class="card"><b style="color:var(--amber)">${wait.length}</b><span class="small muted">chờ duyệt · ${money(wait.reduce((a, r) => a + num(r['Số tiền đề nghị']), 0))}</span></div>
-          <div class="card"><b style="color:var(--blue)">${topay.length}</b><span class="small muted">đã duyệt, chờ thanh toán · ${money(topay.reduce((a, r) => a + num(r['Số tiền đề nghị']), 0))}</span></div></div>
-        <div class="card">${list(rs, reqLi, 'Chưa có phiếu nào.')}</div>
+        <div class="sum"><div class="card click" data-rqv="wait"><b style="color:var(--amber)">${wait.length}</b><span class="small muted">chờ duyệt · ${sumv(wait)}</span></div>
+          <div class="card click" data-rqv="over"><b style="color:var(--red)">${over.length}</b><span class="small muted">chờ chi · vượt mức quản lý, chờ chị · ${sumv(over)}</span></div>
+          <div class="card click" data-rqv="pay"><b style="color:var(--blue)">${topay.length}</b><span class="small muted">đã duyệt, chờ thanh toán · ${sumv(topay)}</span></div></div>
+        <div class="dtabs">${Object.entries(RG).map(([k, [l, a]]) => `<button data-rqv="${k}" class="${rv === k ? 'on' : ''}">${l} · ${a.length}</button>`).join('')}</div>
+        ${rv === 'over' ? `<div class="banner" style="margin:0 0 10px">${L != null ? `<b>Chờ chi</b>: phiếu lớn hơn <b>${money(L)}</b>, mức cao nhất quản lý được tự duyệt chi. Các khoản này chờ chị duyệt.` : 'Chưa đặt hạn mức chi cho quản lý nào, nên chưa có khoản Chờ chi. Chị đặt ở Phòng Nhân sự › Trao quyền › Hạn mức duyệt chi.'}</div>` : ''}
+        <div class="card">${list(RG[rv][1], reqLi, rv === 'all' ? 'Chưa có phiếu nào.' : 'Không có phiếu ở mục này.')}</div>
         <p class="small muted">Phiếu ghi vào Financial OS · YeuCauChi. Số tiền trên phiếu không sửa được: cần sửa thì mở phiếu, bấm Đề nghị sửa để tạo phiếu mới.</p>`;
     },
 
@@ -3004,10 +3015,10 @@
     if (!r) return;
     const links = String(r['Chứng từ'] || '').split(/\s+/).filter((x) => /^https:\/\//.test(x));
     const acts = [];
-    if (can('duyetchi') && r._st === 'Chờ duyệt') acts.push('<button class="btn" data-act="Đồng ý">✓ Đồng ý</button><button class="btn ghost" data-act="Từ chối">Từ chối</button>');
+    if (can('duyetchi') && r._st === 'Chờ duyệt') acts.push(myOver(r) ? `<div class="msg" style="flex-basis:100%">Chờ chi: khoản này vượt hạn mức duyệt của bạn (${money(S.user.limit)}), để chị duyệt.</div><button class="btn ghost" data-act="Từ chối">Từ chối</button>` : '<button class="btn" data-act="Đồng ý">✓ Đồng ý</button><button class="btn ghost" data-act="Từ chối">Từ chối</button>');
     if (can('thanhtoan') && r._st === 'Chờ thanh toán') acts.push('<select id="pm2" style="border:1px solid var(--line);border-radius:12px;padding:10px"><option>Chuyển khoản</option><option>Tiền mặt</option></select><button class="btn sun" data-act="paid">💸 Đã thanh toán</button>');
     if (can('denghi') && reqType(r) !== 'Sửa phiếu') acts.push('<button class="btn ghost" data-act="sua">✏️ Đề nghị sửa</button>');
-    const el = sheet(`<div class="row"><span class="chip sun">${esc(reqType(r))}</span>${chip(r._st === 'Chờ thanh toán' ? 'Đã duyệt · chờ thanh toán' : r._st)}</div>
+    const el = sheet(`<div class="row"><span class="chip sun">${esc(reqType(r))}</span>${reqOver(r) ? '<span class="chip red">Chờ chi · vượt mức quản lý, chờ chị</span>' : chip(r._st === 'Chờ thanh toán' ? 'Đã duyệt · chờ thanh toán' : r._st)}</div>
       <h2 style="margin-top:8px">${money(r['Số tiền đề nghị'])}</h2><div>${esc(r['Nội dung'])}</div>
       ${kv([['Mã phiếu', esc(r['Mã yêu cầu'])], ['Người đề nghị', esc(r['Người yêu cầu'])], ['Ngày', esc(r['Ngày yêu cầu'])], ['Hạn chi', esc(r['Hạn chi'])],
         ['Booking / đơn', esc(r['Mã booking / mua hàng'])], ['Dự án', esc(r['Mã dự án'])], ['Phiếu gốc', esc(r['Phiếu gốc'])],
@@ -3187,6 +3198,7 @@
       const q = document.getElementById('addq'); if (q) q.onclick = openQuick;
       const r = document.getElementById('addr'); if (r) r.onclick = () => openRequest();
       document.querySelectorAll('[data-tc]').forEach((b) => (b.onclick = () => { S.tcView = b.dataset.tc; render(); }));
+      document.querySelectorAll('[data-rqv]').forEach((b) => (b.onclick = () => { S.rqView = b.dataset.rqv; render(); }));
       document.querySelectorAll('[data-req]').forEach((li) => (li.onclick = () => openReq(li.dataset.req)));
       // 19/12: Tài chính bỏ khoản Nhập nhanh bị ghi trùng (Trạng thái "Loại · trùng", sổ không cộng) hoặc tính lại
       document.querySelectorAll('[data-qdup]').forEach((b) => (b.onclick = async () => {

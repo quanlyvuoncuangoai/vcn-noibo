@@ -54,7 +54,7 @@ try {
             foreach (ob_load()['queue'] as $it) if (in_array($it['room'] ?? '', ['taichinh', 'thuchi'], true)) $pend[] = (string) ($it['args']['code'] ?? '');
             tc_out(['ok' => true, 'data' => $d, 'at' => (int) ($sd['_at'] ?? 0), 'stale' => $sd['_stale'] ?? '', 'demo' => !empty($sd['_demo']),
                 'pend' => array_values(array_filter(array_unique($pend))), 'outbox' => ob_status(($u['role'] ?? '') === 'chi'),
-                'csrf' => $_SESSION['csrf'] ?? '', 'name' => $u['name'], 'by' => $by, 'perms' => perms_of($u), 'chi' => ($u['role'] ?? '') === 'chi']);
+                'csrf' => $_SESSION['csrf'] ?? '', 'name' => $u['name'], 'by' => $by, 'perms' => perms_of($u), 'chi' => ($u['role'] ?? '') === 'chi', 'spendLimit' => qy_spend_limit()]);
 
         case 'sum':
             // Tóm tắt cho Các phòng và ô Chờ chị duyệt (Hôm nay): cọc chờ xác nhận, đề nghị chi, ngân sách, việc Tài chính, quầy
