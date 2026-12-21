@@ -107,7 +107,8 @@ tr.soon td{background:var(--amber-2)}tr.late td{background:var(--red-2)}tr.done 
 .book button:hover{border-color:var(--sun)}.book button.in{background:var(--green-2);border-color:#cfe5d2}.book em{font-style:normal;color:var(--red);font-weight:700}
 .kids{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0;font-size:14px}.kids .r{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-top:4px}
 .kids .r>span{flex:1}.kids .qty button{width:30px;height:30px}
-.tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}.tools button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 2px;cursor:pointer;font-weight:600;font-size:12.5px;line-height:1.25;min-height:44px}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}.tools button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 2px;cursor:pointer;font-weight:600;font-size:12.5px;line-height:1.25;min-height:44px}
+.tools button small{display:block;font-size:11.5px;font-weight:500;color:var(--muted)}.tools button.set small{color:var(--brand)}.kline{display:flex;gap:6px;align-items:center;width:100%;margin-top:8px;border:1px dashed #e2c9a8;background:#fffaf2;border-radius:10px;padding:7px 10px;font-size:13.5px;cursor:pointer;text-align:left}.kline span{flex:1}.kline u{color:var(--brand);font-weight:600}
 .tools button:disabled{opacity:.4;cursor:default}.tools button.set{border-color:var(--sun);background:var(--sun-2)}
 .foot{flex:none;background:#fff;margin:8px -14px 0;padding:8px 14px 12px;border-top:1px solid var(--line);box-shadow:0 -6px 14px rgba(60,30,20,.05);border-radius:0 0 18px 18px}
 .foot .tot.big{margin-top:2px;border-top:0;padding-top:0;font-size:26px}
@@ -116,6 +117,14 @@ kbd{font:600 11px/1 ui-monospace,Menlo,monospace;background:rgba(0,0,0,.12);bord
 .hub .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}.hub .seg button{min-height:58px;font-size:16px}
 .hub details{border:1px solid var(--line);border-radius:12px;margin-top:8px}.hub summary{padding:10px 12px;cursor:pointer;font-weight:600;display:flex;justify-content:space-between}.hub summary span{color:var(--brand)}.hub details>div{padding:0 12px 10px}
 @media (max-width:700px){kbd{display:none}.more .pop{position:fixed;right:12px;top:110px}}
+.cc{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:#fffdf9}.cc-h{display:flex;gap:10px;align-items:center}
+.av{width:36px;height:36px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
+.cc-n{flex:1;min-width:0}.cc-n b{display:block;font-size:15px}.cc-n small{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc-x{border:0;background:none;font-size:22px;line-height:1;color:var(--muted);cursor:pointer;width:32px;height:32px;border-radius:8px}.cc-x:hover{background:var(--gy);color:var(--red)}
+.cc-l{margin-top:8px;padding:7px 10px;font-size:14px}
+.cc-m{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.cc-m>div{padding:6px 8px;text-align:center}.cc-m>div+div{border-left:1px solid var(--line)}.cc-m small{display:block;color:var(--muted);font-size:11.5px}.cc-m b{font-size:14.5px}
+.cc-s{font-size:13px;color:var(--muted);margin-top:6px}.cc-s .btn{width:100%}.lk{border:0;background:none;color:var(--brand);text-decoration:underline;cursor:pointer;font-size:13px;padding:0 2px}
 .hq{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.hq .kc.low{border-color:var(--red);background:var(--red-2)}
 </style></head><body>
 <div class="wrap" id="app"><div class="box"><p class="muted">Đang mở quầy…</p></div></div>
@@ -270,14 +279,12 @@ const rentRate = (n) => +(((D.cfg || {}).rentDep || {})[n] || 0);
 const kidAuto = (c) => kidsOf(c.lines) + (c.cust && c.lines.some((l) => l.wk) ? +c.cust.kid || 0 : 0);
 const kidN = (c) => (c.kids && c.kids.n != null ? c.kids.n : kidAuto(c));
 const kidBB = (c) => (c.kids && c.kids.bb) || 0;
-function kidsRow(c) {
-  const n = kidN(c), bb = kidBB(c), baby = c.cust && c.lines.some((l) => l.wk) ? +c.cust.baby || 0 : 0, rate = rentRate('Đồ bà ba');
-  if (!n && !bb && !c.kidsOpen) return `<button class="btn gh sm" data-kidopen style="width:100%;margin-top:8px">👶 Đơn có bé? Bấm để ghi số bé${baby ? ` (vé web có ${baby} bé dưới 3 tuổi)` : ''}</button>`;
-  const q = (k, v) => `<div class="qty"><button data-kid="${k},-1" aria-label="bớt">−</button><span>${v}</span><button data-kid="${k},1" aria-label="thêm">+</button></div>`;
-  return `<div class="kids"><b>👶 Bé trong đơn</b> <span class="sm muted">để chuẩn bị đồ bà ba, quà cho bé</span>
-    <div class="r"><span>Bé có vé <span class="sm muted">· mặc bà ba không cọc${kidAuto(c) && n !== kidAuto(c) ? ` · máy đếm ${kidAuto(c)}` : ''}</span></span>${q('n', n)}</div>
-    <div class="r"><span>Bé không vé muốn mặc bà ba <span class="sm muted">· phải cọc${rate ? ' ' + vnd(rate) + '/bộ' : ''}</span></span>${q('bb', bb)}</div>
-    ${baby ? `<div class="sm" style="color:var(--amber);margin-top:4px">Vé web có ${baby} bé dưới 3 tuổi: hỏi khách bé có mặc bà ba không.</div>` : ''}</div>`;
+/** Một dòng gọn trong giỏ khi đơn có bé (chị chê ô cũ chưa chuyên nghiệp 21/12): bấm mở hộp Bé, cọc đồ. */
+function kidLine(c) {
+  const n = kidN(c), bb = kidBB(c), baby = c.cust && c.lines.some((l) => l.wk) ? +c.cust.baby || 0 : 0;
+  if (!n && !bb && !baby) return '';
+  const txt = [n ? n + ' bé có vé' : '', bb ? bb + ' bé không vé mặc bà ba (cọc)' : '', baby ? baby + ' bé dưới 3 tuổi: hỏi khách' : ''].filter(Boolean).join(' · ');
+  return `<button class="kline" data-rentcart>👶 <span>${esc(txt)}</span><u>sửa</u></button>`;
 }
 /** Số bé không vé mặc bà ba → dòng "Đồ bà ba" trong cọc đồ của đơn (tiền cọc tự tính theo mức chị đặt). */
 function syncBB(c) {
@@ -291,18 +298,23 @@ function syncBB(c) {
 function rentCartModal(pre) {
   const c = cart(), items = D.rentItems || ['Đồ bà ba', 'Võng', 'Giường xếp', 'Bạt', 'Dụng cụ hái trái cây', 'Phụ kiện'], cur = c.rent || {}, got = Object.assign({}, pre || cur.items || {});
   const extra = Object.keys(got).filter((k) => !items.includes(k)), list = items.filter((n) => n !== 'Phụ kiện').concat(extra);
-  modal(`<h2>🧺 Cọc đồ trong đơn này</h2><p class="sm muted" style="margin:0 0 8px">Tiền cọc cộng vào tiền khách trả, không tính doanh thu, không ghi thu chi. Khách trả đồ thì hoàn ở tab Cọc đồ.</p>
+  const baby = c.cust && c.lines.some((l) => l.wk) ? +c.cust.baby || 0 : 0;
+  modal(`<h2>👶 Bé, cọc đồ trong đơn này</h2>
+    <div class="kids" style="margin:0 0 10px"><div class="r" style="margin:0"><span><b>Bé có vé</b> <span class="sm muted">· mặc bà ba không cọc${kidAuto(c) ? ' · máy đếm ' + kidAuto(c) : ''}</span></span><input id="rk" type="number" min="0" inputmode="numeric" value="${kidN(c) || ''}" placeholder="0" style="width:80px;text-align:right"></div>
+      ${baby ? `<div class="sm" style="color:var(--amber);margin-top:4px">Vé web có ${baby} bé dưới 3 tuổi: hỏi khách bé có mặc bà ba không. Bé không vé mặc thì ghi ở dòng Đồ bà ba bên dưới (có cọc).</div>` : ''}</div>
+    <p class="sm muted" style="margin:0 0 8px"><b>Cọc đồ:</b> bé không vé mặc bà ba, khách thuê võng, giường… Tiền cọc cộng vào tiền khách trả, không tính doanh thu; khách trả đồ thì hoàn ở tab Cọc đồ.</p>
     <div class="row2"><label>Số điện thoại khách <b class="red">*</b><input id="rp" inputmode="tel" value="${esc(cur.phone || (c.cust && c.cust.phone) || '')}"></label><label>Tên khách<input id="rn" value="${esc(cur.name || (c.cust && c.cust.name) || c.label || '')}"></label></div>
-    ${list.map((n, i) => `<div class="row2" style="align-items:center;margin-top:4px"><div><b>${esc(n)}</b>${rentRate(n) ? ` <span class="sm muted">cọc ${vnd(rentRate(n))}/bộ</span>` : ''}</div><input data-rq="${i}" data-n="${esc(n)}" type="number" min="0" inputmode="numeric" value="${got[n] || ''}" placeholder="0"></div>`).join('')}
+    ${list.map((n, i) => `<div class="row2" style="align-items:center;margin-top:4px"><div><b>${esc(n)}</b>${n === 'Đồ bà ba' ? ' <span class="sm muted">· bé không vé</span>' : ''}${rentRate(n) ? ` <span class="sm muted">cọc ${vnd(rentRate(n))}/bộ</span>` : ''}</div><input data-rq="${i}" data-n="${esc(n)}" type="number" min="0" inputmode="numeric" value="${got[n] || ''}" placeholder="0"></div>`).join('')}
     <div class="row2" style="align-items:center;margin-top:4px"><input id="rxn" placeholder="Phụ kiện khác (ghi rõ)" value=""><input id="rxq" type="number" min="0" inputmode="numeric" placeholder="0"></div>
     <label style="margin-top:8px">Tiền cọc (đ)<input id="rd" inputmode="numeric" value="${esc(cur.dep || '')}" placeholder="${Object.values((D.cfg || {}).rentDep || {}).length ? 'máy tự tính theo mức chị đặt' : 'gõ số tiền cọc'}"></label>
-    <div class="acts"><button class="btn gh" data-x>Huỷ</button><button class="btn" id="ok">Thêm vào đơn</button></div>`, (ov) => {
+    <div class="acts"><button class="btn gh" data-x>Huỷ</button><button class="btn" id="ok">Lưu vào đơn</button></div>`, (ov) => {
     let typed = !!cur.dep;
     const read = () => { const o = {}; ov.querySelectorAll('[data-rq]').forEach((x) => { if (+x.value > 0) o[x.dataset.n] = +x.value; }); const xn = $('#rxn', ov).value.trim(); if (xn && +$('#rxq', ov).value > 0) o[xn] = +$('#rxq', ov).value; return o; };
     const calc = () => { if (typed) return; const o = read(), v = Object.entries(o).reduce((t, [n, q]) => t + rentRate(n) * q, 0); if (v) $('#rd', ov).value = v; };
     ov.addEventListener('input', (e) => { if (e.target.id === 'rd') typed = !!e.target.value; else calc(); }); calc();
     $('#ok', ov).onclick = () => { const o = read(), ph = $('#rp', ov).value.replace(/\D/g, '');
-      if (!Object.keys(o).length) return toast('Ghi khách cầm đồ gì, mấy bộ', 1);
+      c.kids = { n: Math.max(0, +$('#rk', ov).value || 0), bb: o['Đồ bà ba'] || 0 };
+      if (!Object.keys(o).length) { c.rent = null; keep(); ov.remove(); return render(); }
       if (ph.length < 9) return toast('Ghi số điện thoại khách để gọi khi khách chưa trả đồ', 1);
       if (!num($('#rd', ov).value)) return toast('Ghi số tiền cọc', 1);
       c.rent = { items: o, dep: String(num($('#rd', ov).value)), phone: ph, name: $('#rn', ov).value.trim() }; c.rentNo = 0; keep(); ov.remove(); render(); };
@@ -449,24 +461,29 @@ async function p1Go(btn) {
   c.label = P.table.trim() ? P.table.trim() + (P.name.trim() ? ' · ' + P.name.trim() : '') : (P.name.trim() || j.cust.code);
   c.step = 2; UI.p1 = null; keep(); render(); toast((j.cust.old ? 'Khách cũ ' : 'Đã tạo mã khách ') + j.cust.code);
 }
+/** Thẻ khách trong giỏ (chị chê ô cũ "xấu, không chuyên nghiệp" 21/12): tên, mã, số tiền vé web chia cột. */
+function custCard(c) {
+  if (!c.cust) return `<div class="row2"><input id="lbl" placeholder="Tên khách / số bàn" value="${esc(c.label)}"><button class="btn gh sm" data-cust>＋ Gắn khách</button></div>`;
+  const u = c.cust, web = u.kind === 'le' && (u.items || u.paid || u.total), inBill = c.lines.some((l) => l.wk), left = wkLeft(u);
+  const sub = [u.code, u.pkg, u.n ? u.n + ' người' : '', u.phone ? u.phone.replace(/(\d{4})(\d{3})(\d+)/, '$1 $2 $3') + ' · ' + (u.pts || 0) + ' điểm' : ''].filter(Boolean).map(esc).join(' · ');
+  return `<div class="cc"><div class="cc-h"><div class="av">${esc((u.name || 'K').trim().split(/\s+/).pop().charAt(0).toUpperCase())}</div><div class="cc-n"><b>${esc(u.name || 'Khách')}</b><small>${sub}</small></div><button class="cc-x" data-uncust title="Bỏ khách khỏi đơn" aria-label="Bỏ khách">×</button></div>
+    <input id="lbl" class="cc-l" placeholder="Bàn / ghi chú đơn" value="${esc(c.label && c.label !== u.name ? c.label : '')}">
+    ${web ? `<div class="cc-m"><div><small>Tổng đơn</small><b>${u.total ? vnd(u.total) : '—'}</b></div><div><small>Đã cọc</small><b class="green">${vnd(u.paid || 0)}</b></div><div><small>Còn thu</small><b class="${left ? 'red' : 'green'}">${u.total ? vnd(left) : '—'}</b></div></div>
+      ${u.items ? `<div class="cc-s">Món đặt trước: ${esc(u.items)}</div>` : ''}
+      <div class="cc-s">${inBill ? `✓ Đơn vé đã vào hoá đơn, trừ cọc ${vnd(u.paid || 0)} <button class="lk" data-wkbill="0">bỏ</button>` : u.total && left ? `<button class="btn sm" data-wkbill="1">Thu phần còn lại ${vnd(left)}</button>` : 'Món mua thêm khách trả riêng.'}</div>` : ''}</div>`;
+}
 function vCart() {
   const c = cart(), t = totals();
   return `<div class="box cart"><div class="orders">${CARTS.map((x, i) => `<button data-ord="${i}" class="${i === CUR ? 'on' : ''}">${esc(x.label || 'Đơn ' + (i + 1))}${x.lines.length ? ' · ' + x.lines.reduce((a, l) => a + l.qty, 0) : ''}</button>`).join('')}<button data-ordnew title="Mở thêm đơn (bàn khác)">＋ Đơn</button></div>
-    <div class="row2"><input id="lbl" placeholder="Tên khách / số bàn" value="${esc(c.label)}"><div>${c.cust ? `<span class="tag b">${esc(c.cust.name)}${c.cust.code ? ' · ' + esc(c.cust.code) : ''}${c.cust.phone ? ' · ' + (c.cust.pts || 0) + ' điểm' : ''}</span> <button class="btn gh sm" data-uncust>Bỏ</button>` : '<button class="btn gh sm" data-cust style="width:100%">Gắn khách</button>'}</div></div>
+    ${custCard(c)}
     <div class="mid">
     ${c.ship && c.ship.on ? `<div class="note" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><div style="flex:1">🛵 <b>Đơn giao · ${esc(c.ship.via)}</b><div class="sm">${esc(c.ship.name)} · ${esc(c.ship.phone)}<br>${esc(c.ship.addr)}${c.ship.note ? '<br>' + esc(c.ship.note) : ''}</div></div><button class="btn gh sm" data-ship>Sửa</button><button class="btn gh sm" data-unship>Bỏ</button></div>` : ''}
-    ${c.cust && c.cust.kind === 'le' && (c.cust.items || c.cust.paid || c.cust.total) ? `<div class="note"><b>Đơn vé web ${esc(c.cust.code)}</b>${c.cust.pkg ? ' · ' + esc(c.cust.pkg) : ''}${c.cust.items ? `<br>Món đặt trước: ${esc(c.cust.items)}` : ''}
-      <br>${c.cust.total ? `Tổng đơn <b>${vnd(c.cust.total)}</b> · ` : ''}${wkMoney(c.cust)}
-      ${c.lines.some((l) => l.wk) ? `<div class="sm" style="margin-top:6px">Đã đưa đơn vé vào hoá đơn này, trừ ${c.cust.paid ? 'cọc ' + vnd(c.cust.paid) : '0đ'}. <button class="btn gh sm" data-wkbill="0">Bỏ</button></div>`
-        : c.cust.total && wkLeft(c.cust) ? `<div style="margin-top:6px"><button class="btn sm" data-wkbill="1">Thu phần còn lại của đơn vé: ${vnd(wkLeft(c.cust))}</button></div><div class="sm muted" style="margin-top:4px">Món mua thêm ở quầy khách trả riêng, không trừ tiền cọc.</div>`
-        : `<div class="sm muted" style="margin-top:4px">Món mua thêm ở quầy khách trả riêng, không trừ tiền ${c.cust.paid ? 'khách đã trả' : 'cọc'}.</div>`}</div>` : ''}
     <div class="lines">${c.lines.map((l, i) => `<div class="ln"><div class="click" data-note="${i}" title="Bấm để ghi chú món"><b>${esc(lineN(l))}</b>${partsOf(l).length ? `<small>gồm ${esc(partsTxt(partsOf(l)))}</small>` : ''}<small>${vnd(lineP(l))}${l.note ? ` · <b style="color:var(--amber)">${esc(l.note)}</b>` : ' · <u>ghi chú</u>'}${(l.sent || 0) >= l.qty ? ' · ✓ đã báo bếp' : (l.sent ? ` · đã báo bếp ${l.sent}` : '')}</small></div><div class="qty"><button data-qm="${i}">−</button><span>${l.qty}</span><button data-qp="${i}">+</button></div><b>${vnd(lineP(l) * l.qty)}</b></div>`).join('') || '<div class="empty">Bấm món bên trái để thêm.</div>'}</div>
-    ${c.lines.length ? kidsRow(c) : ''}
-    ${c.lines.length ? `<div class="row2" style="margin-top:8px;align-items:end"><label>Giờ lên món<select id="serve"><option value="">Lên ngay</option>${SERVE_SLOTS.map((h) => `<option value="${h}" ${c.serve === h ? 'selected' : ''}>${h}</option>`).join('')}<option value="*" ${c.serve && !SERVE_SLOTS.includes(c.serve) || (c.srvX && !c.serve) ? 'selected' : ''}>Giờ khác…</option></select></label>${c.srvX || (c.serve && !SERVE_SLOTS.includes(c.serve)) ? `<label>Giờ đặc biệt<input id="serveX" type="time" value="${esc(c.serve || '')}"></label>` : '<div></div>'}</div>` : ''}
+    ${c.lines.length ? kidLine(c) : ''}
     ${c.rent ? `<div class="note" style="display:flex;gap:8px;align-items:center"><div style="flex:1">🧺 <b>Cọc đồ:</b> ${esc(Object.entries(c.rent.items || {}).filter(([, q]) => q > 0).map(([n, q]) => q + ' ' + n).join(', '))} · <b>${num(c.rent.dep) ? vnd(c.rent.dep) : '<span class="red">chưa ghi tiền cọc</span>'}</b>${c.rent.phone || (c.cust && c.cust.phone) ? ' · ' + esc(c.rent.phone || c.cust.phone) : ' · <span class="red">thiếu SĐT</span>'}<div class="sm muted">Cộng vào tiền khách trả, hoàn lại khi khách trả đồ.</div></div><button class="btn gh sm" data-rentcart>Sửa</button><button class="btn gh sm" data-rentcartx>Bỏ</button></div>`
       : rentSuggest(c) ? `<div class="note" style="display:flex;gap:8px;align-items:center"><div style="flex:1">🧺 ${esc(rentSuggest(c).why)}: cọc ${esc(Object.entries(rentSuggest(c).items).map(([n, q]) => q + ' ' + n).join(', '))}?</div><button class="btn sm" data-rentcart="s">Thêm cọc</button><button class="btn gh sm" data-rentno>Không</button></div>` : ''}
     </div>
-    <div class="tools"><button data-bep ${c.lines.some((l) => l.qty > (l.sent || 0)) ? '' : 'disabled'}>🍳 Báo bếp${c.lines.some((l) => l.qty > (l.sent || 0)) && c.lines.some((l) => l.sent) ? '<br><small>món mới</small>' : ''}</button><button data-rentcart class="${c.rent ? 'set' : ''}" ${c.lines.length ? '' : 'disabled'}>🧺 Cọc đồ</button><button data-ship class="${c.ship && c.ship.on ? 'set' : ''}">🛵 Giao</button><button data-tamtinh ${c.lines.length ? '' : 'disabled'}>🖨 Tạm tính</button><button data-clear ${c.lines.length || c.cust ? '' : 'disabled'}>🗑 Xoá đơn</button></div>
+    <div class="tools"><button data-bep ${c.lines.some((l) => l.qty > (l.sent || 0)) ? '' : 'disabled'}>🍳 Báo bếp${c.lines.some((l) => l.qty > (l.sent || 0)) && c.lines.some((l) => l.sent) ? '<small>món mới</small>' : ''}</button><button data-srvbox class="${c.serve ? 'set' : ''}" ${c.lines.length ? '' : 'disabled'}>⏰ Lên món<small>${esc(c.serve || 'lên ngay')}</small></button><button data-rentcart class="${c.rent || kidN(c) ? 'set' : ''}" ${c.lines.length ? '' : 'disabled'}>👶 Bé, cọc đồ<small>${c.rent && num(c.rent.dep) ? 'cọc ' + vnd(c.rent.dep) : kidN(c) ? kidN(c) + ' bé' : '&nbsp;'}</small></button><button data-ship class="${c.ship && c.ship.on ? 'set' : ''}">🛵 Giao<small>${c.ship && c.ship.on ? esc(c.ship.via) : '&nbsp;'}</small></button><button data-tamtinh ${c.lines.length ? '' : 'disabled'}>🖨 Tạm tính</button><button data-clear ${c.lines.length || c.cust ? '' : 'disabled'}>🗑 Xoá đơn</button></div>
     <div class="foot"><div class="tot sm"><span>${c.lines.reduce((a, l) => a + l.qty, 0)} món · tạm tính ${vnd(t.sub)}</span><span>${t.disc ? 'giảm −' + vnd(t.disc) : ''}${t.pre ? ' · trả trước −' + vnd(t.pre) : ''}${t.ptsV ? ' · điểm −' + vnd(t.ptsV) : ''}${t.coc ? ' · cọc +' + vnd(t.coc) : ''}</span></div>
       <div class="tot big"><span>Khách cần trả</span><span>${vnd(t.grand)}</span></div>
       <button class="paybig" data-hub ${c.lines.length ? '' : 'disabled'}>Thanh toán<kbd>F9</kbd></button></div></div>`;
@@ -766,6 +783,8 @@ document.addEventListener('click', async (e) => {
     if (ds.clear !== undefined) { if (c.lines.length && !await confirmBox()) return; clearTimeout(SYNC); api('openDrop', { key: c.key }).catch(() => {}); CARTS[CUR] = newCart(); localStorage.setItem('posCarts', JSON.stringify(CARTS)); return render(); }
     if (ds.pay) return payModal(ds.pay);
     if (ds.hub !== undefined) return payHub();
+    if (ds.srvbox !== undefined) return modal(`<h2>⏰ Giờ lên món</h2><p class="sm muted" style="margin:0 0 8px">Bếp, hoá đơn xếp theo giờ này. Món sắp tới giờ tô màu.</p><div class="chips srv"><button data-srv="" class="${!c.serve ? 'on' : ''}">Lên ngay</button>${SERVE_SLOTS.map((h) => `<button data-srv="${h}" class="${c.serve === h ? 'on' : ''}">${h}</button>`).join('')}</div>
+      <label>Giờ khác<input id="serveX" type="time" value="${esc(c.serve && !SERVE_SLOTS.includes(c.serve) ? c.serve : '')}"></label><div class="acts"><button class="btn" data-x>Xong</button></div>`, (ov) => ov.addEventListener('click', (e) => { if (e.target.closest('[data-srv]')) setTimeout(() => ov.remove(), 0); }));
     if (ds.kidopen !== undefined) { c.kidsOpen = 1; keep(); return render(); }
     if (ds.kid) { const [k, d] = ds.kid.split(','), o = { n: kidN(c), bb: kidBB(c) }; o[k] = Math.max(0, o[k] + +d); c.kids = o; if (k === 'bb') syncBB(c); keep(); return render(); }
     if (ds.wkgo) { const w = (D.walkins || []).find((x) => x.code === ds.wkgo); if (!w) return; return wkGo(w, t); }
@@ -852,7 +871,7 @@ document.addEventListener('input', (e) => {
   const id = e.target.id, c = D && cart();
   if (id === 'kq') { UI.kq = e.target.value; render(); const k = $('#kq'); k.focus(); k.setSelectionRange(k.value.length, k.value.length); return; }
   if (id === 'q') { UI.q = e.target.value; UI.focus = true; render(); UI.focus = false; return; }
-  if (id === 'lbl') { c.label = e.target.value; keep(); return; }
+  if (id === 'lbl') { c.label = e.target.value.trim() ? (c.cust && c.cust.name && !e.target.value.includes(c.cust.name) ? e.target.value + ' · ' + c.cust.name : e.target.value) : (c.cust && c.cust.name) || ''; keep(); return; }
   if (id === 'p1name' || id === 'p1table' || id === 'p1phone') { UI.p1[id.slice(2)] = e.target.value; if (id === 'p1phone') p1Find(); return; }
   if (id === 'disc' || id === 'pre' || id === 'dwhy' || id === 'pts') { c[id === 'dwhy' ? 'discWhy' : id] = e.target.value; keep(); return; }
   if (id === 'ccount' || id === 'cstart') return lechNow();
