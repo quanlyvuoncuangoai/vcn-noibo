@@ -14,7 +14,7 @@ const NS_TTL = 600;
 const NS_COLS = [
     'person' => ['Họ và tên', 'Mã vị trí chính', 'Số điện thoại', 'Ngày bắt đầu', 'Trạng thái', 'Loại hợp đồng', 'Link hồ sơ / hợp đồng', 'Người phụ trách',
         'Ghi chú cần thiết', 'Ngày kết thúc', 'Tình trạng đào tạo', 'Ngày nghỉ cố định', 'Lộ trình đào tạo thêm'],
-    'hnv' => ['Họ và tên', 'Số điện thoại', 'Ngày bắt đầu', 'Trạng thái', 'Ghi chú cần thiết', 'Người phụ trách', 'Lộ trình đào tạo thêm', 'Cập nhật lúc'],
+    'hnv' => ['Họ và tên', 'Số điện thoại', 'Ngày bắt đầu', 'Trạng thái', 'Ghi chú cần thiết', 'Người phụ trách', 'Lộ trình đào tạo thêm', 'Cập nhật lúc', 'Ngân hàng', 'Số tài khoản', 'Chủ tài khoản'],
     'bonus' => ['Bộ phận', 'Loại', 'Nội dung', 'Mức', 'Cách tính', 'Điều kiện', 'Trạng thái', 'Người cập nhật', 'Cập nhật lúc'],
     // Đăng tuyển (chị dặn 21/12): ghi People OS tab Đăng tuyển; hai cột tự đếm là công thức, web không ghi
     'tuyen' => ['Đợt tuyển', 'Vị trí', 'Mã vị trí', 'Bộ phận', 'Số người cần', 'Lịch làm', 'Lương', 'Thưởng & phụ cấp', 'Lịch thử việc', 'Yêu cầu', 'Nơi đăng',
@@ -25,7 +25,7 @@ const NS_COLS = [
     // Chế độ theo bộ phận (chị duyệt 21/12): mỗi bộ phận một dòng, People OS tab Chế độ theo bộ phận
     'chedo' => ['Cơ sở lương', 'Mức lương (đ)', 'Công chuẩn tháng', 'Thử việc', 'Lương thử việc (%)', 'Ngày nghỉ mỗi tháng', 'Ngày nghỉ cố định', 'Báo nghỉ trước (ngày)', 'Giờ làm',
         'Chế độ khác', 'Người cập nhật', 'Cập nhật lúc'],
-    'personPay' => ['Cơ sở lương hiện hành', 'Lương tháng / đơn giá (đ)', 'Công chuẩn tháng', 'Ngày hiệu lực lương', 'Căn cứ / thỏa thuận lương', 'Ghi chú lương'],
+    'personPay' => ['Cơ sở lương hiện hành', 'Lương tháng / đơn giá (đ)', 'Công chuẩn tháng', 'Ngày hiệu lực lương', 'Căn cứ / thỏa thuận lương', 'Ghi chú lương', 'Ngân hàng', 'Số tài khoản', 'Chủ tài khoản'],
     'eval' => ['Mã vị trí kỳ đánh giá', 'Điểm TC1', 'Điểm TC2', 'Điểm TC3', 'Điểm TC4', 'Điểm TC5', 'Minh chứng / link', 'Người đánh giá', 'Ý kiến nhân sự',
         'Hành động tháng tới', 'Phê duyệt', 'Người duyệt', 'Ngày duyệt', 'An toàn / sự cố cần rà soát'],
     'att' => ['Người xác nhận', 'Ghi chú / số giờ khác', 'Duyệt tháng', 'Ngày duyệt'], // + ngày 1..31
@@ -165,7 +165,7 @@ function ns_next_code(string $prefix, array $staff): string
     return $prefix . '-' . str_pad((string) ($n + 1), 3, '0', STR_PAD_LEFT);
 }
 
-const NS_PAY_STAFF = ['Cơ sở lương hiện hành', 'Lương tháng / đơn giá (đ)', 'Công chuẩn tháng', 'Ngày hiệu lực lương', 'Căn cứ / thỏa thuận lương', 'Ghi chú lương'];
+const NS_PAY_STAFF = ['Cơ sở lương hiện hành', 'Lương tháng / đơn giá (đ)', 'Công chuẩn tháng', 'Ngày hiệu lực lương', 'Căn cứ / thỏa thuận lương', 'Ghi chú lương', 'Ngân hàng', 'Số tài khoản', 'Chủ tài khoản'];
 
 /** Hoạt náo viên: vị trí VT05 hoặc mã HNV-. */
 function ns_is_hnv(array $s): bool { return ($s['Mã vị trí chính'] ?? '') === 'VT05' || str_starts_with((string) ($s['Mã nhân sự'] ?? ''), 'HNV-'); }

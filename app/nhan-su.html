@@ -118,6 +118,8 @@ details.grp{background:#fff;border:1px solid var(--line);border-radius:14px;padd
 .dti{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#f3efe8;display:block}
 .dti img{width:100%;height:100%;object-fit:cover;display:block}
 .dti button{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}
+.td-c .sub{margin-top:2px}.td-more summary,.vt-row summary{cursor:pointer;color:var(--brand,#6b2d2a);font-weight:600;list-style:none}.td-more summary::-webkit-details-marker,.vt-row summary::-webkit-details-marker{display:none}.td-more summary:before{content:'▸ '}.td-more[open] summary:before{content:'▾ '}
+.vt-row{padding:10px 4px;border-bottom:1px solid var(--line,#eee)}.vt-row:last-child{border-bottom:0}.vt-row .sp{flex:1}.vt-row>summary{display:flex;gap:8px;align-items:center;color:var(--ink,#222);font-weight:400}.vt-row>summary:before{content:'▸';color:var(--muted,#999)}.vt-row[open]>summary:before{content:'▾'}
 </style></head><body>
 <div class="wrap" id="app"><div class="empty">Đang mở Phòng Nhân sự…</div></div>
 <script>
@@ -131,6 +133,45 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const num = (v) => { if (typeof v === 'number') return v; const s = String(v ?? '').trim(); if (!s) return NaN; const t = s.replace(/[^\d,.\-]/g, ''); return /,\d{1,2}$/.test(t) ? Number(t.replace(/\./g, '').replace(',', '.')) : Number(t.replace(/[.,](?=\d{3}\b)/g, '').replace(',', '.')); };
 const nz = (v) => { const n = num(v); return isNaN(n) ? 0 : n; };
 const money = (v) => isNaN(num(v)) || String(v ?? '').trim() === '' ? '—' : Math.round(num(v)).toLocaleString('vi-VN') + ' đ';
+const noMark = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
+/* ---------- Chuyển lương bằng VietQR (chị dặn 21/12 tối): mỗi người có ngân hàng + số tài khoản, chị bấm tạo QR, tự ghi số tiền và nội dung ---------- */
+const BANKS = [['970436', 'Vietcombank'], ['970407', 'Techcombank'], ['970422', 'MB Bank'], ['970418', 'BIDV'], ['970415', 'VietinBank'], ['970405', 'Agribank'], ['970416', 'ACB'],
+  ['970423', 'TPBank'], ['970432', 'VPBank'], ['970403', 'Sacombank'], ['970441', 'VIB'], ['970443', 'SHB'], ['970437', 'HDBank'], ['970448', 'OCB'], ['970426', 'MSB'],
+  ['970440', 'SeABank'], ['970431', 'Eximbank'], ['970449', 'LPBank'], ['970428', 'Nam A Bank'], ['970454', 'BVBank'], ['970452', 'KienlongBank'], ['970412', 'PVcomBank'],
+  ['970409', 'Bac A Bank'], ['970425', 'ABBank'], ['970419', 'NCB'], ['970429', 'SCB'], ['970400', 'Saigonbank'], ['546034', 'Cake by VPBank'], ['963388', 'Timo']];
+const binOf = (name) => (BANKS.find((b) => b[1] === name) || [''])[0];
+let qrLib = null;
+function needQr(cb) { if (window.qrcode) return cb(); if (!qrLib) { qrLib = document.createElement('script'); qrLib.src = 'assets/qrcode.js'; document.head.appendChild(qrLib); } qrLib.addEventListener('load', cb); }
+function crc16(t) { let c = 0xFFFF; for (let k = 0; k < t.length; k++) { c ^= t.charCodeAt(k) << 8; for (let i = 0; i < 8; i++) c = (c & 0x8000 ? (c << 1) ^ 0x1021 : c << 1) & 0xFFFF; } return c.toString(16).toUpperCase().padStart(4, '0'); }
+const tlv = (i, v) => i + String(v.length).padStart(2, '0') + v;
+function vietqrText(bin, acc, amt, memo) {
+  const p = tlv('00', '01') + tlv('01', amt > 0 ? '12' : '11') + tlv('38', tlv('00', 'A000000727') + tlv('01', tlv('00', bin) + tlv('01', acc)) + tlv('02', 'QRIBFTTA')) + tlv('53', '704')
+    + (amt > 0 ? tlv('54', String(Math.round(amt))) : '') + tlv('58', 'VN') + (memo ? tlv('62', tlv('08', memo)) : '') + '6304';
+  return p + crc16(p);
+}
+const memoClean = (x) => noMark(x).replace(/[^A-Za-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 50);
+function qrPay(s, amt, memo) {
+  if (!s) return;
+  const acc = String(s['Số tài khoản'] || '').replace(/\s/g, ''), bin = binOf(s['Ngân hàng']);
+  const mm = ((S.month instanceof Date ? S.month : now).getMonth() + 1);
+  const def = memo || `LUONG T${mm} ${s['Họ và tên'] || ''}`;
+  const o = modal(`<h2>💸 Chuyển tiền · ${esc(s['Họ và tên'])}</h2>
+    ${acc && bin ? '' : '<p class="red sm">Người này chưa có ngân hàng hoặc số tài khoản. Mở hồ sơ để ghi trước.</p>'}
+    <div class="row2"><label>Số tiền (đ)<input id="qAmt" inputmode="numeric" value="${amt > 0 ? Math.round(amt).toLocaleString('vi-VN') : ''}" placeholder="vd. 6.800.000"></label>
+    <label>Nội dung chuyển<input id="qMemo" value="${esc(memoClean(def))}" maxlength="50"></label></div>
+    <div id="qBox" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:8px"></div>
+    <p class="muted sm">Mở app ngân hàng, quét mã: số tài khoản, số tiền, nội dung tự điền. Nội dung không dấu để ngân hàng nào cũng đọc được.</p>
+    <div class="acts"><button class="btn gh" data-x>Đóng</button></div>`);
+  const draw = () => {
+    if (!acc || !bin) return;
+    const a = nz(String($('#qAmt', o).value).replace(/\D/g, '')), m = memoClean($('#qMemo', o).value);
+    needQr(() => { const q = window.qrcode(0, 'M'); q.addData(vietqrText(bin, acc, a, m)); q.make();
+      $('#qBox', o).innerHTML = `<div style="width:200px">${q.createSvgTag(5, 2)}</div><div class="sm"><b style="font-size:20px">${a ? money(a) : 'Chưa ghi số tiền'}</b><br>${esc(s['Ngân hàng'])} · ${esc(acc)}${s['Chủ tài khoản'] ? '<br>' + esc(s['Chủ tài khoản']) : ''}<br>Nội dung: <b>${esc(m)}</b></div>`; });
+  };
+  $('#qAmt', o).oninput = (e) => { const d = e.target.value.replace(/\D/g, ''); e.target.value = d ? (+d).toLocaleString('vi-VN') : ''; draw(); };
+  $('#qMemo', o).oninput = draw;
+  draw();
+}
 const pkey = (s) => String(s || '').trim().split(/\s+/).pop().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 const now = new Date();
 const mk = (m) => `${m.getMonth() + 1}/${m.getFullYear()}`; // khoá tháng "12/2026"
@@ -289,6 +330,10 @@ function personForm(s, prefix, pre, after) {
     <label>Người phụ trách<input name="Người phụ trách" value="${v('Người phụ trách')}"></label>`}
     ${hnvOnly || isHnvP ? '' : `<label>Ngày nghỉ cố định trong tuần (chấm công tự điền nghỉ lịch)</label><div>${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((d) => `<label class="ck"><input type="checkbox" data-off value="${d}" ${fixedOff(s).includes(d) ? 'checked' : ''}>${d}</label>`).join('')}</div>`}
     <label>${hnvOnly || isHnvP ? 'Kỹ năng, ghi chú' : 'Ghi chú cần thiết'}<textarea name="Ghi chú cần thiết" rows="2">${v('Ghi chú cần thiết')}</textarea></label>
+    ${CAN.luong || (CAN.hnv && (isTvC || isHnvP)) ? `<div class="sec">🏦 Tài khoản nhận lương<span class="sp"></span>${s && s['Số tài khoản'] ? `<button class="btn sm gh" type="button" id="pfQr">💸 Tạo QR chuyển</button>` : ''}</div>
+    <div class="row2"><label>Ngân hàng<select name="Ngân hàng"><option value="">Chưa chọn</option>${BANKS.map(([, n]) => `<option ${((src && src['Ngân hàng']) || '') === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label>Số tài khoản<input name="Số tài khoản" value="${v('Số tài khoản')}" inputmode="numeric" placeholder="chỉ số, không dấu cách"></label></div>
+    <label>Chủ tài khoản (không dấu, như trên thẻ)<input name="Chủ tài khoản" value="${v('Chủ tài khoản')}" placeholder="vd. NGUYEN VAN A"></label>` : ''}
     ${(CAN.luong || (CAN.hnv && isTvC)) && !isHnvP ? `<div class="sec">💰 Lương (chỉ người có quyền lương thấy)</div>
     <div class="row2"><label>Cơ sở lương<select name="Cơ sở lương hiện hành">${['', 'Lương tháng theo công', 'Đơn giá ca/ngày'].map((x) => `<option ${((src && src['Cơ sở lương hiện hành']) || '') === x ? 'selected' : ''} value="${x}">${x || 'Chưa chọn'}</option>`).join('')}</select></label>
     <label>Lương tháng / đơn giá (đ)<input name="Lương tháng / đơn giá (đ)" value="${v('Lương tháng / đơn giá (đ)')}" inputmode="numeric"></label></div>
@@ -297,10 +342,13 @@ function personForm(s, prefix, pre, after) {
     <label>Căn cứ / thỏa thuận lương<input name="Căn cứ / thỏa thuận lương" value="${v('Căn cứ / thỏa thuận lương')}"></label>
     <label>Ghi chú lương<textarea name="Ghi chú lương" rows="2">${v('Ghi chú lương')}</textarea></label>` : ''}
     <div class="acts"><button class="btn gh" data-x>Đóng</button><button class="btn" id="ok">Lưu</button></div>`, true);
+  if ($('#pfQr', o)) $('#pfQr', o).onclick = () => qrPay(s);
   $('#ok', o).onclick = async () => {
     const cols = {}; $$('[name]', o).forEach((i) => { const was = s ? String(s[i.name] || '') : ''; if (i.value.trim() !== was || isNew) cols[i.name] = i.value.trim(); });
     if ($('[data-off]', o)) { const off = $$('[data-off]', o).filter((c) => c.checked).map((c) => c.value).join(', '); if (off !== fixedOff(s).join(', ')) cols['Ngày nghỉ cố định'] = off; }
     if (isHnvP) { delete cols['Mã vị trí chính']; }
+    if (cols['Số tài khoản'] !== undefined) { cols['Số tài khoản'] = cols['Số tài khoản'].replace(/[\s.\-]/g, ''); if (cols['Số tài khoản'] && !/^[0-9A-Za-z]{4,20}$/.test(cols['Số tài khoản'])) return toast('Số tài khoản chỉ gồm số (4–20 ký tự)', 1); }
+    if (cols['Chủ tài khoản']) cols['Chủ tài khoản'] = noMark(cols['Chủ tài khoản']).toUpperCase();
     if (isNew && !cols['Họ và tên']) return toast('Ghi họ tên giúp nha', 1);
     for (const k of ['Ngày bắt đầu', 'Ngày kết thúc', 'Ngày hiệu lực lương']) if (cols[k] && !pdate(cols[k])) return toast(k + ' dạng dd/mm/yyyy', 1);
     if (!Object.keys(cols).length) return o.remove();
@@ -540,7 +588,11 @@ function payForm(s) {
     <div class="row2">${inp('BH NLĐ đã xác minh (đ)', 'BH người lao động')}${inp('TNCN đã xác minh (đ)', 'Thuế TNCN')}</div>
     <label>Căn cứ / chứng từ duyệt<input name="Căn cứ / chứng từ duyệt" value="${v('Căn cứ / chứng từ duyệt')}" ${lock ? 'disabled' : ''}></label>
     ${p['Cảnh báo & trạng thái'] ? `<div class="note sm">People OS: ${esc(p['Cảnh báo & trạng thái'])}</div>` : ''}
+    ${s['Số tài khoản'] ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm gh" type="button" id="qrNet">💸 QR trả lương ${money(c.net)}</button><button class="btn sm gh" type="button" id="qrTu">💸 QR tạm ứng</button></div>` : `<p class="muted sm">Chưa có số tài khoản của ${esc(s['Họ và tên'])}: ghi ở hồ sơ để bấm ra mã QR chuyển tiền.</p>`}
     <div class="acts"><button class="btn gh" data-x>Đóng</button>${lock ? '' : `<button class="btn gh" data-st="Nháp">Lưu nháp</button><button class="btn sun" data-st="Chờ duyệt">Gửi chị duyệt</button>${ME.chi ? '<button class="btn gr" data-st="Đã duyệt">Duyệt</button>' : ''}`}</div>`, true);
+  const ml = `T${S.month.getMonth() + 1}`;
+  if ($('#qrNet', o)) $('#qrNet', o).onclick = () => qrPay(s, Math.max(0, Math.round(nz(c.net))), `LUONG ${ml} ${s['Họ và tên']}`);
+  if ($('#qrTu', o)) $('#qrTu', o).onclick = () => qrPay(s, nz(($('[name="Tạm ứng (đ)"]', o) || {}).value), `TAM UNG ${ml} ${s['Họ và tên']}`);
   $$('[data-st]', o).forEach((b) => (b.onclick = async () => {
     const cols = { 'Duyệt đầu vào lương': b.dataset.st };
     $$('[name]', o).forEach((i) => (cols[i.name] = i.value.trim()));
@@ -663,13 +715,15 @@ function tuyenView() {
   const ts = (D.tuyen || []).slice(), open = ts.filter((t) => /Đang tuyển|Tạm dừng|Nháp/.test(t['Trạng thái'] || '')), done = ts.filter((t) => !open.includes(t));
   const card = (t) => {
     const pv = pvOf(t), ok = pv.filter((p) => p['Trạng thái'] === 'Đã nhận việc').length, need = nz(t['Số người cần']);
-    const rows = [['🕒 Lịch làm', t['Lịch làm']], ['💵 Lương', t['Lương']], ['🎁 Thưởng, phụ cấp', t['Thưởng & phụ cấp']], ['🧪 Lịch thử việc', t['Lịch thử việc']], ['✅ Yêu cầu', t['Yêu cầu']], ['📣 Nơi đăng', [t['Nơi đăng'], t['Ngày đăng'] && 'từ ' + t['Ngày đăng']].filter(Boolean).join(' · ')], ['📝 Ghi chú', t['Ghi chú']]].filter((r) => r[1]);
-    return `<div class="pc" ${CAN.full ? `data-td="${esc(t['Mã đợt'])}" style="cursor:pointer"` : ''}><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><h3>${esc(t['Vị trí'] || t['Đợt tuyển'])}</h3><div class="sub">${esc(t['Đợt tuyển'])} · ${esc(t['Mã đợt'])}${t['Mã vị trí'] ? ' · ' + esc(t['Mã vị trí']) : ''}${t['Bộ phận'] ? ' · ' + esc(t['Bộ phận']) : ''}</div></div>${pill(t['Trạng thái'])}</div>
-      <div class="sm" style="margin:6px 0"><b>Cần ${need ? need + ' người' : '<span class="red">chưa ghi số người</span>'}</b> · đã nhận ${ok} · ${pv.length} ứng viên${t['Người phụ trách'] ? ' · phụ trách ' + esc(t['Người phụ trách']) : ''}</div>
+    const trial = t['Lịch thử việc'] || ruleOf(t);
+    const more = [['🎁 Thưởng, phụ cấp', t['Thưởng & phụ cấp']], ['🧪 Thử việc', trial], ['✅ Yêu cầu', t['Yêu cầu']], ['📣 Nơi đăng', [t['Nơi đăng'], t['Ngày đăng'] && 'từ ' + t['Ngày đăng']].filter(Boolean).join(' · ')], ['📝 Ghi chú', t['Ghi chú']]].filter((r) => r[1]);
+    return `<div class="pc td-c" ${CAN.full ? `data-td="${esc(t['Mã đợt'])}" style="cursor:pointer"` : ''}>
+      <div style="display:flex;gap:8px;align-items:flex-start"><h3 style="flex:1;margin:0">${esc(t['Vị trí'] || t['Đợt tuyển'])}</h3>${pill(t['Trạng thái'])}</div>
+      <div class="sub">${[t['Lịch làm'], t['Lương']].filter(Boolean).map(esc).join(' · ') || esc(t['Đợt tuyển'])}</div>
+      <div class="sm" style="margin:6px 0 2px">${need ? `<b>${ok}/${need}</b> người` : `<b>${ok}</b> người · <span class="red">chưa ghi cần mấy người</span>`} · ${pv.length} ứng viên</div>
       ${need ? `<div class="bar"><i style="width:${Math.min(100, ok / need * 100)}%"></i></div>` : ''}
-      ${rows.map(([k, v]) => `<div class="sm" style="margin-top:4px"><span class="muted">${k}:</span> ${esc(v)}</div>`).join('')}
-      <div class="sm" style="margin-top:6px"><span class="muted">🧪 Luật thử việc:</span> ${esc(ruleOf(t))}</div>
-      ${CAN.full ? `<div style="margin-top:8px"><button class="btn sm gh" data-tdpv="${esc(t['Mã đợt'])}">＋ Ứng viên, hẹn phỏng vấn</button></div>` : ''}</div>`;
+      ${more.length ? `<details class="td-more"><summary class="sm">Xem chi tiết</summary>${more.map(([k, v]) => `<div class="sm" style="margin-top:4px"><span class="muted">${k}:</span> ${esc(v)}</div>`).join('')}<div class="muted sm" style="margin-top:4px">${esc(t['Mã đợt'])}${t['Mã vị trí'] ? ' · ' + esc(t['Mã vị trí']) : ''}${t['Bộ phận'] ? ' · ' + esc(t['Bộ phận']) : ''}${t['Người phụ trách'] ? ' · phụ trách ' + esc(t['Người phụ trách']) : ''}</div></details>` : ''}
+      ${CAN.full ? `<div style="margin-top:8px"><button class="btn sm gh" data-tdpv="${esc(t['Mã đợt'])}">＋ Ứng viên</button></div>` : ''}</div>`;
   };
   return `<div class="sec">📢 Đang tuyển · ${open.length}<span class="sp"></span>${CAN.full ? '<button class="btn sm" id="tdNew">＋ Thêm đợt tuyển</button>' : ''}</div>
     <div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr))">${open.map(card).join('') || '<div class="box empty">Chưa có đợt tuyển nào đang mở.</div>'}</div>
@@ -860,6 +914,7 @@ V.tuyen = () => {
 };
 B.tuyen = () => {
   if ($('#tdNew')) $('#tdNew').onclick = () => tuyenForm(null);
+  $$('.td-more').forEach((d) => (d.onclick = (e) => e.stopPropagation()));
   $$('[data-td]').forEach((c) => (c.onclick = () => tuyenForm((D.tuyen || []).find((x) => x['Mã đợt'] === c.dataset.td))));
   $$('[data-tdpv]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); pvForm(null, (D.tuyen || []).find((x) => x['Mã đợt'] === b.dataset.tdpv)); }));
   if ($('#pvNew')) $('#pvNew').onclick = () => pvForm(null);
@@ -1244,10 +1299,12 @@ V.luong = () => {
 const LV = {};
 LV.cv = (g) => {
   const ps = (D.pos || []).filter((p) => (p.dept || p.name) === g);
-  return ps.map((p) => { const tc = tcOf(p.code), pp = active().filter((s) => posOf(s) === p.code);
-    return `<div class="box" style="margin-bottom:10px"><div class="sec" style="margin-top:0">${esc(p.code)} · ${esc(p.name)}<span class="sp"></span><span class="muted sm">${pp.length}/${esc(p.n || '?')} người · ${esc(p.st || '')}</span></div>
-      ${p.scope ? `<p style="white-space:pre-wrap;margin:4px 0" class="sm">${esc(p.scope)}</p>` : '<p class="muted sm">Chưa ghi phạm vi công việc (People OS › Vị trí).</p>'}
-      ${tc ? `<div class="sm"><b>5 tiêu chí đánh giá:</b> ${tc.names.map((n, i) => `${esc(n)} (${tc.w[i]}%)`).join(' · ')}</div>` : ''}</div>`; }).join('') || '<div class="box empty">Bộ phận này chưa có vị trí trong People OS › Vị trí.</div>';
+  return ps.length ? `<div class="box list">${ps.map((p) => { const tc = tcOf(p.code), pp = active().filter((s) => posOf(s) === p.code);
+    return `<details class="vt-row"><summary><b>${esc(p.code)}</b> ${esc(p.name)}<span class="sp"></span><span class="muted sm">${pp.length}/${esc(p.n || '?')} người</span></summary>
+      ${p.st ? `<div class="muted sm" style="margin-top:6px">${esc(p.st)}</div>` : ''}
+      ${p.scope ? `<p style="white-space:pre-wrap;margin:6px 0" class="sm">${esc(p.scope)}</p>` : '<p class="muted sm">Chưa ghi phạm vi công việc (People OS › Vị trí).</p>'}
+      ${tc ? `<div class="sm"><b>Tiêu chí đánh giá</b><ul style="margin:4px 0 0;padding-left:18px">${tc.names.map((n, i) => `<li>${esc(n)} · ${tc.w[i]}%</li>`).join('')}</ul></div>` : ''}</details>`; }).join('')}</div>
+    <p class="muted sm">Bấm từng vị trí để xem việc và tiêu chí đánh giá.</p>` : '<div class="box empty">Bộ phận này chưa có vị trí trong People OS › Vị trí.</div>';
 };
 LV.che = (g) => {
   const r = chedoOf(g), h = CHEDO_HINT[g] || {};
@@ -1258,9 +1315,9 @@ LV.che = (g) => {
 };
 LV.ns = (g) => {
   const ppl = pplOfDept(g);
-  return `<div class="box tbl"><table><thead><tr><th>Người</th><th>Vị trí</th><th>Nhóm</th><th>Trạng thái</th>${CAN.luong ? '<th class="r">Lương / đơn giá</th>' : ''}<th>Nghỉ cố định</th></tr></thead><tbody>
+  return `<div class="box tbl"><table><thead><tr><th>Người</th><th>Vị trí</th><th>Nhóm</th><th>Trạng thái</th>${CAN.luong ? '<th class="r">Lương / đơn giá</th>' : ''}<th>Nghỉ cố định</th>${CAN.luong ? '<th>Tài khoản</th>' : ''}</tr></thead><tbody>
     ${ppl.map((s) => `<tr ${canEditP(s) ? `data-p="${esc(s['Mã nhân sự'])}" style="cursor:pointer"` : ''}><td><b>${esc(s['Họ và tên'])}</b><div class="muted sm">${esc(s['Mã nhân sự'])}</div></td><td>${esc(posName(posOf(s)))}</td><td>${GRP[grpOf(s)]}${isTrial(s) ? ' · thử việc' : ''}</td><td>${pill(s['Trạng thái'])}</td>
-      ${CAN.luong ? `<td class="r">${money(s['Lương tháng / đơn giá (đ)'])}<div class="muted sm">${esc(s['Cơ sở lương hiện hành'] || '')}</div></td>` : ''}<td>${esc(fixedOff(s).join(', ') || '—')}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Chưa có ai.</td></tr>'}</tbody></table></div>`;
+      ${CAN.luong ? `<td class="r">${money(s['Lương tháng / đơn giá (đ)'])}<div class="muted sm">${esc(s['Cơ sở lương hiện hành'] || '')}</div></td>` : ''}<td>${esc(fixedOff(s).join(', ') || '—')}</td>${CAN.luong ? `<td>${s['Số tài khoản'] ? `<button class="btn sm gh" data-qr="${esc(s['Mã nhân sự'])}">💸 QR</button><div class="muted sm">${esc(s['Ngân hàng'] || '')}</div>` : '<span class="muted sm">chưa có STK</span>'}</td>` : ''}</tr>`).join('') || '<tr><td colspan="7" class="empty">Chưa có ai.</td></tr>'}</tbody></table></div>`;
 };
 LV.thuong = (g) => {
   const bs = (D.bonus || []).filter((b) => b['Bộ phận'] === g), sales = isSaleDept(g) ? D.policy || [] : [];
@@ -1274,10 +1331,10 @@ LV.them = (g) => {
   const ids = new Set(pplOfDept(g).map((s) => s['Mã nhân sự'])), ky = `${S.month.getFullYear()}-${String(S.month.getMonth() + 1).padStart(2, '0')}`;
   const ex = (D.extra || []).filter((x) => x['Mã nhân sự'] && (g === 'Chung' || ids.has(x['Mã nhân sự'])));
   const cur = ex.filter((x) => x['Kỳ lương'] === ky), old = ex.filter((x) => x['Kỳ lương'] !== ky);
-  const row = (x) => `<tr data-ex="${esc(x['Mã khoản'])}" style="cursor:pointer"><td>${esc(x['Mã khoản'])}</td><td>${esc(x['Kỳ lương'])}</td><td>${esc(x['Họ và tên'] || (byId(x['Mã nhân sự']) || {})['Họ và tên'] || x['Mã nhân sự'])}</td><td>${esc(x['Mục lớn'] || x['Loại khoản'] || '')}</td><td>${esc(x['Mục chi tiết'] || '')}</td><td class="r">${money(x['Số tiền (đ)'])}</td><td>${pill(x['Trạng thái duyệt'])}</td></tr>`;
-  const th = '<thead><tr><th>Mã</th><th>Kỳ</th><th>Người</th><th>Mục</th><th>Nội dung</th><th class="r">Số tiền</th><th>Duyệt</th></tr></thead>';
+  const row = (x) => `<tr data-ex="${esc(x['Mã khoản'])}" style="cursor:pointer"><td>${esc(x['Mã khoản'])}</td><td>${esc(x['Kỳ lương'])}</td><td>${esc(x['Họ và tên'] || (byId(x['Mã nhân sự']) || {})['Họ và tên'] || x['Mã nhân sự'])}</td><td>${esc(x['Mục lớn'] || x['Loại khoản'] || '')}</td><td>${esc(x['Mục chi tiết'] || '')}</td><td class="r">${money(x['Số tiền (đ)'])}</td><td>${pill(x['Trạng thái duyệt'])}</td><td>${(byId(x['Mã nhân sự']) || {})['Số tài khoản'] && nz(x['Số tiền (đ)']) > 0 ? `<button class="btn sm gh" data-qr="${esc(x['Mã nhân sự'])}" data-amt="${Math.round(nz(x['Số tiền (đ)']))}" data-memo="${esc((x['Mục lớn'] || x['Loại khoản'] || 'TRA THEM') + ' ' + x['Mã khoản'])}">💸 QR</button>` : ''}</td></tr>`;
+  const th = '<thead><tr><th>Mã</th><th>Kỳ</th><th>Người</th><th>Mục</th><th>Nội dung</th><th class="r">Số tiền</th><th>Duyệt</th><th></th></tr></thead>';
   return `<div class="sec" style="margin-top:0">${monthNav()}<span class="sp"></span><button class="btn sm" id="exNew">＋ Khoản trả thêm</button></div>
-    <div class="box tbl"><table>${th}<tbody>${cur.map(row).join('') || '<tr><td colspan="7" class="empty">Tháng này chưa có khoản trả thêm.</td></tr>'}</tbody></table></div>
+    <div class="box tbl"><table>${th}<tbody>${cur.map(row).join('') || '<tr><td colspan="8" class="empty">Tháng này chưa có khoản trả thêm.</td></tr>'}</tbody></table></div>
     <p class="muted sm">Khoản trả thật cho từng người trong tháng (thưởng đoàn 1%, làm thêm, đạt KPI…), chị duyệt từng khoản. Lưu ở People OS › Khoản trả thêm. Chỉ khoản đã duyệt mới chuyển Finance.</p>
     ${old.length ? `<details class="grp"><summary><b>Các tháng khác · ${old.length}</b></summary><div class="tbl"><table>${th}<tbody>${old.map(row).join('')}</tbody></table></div></details>` : ''}`;
 };
@@ -1286,7 +1343,7 @@ LV.bang = (g) => {
   const list = g === 'Chung' ? active().filter((s) => !isOwner(s) && s['Lương tháng / đơn giá (đ)'] !== undefined) : ppl;
   const rows = list.map((s) => { const c = payCalc(s, S.month); return `<tr data-pay="${esc(s['Mã nhân sự'])}" style="cursor:pointer"><td><b>${esc(s['Họ và tên'])}</b><div class="muted sm">${esc(c.kind || 'Chưa có cơ sở lương')}</div></td>
     <td class="r">${money(c.base)}</td><td class="r">${isNaN(c.std) ? '<span class="red">thiếu</span>' : c.std}</td><td class="r">${isNaN(c.cong) ? '<span class="muted">chưa chấm</span>' : c.cong}</td>
-    <td class="r">${money(c.luong)}</td><td class="r">${c.plus ? money(c.plus) : '—'}</td><td class="r">${c.minus ? '−' + money(c.minus) : '—'}</td><td class="r"><b>${money(c.net)}</b></td>
+    <td class="r">${money(c.luong)}</td><td class="r">${c.plus ? money(c.plus) : '—'}</td><td class="r">${c.minus ? '−' + money(c.minus) : '—'}</td><td class="r"><b>${money(c.net)}</b>${s['Số tài khoản'] ? `<div><button class="btn sm gh" data-qr="${esc(s['Mã nhân sự'])}" data-amt="${Math.max(0, Math.round(nz(c.net)))}">💸 QR</button></div>` : ''}</td>
     <td>${pill(c.p['Duyệt đầu vào lương'] || (c.p['Mã nhân sự'] ? 'Nháp' : 'Chưa lập'))}${c.ex.length ? `<div class="sm muted">+${c.ex.length} khoản trả thêm</div>` : ''}</td></tr>`; }).join('');
   return `<div class="sec" style="margin-top:0">${monthNav()}<span class="sp"></span><span class="muted sm">${g === 'Chung' ? 'Cả vườn' : esc(g)} · ước tính quản trị nội bộ</span></div>
     <div class="box tbl"><table><thead><tr><th>Người</th><th class="r">Mức lương</th><th class="r">Công chuẩn</th><th class="r">Công tính</th><th class="r">Lương theo công</th><th class="r">Thưởng, phụ cấp</th><th class="r">Khoản trừ</th><th class="r">Còn lại ước tính</th><th>Duyệt</th></tr></thead>
@@ -1305,6 +1362,7 @@ B.luong = () => {
   $$('[data-ex]').forEach((r) => (r.onclick = () => extraForm((D.extra || []).find((x) => x['Mã khoản'] === r.dataset.ex))));
   if ($('#exNew')) $('#exNew').onclick = () => extraForm(null);
   if ($('#cdEdit')) $('#cdEdit').onclick = () => chedoForm(S.ld);
+  $$('[data-qr]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); qrPay(byId(b.dataset.qr), +b.dataset.amt || 0, b.dataset.memo ? b.dataset.memo + ' ' + (byId(b.dataset.qr) || {})['Họ và tên'] : ''); }));
 };
 function chedoForm(g) {
   const r = chedoOf(g) || {}, h = CHEDO_HINT[g] || {};
