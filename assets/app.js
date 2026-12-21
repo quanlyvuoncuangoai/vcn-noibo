@@ -525,8 +525,8 @@
   /* Chờ chi (chị dặn 20/12): phiếu chờ duyệt có số tiền vượt mức quản lý được chi (hạn mức cao nhất ở Phòng Nhân sự › Trao quyền), phải chờ chị duyệt.
      myOver: vượt hạn mức của chính người đang xem (quản lý có hạn mức). */
   const spendLim = () => (S.user && S.user.spendLimit != null && S.user.spendLimit !== '' ? num(S.user.spendLimit) : null);
-  const reqOver = (r) => r._st === 'Chờ duyệt' && spendLim() != null && num(r['Số tiền đề nghị']) > spendLim();
-  const myOver = (r) => S.user && S.user.limit != null && S.user.limit !== '' && num(r['Số tiền đề nghị']) > num(S.user.limit);
+  const reqOver = (r) => r._st === 'Chờ duyệt' && (r['Quyết định'] === 'Chờ chi' || (spendLim() != null && num(r['Số tiền đề nghị']) > spendLim()));
+  const myOver = (r) => S.user && S.user.role !== 'chi' && (r['Quyết định'] === 'Chờ chi' || (S.user.limit != null && S.user.limit !== '' && num(r['Số tiền đề nghị']) > num(S.user.limit)));
   const reqType = (r) => r['Loại phiếu'] || (/^TU_/.test(r['Mã yêu cầu']) ? 'Tạm ứng' : /^SUA_/.test(r['Mã yêu cầu']) ? 'Sửa phiếu' : 'Đề nghị chi');
   const reqLi = (r) => `<li class="click" data-req="${esc(r['Mã yêu cầu'])}"><div class="body">
       <div class="row"><span class="chip ${reqType(r) === 'Tạm ứng' ? 'blue' : reqType(r) === 'Sửa phiếu' ? 'red' : 'sun'}">${esc(reqType(r))}</span><span class="small muted">${esc(r['Mã yêu cầu'])} · ${esc(r['Ngày yêu cầu'])} · ${esc(r['Người yêu cầu'])}</span></div>
@@ -3015,9 +3015,11 @@
     if (!r) return;
     const links = String(r['Chứng từ'] || '').split(/\s+/).filter((x) => /^https:\/\//.test(x));
     const acts = [];
-    if (can('duyetchi') && r._st === 'Chờ duyệt') acts.push(myOver(r) ? `<div class="msg" style="flex-basis:100%">Chờ chi: khoản này vượt hạn mức duyệt của bạn (${money(S.user.limit)}), để chị duyệt.</div><button class="btn ghost" data-act="Từ chối">Từ chối</button>` : '<button class="btn" data-act="Đồng ý">✓ Đồng ý</button><button class="btn ghost" data-act="Từ chối">Từ chối</button>');
+    if (can('duyetchi') && r._st === 'Chờ duyệt') acts.push(myOver(r) ? `<div class="msg" style="flex-basis:100%">Chờ chi: khoản này vượt mức quản lý được chi${S.user.limit != null && S.user.limit !== '' ? ' (' + money(S.user.limit) + ')' : ''}, để chị duyệt.</div><button class="btn ghost" data-act="Từ chối">Từ chối</button>` : '<button class="btn" data-act="Đồng ý">✓ Đồng ý</button><button class="btn ghost" data-act="Từ chối">Từ chối</button>');
     if (can('thanhtoan') && r._st === 'Chờ thanh toán') acts.push('<select id="pm2" style="border:1px solid var(--line);border-radius:12px;padding:10px"><option>Chuyển khoản</option><option>Tiền mặt</option></select><button class="btn sun" data-act="paid">💸 Đã thanh toán</button>');
-    if (can('denghi') && reqType(r) !== 'Sửa phiếu') acts.push('<button class="btn ghost" data-act="sua">✏️ Đề nghị sửa</button>');
+    // 21/12 chị dặn: Phòng Tài chính (và chị) sửa thẳng phiếu ở Phòng Tài chính › Duyệt chi
+    if (can('taichinh') || (S.user && S.user.role === 'chi')) acts.push(`<a class="btn ghost" href="#taichinh-duyet">✏️ Sửa phiếu (Phòng Tài chính)</a>`);
+    else if (can('denghi') && reqType(r) !== 'Sửa phiếu') acts.push('<button class="btn ghost" data-act="sua">✏️ Đề nghị sửa</button>');
     const el = sheet(`<div class="row"><span class="chip sun">${esc(reqType(r))}</span>${reqOver(r) ? '<span class="chip red">Chờ chi · vượt mức quản lý, chờ chị</span>' : chip(r._st === 'Chờ thanh toán' ? 'Đã duyệt · chờ thanh toán' : r._st)}</div>
       <h2 style="margin-top:8px">${money(r['Số tiền đề nghị'])}</h2><div>${esc(r['Nội dung'])}</div>
       ${kv([['Mã phiếu', esc(r['Mã yêu cầu'])], ['Người đề nghị', esc(r['Người yêu cầu'])], ['Ngày', esc(r['Ngày yêu cầu'])], ['Hạn chi', esc(r['Hạn chi'])],
@@ -3027,6 +3029,7 @@
         ['Chứng từ', links.map((l, i) => `<a href="${esc(l)}" target="_blank" rel="noopener">file ${i + 1}</a>`).join(' · ')]])}
       ${reqBudget(r)}
       <div id="amsg" style="margin-top:10px"></div><div class="row" style="margin-top:12px">${acts.join('')}</div>`);
+    el.querySelectorAll('a[href^="#taichinh"]').forEach((x) => (x.onclick = () => el.remove()));
     el.querySelectorAll('[data-act]').forEach((b) => (b.onclick = async () => {
       const act = b.dataset.act;
       if (act === 'sua') { el.remove(); openRequest(r); return; }

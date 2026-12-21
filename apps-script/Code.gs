@@ -87,6 +87,7 @@ function doPost(e) {
     if (body.action === 'request') return addRequest_(body);
     if (body.action === 'decide') return decideRequest_(body);
     if (body.action === 'paid') return markPaid_(body);
+    if (body.action === 'reqEdit') return editRequest_(body);
     if (body.action === 'incident') return addIncident_(body);
     if (body.action === 'incidentUpdate') return updateIncident_(body);
     if (body.action === 'taskDecide') return decideTask_(body);
@@ -921,10 +922,37 @@ function decideRequest_(b) {
     const idx = headerIndex_(sh, 4);
     const r = findRequestRow_(sh, idx, b.code);
     const cur = sh.getRange(r, idx['Quyết định']).getDisplayValue();
-    if (cur !== 'Chờ duyệt' && cur !== 'Nháp' && cur !== '') throw new Error('Phiếu đã có quyết định: ' + cur);
+    if (cur !== 'Chờ duyệt' && cur !== 'Chờ chi' && cur !== 'Nháp' && cur !== '') throw new Error('Phiếu đã có quyết định: ' + cur);
     sh.getRange(r, idx['Quyết định']).setValue(b.decision);
     sh.getRange(r, idx['Ngày quyết định']).setValue(stampOf_(b).slice(0, 10));
     return { code: b.code, decision: b.decision };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Phòng Tài chính sửa phiếu (21/12): web đã kiểm, ở đây chỉ ghi các cột cho phép.
+ *  Ô có danh sách chọn mà giá trị mới chưa có (vd "Chờ chi") thì cho phép ghi kèm cảnh báo, không bỏ danh sách. */
+function editRequest_(b) {
+  const OK = ['Loại phiếu', 'Số tiền đề nghị', 'Nội dung', 'Hạn chi', 'Mã dự án', 'Mã booking / mua hàng', 'Quyết định', 'Ngày quyết định', 'Kiểm tra'];
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.FIN).getSheetByName('YeuCauChi');
+    const idx = headerIndex_(sh, 4);
+    const r = findRequestRow_(sh, idx, b.code);
+    const cols = b.cols || {};
+    Object.keys(cols).forEach((k) => {
+      if (OK.indexOf(k) < 0 || !idx[k]) return;
+      const cell = sh.getRange(r, idx[k]);
+      let v = cols[k];
+      if (k === 'Số tiền đề nghị') v = Number(String(v).replace(/[^\d]/g, '')) || 0;
+      const rule = cell.getDataValidation();
+      if (rule && typeof v === 'string' && v !== '') {
+        try { cell.setValue(v); } catch (e) { cell.setDataValidation(rule.copy().setAllowInvalid(true).build()); cell.setValue(v); }
+      } else cell.setValue(v);
+    });
+    return { code: b.code, edited: Object.keys(cols).length };
   } finally {
     lock.releaseLock();
   }
