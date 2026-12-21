@@ -128,6 +128,10 @@ function mergeOpen(open) {
 async function refreshOpen() { try { const j = await api('open'); mergeOpen(j.open); render(); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && D) refreshOpen(); });
 const autoPrint = () => localStorage.getItem('posAutoPrint') !== '0';
+/* Khổ giấy máy in bill (mỗi máy tự chọn): 58mm mặc định, 80mm */
+const paper = () => (localStorage.getItem('posPaper') === '80' ? 80 : 58);
+const pageCss = () => `@page{size:${paper()}mm 297mm;margin:0}`;
+const bodyW = () => (paper() === 80 ? 72 : 48);
 
 /* ---------- Bán khi mất mạng ----------
  * Lưu hoá đơn mà mất mạng: hoá đơn giữ trên máy này (posQueue) kèm giờ bán thật, in bill tạm "chờ gửi", bán tiếp bình thường.
@@ -403,7 +407,8 @@ function vCart() {
     <div class="row2" style="margin-top:10px"><button class="btn gr" data-pay="TM" ${c.lines.length ? '' : 'disabled'}>💵 Tiền mặt</button><button class="btn" data-pay="CK" ${c.lines.length && t.grand > 0 ? '' : 'disabled'}>📱 Chuyển khoản QR</button></div>
     <button class="btn gh sm" data-pay="HH" style="width:100%;margin-top:6px" ${c.lines.length && t.grand > 1000 ? '' : 'disabled'}>💵＋📱 Khách trả hai cách (một phần tiền mặt, phần còn lại chuyển khoản)</button>
     <div class="row3" style="margin-top:8px;grid-template-columns:repeat(4,minmax(0,1fr))"><button class="btn gh sm" data-bep ${c.lines.some((l) => l.qty > (l.sent || 0)) ? '' : 'disabled'}>🍳 Báo bếp${c.lines.some((l) => l.qty > (l.sent || 0)) && c.lines.some((l) => l.sent) ? ' (món mới)' : ''}</button><button class="btn gh sm" data-tamtinh ${c.lines.length ? '' : 'disabled'}>🖨 Tạm tính</button><button class="btn gh sm" data-rentcart ${c.lines.length ? '' : 'disabled'}>🧺 Cọc đồ</button><button class="btn gh sm" data-clear ${c.lines.length || c.cust ? '' : 'disabled'}>Xoá đơn</button></div>
-    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="ap" style="width:auto" ${autoPrint() ? 'checked' : ''}> Thu tiền xong tự in bill</label></div>`;
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="ap" style="width:auto" ${autoPrint() ? 'checked' : ''}> Thu tiền xong tự in bill</label>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:6px">🖨 Khổ giấy máy in bill: <select id="paper" style="width:auto"><option value="58" ${paper() === 58 ? 'selected' : ''}>58mm</option><option value="80" ${paper() === 80 ? 'selected' : ''}>80mm</option></select></label></div>`;
 }
 
 /* ---------- Hoá đơn ---------- */
@@ -625,9 +630,9 @@ function sumOf(bills) {
 /* ---------- in bill 80mm ---------- */
 function printHtml(body) {
   const v = D.vuon || {};
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{size:80mm auto;margin:0}*{box-sizing:border-box}body{width:72mm;margin:0 auto;padding:3mm 0 6mm;font:12px/1.35 Arial,sans-serif;color:#000}
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${pageCss()}*{box-sizing:border-box}body{width:${bodyW()}mm;margin:0 auto;padding:3mm 0 6mm;font:12px/1.35 Arial,sans-serif;color:#000}
     .c{text-align:center}.h img{width:22mm}.h b{display:block;font-size:15px}.h small{display:block;font-size:10.5px}hr{border:0;border-top:1px dashed #000;margin:5px 0}
-    table{width:100%;border-collapse:collapse}td{padding:2px 0;vertical-align:top}td.r{text-align:right;white-space:nowrap}.t td{font-size:15px;font-weight:700}.qr svg{width:36mm;height:36mm}h1{font-size:15px;margin:4px 0;text-align:center}</style></head><body>
+    table{width:100%;border-collapse:collapse}td{padding:2px 0;vertical-align:top}td.r{text-align:right;white-space:nowrap}.t td{font-size:15px;font-weight:700}.qr svg{width:34mm;height:34mm}h1{font-size:15px;margin:4px 0;text-align:center}</style></head><body>
     <div class="c h"><img src="${location.origin + location.pathname.replace(/[^/]*$/, '')}assets/logo.png" alt=""><b>Vườn Của Ngoại</b>${v.addr ? `<small>${esc(v.addr)}</small>` : ''}${v.hot ? `<small>ĐT: ${esc(v.hot)}</small>` : ''}${v.web ? `<small>${esc(v.web)}</small>` : ''}</div><hr>${body}
     <hr><div class="c" style="font-size:11px">Cảm ơn quý khách. Hẹn gặp lại ở Vườn Của Ngoại!</div></body></html>`;
   const f = $('#pf'), d = f.contentDocument; d.open(); d.write(html); d.close();
@@ -770,6 +775,7 @@ document.addEventListener('change', (e) => {
   if (e.target.dataset.shs) return shipSet(e.target.dataset.shs, e.target.value, e.target);
   if (id === 'rf' || id === 'rt') return report($('#rf').value, $('#rt').value);
   if (id === 'ap') return localStorage.setItem('posAutoPrint', e.target.checked ? '1' : '0');
+  if (id === 'paper') { localStorage.setItem('posPaper', e.target.value === '80' ? '80' : '58'); return toast('Đã đặt khổ giấy ' + paper() + 'mm cho máy này'); }
   if (id === 'pday') return prepLoad(e.target.value);
   if (id === 'serveX') return render();
   if (id === 'serve') { const c = cart(); if (e.target.value === '*') { c.srvX = 1; if (SERVE_SLOTS.includes(c.serve)) c.serve = ''; keep(); render(); const x = $('#serveX'); if (x) x.focus(); return; } c.serve = e.target.value; c.srvX = 0; keep(); return render(); }
@@ -880,7 +886,7 @@ function kitchen() {
   const c = cart(), todo = c.lines.filter((l) => l.qty > (l.sent || 0)).map((l) => ({ name: lineN(l), qty: l.qty - (l.sent || 0), note: l.note, again: !!l.sent, parts: partsOf(l) }));
   if (!todo.length) return toast('Không có món mới để báo bếp');
   const f = $('#pf'), d = f.contentDocument;
-  d.open(); d.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{size:80mm auto;margin:0}body{width:72mm;margin:0 auto;padding:3mm 0 6mm;font:14px/1.4 Arial,sans-serif;color:#000}h1{font-size:18px;margin:0 0 4px;text-align:center}hr{border:0;border-top:1px dashed #000;margin:5px 0}.q{font-size:18px;font-weight:700;margin-right:6px}i{display:block;font-size:13px;padding-left:22px}</style></head><body>
+  d.open(); d.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${pageCss()}body{width:${bodyW()}mm;margin:0 auto;padding:3mm 0 6mm;font:14px/1.4 Arial,sans-serif;color:#000}h1{font-size:18px;margin:0 0 4px;text-align:center}hr{border:0;border-top:1px dashed #000;margin:5px 0}.q{font-size:18px;font-weight:700;margin-right:6px}i{display:block;font-size:13px;padding-left:22px}</style></head><body>
     <h1>PHIẾU BẾP${c.lines.some((l) => l.sent) ? ' · THÊM MÓN' : ''}</h1><div><b style="font-size:18px">${esc(c.label || 'Đơn')}</b> · ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} · ${esc(D.by)}</div>${c.serve ? `<div style="font-size:20px;font-weight:700;text-align:center;border:2px solid #000;margin:4px 0;padding:2px">LÊN MÓN LÚC ${esc(c.serve)}</div>` : '<div><b>Lên ngay</b></div>'}<hr>
     ${todo.map((x) => `<div><span class="q">${x.qty}</span>${esc(x.name)}${x.parts.map((p) => `<i>• ${+(p.q * x.qty).toFixed(2)} ${esc(p.n)}</i>`).join('')}${x.note ? `<i>→ ${esc(x.note)}</i>` : ''}</div>`).join('')}<hr></body></html>`); d.close();
   setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Không in được: ' + e.message, 1); } }, 50);
