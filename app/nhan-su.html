@@ -191,7 +191,9 @@ async function load(refresh) {
   try {
     if (refresh) S.lt = null; // lịch thời vụ đọc lại từ Phòng Vận hành
     const j = await call('data' + (refresh ? '&refresh=1' : ''));
-    CSRF = j.csrf || CSRF; ME = { name: j.name, by: j.by, chi: j.chi }; CAN = j.can; D = j.data; AT = j.at; PEND = j.pend; STALE = j.stale; LIVE = j.live;
+    CSRF = j.csrf || CSRF; ME = { name: j.name, by: j.by, chi: j.chi }; CAN = j.can; D = j.data;
+    // 21/12 chị dặn: chế độ thưởng, phụ cấp xoá được; dòng Đã xoá vẫn nằm trong People OS để tra lại, web ẩn đi
+    if (D && D.bonus) D.bonus = D.bonus.filter((b) => b['Trạng thái'] !== 'Đã xoá'); AT = j.at; PEND = j.pend; STALE = j.stale; LIVE = j.live;
     render();
   } catch (e) { $('#app').innerHTML = `<div class="warn">${esc(e.message)}</div>`; }
 }
@@ -567,11 +569,19 @@ function bonusForm(b, dept) {
     <label>Điều kiện<textarea name="Điều kiện" rows="2">${v('Điều kiện')}</textarea></label>
     <label>Trạng thái<select name="Trạng thái">${['Nháp', 'Ngưng'].concat(ME.chi ? ['Đang áp dụng'] : []).concat(b && b['Trạng thái'] === 'Đang áp dụng' && !ME.chi ? ['Đang áp dụng'] : []).map((k) => `<option ${b && b['Trạng thái'] === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
     ${b ? `<p class="muted sm">Cập nhật: ${esc(b['Người cập nhật'] || '')} ${esc(b['Cập nhật lúc'] || '')}</p>` : ''}
-    <div class="acts"><button class="btn gh" data-x>Đóng</button><button class="btn" id="ok">Lưu</button></div>`);
+    <div class="acts">${b && (ME.chi || b['Trạng thái'] !== 'Đang áp dụng') ? '<button class="btn gh" id="del" style="color:#b3261e;margin-right:auto">🗑 Xoá</button>' : ''}<button class="btn gh" data-x>Đóng</button><button class="btn" id="ok">Lưu</button></div>`);
   $('#ok', o).onclick = async () => {
     const cols = {}; $$('[name]', o).forEach((i) => (cols[i.name] = i.value.trim()));
     if (!cols['Nội dung']) return toast('Ghi nội dung', 1);
     if (await save('bonus', { 'Mã': code }, cols)) o.remove();
+  };
+  const del = $('#del', o);
+  if (del) del.onclick = async () => {
+    // bấm 2 lần cho chắc (khung trình duyệt trong app Claude chặn confirm)
+    if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Bấm lần nữa để xoá'; return; }
+    const cols = {}; $$('[name]', o).forEach((i) => (cols[i.name] = i.value.trim()));
+    cols['Nội dung'] = cols['Nội dung'] || b['Nội dung'] || '(đã xoá)'; cols['Trạng thái'] = 'Đã xoá';
+    if (await save('bonus', { 'Mã': code }, cols, 'Đã xoá ' + code)) o.remove();
   };
 }
 function payForm(s) {

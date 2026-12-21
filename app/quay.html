@@ -229,7 +229,7 @@ async function api(a, body, q = '') {
 function toast(m, err) { document.querySelectorAll('.toast').forEach((x) => x.remove()); const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), err ? 6000 : 3000); }
 async function load(day) {
   const j = await api('data', null, day ? '&day=' + day : '');
-  D = j; CSRF = j.csrf || CSRF; UI.day = j.day; mergeOpen(j.open); render(); showNet(); if (qGet().length) setTimeout(flushQ, 500);
+  D = j; CSRF = j.csrf || CSRF; UI.day = j.day; mergeOpen(j.open); render(); showNet(); if (j.wipe && !localStorage.getItem('wipe2112')) { localStorage.setItem('wipe2112', '1'); toast(`Đã xoá dữ liệu chạy thử chiều 21/12: ${j.wipe.bills.length} hoá đơn, ${j.wipe.rent.length} phiếu cọc, ${j.wipe.cust.length} khách tích điểm${j.wipe.close ? ', chốt quầy 21/12' : ''}. Bản sao lưu đã giữ trên máy chủ.`); } if (qGet().length) setTimeout(flushQ, 500);
   if (route() === 'kho' && !UI.kho) khoLoad(); if (route() === 'bc' && !UI.rep) reportPreset('today'); if (route() === 'giao') shipLoad(); else shipLoad(true); if (route() === 'bep') prepLoad();
 }
 
@@ -376,7 +376,7 @@ const fullKho = () => (!D.may.kiem && (D.may.kho || D.may.bc)) || (D.may.chi && 
 function render() {
   const r = route(), live = D.sum.n, may = D.may;
   const main = [['ban', 'Bán hàng'], ['hd', 'Hoá đơn', live], ['bep', 'Bếp chuẩn bị'], ['coc', 'Cọc đồ', rentOpen().length], ['chot', D.close && D.close.at ? 'Đã chốt quầy' : 'Chốt quầy']];
-  const more = [['giao', 'Đơn giao', UI.shipN || 0]].concat(fullKho() && !may.kiem ? [['kho', 'Kho nguyên liệu']] : may.kiem ? [['kho', 'Hàng ở quầy']] : [], may.bc ? [['bc', 'Báo cáo']] : [], may.menu ? [['menu', 'Thực đơn, giá']] : []);
+  const more = [['giao', 'Đơn giao', UI.shipN || 0]].concat(fullKho() && !may.kiem ? [['kho', 'Kho nguyên liệu']] : may.kiem ? [['kho', 'Hàng ở quầy']] : [], may.bc ? [['bc', 'Báo cáo']] : [], [['menu', 'Thực đơn, giá']]);
   const inMore = more.find(([k]) => k === r), moreN = more.reduce((t, x) => t + (+x[2] || 0), 0);
   const lnk = ([k, l, n]) => `<a href="#${k}" class="${r === k ? 'on' : ''}">${l}${n ? `<span class="n">${n}</span>` : ''}</a>`;
   $('#app').innerHTML = `<div class="top"><div class="logo"><img src="assets/logo.png" alt="Vườn Của Ngoại"></div><div><h1>Quầy bán hàng</h1><small>${dmy(D.day)}${D.day !== D.today ? ' · <b class="red">đang xem ngày cũ</b>' : ''} · ${esc(D.by)}</small></div>
@@ -564,7 +564,17 @@ function lechNow() { const el = $('#lech'); if (!el) return; const cnt = $('#cco
 
 /* ---------- Thực đơn ---------- */
 let MDRAFT = null;
+function vMenuView() {
+  const M = (D.menu || []).filter((x) => x.on), cats = D.cats.concat([...new Set(M.map((x) => x.cat))].filter((c) => !D.cats.includes(c))), f = fold(UI.mq || '');
+  const L = M.filter((x) => !f || fold(x.name + ' ' + partsTxt(x.parts || [])).includes(f));
+  return `<div class="box"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;font-size:18px;flex:1">Thực đơn, giá bán</h2>${D.may.menu ? '<button class="btn sm" data-medit="1">✏️ Sửa thực đơn</button>' : ''}</div>
+    <p class="muted sm" style="margin:6px 0 10px">Chỉ để xem giá và combo gồm những gì.${D.may.menu ? '' : ' Cần đổi giá, thêm món thì báo chị.'}</p>
+    <div class="srch"><input id="mq" placeholder="Tìm món…" value="${esc(UI.mq || '')}" autocomplete="off"></div>
+    <table><thead><tr><th>Món</th><th class="r">Giá</th><th>Gồm</th></tr></thead><tbody>${cats.map((c) => { const R = L.filter((x) => x.cat === c); return R.length ? `<tr><td colspan="3" style="background:var(--sun-2);font-weight:800;color:var(--brand)">${esc(c)} · ${R.length}</td></tr>` + R.map((x) => `<tr><td><b>${esc(x.name)}</b></td><td class="r" style="white-space:nowrap"><b>${vnd(x.price)}</b></td><td class="sm">${(x.parts || []).length ? esc(partsTxt(x.parts)) : '<span class="muted">—</span>'}</td></tr>`).join('') : ''; }).join('') || '<tr><td colspan="3" class="muted">Không thấy món nào.</td></tr>'}</tbody></table></div>`;
+}
 function vMenu() {
+  /* 21/12 21:14 chị chỉ lỗi: ở quầy thực đơn chỉ để xem, không sửa. Mặc định xem; chỉ chị bấm "Sửa thực đơn" mới ra ô sửa. */
+  if (!D.may.menu || !UI.medit) return vMenuView();
   if (!MDRAFT) MDRAFT = (D.menu || []).map((x) => Object.assign({}, x));
   /* 21/12 chị dặn: thực đơn chỉ cần biết giá và gồm những gì; mã vạch, mã Product OS cất vào "Cài đặt khác" */
   const row = (x, i) => `<tr class="${x.on ? '' : 'off'}"><td><input data-mf="name" data-i="${i}" value="${esc(x.name)}" style="min-width:220px;font-weight:600"></td>
@@ -573,7 +583,7 @@ function vMenu() {
       <td><select data-mf="cat" data-i="${i}" style="width:auto">${D.cats.map((c) => `<option ${c === x.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></td>
       <td style="text-align:center"><input type="checkbox" data-mf="on" data-i="${i}" style="width:auto" ${x.on ? 'checked' : ''}></td></tr>`;
   const cats = D.cats.concat([...new Set(MDRAFT.map((x) => x.cat))].filter((c) => !D.cats.includes(c)));
-  return `<div class="box"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;font-size:18px;flex:1">Thực đơn, giá bán</h2><button class="btn gh sm" data-madd>＋ Thêm món</button><button class="btn sm" data-msave>Lưu thực đơn</button></div>
+  return `<div class="box"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;font-size:18px;flex:1">Sửa thực đơn, giá bán</h2><button class="btn gh sm" data-medit="0">← Xong, về xem</button><button class="btn gh sm" data-madd>＋ Thêm món</button><button class="btn sm" data-msave>Lưu thực đơn</button></div>
     <p class="muted sm" style="margin:6px 0 10px">Sửa tên, giá, bấm ô "Gồm" để ghi combo gồm những gì, rồi bấm <b>Lưu thực đơn</b>. Ngưng bán thì bỏ tick, không xoá món.</p>
     <div style="overflow-x:auto"><table><thead><tr><th>Món</th><th class="r">Giá (đ)</th><th>Gồm</th><th>Nhóm</th><th style="text-align:center">Bán</th></tr></thead><tbody>${cats.map((c) => { const L = MDRAFT.map((x, i) => [x, i]).filter(([x]) => x.cat === c); return L.length ? `<tr><td colspan="5" style="background:var(--sun-2);font-weight:800;color:var(--brand)">${esc(c)} · ${L.length}</td></tr>` + L.map(([x, i]) => row(x, i)).join('') : ''; }).join('')}</tbody></table></div>
     <details style="margin-top:14px"${UI.alink || UI.pfree ? ' open' : ''}><summary class="sm"><b>Cài đặt khác</b> (tích điểm, nối Product OS, in mã món, thông tin vườn)</summary><div style="margin-top:8px">
@@ -835,6 +845,7 @@ document.addEventListener('click', async (e) => {
     if (ds.sv !== undefined) { UI.sv = ds.sv; return render(); }
     if (ds.svsort !== undefined) { UI.svsort = !UI.svsort; return render(); }
     if (ds.served) { t.disabled = true; const j = await api('served', { no: ds.served, off: ds.off ? 1 : 0 }); const i = D.bills.findIndex((x) => x.no === j.bill.no); if (i >= 0) D.bills[i] = j.bill; toast(ds.off ? 'Đã bỏ tích' : 'Đã tích lên món ' + j.bill.no); return render(); }
+    if (ds.medit !== undefined) { UI.medit = ds.medit === '1'; MDRAFT = null; return render(); }
     if (ds.fullk !== undefined) { UI.fullk = ds.fullk === '1'; UI.kho = null; UI.hq = null; render(); return khoLoad(); }
     if (ds.rentcart !== undefined) { const sg = ds.rentcart === 's' ? rentSuggest(c) : null; return rentCartModal(sg ? sg.items : null); }
     if (ds.rentcartx !== undefined) { c.rent = null; c.rentNo = 1; keep(); return render(); }
@@ -891,6 +902,7 @@ function confirmBox() { return ask('Xoá đơn đang bán này?', 'Xoá đơn');
 document.addEventListener('input', (e) => {
   const id = e.target.id, c = D && cart();
   if (id === 'kq') { UI.kq = e.target.value; render(); const k = $('#kq'); k.focus(); k.setSelectionRange(k.value.length, k.value.length); return; }
+  if (id === 'mq') { UI.mq = e.target.value; render(); const k = $('#mq'); k.focus(); k.setSelectionRange(k.value.length, k.value.length); return; }
   if (id === 'q') { UI.q = e.target.value; UI.focus = true; render(); UI.focus = false; return; }
   if (id === 'lbl') { c.label = e.target.value.trim() ? (c.cust && c.cust.name && !e.target.value.includes(c.cust.name) ? e.target.value + ' · ' + c.cust.name : e.target.value) : (c.cust && c.cust.name) || ''; keep(); return; }
   if (id === 'p1name' || id === 'p1table' || id === 'p1phone') { UI.p1[id.slice(2)] = e.target.value; if (id === 'p1phone') p1Find(); return; }

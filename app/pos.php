@@ -1020,3 +1020,65 @@ function pos_rent_cash(string $day): int
     return $v;
 }
 
+
+/**
+ * 21/12 chị dặn (20:19 tối): xoá hết dữ liệu chạy thử quầy chiều 21/12. Chạy MỘT lần (cờ data/wipe_2112.json).
+ * Sao lưu nguyên các file vào data/backup/wipe-2112-<giờ>/ trước. Xoá: hoá đơn ngày 21/12 từ 12:00 (trả lại kho, điểm khách),
+ * phiếu cọc đồ 21/12 từ 12:00, đơn đang mở của khách [THỬ], khách tích điểm SĐT thử, mã khách lẻ KL tạo chiều 21/12, chốt quầy 21/12.
+ */
+function pos_wipe_2112(string $by): void
+{
+    if (is_file(DATA . '/wipe_2112.json')) return;
+    pos_lock(function () use ($by) {
+        if (is_file(DATA . '/wipe_2112.json')) return;
+        $day = '2026-12-21'; $now = pos_now(); $res = ['at' => $now->format('d/m/Y H:i'), 'by' => $by];
+        $bk = DATA . '/backup/wipe-2112-' . $now->format('His'); @mkdir($bk, 0750, true);
+        foreach (['pos_2026_12', 'pos_rent', 'pos_open', 'pos_cust', 'pos_kl', 'pos_close', 'pos_stock'] as $f) if (is_file(DATA . "/$f.json")) @copy(DATA . "/$f.json", "$bk/$f.json");
+        $res['backup'] = 'data/backup/' . basename($bk);
+        $test = fn($s) => (bool) preg_match('/THỬ|THU[123]\b|VCN-2112-THU/u', (string) $s);
+        $testPh = ['900000001', '900000002', '900000003', '0900000001', '0900000002', '0900000003'];
+        // hoá đơn
+        $k = pos_month_key($day); $d = jload($k, ['bills' => [], 'seq' => []]); $keep = []; $gone = [];
+        $cs = jload('pos_cust', []);
+        foreach ($d['bills'] as $b) {
+            if (($b['day'] ?? '') !== $day || ($b['at'] ?? '') < '12:00') { $keep[] = $b; continue; }
+            $gone[] = $b['no'];
+            if (($b['st'] ?? '') !== 'void') {
+                $back = []; foreach ($b['ret'] ?? [] as $r) foreach ($r['items'] ?? [] as $x) $back[$x['i']] = ($back[$x['i']] ?? 0) + $x['qty'];
+                pos_stock_move(array_map(fn($i, $x) => [$x['pc'] ?? '', $x['qty'] - ($back[$i] ?? 0), $x['parts'] ?? []], array_keys($b['items']), $b['items']), 1, 'Xoá hoá đơn thử ' . $b['no'], $by);
+                $ph = $b['cust']['phone'] ?? '';
+                if ($ph !== '' && isset($cs[$ph])) { $cs[$ph]['pts'] += (int) ($b['ptsUse'] ?? 0) - (int) ($b['ptsEarn'] ?? 0); $cs[$ph]['spent'] -= (int) $b['total']; $cs[$ph]['visits'] = max(0, $cs[$ph]['visits'] - 1); }
+            }
+        }
+        $n = 0; foreach ($keep as $b) if (($b['day'] ?? '') === $day) $n = max($n, (int) substr($b['no'], -3));
+        $d['bills'] = $keep; if ($n) $d['seq'][$day] = $n; else unset($d['seq'][$day]);
+        jsave($k, $d); $res['bills'] = $gone;
+        // khách tích điểm: SĐT thử, khách mới tạo chiều nay không còn lượt nào
+        $rc = [];
+        foreach ($cs as $ph => $c) if (in_array((string) $ph, $testPh, true) || $test($c['name'] ?? '') || (($c['first'] ?? '') === $day && (int) ($c['visits'] ?? 0) <= 0)) { unset($cs[$ph]); $rc[] = (string) $ph; }
+        jsave('pos_cust', $cs); $res['cust'] = $rc;
+        // mã khách lẻ KL tạo chiều 21/12
+        $kl = jload('pos_kl', ['seq' => [], 'list' => []]); $rk = [];
+        foreach ($kl['list'] as $code => $x) if (str_starts_with((string) ($x['at'] ?? ''), '21/12/2026') && substr((string) $x['at'], 11, 5) >= '12:00') { unset($kl['list'][$code]); $rk[] = $code; }
+        if ($rk) { unset($kl['seq'][$day]); jsave('pos_kl', $kl); } $res['kl'] = $rk;
+        // cọc đồ
+        $rd = jload('pos_rent', ['list' => []]); $rr = [];
+        foreach ($rd['list'] ?? [] as $id => $r) if (($r['day'] ?? '') === $day && ($r['at'] ?? '') >= '12:00') { unset($rd['list'][$id]); $rr[] = $id; }
+        jsave('pos_rent', $rd); $res['rent'] = $rr;
+        // đơn đang mở của khách thử
+        $o = jload('pos_open', []); $ro = [];
+        foreach ($o as $key => $x) if ($test(json_encode($x['cust'] ?? null, JSON_UNESCAPED_UNICODE) . ' ' . ($x['label'] ?? ''))) { unset($o[$key]); $ro[] = $key; }
+        jsave('pos_open', $o); $res['open'] = count($ro);
+        // chốt quầy ngày 21/12 (nếu đã chốt thử)
+        $c = jload('pos_close', []); $res['close'] = isset($c[$day]) ? $c[$day] : null;
+        if (isset($c[$day])) { unset($c[$day]); jsave('pos_close', $c); }
+        // hàng chờ gửi Sheets: việc của khách thử (check-in đơn đã xoá) và chốt quầy 21/12 chưa gửi
+        if (function_exists('ob_locked')) $res['queue'] = ob_locked(function () {
+            $d = jload('outbox', []); $q = $d['queue'] ?? []; $n = count($q);
+            $q = array_values(array_filter($q, function ($it) { $a = $it['args'] ?? []; $j = json_encode($a, JSON_UNESCAPED_UNICODE);
+                return !(str_contains($j, 'VCN-2112-THU') || (in_array($a['action'] ?? '', ['kiotFile', 'kiotCount'], true) && str_contains($j, '2026-12-21')) || preg_match('/NN-261221-99\d{4}/', $j)); }));
+            $d['queue'] = $q; jsave('outbox', $d); return $n - count($q);
+        });
+        jsave('wipe_2112', $res);
+    });
+}

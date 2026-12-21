@@ -161,8 +161,14 @@ function task_is_mine(array $u, array $t): bool
     $me = person_key((string) $u['name']);
     foreach (preg_split('/[,;\/+&]|\bvà\b/u', (string) ($t['Người làm'] ?? '')) as $who)
         if (trim($who) !== '' && person_key($who) === $me) return true;
-    return ($t['Người giao'] ?? '') !== '' && ($t['Người giao'] ?? '') === giver_name($u);
+    $g = trim((string) ($t['Người giao'] ?? ''));
+    if ($g !== '' && ($g === giver_name($u) || person_key($g) === $me)) return true;
+    // 20/12 Duy góp ý: Vận hành phải thấy việc đã giao cho bên làm vườn, kho (các bộ phận Vận hành quản lý)
+    return can($u, 'phong_vanhanh') && in_array(trim((string) ($t['Bộ phận'] ?? '')), VH_TASK_DEPTS, true);
 }
+
+/** Bộ phận Vận hành quản lý: người có quyền phong_vanhanh thấy hết việc của các bộ phận này. */
+const VH_TASK_DEPTS = ['Điều hành', 'Vận hành', 'Chăm vườn', 'Kho & mua hàng'];
 
 function giver_name(array $u): string { return ($u['role'] ?? '') === 'chi' ? 'Chị Thương' : (string) $u['name']; }
 
