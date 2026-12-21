@@ -50,6 +50,7 @@ try {
                 'chat' => array_reverse(array_slice(array_map(fn($c) => array_diff_key($c, ['phone' => 1]), $chat), -60)),
                 'rooms' => AI_ROOMS, 'kinds' => AI_KINDS, 'cfg' => $d['cfg'] ?: new stdClass(),
                 'keys' => ['openai' => ai_mask($keys['openai'] ?? ''), 'gemini' => ai_mask($keys['gemini'] ?? '')],
+                'javis' => $chi ? (jload('javis_key', [])['at'] ?? '') : '',
                 'err' => trim(($d['pushErr'] ?? '') . ' ' . ($d['pullErr'] ?? '')), 'pullAt' => $d['pullAt']]);
 
         case 'add':
@@ -96,6 +97,14 @@ try {
             }
             jsave('ai_keys', $k);
             ai_out(['ok' => true, 'keys' => ['openai' => ai_mask($k['openai'] ?? ''), 'gemini' => ai_mask($k['gemini'] ?? '')]]);
+
+        case 'javisKey': // chỉ chị: tạo khoá mới cho Javis (bé My) báo khách lên noibo. Hiện một lần, máy chủ chỉ giữ bản băm.
+            if (!$post) break;
+            $need($chi, 'Chỉ chị tạo khoá Javis');
+            if (!empty($b['del'])) { jsave('javis_key', []); ai_out(['ok' => true]); }
+            $k = 'jv_' . bin2hex(random_bytes(24));
+            jsave('javis_key', ['hash' => hash('sha256', $k), 'at' => ob_now()->format('d/m/Y H:i')]);
+            ai_out(['ok' => true, 'key' => $k]);
 
         case 'models':
             $need($chi, 'Chỉ chị chọn model');

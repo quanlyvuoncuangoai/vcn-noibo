@@ -156,6 +156,10 @@ V.caidat = () => {
       <label>Khoá Gemini (Google AI Studio) ${D.keys.gemini ? `· đang có ${esc(D.keys.gemini)}` : ''}<input id="k_gemini" type="password" autocomplete="off" placeholder="${D.keys.gemini ? 'Để trống = giữ khoá cũ' : 'AIza...'}"></label>
       ${D.keys.gemini ? '<label class="ck"><input type="checkbox" id="d_gemini"> Xoá khoá Gemini</label>' : ''}
       <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn" id="ksave">Lưu khoá</button></div></div>
+    <div class="box" style="margin-top:12px"><div class="sec" style="margin-top:0">🤖 Khoá Javis (bé My)</div>
+      <div class="muted sm">Javis trên máy chị dùng khoá này để báo khách đoàn từ Zalo/Facebook vào Phòng Sale (Phụ trách "AI chăm sóc"). ${D.javis ? 'Đang có khoá tạo lúc ' + esc(D.javis) + '. Tạo khoá mới thì khoá cũ hết dùng.' : 'Chưa có khoá.'}</div>
+      <div id="jvk" class="note" style="display:none;word-break:break-all"></div>
+      <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:10px">${D.javis ? '<button class="btn gh" id="jvdel">Tắt khoá</button>' : ''}<button class="btn" id="jvnew">Tạo khoá mới</button></div></div>
     <div class="box" style="margin-top:12px"><div class="sec" style="margin-top:0">Model dùng<span class="sp"></span><button class="btn sm gh" data-ml="openai">Lấy danh sách ChatGPT</button><button class="btn sm gh" data-ml="gemini">Lấy danh sách Gemini</button></div>
       <datalist id="l_openai"></datalist><datalist id="l_gemini"></datalist>
       ${sel('openai', 'ChatGPT trả lời chữ')}${sel('openai_img', 'ChatGPT tạo ảnh')}${sel('gemini', 'Gemini trả lời chữ')}${sel('gemini_img', 'Gemini tạo ảnh (ảnh món quầy)')}
@@ -168,6 +172,13 @@ B.caidat = () => {
     try { await call('keys', { openai: $('#k_openai').value, gemini: $('#k_gemini').value, del: { openai: !!($('#d_openai') || {}).checked, gemini: !!($('#d_gemini') || {}).checked } }); toast('Đã lưu khoá'); load(); }
     catch (err) { toast(err.message, 1); e.target.disabled = false; }
   };
+  $('#jvnew').onclick = async (e) => {
+    e.target.disabled = true;
+    try { const r = await call('javisKey', {}); const n = $('#jvk'); n.style.display = ''; n.innerHTML = 'Khoá mới (chỉ hiện lần này, chép dán vào Javis):<br><b>' + esc(r.key) + '</b>'; toast('Đã tạo khoá Javis'); }
+    catch (err) { toast(err.message, 1); }
+    e.target.disabled = false;
+  };
+  if ($('#jvdel')) $('#jvdel').onclick = async () => { try { await call('javisKey', { del: 1 }); toast('Đã tắt khoá Javis'); load(); } catch (err) { toast(err.message, 1); } };
   $$('[data-ml]').forEach((b) => (b.onclick = async () => {
     b.disabled = true;
     try { const r = await call('models&p=' + b.dataset.ml); $('#l_' + b.dataset.ml).innerHTML = r.models.map((m) => `<option value="${esc(m)}">`).join(''); toast(`Có ${r.models.length} model. Bấm vào ô để chọn.`); }
