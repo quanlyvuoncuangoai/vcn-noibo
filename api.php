@@ -726,9 +726,17 @@ try {
             cache_stale();
             out(['ok' => true, 'result' => $r]);
 
+        case 'reqEdit':
+            if (!can($u, 'taichinh') && ($u['role'] ?? '') !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị và Phòng Tài chính sửa được phiếu'], 403);
+            try { out(['ok' => true, 'result' => qt_req_edit($body + ['code' => ''], (string) $u['name'])]); }
+            catch (RuntimeException $e) { out(['ok' => false, 'error' => $e->getMessage()], 400); }
+
         case 'decide':
         case 'paid':
             if (!can($u, $action === 'paid' ? 'thanhtoan' : 'duyetchi')) out(['ok' => false, 'error' => 'Bạn chưa có quyền làm việc này'], 403);
+            // Phiếu Tài chính đánh dấu Chờ chi: chỉ chị duyệt
+            if ($action === 'decide' && ($body['decision'] ?? '') === 'Đồng ý' && ($u['role'] ?? '') !== 'chi' && ((ob_find('requests', 'Mã yêu cầu', (string) ($body['code'] ?? '')) ?? [])['Quyết định'] ?? '') === 'Chờ chi')
+                out(['ok' => false, 'error' => 'Phiếu này đang Chờ chi (vượt mức quản lý được chi), chờ chị duyệt.'], 403);
             // Hạn mức duyệt chi (Phòng Nhân sự › Trao quyền): khoản lớn hơn hạn mức phải để chị duyệt
             if ($action === 'decide' && ($body['decision'] ?? '') === 'Đồng ý' && ($u['role'] ?? '') !== 'chi' && ($lim = qy_limit((string) $u['phone'])) !== null) {
                 $rq = ob_find('requests', 'Mã yêu cầu', (string) ($body['code'] ?? ''));

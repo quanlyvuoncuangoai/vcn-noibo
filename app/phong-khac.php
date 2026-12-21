@@ -67,7 +67,7 @@ function qt_decide(string $action, array $a, string $by): array
     if ($action === 'decide') {
         if (!in_array($a['decision'] ?? '', ['Đồng ý', 'Từ chối'], true)) throw new RuntimeException('Quyết định không hợp lệ');
         $cur = (string) ($q['Quyết định'] ?? '');
-        if (!in_array($cur, ['Chờ duyệt', 'Nháp', ''], true)) throw new RuntimeException('Phiếu đã có quyết định: ' . $cur);
+        if (!in_array($cur, ['Chờ duyệt', 'Chờ chi', 'Nháp', ''], true)) throw new RuntimeException('Phiếu đã có quyết định: ' . $cur);
         $cols = ['Quyết định' => $a['decision'], 'Ngày quyết định' => ob_now()->format('d/m/Y')];
     } else {
         if (($q['Quyết định'] ?? '') !== 'Đồng ý') throw new RuntimeException('Phiếu chưa được đồng ý');
@@ -76,6 +76,66 @@ function qt_decide(string $action, array $a, string $by): array
     }
     ob_push('thuchi', $a, [['op' => 'set', 'list' => 'requests', 'key' => 'Mã yêu cầu', 'id' => $code, 'cols' => $cols]], $by);
     return ['code' => $code, 'queued' => true] + ($action === 'decide' ? ['decision' => $a['decision']] : ['paid' => true]);
+}
+
+/* Sửa phiếu đề nghị chi / tạm ứng (chị dặn 21/12: Phòng Tài chính được sửa). Chỉ chị và người có quyền taichinh.
+ * Quyết định "Chờ chi" = khoản vượt mức quản lý được chi, chờ chị duyệt (quản lý không duyệt được).
+ * Phiếu đã trả thì không đổi số tiền, trạng thái (lập phiếu thu/chi bù ở Sổ thu chi). Mỗi lần sửa ghi thêm vào cột Kiểm tra. */
+const QT_REQ_DEC = ['Chờ duyệt', 'Chờ chi', 'Đồng ý', 'Từ chối', 'Hủy'];
+
+function qt_req_edit(array $a, string $by): array
+{
+    $code = (string) ($a['code'] ?? '');
+    $q = ob_find('requests', 'Mã yêu cầu', $code);
+    if (!$q) throw new RuntimeException('Không tìm thấy phiếu ' . $code);
+    $paid = ($q['Thanh toán'] ?? '') === 'Đã thanh toán' || trim((string) ($q['Mã dòng tiền đã chi'] ?? '')) !== '';
+    $cols = []; $log = [];
+    $set = function (string $col, string $v, string $label) use (&$cols, &$log, $q) {
+        if (trim((string) ($q[$col] ?? '')) === $v) return;
+        $cols[$col] = $v; $log[] = $label . ' ' . (trim((string) ($q[$col] ?? '')) === '' ? '(trống)' : mb_substr((string) $q[$col], 0, 40)) . ' → ' . ($v === '' ? '(trống)' : mb_substr($v, 0, 40));
+    };
+    if (isset($a['type'])) {
+        if (!in_array($a['type'], ['Đề nghị chi', 'Tạm ứng'], true)) throw new RuntimeException('Loại phiếu không hợp lệ');
+        $cur = (string) ($q['Loại phiếu'] ?? '') ?: (str_starts_with($code, 'TU_') ? 'Tạm ứng' : 'Đề nghị chi');
+        if ($cur !== 'Sửa phiếu' && $cur !== $a['type']) { $cols['Loại phiếu'] = $a['type']; $log[] = 'loại ' . $cur . ' → ' . $a['type']; }
+    }
+    if (isset($a['amount'])) {
+        $n = qt_amount($a['amount']);
+        if (!$n) throw new RuntimeException('Thiếu số tiền');
+        if ($n !== qt_amount($q['Số tiền đề nghị'] ?? '')) {
+            if ($paid) throw new RuntimeException('Phiếu đã trả, không đổi số tiền được. Lập phiếu thu/chi bù ở Sổ thu chi.');
+            $set('Số tiền đề nghị', number_format($n, 0, ',', '.'), 'số tiền');
+        }
+    }
+    if (isset($a['content'])) {
+        $c = mb_substr(trim((string) $a['content']), 0, 1500);
+        if (mb_strlen($c) < 3) throw new RuntimeException('Thiếu nội dung');
+        $set('Nội dung', $c, 'nội dung');
+    }
+    if (isset($a['due'])) {
+        $d = trim((string) $a['due']);
+        if ($d !== '' && !preg_match('#^\d{2}/\d{2}/\d{4}$#', $d)) throw new RuntimeException('Hạn chi ghi dạng ngày/tháng/năm');
+        $set('Hạn chi', $d, 'hạn chi');
+    }
+    if (isset($a['project'])) $set('Mã dự án', mb_substr(trim((string) $a['project']), 0, 40), 'dự án');
+    if (isset($a['ref'])) $set('Mã booking / mua hàng', mb_substr(trim((string) $a['ref']), 0, 80), 'mã booking');
+    if (isset($a['decision'])) {
+        $dec = (string) $a['decision'];
+        if (!in_array($dec, QT_REQ_DEC, true)) throw new RuntimeException('Trạng thái không hợp lệ');
+        $cur = (string) ($q['Quyết định'] ?? '') ?: 'Chờ duyệt';
+        if ($dec !== $cur) {
+            if ($paid) throw new RuntimeException('Phiếu đã trả, không đổi trạng thái được.');
+            $cols['Quyết định'] = $dec; $log[] = 'trạng thái ' . $cur . ' → ' . $dec;
+            $cols['Ngày quyết định'] = in_array($dec, ['Đồng ý', 'Từ chối', 'Hủy'], true) ? ob_now()->format('d/m/Y') : '';
+        }
+    }
+    if (!$cols) throw new RuntimeException('Chưa đổi gì trên phiếu');
+    $note = trim((string) ($q['Kiểm tra'] ?? ''));
+    $cols['Kiểm tra'] = mb_substr(($note !== '' ? $note . ' | ' : '') . 'Sửa ' . ob_stamp() . ' ' . $by . ': ' . implode('; ', $log), -1500);
+    $args = ['action' => 'reqEdit', 'code' => $code, 'cols' => $cols, 'by' => $by];
+    if (!ob_on('thuchi')) { if (cfg('api_url')) api_call('POST', [], $args); cache_stale(); return ['code' => $code, 'cols' => $cols]; }
+    ob_push('thuchi', $args, [['op' => 'set', 'list' => 'requests', 'key' => 'Mã yêu cầu', 'id' => $code, 'cols' => $cols]], $by);
+    return ['code' => $code, 'cols' => $cols, 'queued' => true];
 }
 
 /* ---------- Sự cố (VCN Nội bộ · Sổ sự cố) ---------- */
