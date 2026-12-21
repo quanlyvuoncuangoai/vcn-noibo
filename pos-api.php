@@ -71,7 +71,7 @@ try {
             if ($q !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $q) && $q <= $day) $day = $q;
             $bills = pos_bills($day);
             pos_out(['ok' => true, 'day' => $day, 'today' => pos_now()->format('Y-m-d'), 'menu' => pos_menu(), 'cats' => POS_CATS, 'shipVia' => POS_SHIP_VIA, 'shipSt' => POS_SHIP_ST, 'bills' => $bills, 'sum' => pos_sum($bills),
-                'close' => pos_closes()[$day] ?? null, 'open' => pos_open_list() ?: new stdClass(), 'offers' => array_values(pos_offers()), 'cfg' => pos_cfg(), 'kiem' => pos_kiem_today(), 'products' => $may['menu'] ? array_values(pos_products()) : [], 'walkins' => pos_walkins($day), 'groups' => pos_groups($day), 'vuon' => vuon_info(),
+                'close' => pos_closes()[$day] ?? null, 'open' => pos_open_list() ?: new stdClass(), 'offers' => array_values(pos_offers()), 'cfg' => pos_cfg(), 'kiem' => pos_kiem_today(), 'products' => $may['menu'] ? array_values(pos_products()) : [], 'walkins' => pos_walkins($day), 'groups' => pos_groups($day), 'vuon' => vuon_info(), 'rent' => pos_rent_list(), 'rentItems' => POS_RENT_ITEMS, 'rentCash' => pos_rent_cash($day),
                 'csrf' => $_SESSION['csrf'] ?? '', 'name' => $u['name'], 'by' => $by, 'may' => $may]);
 
         case 'bill':
@@ -224,6 +224,21 @@ try {
             // bếp chuẩn bị theo đơn đặt trước của một ngày
             $d = (string) ($_GET['day'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)) $d = pos_now()->format('Y-m-d');
             pos_out(['ok' => true, 'day' => $d] + pos_prep(pos_walkins($d), pos_groups($d)));
+
+        case 'served':
+            if (!$post || !$may['ban']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền bán hàng ở quầy'], 403);
+            pos_out(['ok' => true, 'bill' => pos_served($b, $by)]);
+
+        case 'rent':
+            pos_out(['ok' => true, 'list' => pos_rent_list(), 'items' => POS_RENT_ITEMS, 'cash' => pos_rent_cash(pos_now()->format('Y-m-d'))]);
+
+        case 'rentSave':
+            if (!$post || !$may['ban']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền bán hàng ở quầy'], 403);
+            pos_out(['ok' => true, 'rec' => pos_rent_save($b, $by), 'list' => pos_rent_list(), 'cash' => pos_rent_cash(pos_now()->format('Y-m-d'))]);
+
+        case 'rentBack':
+            if (!$post || !$may['ban']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền bán hàng ở quầy'], 403);
+            pos_out(['ok' => true, 'rec' => pos_rent_back($b, $by), 'list' => pos_rent_list(), 'cash' => pos_rent_cash(pos_now()->format('Y-m-d'))]);
 
         case 'menuSave':
             if (!$post || !$may['menu']) pos_out(['ok' => false, 'error' => 'Chỉ chị sửa thực đơn, giá'], 403);
