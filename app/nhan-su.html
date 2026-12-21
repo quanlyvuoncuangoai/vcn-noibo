@@ -88,6 +88,7 @@ details summary{cursor:pointer;color:var(--brand);font-size:13px;font-weight:600
 .mnav b{min-width:90px;text-align:center}
 .list .li{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}.list .li .b{flex:1}.list .li small{display:block;color:var(--muted)}
 .tbl{overflow-x:auto}
+.lt td,.lt th{vertical-align:top}.lt td.d{min-width:96px}.lt .sh{display:block;background:#f6efe2;border-radius:8px;padding:3px 6px;margin:2px 0;font-size:12px;line-height:1.3}.lt .sh b{display:block}.lt th.today,.lt td.today{background:#fff8e6}
 .md.w{max-width:640px}
 .pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;background:var(--gy);white-space:nowrap}.pill.g{background:var(--green-2);color:var(--green)}.pill.a{background:var(--amber-2);color:var(--amber)}.pill.r{background:var(--red-2);color:var(--red)}
 .d.auto{opacity:.5}.d.late{box-shadow:inset 0 -4px 0 var(--red)}.ck{display:inline-flex;gap:4px;align-items:center;margin:4px 12px 4px 0;font-size:14px;font-weight:400}.ck input{width:auto}
@@ -142,6 +143,7 @@ async function call(a, body, url) {
 }
 async function load(refresh) {
   try {
+    if (refresh) S.lt = null; // lịch thời vụ đọc lại từ Phòng Vận hành
     const j = await call('data' + (refresh ? '&refresh=1' : ''));
     CSRF = j.csrf || CSRF; ME = { name: j.name, by: j.by, chi: j.chi }; CAN = j.can; D = j.data; AT = j.at; PEND = j.pend; STALE = j.stale; LIVE = j.live;
     render();
@@ -187,7 +189,7 @@ const pill = (t) => { t = t || ''; const c = /Đã duyệt|Đạt|Đang làm|Đa
 /* ---------- khung ---------- */
 const TABS = () => [
   CAN.full && ['tongquan', 'Tổng quan'], CAN.full && ['hoso', 'Hồ sơ'], CAN.full && ['danhgia', 'Đánh giá'], CAN.full && ['chamcong', 'Chấm công'],
-  CAN.luong && ['luong', 'Lương bổng'], (CAN.full || CAN.hnv) && ['daotao', 'Đào tạo'], CAN.full && ['nghi', 'Nghỉ phép, nghỉ việc'], CAN.hnv && ['hnv', 'Hoạt náo viên'], ['toi', 'Của tôi'], ['hoc', 'Học & thưởng'], CAN.chi && ['quyen', '🔑 Trao quyền'],
+  CAN.luong && ['luong', 'Lương bổng'], (CAN.full || CAN.hnv) && ['daotao', 'Đào tạo'], CAN.full && ['nghi', 'Nghỉ phép, nghỉ việc'], CAN.hnv && ['hnv', 'Hoạt náo viên'], (CAN.full || CAN.hnv) && ['lich', '📅 Lịch thời vụ'], ['toi', 'Của tôi'], ['hoc', 'Học & thưởng'], CAN.chi && ['quyen', '🔑 Trao quyền'],
 ].filter(Boolean);
 function render() {
   const tabs = TABS();
@@ -861,6 +863,65 @@ V.hnv = () => {
 B.hnv = () => {
   $('#hNew').onclick = () => personForm(null, 'HNV');
   $$('[data-h]').forEach((c) => (c.onclick = () => personForm(byId(c.dataset.h))));
+};
+
+/* ---------- Lịch thời vụ (chị dặn 21/12): cùng bảng Order nhân công của Phòng Vận hành. Nhân sự xem, đếm buổi + giờ; Vận hành xếp ---------- */
+async function ltLoad() { try { S.lt = (await call('lich')).orders || []; } catch (e) { S.lt = { err: e.message }; } if (S.tab === 'lich') render(); }
+const ltIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const ltNorm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+const ltHours = (o) => { const a = /^(\d{1,2}):(\d{2})$/.exec(o.from || ''), b = /^(\d{1,2}):(\d{2})$/.exec(o.to || ''); if (!a || !b) return 0; const h = (+b[1] * 60 + +b[2] - +a[1] * 60 - +a[2]) / 60; return h > 0 ? h : 0; };
+const ltH = (h) => (Math.round(h * 10) / 10).toLocaleString('vi-VN');
+// Ghép tên trong order với hồ sơ People OS: trùng đủ họ tên (bỏ dấu); trùng nhiều người thì coi như chưa ghép
+function ltWho(name) { const k = ltNorm(name), hit = staff().filter((s) => ltNorm(s['Họ và tên']) === k); return hit.length === 1 ? hit[0] : null; }
+const ltTv = (p) => !p || /^(TV|HNV)-/.test(p['Mã nhân sự'] || '') || posOf(p) === 'VT05' || /thời vụ|tăng cường/i.test(p['Loại hợp đồng'] || '');
+// Ca của từng người: mỗi tên trong một order còn hiệu lực là một ca
+function ltShifts(from, to) {
+  const out = []; (Array.isArray(S.lt) ? S.lt : []).forEach((o) => { if (o.st === 'Huỷ' || o.date < from || o.date > to) return; (o.names || []).forEach((n) => out.push({ n, o })); });
+  return out;
+}
+function ltPeople(sh) {
+  const m = {}; sh.forEach((x) => { const k = ltNorm(x.n); (m[k] = m[k] || { n: x.n, p: ltWho(x.n), L: [] }).L.push(x.o); });
+  return Object.values(m).filter((r) => !S.ltOnly || ltTv(r.p)).sort((a, b) => a.n.localeCompare(b.n, 'vi'));
+}
+V.lich = () => {
+  if (!S.lt) { ltLoad(); return '<div class="box empty">Đang đọc lịch từ Phòng Vận hành…</div>'; }
+  if (S.lt.err) return `<div class="warn">${esc(S.lt.err)}</div>`;
+  if (S.ltOnly === undefined) S.ltOnly = false;
+  if (!S.ltW) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); S.ltW = d; }
+  const days = [...Array(7)].map((_, i) => new Date(S.ltW.getFullYear(), S.ltW.getMonth(), S.ltW.getDate() + i)), iso = days.map(ltIso), today = ltIso(new Date());
+  const rows = ltPeople(ltShifts(iso[0], iso[6]));
+  const badge = (r) => r.p ? `<span class="muted sm">${esc(r.p['Mã nhân sự'])}${ltTv(r.p) ? '' : ' · nhân viên'}</span>` : `<span class="pill a">chưa có hồ sơ</span>${CAN.full ? ` <button class="btn sm gh" data-ltnew="${esc(r.n)}">＋ Tạo hồ sơ thời vụ</button>` : ''}`;
+  const cell = (r, d) => r.L.filter((o) => o.date === d).map((o) => `<span class="sh"><b>${esc(o.role)}</b>${o.from ? esc(o.from) + (o.to ? '–' + esc(o.to) : '') : 'cả ngày'}${o.doan ? `<br>${esc(o.doan)}` : ''}</span>`).join('');
+  const sumH = (L) => L.reduce((a, o) => a + ltHours(o), 0);
+  const miss = (Array.isArray(S.lt) ? S.lt : []).filter((o) => o.st !== 'Huỷ' && o.date >= today && (o.names || []).length < o.qty);
+  // Công tháng
+  if (!S.ltM) S.ltM = new Date(now.getFullYear(), now.getMonth(), 1);
+  const ym = ltIso(S.ltM).slice(0, 7), mrows = ltPeople(ltShifts(ym + '-01', ym + '-31'));
+  return `${miss.length ? `<div class="sec">🔴 Order còn thiếu người · ${miss.length}<span class="sp"></span><span class="muted sm">Xếp người ở Phòng Vận hành › Điều phối việc</span></div>
+    <div class="box"><div class="list">${miss.slice(0, 12).map((o) => `<div class="li"><div class="b"><b>${esc(o.date.slice(8, 10) + '/' + o.date.slice(5, 7))}</b> · ${esc(o.role)} cần ${o.qty}, mới có ${(o.names || []).length}${o.from ? ' · ' + esc(o.from) + (o.to ? '–' + esc(o.to) : '') : ''}${o.doan ? ' · ' + esc(o.doan) : ''}</div><span class="pill r">thiếu ${o.qty - (o.names || []).length}</span></div>`).join('')}</div></div>` : ''}
+    <div class="sec">📅 Lịch nhân sự tuần<span class="sp"></span><label class="ck"><input type="checkbox" id="ltOnly" ${S.ltOnly ? 'checked' : ''}> Chỉ thời vụ &amp; hoạt náo viên</label>
+      <div class="mnav"><button data-lw="-7">‹</button><b>${ddmm(days[0]).slice(0, 5)} – ${ddmm(days[6]).slice(0, 5)}</b><button data-lw="7">›</button></div></div>
+    <div class="box tbl"><table class="lt"><thead><tr><th>Người</th>${days.map((d, i) => `<th class="${iso[i] === today ? 'today' : ''}">${DOW[d.getDay()]} ${ddmm(d).slice(0, 5)}</th>`).join('')}<th class="r">Buổi</th><th class="r">Giờ</th></tr></thead>
+    <tbody>${rows.length ? rows.map((r) => `<tr><td class="nm"><b>${esc(r.n)}</b><div>${badge(r)}</div></td>${iso.map((d) => `<td class="d ${d === today ? 'today' : ''}">${cell(r, d)}</td>`).join('')}<td class="r"><b>${r.L.length}</b></td><td class="r">${ltH(sumH(r.L))}</td></tr>`).join('')
+      : `<tr><td colspan="10" class="empty">Tuần này chưa xếp ai vào order nhân công.</td></tr>`}</tbody></table></div>
+    <div class="sec">🧮 Công tháng ${mlabel(S.ltM)}<span class="sp"></span><div class="mnav"><button data-lm="-1">‹</button><b>Tháng ${mlabel(S.ltM)}</b><button data-lm="1">›</button></div>
+      ${CAN.full ? `<button class="btn sm gh" id="ltSync">Gửi lại tháng này về People OS</button>` : ''}</div>
+    <div class="box tbl"><table><thead><tr><th>Người</th><th>Mã</th><th class="r">Số buổi</th><th class="r">Số giờ</th><th>Ngày làm</th></tr></thead>
+    <tbody>${mrows.length ? mrows.map((r) => `<tr><td><b>${esc(r.n)}</b></td><td>${r.p ? esc(r.p['Mã nhân sự']) : '<span class="pill a">chưa có hồ sơ</span>'}</td><td class="r"><b>${r.L.length}</b></td><td class="r">${ltH(sumH(r.L))}</td>
+      <td class="sm">${[...new Set(r.L.map((o) => o.date.slice(8, 10) + '/' + o.date.slice(5, 7)))].join(', ')}</td></tr>`).join('') : '<tr><td colspan="5" class="empty">Tháng này chưa có ca nào.</td></tr>'}</tbody></table></div>
+    <p class="muted sm">Lịch lấy thẳng từ Order nhân công của Phòng Vận hành (không nhập hai lần). Mỗi lần Vận hành xếp, bỏ người hay huỷ order, People OS › tab Lịch thời vụ nhận dòng tương ứng trong đợt gửi tới. Giờ tính theo giờ trong order; order không ghi giờ chỉ tính buổi.</p>`;
+};
+B.lich = () => {
+  if (!Array.isArray(S.lt)) return;
+  $$('[data-lw]').forEach((b) => (b.onclick = () => { S.ltW = new Date(S.ltW.getFullYear(), S.ltW.getMonth(), S.ltW.getDate() + (+b.dataset.lw)); render(); }));
+  $$('[data-lm]').forEach((b) => (b.onclick = () => { S.ltM = new Date(S.ltM.getFullYear(), S.ltM.getMonth() + (+b.dataset.lm), 1); render(); }));
+  const o = $('#ltOnly'); if (o) o.onchange = () => { S.ltOnly = o.checked; render(); };
+  $$('[data-ltnew]').forEach((b) => (b.onclick = () => { personForm(null, 'TV'); const i = $$('.ov input[name="Họ và tên"]').pop(); if (i) i.value = b.dataset.ltnew; }));
+  const y = $('#ltSync'); if (y) y.onclick = async () => {
+    y.disabled = true;
+    try { const r = await call('lichSync', { ym: ltIso(S.ltM).slice(0, 7) }); toast(r.n ? `Đã xếp ${r.n} ca vào hàng chờ, People OS nhận trong đợt gửi tới` : 'Tháng này chưa có ca nào để gửi'); } catch (e) { toast(e.message, 1); }
+    y.disabled = false;
+  };
 };
 
 /* ---------- Trao quyền (chỉ chị): quyền theo người, mẫu theo vị trí, quyền tạm có hạn, hạn mức duyệt chi, sổ thay đổi ---------- */

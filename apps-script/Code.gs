@@ -2818,6 +2818,7 @@ function kiotSeen_(b) {
 const NS_QUIT_COLS = ['Mã', 'Mã nhân sự', 'Họ và tên', 'Ngày làm cuối', 'Lý do', 'Bàn giao', 'Trạng thái', 'Gửi lúc', 'Người duyệt', 'Ghi chú duyệt'];
 const NS_TRAIN_COLS = ['Mã', 'Mã nhân sự', 'Họ và tên', 'Mã vị trí', 'Chặng', 'Năng lực', 'Nhân viên tích', 'Kết quả', 'Người xác nhận', 'Ghi chú', 'Cập nhật lúc'];
 const NS_HNV_COLS = ['Mã nhân sự', 'Họ và tên', 'Số điện thoại', 'Ngày bắt đầu', 'Trạng thái', 'Ghi chú cần thiết', 'Người phụ trách', 'Lộ trình đào tạo thêm', 'Cập nhật lúc'];
+const NS_LICH_COLS = ['Mã', 'Ngày', 'Mã nhân sự', 'Họ và tên', 'Vai trò', 'Từ giờ', 'Đến giờ', 'Số giờ', 'Cho đoàn', 'Mã order', 'Trạng thái', 'Người xếp', 'Cập nhật lúc'];
 const NS_BONUS_COLS = ['Mã', 'Bộ phận', 'Loại', 'Nội dung', 'Mức', 'Cách tính', 'Điều kiện', 'Trạng thái', 'Người cập nhật', 'Cập nhật lúc'];
 const NS_TABS = {
   person: ['Nhân sự', 7, ['Mã nhân sự']],
@@ -2829,6 +2830,8 @@ const NS_TABS = {
   train: ['Tiến độ đào tạo', 1, ['Mã'], NS_TRAIN_COLS],
   hnv: ['Hoạt náo viên', 1, ['Mã nhân sự'], NS_HNV_COLS],
   bonus: ['Thưởng theo bộ phận', 1, ['Mã'], NS_BONUS_COLS],
+  // Lịch thời vụ (chị dặn 21/12): mỗi dòng một người một ca, từ Order nhân công của Phòng Vận hành trên noibo
+  lich: ['Lịch thời vụ', 1, ['Mã'], NS_LICH_COLS],
 };
 // Cột web được tự thêm vào cuối tab có sẵn (Nhân sự): ngày nghỉ cố định, lộ trình đào tạo gán thêm
 NS_TABS.person.push(null, ['Ngày nghỉ cố định', 'Lộ trình đào tạo thêm']);
@@ -2891,6 +2894,7 @@ function nsVal_(k, v) {
   if (typeof v === 'number' || typeof v === 'boolean') return v;
   const s = String(v);
   if (NS_TEXT.indexOf(k) >= 0) return /^[0+]/.test(s) ? "'" + s : s;
+  if (k === 'Từ giờ' || k === 'Đến giờ' || k === 'Cập nhật lúc') return "'" + s; // giữ chữ 07:30, không để Sheets đổi thành giờ/ngày
   let m = s.match(/^(\d{1,2})\/(\d{4})$/);
   if (m && k === 'Tháng') return new Date(+m[2], +m[1] - 1, 1);
   m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
@@ -2898,9 +2902,22 @@ function nsVal_(k, v) {
   return s;
 }
 
+// Mã nhân sự theo họ tên (tab Nhân sự + Hoạt náo viên), bỏ dấu; trùng nhiều người thì để trống
+function nsCodeByName_(name) {
+  const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+  const k = norm(name), P = IDS.PEOPLE, hit = [];
+  if (!k) return '';
+  table_(P, 'Nhân sự', 7).concat(table_(P, nsSheet_('hnv').sh.getName(), 1)).forEach((o) => {
+    const c = String(o['Mã nhân sự'] || '');
+    if (/^(NS|HNV|TV)-/.test(c) && norm(o['Họ và tên']) === k && hit.indexOf(c) < 0) hit.push(c);
+  });
+  return hit.length === 1 ? hit[0] : '';
+}
+
 function nsSave_(b) {
   const { sh, head, keys } = nsSheet_(String(b.kind || ''));
   const kv = b.key || {}, cols = b.cols || {};
+  if (b.kind === 'lich' && !cols['Mã nhân sự']) { try { cols['Mã nhân sự'] = nsCodeByName_(cols['Họ và tên']); } catch (err) { /* không ghép được thì để trống */ } }
   keys.forEach((k) => { if (String(kv[k] || '').trim() === '') throw new Error('Thiếu ' + k); });
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
