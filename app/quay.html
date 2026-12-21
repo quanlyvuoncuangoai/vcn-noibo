@@ -90,7 +90,7 @@ tr.soon td{background:var(--amber-2)}tr.late td{background:var(--red-2)}tr.done 
 .top{padding:8px 12px;border-radius:16px;gap:10px;flex-wrap:nowrap;margin-bottom:10px;overflow:visible;z-index:30}.top::after{display:none}
 .top .logo{width:38px;height:38px;border-radius:11px;padding:3px}.top h1{font-size:17px;white-space:nowrap}.top small{font-size:12px;white-space:nowrap}
 .top .tabs{margin-left:8px;flex:1 1 auto;min-width:0;padding:3px;overflow:visible;flex-wrap:wrap;row-gap:2px}.top .tabs a{padding:7px 12px;font-size:14px}
-.top .scanb,.top .gear{flex:none}
+.top .scanb,.top .gear{flex:none}.tact{display:flex;gap:8px;align-items:center;flex:none}
 .top .scanb{min-height:38px;padding:0 12px;font-size:14px;border-radius:10px}
 .it{min-height:74px;padding:9px 10px 9px 12px;border-left:5px solid #f2c9a6;gap:4px}.it .pic{display:none}.it b,.it span{padding:0}.it span{padding:0}
 .it[data-c="1"]{border-left-color:#f0b78c}.it[data-c="2"]{border-left-color:#9fcfa8}.it[data-c="3"]{border-left-color:#9fbfe3}.it[data-c="4"]{border-left-color:#c9ade2}.it[data-c="5"]{border-left-color:#efce72}
@@ -117,6 +117,7 @@ tr.soon td{background:var(--amber-2)}tr.late td{background:var(--red-2)}tr.done 
 kbd{font:600 11px/1 ui-monospace,Menlo,monospace;background:rgba(0,0,0,.12);border-radius:5px;padding:2px 5px;margin-left:6px;vertical-align:middle}
 .hub .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}.hub .seg button{min-height:58px;font-size:16px}
 .hub details{border:1px solid var(--line);border-radius:12px;margin-top:8px}.hub summary{padding:10px 12px;cursor:pointer;font-weight:600;display:flex;justify-content:space-between}.hub summary span{color:var(--brand)}.hub details>div{padding:0 12px 10px}
+.tact{display:flex;gap:8px;align-items:center}
 @media (max-width:700px){kbd{display:none}.more .pop{position:fixed;right:12px;top:110px}}
 .cc{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:#fffdf9}.cc-h{display:flex;gap:10px;align-items:center}
 .av{width:36px;height:36px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
@@ -126,6 +127,8 @@ kbd{font:600 11px/1 ui-monospace,Menlo,monospace;background:rgba(0,0,0,.12);bord
 .cc-m{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .cc-m>div{padding:6px 8px;text-align:center}.cc-m>div+div{border-left:1px solid var(--line)}.cc-m small{display:block;color:var(--muted);font-size:11.5px}.cc-m b{font-size:14.5px}
 .cc-s{font-size:13px;color:var(--muted);margin-top:6px}.cc-s .btn{width:100%}.lk{border:0;background:none;color:var(--brand);text-decoration:underline;cursor:pointer;font-size:13px;padding:0 2px}
+/* 21/12 chị: màn hẹp (khung noibo) tab bị chồng → tab xuống hàng riêng, đủ rộng một dòng */
+@media (min-width:701px) and (max-width:1300px){.top{flex-wrap:wrap;row-gap:6px}.top .tabs{order:9;flex:1 1 100%;margin-left:0!important;flex-wrap:nowrap}.tact{margin-left:auto}}
 @media (min-width:701px) and (max-width:1300px){.top{gap:6px;padding:6px 8px}.top>div:nth-child(2) small{display:none}.top h1{font-size:15px}.top .tabs{margin-left:2px}.top .tabs a,.more>summary{padding:6px 8px;font-size:13px}.top .scanb{padding:0 9px;font-size:13px}.top .scanb kbd{display:none}}
 .hq{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.hq .kc.low{border-color:var(--red);background:var(--red-2)}
 </style></head><body>
@@ -377,12 +380,12 @@ function render() {
   const lnk = ([k, l, n]) => `<a href="#${k}" class="${r === k ? 'on' : ''}">${l}${n ? `<span class="n">${n}</span>` : ''}</a>`;
   $('#app').innerHTML = `<div class="top"><div class="logo"><img src="assets/logo.png" alt="Vườn Của Ngoại"></div><div><h1>Quầy bán hàng</h1><small>${dmy(D.day)}${D.day !== D.today ? ' · <b class="red">đang xem ngày cũ</b>' : ''} · ${esc(D.by)}</small></div>
     <nav class="tabs">${main.map(lnk).join('')}<details class="more"><summary class="${inMore ? 'on' : ''}">${inMore ? inMore[1] : 'Thêm'}${!inMore && moreN ? `<span class="n">${moreN}</span>` : ''} ▾</summary><div class="pop">${more.map(lnk).join('')}</div></details></nav>
-    ${may.kiem ? `<button class="scanb" data-kiem style="background:${D.kiem ? 'rgba(255,255,255,.14)' : '#fff'};color:${D.kiem ? '#d9f0dc' : 'var(--brand)'}" title="Kiểm quầy đầu ngày: nước, bánh kẹo, nguyên liệu pha nước">${D.kiem ? '✓ Kiểm quầy ' + esc(D.kiem.at) : '✅ Kiểm quầy'}</button>` : ''}${may.ban ? '<button class="scanb" data-cam title="Quét mã QR vé của khách, mã món bằng camera (điện thoại, máy tính)">📷 Quét đơn<kbd>F3</kbd></button>' : ''}
+    <div class="tact">${may.kiem && (D.kiem || r !== 'ban') ? `<button class="scanb" data-kiem style="background:${D.kiem ? 'rgba(255,255,255,.14)' : '#fff'};color:${D.kiem ? '#d9f0dc' : 'var(--brand)'}" title="Kiểm quầy đầu ngày: nước, bánh kẹo, nguyên liệu pha nước">${D.kiem ? '✓ Kiểm quầy ' + esc(D.kiem.at) : '✅ Kiểm quầy'}</button>` : ''}${may.ban ? '<button class="scanb" data-cam title="Quét mã QR vé của khách, mã món bằng camera (điện thoại, máy tính)">📷 Quét đơn<kbd>F3</kbd></button>' : ''}
     <details class="more gear"><summary title="Cài đặt máy in của máy này">⚙</summary><div class="pop">
       <label style="display:flex;gap:8px;align-items:center">🖨 Khổ giấy bill <select id="paper" style="width:auto"><option value="58" ${paper() === 58 ? 'selected' : ''}>58mm</option><option value="80" ${paper() === 80 ? 'selected' : ''}>80mm</option></select></label>
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ap" style="width:auto" ${autoPrint() ? 'checked' : ''}> Thu tiền xong tự in bill</label>
       ${may.chi ? '<a href="#" data-vuon onclick="return false">🏦 Thông tin vườn (số tài khoản)</a>' : ''}
-      <div class="sm muted" style="padding:6px 10px">Phím tắt: F2 tìm món · F3 quét đơn · F9 thanh toán · Esc đóng</div></div></details></div>
+      <div class="sm muted" style="padding:6px 10px">Phím tắt: F2 tìm món · F3 quét đơn · F9 thanh toán · Esc đóng</div></div></details></div></div>
     ${r === 'kho' ? (fullKho() ? vKho() : vHangQuay()) : r === 'giao' ? vShip() : r === 'bep' ? vPrep() : r === 'coc' ? vRent() : r === 'bc' ? vReport() : r === 'hd' ? vBills() : r === 'chot' ? vClose() : r === 'menu' ? vMenu() : vSell()}`;
   if (r === 'ban') { const s = $('#q'); if (s && UI.focus) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }
 }
