@@ -38,7 +38,7 @@ function pos_wk(array $w): array
     if (!$paid && (preg_match('/^đã/iu', (string) ($w['Thanh toán'] ?? '')) || ($w['_coc'] ?? '') === 'ok')) $paid = max($money('Cọc'), (int) ($w['_cocAmt'] ?? 0));
     return ['code' => (string) ($w['Mã đặt chỗ'] ?? ''), 'name' => (string) ($w['Họ tên'] ?? ''), 'phone' => preg_replace('/\D/', '', (string) ($w['SĐT'] ?? '')), 'day' => substr($d, 0, 10), 'pkg' => (string) ($w['Gói'] ?? ''), 'items' => (string) ($w['Món đặt trước'] ?? ''),
         'paid' => $paid, 'pay' => (string) ($w['Thanh toán'] ?? ''), 'total' => $money('Tổng'), 'coc' => (string) ($w['_coc'] ?? ''), 'kind' => 'le',
-        'n' => (int) ($w['Người lớn'] ?? 0) + (int) ($w['Bé 3-12'] ?? 0) + (int) ($w['Bé dưới 3'] ?? 0), 'in' => (string) ($w['Check-in lúc'] ?? ''), 'huy' => (bool) preg_match('/huỷ|hủy/iu', (string) ($w['Trạng thái'] ?? ''))];
+        'n' => (int) ($w['Người lớn'] ?? 0) + (int) ($w['Bé 3-12'] ?? 0) + (int) ($w['Bé dưới 3'] ?? 0), 'kid' => (int) ($w['Bé 3-12'] ?? 0), 'baby' => (int) ($w['Bé dưới 3'] ?? 0), 'in' => (string) ($w['Check-in lúc'] ?? ''), 'huy' => (bool) preg_match('/huỷ|hủy/iu', (string) ($w['Trạng thái'] ?? ''))];
 }
 /** Khách đặt vé web đến hôm nay: để quầy gắn hoá đơn với đơn đặt, trừ tiền khách đã trả trước. */
 function pos_walkins(string $day): array
