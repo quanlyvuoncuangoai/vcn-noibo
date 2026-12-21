@@ -68,10 +68,12 @@ try {
                 $o['tasks'] = array_map(fn($t) => array_intersect_key($t, array_flip(['Mã', 'Bộ phận', 'Công việc', 'Người làm', 'Trạng thái', 'Hạn', 'Cập nhật lúc', 'Báo cáo kết quả'])), $sd['tasks'] ?? []);
                 $o['incidents'] = array_map(fn($t) => array_intersect_key($t, array_flip(['Mã', 'Ngày', 'Loại', 'Mô tả', 'Người ghi', 'Người liên quan', 'Trạng thái'])), $sd['incidents'] ?? []);
             } elseif ($hnv) {
-                $o['staff'] = array_values(array_map(fn($s) => $pick($s, ['Mã nhân sự', 'Họ và tên', 'Mã vị trí chính', 'Tên vị trí', 'Số điện thoại', 'Ngày bắt đầu', 'Trạng thái', 'Ghi chú cần thiết', 'Tình trạng đào tạo', 'Lộ trình đào tạo thêm', '_hnvTab']),
-                    array_filter($staff, 'ns_is_hnv')));
+                // 21/12 chị duyệt: Vận hành xem danh sách mọi người (không lương nhân sự cố định); thời vụ + HNV xem đủ, thêm, sửa được
+                $o['staff'] = array_values(array_map(fn($s) => ns_is_hnv($s) || ns_is_tv($s) ? $s : $pick($s, NS_BASIC), $staff));
+                $o['leaves'] = array_map(fn($l) => array_diff_key($l, ['Lý do' => 1, 'Ghi chú duyệt' => 1]), sheet_data(false)['leaves'] ?? []);
                 $o['trainLog'] = array_values(array_filter($d['trainLog'] ?? [], fn($r) => ($r['Mã vị trí'] ?? '') === 'VT05'));
             }
+            if ($full || $luong) $o['chedo'] = $luong ? ($d['chedo'] ?? []) : array_map(fn($r) => array_diff_key($r, array_flip(['Cơ sở lương', 'Mức lương (đ)', 'Công chuẩn tháng', 'Lương thử việc (%)'])), $d['chedo'] ?? []);
             if ($luong) {
                 $o['pay'] = $d['pay'] ?? [];
                 $o['extra'] = $d['extra'] ?? [];
@@ -100,10 +102,11 @@ try {
                 case 'person':
                     $need(preg_match('/^(NS|HNV|TV)-\d{3,}$/', $sid) === 1, 'Mã nhân sự dạng NS-007, HNV-001, TV-001');
                     $isHnv = str_starts_with($sid, 'HNV-') || ($in['Mã vị trí chính'] ?? ($person['Mã vị trí chính'] ?? '')) === 'VT05';
-                    $need($full || ($hnv && $isHnv && (!$person || ns_is_hnv($person))), 'Bạn chỉ thêm, sửa được hoạt náo viên');
+                    $isTv = str_starts_with($sid, 'TV-') || ($person && ns_is_tv($person));
+                    $need($full || ($hnv && ($isHnv || $isTv) && (!$person || ns_is_hnv($person) || ns_is_tv($person))), 'Bạn chỉ thêm, sửa được thời vụ và hoạt náo viên');
                     if (!$person) $need(trim((string) ($in['Họ và tên'] ?? '')) !== '', 'Ghi họ tên');
                     if (ns_pkind($sid) === 'hnv') { $kind = 'hnv'; $allow = NS_COLS['hnv']; $in['Cập nhật lúc'] = ob_stamp(); break; }
-                    if ($luong) $allow = array_merge($allow, NS_COLS['personPay']);
+                    if ($luong || ($hnv && $isTv)) $allow = array_merge($allow, NS_COLS['personPay']);
                     break;
                 case 'bonus':
                     $need($luong, 'Bạn chưa có quyền lương');
@@ -119,6 +122,11 @@ try {
                     $need(trim((string) ($in['Đợt tuyển'] ?? '')) !== '' && trim((string) ($in['Vị trí'] ?? '')) !== '', 'Ghi tên đợt và vị trí');
                     $need(in_array($in['Trạng thái'] ?? '', NS_TUYEN_ST, true), 'Trạng thái không đúng');
                     if (($in['Ngày đăng'] ?? '') !== '') $need(preg_match('/^\d{1,2}\/\d{1,2}\/20\d{2}$/', (string) $in['Ngày đăng']) === 1, 'Ngày đăng dạng 21/12/2026');
+                    break;
+                case 'chedo':
+                    $need($luong, 'Bạn chưa có quyền lương');
+                    $need(trim((string) ($key['Bộ phận'] ?? '')) !== '', 'Chọn bộ phận');
+                    $in['Người cập nhật'] = $by; $in['Cập nhật lúc'] = ob_stamp();
                     break;
                 case 'pv':
                     $need($full, 'Chỉ Phòng Nhân sự nhập lịch phỏng vấn');
@@ -246,6 +254,15 @@ try {
             $code = 'NV-' . ob_now()->format('ymd-His');
             ns_out(['ok' => true, 'result' => ns_save('quit', ['Mã' => $code], ['Mã nhân sự' => $sid, 'Họ và tên' => (string) $person['Họ và tên'], 'Ngày làm cuối' => $dt->format('d/m/Y'),
                 'Lý do' => $reason, 'Bàn giao' => (string) ($b['handover'] ?? ''), 'Trạng thái' => 'Chờ duyệt', 'Gửi lúc' => ob_stamp()], $by)]);
+
+        case 'quitStep': // tích từng việc xử lý nghỉ việc (bàn giao, khoá tài khoản, lương cuối, giấy tờ)
+            if (!$post) break;
+            $need($full, 'Chỉ Phòng Nhân sự xử lý nghỉ việc');
+            $d = ns_data(false);
+            $q = null; foreach (($d['quit'] ?? []) as $x) if (($x['Mã'] ?? '') === ($b['code'] ?? '')) $q = $x;
+            $need((bool) $q, 'Không thấy đơn');
+            $done = implode(', ', array_values(array_intersect(['bangiao', 'taikhoan', 'luong', 'giayto'], array_map('trim', explode(',', (string) ($b['done'] ?? ''))))));
+            ns_out(['ok' => true, 'result' => ns_save('quit', ['Mã' => (string) $q['Mã']], ['Xử lý' => $done], $by, true)]);
 
         case 'quitDecide':
             if (!$post) break;

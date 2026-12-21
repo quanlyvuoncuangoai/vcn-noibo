@@ -90,6 +90,11 @@ details summary{cursor:pointer;color:var(--brand);font-size:13px;font-weight:600
 .tbl{overflow-x:auto}
 .lt td,.lt th{vertical-align:top}.lt td.d{min-width:96px}.lt .sh{display:block;background:#f6efe2;border-radius:8px;padding:3px 6px;margin:2px 0;font-size:12px;line-height:1.3}.lt .sh b{display:block}.lt th.today,.lt td.today{background:#fff8e6}
 .md.w{max-width:640px}
+.cal td.cl{min-width:40px;height:34px}.cal.mon td.cl,.cal.mon th{min-width:24px;padding:3px 1px;text-align:center;font-size:12px}
+.cal td.lv{background:#e5534b;color:#fff;font-weight:700}.cal td.lvp{box-shadow:inset 0 0 0 2px #e5534b;color:#b23a35;font-weight:700}
+.cal td.off{background:#f3efe9}.cal .dot{color:var(--brand)}.cal th.we{background:#faf6ef}
+.cal td.nm a{color:var(--ink);text-decoration:none}.cal td.nm a:hover{text-decoration:underline}
+.lgd{display:inline-block;width:14px;height:12px;border-radius:3px;vertical-align:-1px}.lgd.lv{background:#e5534b}.lgd.lvp{box-shadow:inset 0 0 0 2px #e5534b}
 .pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;background:var(--gy);white-space:nowrap}.pill.g{background:var(--green-2);color:var(--green)}.pill.a{background:var(--amber-2);color:var(--amber)}.pill.r{background:var(--red-2);color:var(--red)}
 .d.auto{opacity:.5}.d.late{box-shadow:inset 0 -4px 0 var(--red)}.ck{display:inline-flex;gap:4px;align-items:center;margin:4px 12px 4px 0;font-size:14px;font-weight:400}.ck input{width:auto}
 details.grp{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:8px}details.grp>summary{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink,#222)}details.grp>summary a{color:var(--brand);font-weight:600}details.grp>summary .n{background:var(--red-2);color:var(--red);border-radius:99px;padding:0 8px;font-size:12px}
@@ -101,7 +106,7 @@ details.grp{background:#fff;border:1px solid var(--line);border-radius:14px;padd
 .dtb{flex:1;min-width:0}
 .dth{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
 .dth b{font-size:15px}
-.dtr{display:grid;grid-template-columns:110px 1fr;gap:8px;font-size:13px;padding:4px 0;border-top:1px dashed var(--line,#eadfce)}
+.dtr{display:grid;grid-template-columns:150px 1fr;gap:8px;font-size:13px;padding:4px 0;border-top:1px dashed var(--line,#eadfce)}
 .dtr span{color:var(--muted,#8a7a6a);font-weight:600}
 .dtr p{margin:0;white-space:pre-line}
 .dtm{font-size:12px;color:var(--muted,#8a7a6a);margin:4px 0}
@@ -188,15 +193,17 @@ const pill = (t) => { t = t || ''; const c = /Đã duyệt|Đạt|Đang làm|Đa
 
 /* ---------- khung ---------- */
 const TABS = () => [
-  CAN.full && ['tongquan', 'Tổng quan'], CAN.full && ['hoso', 'Hồ sơ'], CAN.full && ['congdg', 'Chấm công & đánh giá'],
-  CAN.luong && ['luong', 'Lương bổng'], (CAN.full || CAN.hnv) && ['daotao', 'Đào tạo'], (CAN.full || CAN.hnv) && ['tuyen', '📢 Tuyển dụng'], CAN.full && ['nghi', 'Nghỉ phép, nghỉ việc'], CAN.hnv && ['hnv', 'Hoạt náo viên'], (CAN.full || CAN.hnv) && ['lich', '📅 Lịch thời vụ'], ['toi', 'Của tôi'], ['hoc', 'Học & thưởng'], CAN.chi && ['quyen', '🔑 Trao quyền'],
+  (CAN.full || CAN.hnv) && ['tongquan', '📅 Tổng quan & lịch'], (CAN.full || CAN.hnv) && ['hoso', '👥 Hồ sơ'], CAN.full && ['congdg', '🕒 Chấm công & đánh giá'],
+  (CAN.full || CAN.hnv) && ['tuyen', '📢 Tuyển dụng'], (CAN.full || CAN.luong) && ['luong', '💰 Lương & chế độ'], (CAN.full || CAN.hnv) && ['daotao', '🎓 Đào tạo'],
+  CAN.full && ['nghiviec', '🚪 Nghỉ việc'], !CAN.full && ['toi', 'Của tôi'], !CAN.full && ['hoc', 'Học & thưởng'], CAN.chi && ['quyen', '🔑 Trao quyền'],
 ].filter(Boolean);
 function render() {
   const tabs = TABS();
   let h = location.hash.slice(1);
   // 21/12 chị dặn: Chấm công + Đánh giá (+ đánh giá thử việc) chung một tab; link cũ #danhgia, #chamcong vẫn mở đúng phần
   if (CV[h]) { S.cv = h; h = 'congdg'; history.replaceState(null, '', '#congdg'); }
-  S.tab = tabs.some((t) => t[0] === h) ? h : (S.tab && tabs.some((t) => t[0] === S.tab) ? S.tab : (!CAN.full && CAN.hnv ? 'hnv' : tabs[0][0]));
+  if (TABALIAS[h]) { if (h === 'hnv') S.hv = 'hnv'; h = TABALIAS[h]; history.replaceState(null, '', '#' + h); }
+  S.tab = tabs.some((t) => t[0] === h) ? h : (S.tab && tabs.some((t) => t[0] === S.tab) ? S.tab : tabs[0][0]);
   if (!S.month) S.month = new Date(now.getFullYear(), now.getMonth(), 1);
   const at = AT ? new Date(AT * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
   $('#app').innerHTML = `<div class="top vp-band"><div class="logo vp-name">👥</div><div class="vp-keep"><h1 class="vp-name">${CAN.full || CAN.hnv ? 'Phòng Nhân sự' : 'Của tôi'}</h1><small>People OS · ${at ? 'đọc lúc ' + at : 'chưa đọc'}${PEND ? ` · ${PEND} thay đổi chờ gửi People OS` : ''} · <a href="javascript:void 0" id="rf">↻ Đọc lại</a></small></div>
@@ -208,7 +215,7 @@ function render() {
 }
 window.addEventListener('hashchange', () => { if (D) render(); });
 function badge(k) {
-  try { const t = TODO(), n = (k === 'congdg' ? Object.keys(CV) : [k]).reduce((a, x) => a + (t[x] || []).length, 0); return n ? `<span class="n">${n}</span>` : ''; } catch (e) { return ''; }
+  try { const t = TODO(), n = (k === 'congdg' ? Object.keys(CV) : k === 'tongquan' ? ['nghiphep'] : [k]).reduce((a, x) => a + (t[x] || []).length, 0); return n ? `<span class="n">${n}</span>` : ''; } catch (e) { return ''; }
 }
 const monthNav = (id) => `<div class="mnav"><button data-m="-1">‹</button><b>Tháng ${mlabel(S.month)}</b><button data-m="1">›</button></div>`;
 function bindMonth() { $$('[data-m]').forEach((b) => (b.onclick = () => { S.month = new Date(S.month.getFullYear(), S.month.getMonth() + (+b.dataset.m), 1); S.att = {}; render(); })); }
@@ -242,8 +249,8 @@ function TODO() {
       }
     });
     (D.trainLog || []).filter((x) => /chờ xác nhận/i.test(x['Kết quả'] || '')).forEach((x) => add('daotao', { t: `${x['Họ và tên']}: đã học chặng ${x['Chặng']} (${x['Năng lực']}), chờ xác nhận`, go: 'daotao', id: x['Mã nhân sự'] }));
-    (D.leaves || []).filter((l) => l['Trạng thái'] === 'Chờ duyệt').forEach((l) => add('nghi', { t: `${l['Người nghỉ']} xin nghỉ ${l['Từ ngày']}${l['Đến ngày'] && l['Đến ngày'] !== l['Từ ngày'] ? ' – ' + l['Đến ngày'] : ''}`, go: 'nghi' }));
-    (D.quit || []).filter((l) => l['Trạng thái'] === 'Chờ duyệt').forEach((l) => add('nghi', { t: `${l['Họ và tên']} xin nghỉ việc, làm tới ${l['Ngày làm cuối']}`, go: 'nghi' }));
+    (D.leaves || []).filter((l) => l['Trạng thái'] === 'Chờ duyệt').forEach((l) => add('nghiphep', { t: `${l['Người nghỉ']} xin nghỉ ${l['Từ ngày']}${l['Đến ngày'] && l['Đến ngày'] !== l['Từ ngày'] ? ' – ' + l['Đến ngày'] : ''}`, go: 'tongquan' }));
+    (D.quit || []).filter((l) => l['Trạng thái'] === 'Chờ duyệt').forEach((l) => add('nghiviec', { t: `${l['Họ và tên']} xin nghỉ việc, làm tới ${l['Ngày làm cuối']}`, go: 'nghiviec' }));
     // Tuyển dụng, thử việc (chị dặn 21/12)
     const t0 = today0();
     pvList().forEach((p) => {
@@ -260,74 +267,15 @@ function TODO() {
 const V = {}, B = {};
 
 /* ---------- Tổng quan ---------- */
-const TNAME = { hoso: 'Hồ sơ', chamcong: 'Chấm công', danhgia: 'Đánh giá tháng', thuviec: 'Làm thử, thử việc', tuyen: 'Tuyển dụng, phỏng vấn', luong: 'Lương bổng', daotao: 'Đào tạo', nghi: 'Nghỉ phép, nghỉ việc' };
-V.tongquan = () => {
-  const t = TODO(), all = []; Object.keys(TNAME).forEach((k) => (t[k] || []).forEach((x) => all.push(x)));
-  S._todo = all;
-  const act = active();
-  const pm = prevMonth();
-  const evp = act.filter((s) => s['Mã nhân sự'] !== 'NS-004' && !isHnv(s));
-  const ev = evp.filter((s) => (rowOf('evals', pm, s['Mã nhân sự']) || {})['Phê duyệt'] === 'Đã duyệt').length;
-  // 18/12: ô màu như Phòng Sale (assets/phong.css)
-  const KC = { hoso: ['👥', 1], hnv: ['🎉', 7], danhgia: ['⭐', 8], nghi: ['🌴', 5], daotao: ['🎓', 3], tuyen: ['📢', 4], thuviec: ['🧪', 6] };
-  const kc = (n, v, go, cls) => `<div class="vp-tile vc${cls === 'r' ? 9 : (KC[go] || ['', 1])[1]}" data-tab="${go}"><span class="ic">${(KC[go] || ['•'])[0]}</span><b>${v}</b><span class="tn">${n}</span></div>`;
-  const grp = Object.keys(TNAME).filter((k) => (t[k] || []).length).map((k) => `<details class="grp"><summary><b>${TNAME[k]}</b><span class="n">${t[k].length}</span><span class="sp"></span><a href="#${k}" class="sm">Mở tab ›</a></summary>
-    <div class="list">${t[k].map((x) => `<div class="li" data-i="${all.indexOf(x)}"><div class="b">${esc(x.t)}</div><span class="muted">Làm ›</span></div>`).join('')}</div></details>`).join('');
-  const pos = D.pos || [];
-  const dep = depts().map((dp) => {
-    const ps = pos.filter((p) => (p.dept || p.name) === dp), ppl = act.filter((s) => ps.some((p) => p.code === posOf(s)));
-    return `<details class="grp"><summary><b>${esc(dp)}</b><span class="muted sm">${ppl.length} người</span></summary>
-      ${ps.map((p) => { const pp = act.filter((s) => posOf(s) === p.code); return `<div style="margin:8px 0"><b>${esc(p.code)} · ${esc(p.name)}</b> <span class="muted sm">${pp.length}/${esc(p.n || '?')} người · ${esc(p.st || '')}</span>
-        <div style="margin-top:4px">${pp.length ? pp.map((s) => `<span class="pill chipp" data-person="${esc(s['Mã nhân sự'])}">${esc(s['Họ và tên'])}</span>`).join(' ') : '<span class="muted sm">Chưa có người</span>'}</div>
-        ${p.scope ? `<details><summary>Phạm vi việc</summary><p>${esc(p.scope)}</p></details>` : ''}</div>`; }).join('')}</details>`;
-  }).join('');
-  return `<div class="vp-tiles">${kc('Đang làm', act.length, 'hoso')}${kc('Hoạt náo viên', act.filter(isHnv).length, 'hnv')}
-    ${kc(`Đánh giá ${mlabel(pm)} đã duyệt`, `${ev}/${evp.length}`, 'danhgia', ev < evp.length ? 'r' : 'g')}${kc('Đơn nghỉ chờ duyệt', (t.nghi || []).length, 'nghi')}${kc('Đào tạo chờ xác nhận', (t.daotao || []).length, 'daotao')}${kc('Đang làm thử, thử việc', pvList().filter((p) => /Làm thử|Train|Thử việc/.test(p['Trạng thái'])).length, 'thuviec')}${kc('Hẹn phỏng vấn sắp tới', pvList().filter((p) => p['Trạng thái'] === 'Đã hẹn' && pdate(p['Ngày PV']) >= today0()).length, 'tuyen')}</div>
-    <div class="sec">Việc cần làm · ${all.length}<span class="sp"></span><span class="muted sm">Bấm từng mục để xổ, bấm việc là mở đúng chỗ cần làm</span></div>
-    ${grp || '<div class="box empty">Không còn việc tồn. 👏</div>'}
-    <div class="sec">Bộ phận, vị trí và người đang làm<span class="sp"></span><span class="muted sm">Bấm bộ phận để xem danh sách, bấm tên để mở hồ sơ</span></div>${dep}`;
-};
-B.tongquan = () => {
-  $$('[data-i]').forEach((el) => (el.onclick = () => {
-    const x = S._todo[+el.dataset.i]; if (!x) return;
-    if (x.m) S.month = prevMonth();
-    if (x.go === 'danhgia') S.ev = x.id || '';
-    if (x.go === 'hoso' && x.id) S.open = x.id;
-    if (x.go === 'luong' && x.pay) S.openPay = x.id;
-    if (x.go === 'daotao' && x.id) { S.tv = 'nguoi'; S.who = x.id; }
-    if (x.pv) { const p = pvList().find((r) => r['Mã'] === x.pv); if (p) setTimeout(() => pvForm(p), 50); }
-    location.hash = x.go;
-  }));
-  $$('[data-tab]').forEach((el) => (el.onclick = () => (location.hash = el.dataset.tab)));
-  $$('[data-person]').forEach((el) => (el.onclick = () => personForm(byId(el.dataset.person))));
-};
-
+const TNAME = { nghiphep: 'Đơn nghỉ phép', hoso: 'Hồ sơ', chamcong: 'Chấm công', danhgia: 'Đánh giá tháng', thuviec: 'Làm thử, thử việc', tuyen: 'Tuyển dụng, phỏng vấn', luong: 'Lương', daotao: 'Đào tạo', nghiviec: 'Nghỉ việc' };
 /* ---------- Hồ sơ ---------- */
-V.hoso = () => {
-  const q = S.q.toLowerCase();
-  const rows = staff().filter((s) => !q || JSON.stringify(s).toLowerCase().includes(q));
-  return `<div class="sec" style="margin-top:4px"><input id="q" placeholder="Tìm tên, mã, vị trí…" value="${esc(S.q)}" style="max-width:280px"><span class="sp"></span>
-      <button class="btn sm" data-new="NS">＋ Nhân viên</button><button class="btn sm gh" data-new="TV">＋ Thời vụ</button><button class="btn sm gh" data-new="HNV">＋ Hoạt náo viên</button></div>
-    <div class="box tbl"><table><thead><tr><th>Mã</th><th>Họ và tên</th><th>Vị trí</th><th>SĐT</th><th>Bắt đầu</th><th>Trạng thái</th>${CAN.luong ? '<th class="r">Lương / đơn giá</th>' : ''}<th>Đào tạo</th></tr></thead>
-    <tbody>${rows.map((s) => { const tp = trainPct(s); return `<tr data-p="${esc(s['Mã nhân sự'])}" style="cursor:pointer"><td>${esc(s['Mã nhân sự'])}</td><td><b>${esc(s['Họ và tên'])}</b>${s['Ghi chú cần thiết'] ? `<div class="muted sm">${esc(String(s['Ghi chú cần thiết']).slice(0, 90))}</div>` : ''}</td>
-      <td>${esc(s['Tên vị trí'] || posName(s['Mã vị trí chính']))}</td><td>${esc(s['Số điện thoại'] || '—')}</td><td>${esc(s['Ngày bắt đầu'] || '—')}</td><td>${pill(s['Trạng thái'])}</td>
-      ${CAN.luong ? `<td class="r">${money(s['Lương tháng / đơn giá (đ)'])}<div class="muted sm">${esc(s['Cơ sở lương hiện hành'] || '')}</div></td>` : ''}
-      <td>${tp ? `${tp.ok}/${tp.n} chặng<div class="bar"><i style="width:${tp.ok / tp.n * 100}%"></i></div>` : '—'}</td></tr>`; }).join('')}</tbody></table></div>
-    <p class="muted sm">Mã cố định: NS- nhân viên, HNV- hoạt náo viên, TV- thời vụ / tăng cường. Không đổi mã khi chuyển vị trí. Lưu trên web ngay, People OS · Nhân sự nhận theo đợt 30 phút.</p>`;
-};
-B.hoso = () => {
-  const q = $('#q'); q.oninput = () => { S.q = q.value; const p = q.selectionStart; render(); const n = $('#q'); n.focus(); n.setSelectionRange(p, p); };
-  $$('[data-p]').forEach((r) => (r.onclick = () => personForm(byId(r.dataset.p))));
-  $$('[data-new]').forEach((b) => (b.onclick = () => personForm(null, b.dataset.new)));
-  if (S.open) { const p = byId(S.open); S.open = ''; if (p) personForm(p); }
-};
 function personForm(s, prefix, pre, after) {
   const isNew = !s, hnvOnly = !CAN.full;
   const code = s ? s['Mã nhân sự'] : D.codes[prefix || 'NS'];
-  const isHnvP = /^HNV-/.test(code);
+  const isHnvP = /^HNV-/.test(code), isTvC = /^TV-/.test(code);
   const v = (k) => esc(s ? s[k] || '' : (pre && pre[k]) || '');
   const src = s || pre || null;
-  const posOpts = (D.pos || []).filter((p) => !hnvOnly || p.code === 'VT05').map((p) => `<option value="${p.code}" ${(src && src['Mã vị trí chính'] ? src['Mã vị trí chính'] : prefix === 'HNV' ? 'VT05' : prefix === 'TV' ? 'VT08' : '') === p.code ? 'selected' : ''}>${p.code} · ${esc(p.name)}</option>`).join('');
+  const posOpts = (D.pos || []).filter((p) => !hnvOnly || isTvC || p.code === 'VT05').map((p) => `<option value="${p.code}" ${(src && src['Mã vị trí chính'] ? src['Mã vị trí chính'] : prefix === 'HNV' ? 'VT05' : prefix === 'TV' ? 'VT08' : '') === p.code ? 'selected' : ''}>${p.code} · ${esc(p.name)}</option>`).join('');
   const st = ['Đang làm', 'Thử việc', 'Chờ bổ sung hồ sơ', 'Tạm nghỉ', 'Đã nghỉ'];
   const o = modal(`<h2>${isNew ? 'Thêm người · ' : ''}${esc(code)}</h2>
     <label>Họ và tên<input name="Họ và tên" value="${v('Họ và tên')}" required></label>
@@ -335,13 +283,13 @@ function personForm(s, prefix, pre, after) {
     <label>Trạng thái<select name="Trạng thái">${st.map((x) => `<option ${((src && src['Trạng thái']) || 'Đang làm') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
     <div class="row2"><label>Số điện thoại<input name="Số điện thoại" value="${v('Số điện thoại')}" inputmode="tel"></label>
     <label>Ngày bắt đầu<input name="Ngày bắt đầu" value="${v('Ngày bắt đầu')}" placeholder="dd/mm/yyyy"></label></div>
-    ${hnvOnly || isHnvP ? '' : `<div class="row2"><label>Loại hợp đồng<input name="Loại hợp đồng" value="${v('Loại hợp đồng')}" placeholder="Chính thức, thử việc, thời vụ…"></label>
+    ${(hnvOnly && !isTvC) || isHnvP ? '' : `<div class="row2"><label>Loại hợp đồng<input name="Loại hợp đồng" value="${v('Loại hợp đồng')}" placeholder="Chính thức, thử việc, thời vụ…"></label>
     <label>Ngày kết thúc<input name="Ngày kết thúc" value="${v('Ngày kết thúc')}" placeholder="dd/mm/yyyy"></label></div>
     <label>Link hồ sơ / hợp đồng (thư mục Drive)<input name="Link hồ sơ / hợp đồng" value="${v('Link hồ sơ / hợp đồng')}"></label>
     <label>Người phụ trách<input name="Người phụ trách" value="${v('Người phụ trách')}"></label>`}
     ${hnvOnly || isHnvP ? '' : `<label>Ngày nghỉ cố định trong tuần (chấm công tự điền nghỉ lịch)</label><div>${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((d) => `<label class="ck"><input type="checkbox" data-off value="${d}" ${fixedOff(s).includes(d) ? 'checked' : ''}>${d}</label>`).join('')}</div>`}
     <label>${hnvOnly || isHnvP ? 'Kỹ năng, ghi chú' : 'Ghi chú cần thiết'}<textarea name="Ghi chú cần thiết" rows="2">${v('Ghi chú cần thiết')}</textarea></label>
-    ${CAN.luong && !hnvOnly && !isHnvP ? `<div class="sec">💰 Lương (chỉ người có quyền lương thấy)</div>
+    ${(CAN.luong || (CAN.hnv && isTvC)) && !isHnvP ? `<div class="sec">💰 Lương (chỉ người có quyền lương thấy)</div>
     <div class="row2"><label>Cơ sở lương<select name="Cơ sở lương hiện hành">${['', 'Lương tháng theo công', 'Đơn giá ca/ngày'].map((x) => `<option ${((src && src['Cơ sở lương hiện hành']) || '') === x ? 'selected' : ''} value="${x}">${x || 'Chưa chọn'}</option>`).join('')}</select></label>
     <label>Lương tháng / đơn giá (đ)<input name="Lương tháng / đơn giá (đ)" value="${v('Lương tháng / đơn giá (đ)')}" inputmode="numeric"></label></div>
     <div class="row2"><label>Công chuẩn tháng<input name="Công chuẩn tháng" value="${v('Công chuẩn tháng')}" inputmode="decimal" placeholder="vd. 26"></label>
@@ -428,7 +376,7 @@ B.danhgia = () => {
 const CODES = ['', 'L', 'N', 'O', 'P', 'V'];
 function leaveDays(s, m) {
   const out = {};
-  (D.leaves || []).filter((l) => l['Trạng thái'] === 'Đã duyệt' && sameName(l['Người nghỉ'], s['Họ và tên'])).forEach((l) => {
+  (D.leaves || []).filter((l) => l['Trạng thái'] === 'Đã duyệt' && (leavePerson(l) || {})['Mã nhân sự'] === s['Mã nhân sự']).forEach((l) => {
     const f = pdate(l['Từ ngày']), t = pdate(l['Đến ngày']) || f; if (!f) return;
     for (let d = new Date(f); d <= t; d.setDate(d.getDate() + 1)) if (d.getMonth() === m.getMonth() && d.getFullYear() === m.getFullYear()) out[d.getDate()] = l['Buổi'] === 'Cả ngày' ? 'P' : 'N';
   });
@@ -544,23 +492,7 @@ function payCalc(s, m) {
   const ex = (D.extra || []).filter((x) => x['Mã nhân sự'] === id && x['Kỳ lương'] === ky && x['Trạng thái duyệt'] !== 'Hủy');
   return { p, a, base, std, kind, ca, adj, cong, luong, bonus, plus, minus, net: isNaN(luong) ? NaN : luong + plus - minus, ex, ky };
 }
-V.luong = () => {
-  const m = S.month, ppl = active().filter((s) => s['Mã nhân sự'] !== 'NS-004' && s['Lương tháng / đơn giá (đ)'] !== undefined);
-  const rows = ppl.map((s) => { const c = payCalc(s, m); return `<tr data-pay="${esc(s['Mã nhân sự'])}" style="cursor:pointer"><td><b>${esc(s['Họ và tên'])}</b><div class="muted sm">${esc(c.kind || 'Chưa có cơ sở lương')}</div></td>
-    <td class="r">${money(c.base)}</td><td class="r">${isNaN(c.std) ? '<span class="red">thiếu</span>' : c.std}</td><td class="r">${isNaN(c.cong) ? '<span class="muted">chưa chấm</span>' : c.cong}</td>
-    <td class="r">${money(c.luong)}</td><td class="r">${c.plus ? money(c.plus) : '—'}</td><td class="r">${c.minus ? '−' + money(c.minus) : '—'}</td><td class="r"><b>${money(c.net)}</b>${c.p['Còn lại ước tính (đ)'] ? `<div class="muted sm">Sheets: ${money(c.p['Còn lại ước tính (đ)'])}</div>` : ''}</td>
-    <td>${pill(c.p['Duyệt đầu vào lương'] || (c.p['Mã nhân sự'] ? 'Nháp' : 'Chưa lập'))}${c.ex.length ? `<div class="sm muted">+${c.ex.length} khoản trả thêm</div>` : ''}</td></tr>`; }).join('');
-  const ky = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}`;
-  const ex = (D.extra || []).filter((x) => x['Mã nhân sự']);
-  return `<div class="sec" style="margin-top:4px">${monthNav()}<span class="sp"></span><span class="muted sm">Ước tính quản trị nội bộ, không thay bảng lương/thuế đã kiểm. Thưởng không tự trừ phạt lương.</span></div>
-    <div class="box tbl"><table><thead><tr><th>Người</th><th class="r">Mức lương</th><th class="r">Công chuẩn</th><th class="r">Công tính</th><th class="r">Lương theo công</th><th class="r">Thưởng, phụ cấp</th><th class="r">Khoản trừ</th><th class="r">Còn lại ước tính</th><th>Duyệt</th></tr></thead><tbody>${rows || '<tr><td colspan="9" class="empty">Chưa có ai có mức lương.</td></tr>'}</tbody></table></div>
-    <p class="muted sm">Bấm một người để nhập thưởng, phụ cấp, tạm ứng, khoản trừ và duyệt. Lương theo công = mức lương ÷ công chuẩn × công tính (ca quy đổi ở Chấm công + điều chỉnh). Mức lương, công chuẩn sửa ở Hồ sơ.</p>
-    <div class="sec">Khoản trả thêm (thưởng đoàn 1%, làm thêm, tháng 13…)<span class="sp"></span><button class="btn sm" id="exNew">＋ Khoản trả thêm</button></div>
-    <div class="box tbl"><table><thead><tr><th>Mã</th><th>Kỳ</th><th>Người</th><th>Loại</th><th>Nội dung</th><th class="r">Số tiền</th><th>Duyệt</th><th>Finance</th></tr></thead><tbody>
-    ${ex.length ? ex.map((x) => `<tr data-ex="${esc(x['Mã khoản'])}" style="cursor:pointer" class="${x['Kỳ lương'] === ky ? '' : 'off'}"><td>${esc(x['Mã khoản'])}</td><td>${esc(x['Kỳ lương'])}</td><td>${esc(x['Họ và tên'] || (byId(x['Mã nhân sự']) || {})['Họ và tên'] || x['Mã nhân sự'])}</td><td>${esc(x['Mục lớn'] || x['Loại khoản'])}</td><td>${esc(x['Mục chi tiết'])}</td><td class="r">${money(x['Số tiền (đ)'])}</td><td>${pill(x['Trạng thái duyệt'])}</td><td class="sm">${esc(x['Đối chiếu Finance'] || '')}</td></tr>`).join('') : '<tr><td colspan="8" class="empty">Chưa có.</td></tr>'}</tbody></table></div>
-    ${bonusSec()}`;
-};
-function bonusGroups() { const g = depts(); (D.bonus || []).forEach((b) => { if (b['Bộ phận'] && !g.includes(b['Bộ phận'])) g.push(b['Bộ phận']); }); return g; }
+function bonusGroups() { const g = ['Chung'].concat(depts()); (D.bonus || []).forEach((b) => { if (b['Bộ phận'] && !g.includes(b['Bộ phận'])) g.push(b['Bộ phận']); }); return g; }
 const isSaleDept = (g) => /sale|kinh doanh|booking/i.test(g);
 function bonusSec() {
   const bs = D.bonus || [];
@@ -594,16 +526,6 @@ function bonusForm(b, dept) {
     if (await save('bonus', { 'Mã': code }, cols)) o.remove();
   };
 }
-B.luong = () => {
-  bindMonth();
-  $('#bnNew').onclick = () => bonusForm(null, bonusGroups()[0]);
-  $$('[data-bnadd]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); e.stopPropagation(); bonusForm(null, a.dataset.bnadd); }));
-  $$('[data-bn]').forEach((r) => (r.onclick = () => bonusForm((D.bonus || []).find((x) => x['Mã'] === r.dataset.bn))));
-  if (S.openPay) { const p = byId(S.openPay); S.openPay = ''; if (p) payForm(p); }
-  $$('[data-pay]').forEach((r) => (r.onclick = () => payForm(byId(r.dataset.pay))));
-  $$('[data-ex]').forEach((r) => (r.onclick = () => extraForm((D.extra || []).find((x) => x['Mã khoản'] === r.dataset.ex))));
-  $('#exNew').onclick = () => extraForm(null);
-};
 function payForm(s) {
   const c = payCalc(s, S.month), p = c.p, v = (k) => esc(p[k] ?? '');
   const lock = p['Duyệt đầu vào lương'] === 'Đã duyệt' && !ME.chi;
@@ -1038,34 +960,6 @@ B.daotao = () => {
 };
 
 /* ---------- Nghỉ phép, nghỉ việc ---------- */
-V.nghi = () => {
-  const ls = (D.leaves || []).filter((l) => !(l['Trạng thái'] === 'Đã hủy' && /^Đã (xoá|sửa)/.test(l['Ghi chú duyệt'] || ''))).sort((a, b) => (pdate(b['Từ ngày']) || 0) - (pdate(a['Từ ngày']) || 0));
-  const wait = ls.filter((l) => l['Trạng thái'] === 'Chờ duyệt'), rest = ls.filter((l) => l['Trạng thái'] !== 'Chờ duyệt').slice(0, 30);
-  const q = (D.quit || []).slice().reverse();
-  const li = (l) => `<div class="li" ${ME.chi && l['Trạng thái'] === 'Chờ duyệt' ? `data-lv="${esc(l['Mã'])}"` : ''}><div class="b"><b>${esc(l['Người nghỉ'])}</b> · ${esc(l['Từ ngày'])}${l['Đến ngày'] && l['Đến ngày'] !== l['Từ ngày'] ? ' – ' + esc(l['Đến ngày']) : ''} · ${esc(l['Buổi'] || '')} · ${esc(l['Số ngày'] || '')} ngày<small>${esc(l['Lý do'])}${l['Ghi chú duyệt'] ? ' · ' + esc(l['Ghi chú duyệt']) : ''}</small></div>${(() => { const g = pdate(l['Gửi lúc']), f = pdate(l['Từ ngày']); return g && f && (f - g) / 864e5 < 7 ? pill('Báo gấp') : ''; })()}${pill(l['Trạng thái'])}</div>`;
-  return `<div class="sec" style="margin-top:4px">🗓️ Đơn nghỉ phép chờ duyệt · ${wait.length}<span class="sp"></span>${ME.chi ? '<button class="btn sm" id="lNew">＋ Ghi đơn nghỉ phép thay nhân viên</button> ' : ''}<a class="btn sm gh" href="./#nghi" target="_top">Mở Lịch nghỉ ↗</a></div>
-    <div class="box list">${wait.length ? wait.map(li).join('') : '<div class="empty">Không có đơn chờ.</div>'}</div>
-    <div class="sec">🚪 Đơn nghỉ việc<span class="sp"></span><button class="btn sm gh" id="qNew">＋ Ghi đơn thay nhân viên</button></div>
-    <div class="box list">${q.length ? q.map((x) => `<div class="li" ${ME.chi ? `data-q="${esc(x['Mã'])}"` : ''}><div class="b"><b>${esc(x['Họ và tên'])}</b> · làm tới ${esc(x['Ngày làm cuối'])}<small>${esc(x['Lý do'])}${x['Bàn giao'] ? ' · Bàn giao: ' + esc(x['Bàn giao']) : ''} · gửi ${esc(x['Gửi lúc'])}${x['Người duyệt'] ? ' · ' + esc(x['Người duyệt']) : ''}${x['Ghi chú duyệt'] ? ': ' + esc(x['Ghi chú duyệt']) : ''}</small></div>${pill(x['Trạng thái'])}</div>`).join('') : '<div class="empty">Chưa có đơn nghỉ việc.</div>'}</div>
-    <div class="sec">Đơn nghỉ phép gần đây</div><div class="box list">${rest.length ? rest.map(li).join('') : '<div class="empty">Chưa có.</div>'}</div>
-    <p class="muted sm">Nghỉ phép: nhân viên gửi ở Lịch nghỉ (nên báo trước 1 tuần; gần ngày vẫn gửi được, đơn ghi "Báo gấp"), chị duyệt. Nghỉ việc: nhân viên gửi ở Của tôi; chị duyệt thì hồ sơ ghi ngày kết thúc, bấm "Đã nghỉ" khi bàn giao xong.</p>`;
-};
-B.nghi = () => {
-  $$('[data-lv]').forEach((el) => (el.onclick = () => {
-    const l = D.leaves.find((x) => x['Mã'] === el.dataset.lv);
-    const o = modal(`<h2>Đơn nghỉ · ${esc(l['Người nghỉ'])}</h2><p>${esc(l['Từ ngày'])} – ${esc(l['Đến ngày'])} · ${esc(l['Buổi'])}<br><span class="muted">${esc(l['Lý do'])}</span></p>
-      <label>Ghi chú<input id="nt"></label><div class="acts"><button class="btn gh" data-x>Đóng</button><button class="btn gh" data-s="Không duyệt">Không duyệt</button><button class="btn gr" data-s="Đã duyệt">Duyệt</button></div>`);
-    $$('[data-s]', o).forEach((b) => (b.onclick = async () => { try { await call('leaveDecide', { code: l['Mã'], status: b.dataset.s, note: $('#nt', o).value }, 'api.php'); o.remove(); toast('Đã lưu'); load(); } catch (e) { toast(e.message, 1); } }));
-  }));
-  $$('[data-q]').forEach((el) => (el.onclick = () => {
-    const x = D.quit.find((y) => y['Mã'] === el.dataset.q);
-    const o = modal(`<h2>Nghỉ việc · ${esc(x['Họ và tên'])}</h2><p>Làm tới ${esc(x['Ngày làm cuối'])}<br><span class="muted">${esc(x['Lý do'])}</span></p>
-      <label>Ghi chú<input id="nt" value="${esc(x['Ghi chú duyệt'] || '')}"></label><div class="acts"><button class="btn gh" data-x>Đóng</button><button class="btn gh" data-s="Không duyệt">Không duyệt</button><button class="btn gr" data-s="Đã duyệt">Duyệt</button><button class="btn" data-s="Đã nghỉ">Đã nghỉ, bàn giao xong</button></div>`);
-    $$('[data-s]', o).forEach((b) => (b.onclick = async () => { try { await call('quitDecide', { code: x['Mã'], status: b.dataset.s, note: $('#nt', o).value }); o.remove(); toast('Đã lưu'); load(); } catch (e) { toast(e.message, 1); } }));
-  }));
-  $('#qNew').onclick = () => quitForm(true);
-  const ln = $('#lNew'); if (ln) ln.onclick = leaveForOther;
-};
 // Chị ghi đơn nghỉ phép hộ nhân viên (chị dặn 19/12): đơn tự duyệt, vào Lịch nghỉ như đơn thường
 function leaveForOther() {
   const iso = new Date(); const t = `${iso.getFullYear()}-${String(iso.getMonth() + 1).padStart(2, '0')}-${String(iso.getDate()).padStart(2, '0')}`;
@@ -1098,22 +992,8 @@ function quitForm(forOther) {
   };
 }
 
-/* ---------- Hoạt náo viên ---------- */
-V.hnv = () => {
-  const ls = staff().filter(isHnv);
-  return `<div class="sec" style="margin-top:4px">🎈 Hoạt náo viên · ${ls.filter((s) => !/nghỉ/i.test(s['Trạng thái'] || '')).length} đang nhận việc<span class="sp"></span><button class="btn sm" id="hNew">＋ Thêm hoạt náo viên</button></div>
-    <div class="cards">${ls.length ? ls.map((s) => { const tp = trainPct(s); return `<div class="pc" data-h="${esc(s['Mã nhân sự'])}" style="cursor:pointer"><h3>${esc(s['Họ và tên'])}</h3><div class="sub">${esc(s['Mã nhân sự'])} · ${esc(s['Số điện thoại'] || 'chưa có SĐT')}</div>
-      <div style="margin-top:6px">${pill(s['Trạng thái'])}</div>${s['Ghi chú cần thiết'] ? `<div class="sm" style="margin-top:6px">${esc(s['Ghi chú cần thiết'])}</div>` : ''}
-      ${tp ? `<div class="sm" style="margin-top:6px">Đào tạo ${tp.ok}/${tp.n} chặng</div><div class="bar"><i style="width:${tp.ok / tp.n * 100}%"></i></div>` : ''}</div>`; }).join('') : '<div class="empty">Chưa có hoạt náo viên nào. Bấm Thêm để ghi người mới.</div>'}</div>
-    <p class="muted sm">Mã HNV- cố định, lưu ở People OS · tab Hoạt náo viên. Vận hành thấy và thêm được hoạt náo viên, không thấy lương hay hồ sơ người khác. Điều phối hoạt náo viên cho từng đoàn làm trong khung chốt đoàn của Phòng Vận hành.</p>`;
-};
-B.hnv = () => {
-  $('#hNew').onclick = () => personForm(null, 'HNV');
-  $$('[data-h]').forEach((c) => (c.onclick = () => personForm(byId(c.dataset.h))));
-};
-
 /* ---------- Lịch thời vụ (chị dặn 21/12): cùng bảng Order nhân công của Phòng Vận hành. Nhân sự xem, đếm buổi + giờ; Vận hành xếp ---------- */
-async function ltLoad() { try { S.lt = (await call('lich')).orders || []; } catch (e) { S.lt = { err: e.message }; } if (S.tab === 'lich') render(); }
+async function ltLoad() { try { S.lt = (await call('lich')).orders || []; } catch (e) { S.lt = { err: e.message }; } if (['tongquan', 'hoso'].includes(S.tab)) render(); }
 const ltIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const ltNorm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
 const ltHours = (o) => { const a = /^(\d{1,2}):(\d{2})$/.exec(o.from || ''), b = /^(\d{1,2}):(\d{2})$/.exec(o.to || ''); if (!a || !b) return 0; const h = (+b[1] * 60 + +b[2] - +a[1] * 60 - +a[2]) / 60; return h > 0 ? h : 0; };
@@ -1130,47 +1010,309 @@ function ltPeople(sh) {
   const m = {}; sh.forEach((x) => { const k = ltNorm(x.n); (m[k] = m[k] || { n: x.n, p: ltWho(x.n), L: [] }).L.push(x.o); });
   return Object.values(m).filter((r) => !S.ltOnly || ltTv(r.p)).sort((a, b) => a.n.localeCompare(b.n, 'vi'));
 }
-V.lich = () => {
-  if (!S.lt) { ltLoad(); return '<div class="box empty">Đang đọc lịch từ Phòng Vận hành…</div>'; }
-  if (S.lt.err) return `<div class="warn">${esc(S.lt.err)}</div>`;
-  if (S.ltOnly === undefined) S.ltOnly = false;
-  if (!S.ltW) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); S.ltW = d; }
-  const days = [...Array(7)].map((_, i) => new Date(S.ltW.getFullYear(), S.ltW.getMonth(), S.ltW.getDate() + i)), iso = days.map(ltIso), today = ltIso(new Date());
-  const rows = ltPeople(ltShifts(iso[0], iso[6]));
-  const badge = (r) => r.p ? `<span class="muted sm">${esc(r.p['Mã nhân sự'])}${ltTv(r.p) ? '' : ' · nhân viên'}</span>` : `<span class="pill a">chưa có hồ sơ</span>${CAN.full ? ` <button class="btn sm gh" data-ltnew="${esc(r.n)}">＋ Tạo hồ sơ thời vụ</button>` : ''}`;
-  const cell = (r, d) => r.L.filter((o) => o.date === d).map((o) => `<span class="sh"><b>${esc(o.role)}</b>${o.from ? esc(o.from) + (o.to ? '–' + esc(o.to) : '') : 'cả ngày'}${o.doan ? `<br>${esc(o.doan)}` : ''}</span>`).join('');
-  const sumH = (L) => L.reduce((a, o) => a + ltHours(o), 0);
-  const miss = (Array.isArray(S.lt) ? S.lt : []).filter((o) => o.st !== 'Huỷ' && o.date >= today && (o.names || []).length < o.qty);
-  // Công tháng
-  if (!S.ltM) S.ltM = new Date(now.getFullYear(), now.getMonth(), 1);
-  const ym = ltIso(S.ltM).slice(0, 7), mrows = ltPeople(ltShifts(ym + '-01', ym + '-31'));
-  return `${miss.length ? `<div class="sec">🔴 Order còn thiếu người · ${miss.length}<span class="sp"></span><span class="muted sm">Xếp người ở Phòng Vận hành › Điều phối việc</span></div>
-    <div class="box"><div class="list">${miss.slice(0, 12).map((o) => `<div class="li"><div class="b"><b>${esc(o.date.slice(8, 10) + '/' + o.date.slice(5, 7))}</b> · ${esc(o.role)} cần ${o.qty}, mới có ${(o.names || []).length}${o.from ? ' · ' + esc(o.from) + (o.to ? '–' + esc(o.to) : '') : ''}${o.doan ? ' · ' + esc(o.doan) : ''}</div><span class="pill r">thiếu ${o.qty - (o.names || []).length}</span></div>`).join('')}</div></div>` : ''}
-    <div class="sec">📅 Lịch nhân sự tuần<span class="sp"></span><label class="ck"><input type="checkbox" id="ltOnly" ${S.ltOnly ? 'checked' : ''}> Chỉ thời vụ &amp; hoạt náo viên</label>
-      <div class="mnav"><button data-lw="-7">‹</button><b>${ddmm(days[0]).slice(0, 5)} – ${ddmm(days[6]).slice(0, 5)}</b><button data-lw="7">›</button></div></div>
-    <div class="box tbl"><table class="lt"><thead><tr><th>Người</th>${days.map((d, i) => `<th class="${iso[i] === today ? 'today' : ''}">${DOW[d.getDay()]} ${ddmm(d).slice(0, 5)}</th>`).join('')}<th class="r">Buổi</th><th class="r">Giờ</th></tr></thead>
-    <tbody>${rows.length ? rows.map((r) => `<tr><td class="nm"><b>${esc(r.n)}</b><div>${badge(r)}</div></td>${iso.map((d) => `<td class="d ${d === today ? 'today' : ''}">${cell(r, d)}</td>`).join('')}<td class="r"><b>${r.L.length}</b></td><td class="r">${ltH(sumH(r.L))}</td></tr>`).join('')
-      : `<tr><td colspan="10" class="empty">Tuần này chưa xếp ai vào order nhân công.</td></tr>`}</tbody></table></div>
-    <div class="sec">🧮 Công tháng ${mlabel(S.ltM)}<span class="sp"></span><div class="mnav"><button data-lm="-1">‹</button><b>Tháng ${mlabel(S.ltM)}</b><button data-lm="1">›</button></div>
-      ${CAN.full ? `<button class="btn sm gh" id="ltSync">Gửi lại tháng này về People OS</button>` : ''}</div>
-    <div class="box tbl"><table><thead><tr><th>Người</th><th>Mã</th><th class="r">Số buổi</th><th class="r">Số giờ</th><th>Ngày làm</th></tr></thead>
-    <tbody>${mrows.length ? mrows.map((r) => `<tr><td><b>${esc(r.n)}</b></td><td>${r.p ? esc(r.p['Mã nhân sự']) : '<span class="pill a">chưa có hồ sơ</span>'}</td><td class="r"><b>${r.L.length}</b></td><td class="r">${ltH(sumH(r.L))}</td>
-      <td class="sm">${[...new Set(r.L.map((o) => o.date.slice(8, 10) + '/' + o.date.slice(5, 7)))].join(', ')}</td></tr>`).join('') : '<tr><td colspan="5" class="empty">Tháng này chưa có ca nào.</td></tr>'}</tbody></table></div>
-    <p class="muted sm">Lịch lấy thẳng từ Order nhân công của Phòng Vận hành (không nhập hai lần). Mỗi lần Vận hành xếp, bỏ người hay huỷ order, People OS › tab Lịch thời vụ nhận dòng tương ứng trong đợt gửi tới. Giờ tính theo giờ trong order; order không ghi giờ chỉ tính buổi.</p>`;
+/* ========== 21/12 chị duyệt sắp xếp lại Phòng Nhân sự ==========
+ * Tổng quan & lịch (ô số + lịch nhân sự, ai nghỉ màu đỏ) · Hồ sơ (Cố định, Thời vụ, Hoạt náo viên, Đã nghỉ) · Nghỉ việc riêng ·
+ * Lương & chế độ theo bộ phận. Vận hành (nhansu_hnv) xem danh sách mọi người, không thấy lương nhân sự cố định; thời vụ + HNV xem lương, thêm người. */
+const isTvP = (s) => !!s && (/^TV-/.test(s['Mã nhân sự'] || '') || posOf(s) === 'VT08' || /thời vụ|tăng cường/i.test(s['Loại hợp đồng'] || ''));
+const grpOf = (s) => isHnv(s) ? 'hnv' : isTvP(s) ? 'tv' : 'co';
+const isTrial = (s) => grpOf(s) === 'co' && /thử việc/i.test(`${s['Trạng thái'] || ''} ${s['Loại hợp đồng'] || ''}`);
+const isOwner = (s) => s['Mã nhân sự'] === 'NS-004';
+const GRP = { co: 'Cố định', tv: 'Thời vụ', hnv: 'Hoạt náo viên' };
+const nameKey = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+// Đơn nghỉ → người: theo Mã nhân sự (đơn mới có), không có thì theo đủ họ tên, rồi theo tên gọi nếu chỉ một người
+function leavePerson(l) {
+  if (l['Mã nhân sự']) return byId(l['Mã nhân sự']);
+  const k = nameKey(l['Người nghỉ']), full = staff().filter((s) => nameKey(s['Họ và tên']) === k);
+  if (full.length === 1) return full[0];
+  const short = staff().filter((s) => sameName(s['Họ và tên'], l['Người nghỉ']));
+  return short.length === 1 ? short[0] : null;
+}
+const liveLeaves = () => (D.leaves || []).filter((l) => /Đã duyệt|Chờ duyệt/.test(l['Trạng thái'] || ''));
+function leavesOf(s) { return liveLeaves().filter((l) => { const p = leavePerson(l); return p && p['Mã nhân sự'] === s['Mã nhân sự']; }); }
+function leaveOn(ls, d) { return ls.find((l) => { const f = pdate(l['Từ ngày']), t = pdate(l['Đến ngày']) || f; return f && d >= f && d <= t; }); }
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const TABALIAS = { nghi: 'tongquan', lich: 'tongquan', hnv: 'hoso' };
+
+/* ---------- Tổng quan & lịch ---------- */
+V.tongquan = () => {
+  if (!S.lt) ltLoad();
+  const t = TODO(), all = []; Object.keys(TNAME).forEach((k) => (t[k] || []).forEach((x) => all.push(x)));
+  S._todo = all;
+  const act = active().filter((s) => !isOwner(s)), t0 = today0();
+  const co = act.filter((s) => grpOf(s) === 'co' && !isTrial(s)), trial = act.filter(isTrial), tv = act.filter((s) => grpOf(s) === 'tv'), hv = act.filter(isHnv);
+  const offToday = active().filter((s) => { const l = leaveOn(leavesOf(s), t0); return l && l['Trạng thái'] === 'Đã duyệt'; });
+  const wait = (D.leaves || []).filter((l) => l['Trạng thái'] === 'Chờ duyệt');
+  const tile = (ic, n, v, c, go, extra) => `<div class="vp-tile vc${c}" ${go ? `data-tile="${go}"` : ''} style="${go ? 'cursor:pointer' : ''}"><span class="ic">${ic}</span><b>${v}</b><span class="tn">${n}${extra ? `<br><small>${extra}</small>` : ''}</span></div>`;
+  const pend = pvList().filter((p) => p['Trạng thái'] === 'Đã hẹn' && pdate(p['Ngày PV']) >= t0).length;
+  return `<div class="vp-tiles">${tile('👥', 'Cố định đang làm', co.length, 1, 'hoso:co')}${tile('🧪', 'Đang thử việc', trial.length + pvList().filter((p) => /Làm thử|Train|Thử việc/.test(p['Trạng thái'] || '') && !p['Mã nhân sự']).length, 6, CAN.full ? 'congdg:thuviec' : '')}
+      ${tile('🧺', 'Thời vụ', tv.length, 4, 'hoso:tv')}${tile('🎉', 'Hoạt náo viên', hv.length, 7, 'hoso:hnv')}
+      ${tile('🌴', 'Hôm nay nghỉ', offToday.length, 9, '', offToday.map((s) => esc(s['Họ và tên'])).join(', '))}${tile('📝', 'Đơn nghỉ chờ duyệt', wait.length, 5, '')}
+      ${CAN.full ? tile('📢', 'Hẹn phỏng vấn', pend, 3, 'tuyen') : ''}</div>
+    ${calView()}
+    ${wait.length ? `<div class="sec">📝 Đơn nghỉ phép chờ duyệt · ${wait.length}</div><div class="box list">${wait.map(leaveLi).join('')}</div>` : ''}
+    ${CAN.full ? `<div class="sec">Việc cần làm · ${all.length}<span class="sp"></span><span class="muted sm">Bấm từng mục để xổ, bấm việc là mở đúng chỗ cần làm</span></div>
+    ${Object.keys(TNAME).filter((k) => (t[k] || []).length).map((k) => `<details class="grp"><summary><b>${TNAME[k]}</b><span class="n">${t[k].length}</span></summary>
+      <div class="list">${t[k].map((x) => `<div class="li" data-i="${all.indexOf(x)}"><div class="b">${esc(x.t)}</div><span class="muted">Làm ›</span></div>`).join('')}</div></details>`).join('') || '<div class="box empty">Không còn việc tồn. 👏</div>'}` : ''}`;
 };
-B.lich = () => {
-  if (!Array.isArray(S.lt)) return;
-  $$('[data-lw]').forEach((b) => (b.onclick = () => { S.ltW = new Date(S.ltW.getFullYear(), S.ltW.getMonth(), S.ltW.getDate() + (+b.dataset.lw)); render(); }));
-  $$('[data-lm]').forEach((b) => (b.onclick = () => { S.ltM = new Date(S.ltM.getFullYear(), S.ltM.getMonth() + (+b.dataset.lm), 1); render(); }));
-  const o = $('#ltOnly'); if (o) o.onchange = () => { S.ltOnly = o.checked; render(); };
-  $$('[data-ltnew]').forEach((b) => (b.onclick = () => { personForm(null, 'TV'); const i = $$('.ov input[name="Họ và tên"]').pop(); if (i) i.value = b.dataset.ltnew; }));
+const leaveLi = (l) => { const p = leavePerson(l); return `<div class="li" ${ME.chi && l['Trạng thái'] === 'Chờ duyệt' ? `data-lv="${esc(l['Mã'])}"` : ''}><div class="b"><b>${esc(p ? p['Họ và tên'] : l['Người nghỉ'])}</b> · ${esc(l['Từ ngày'])}${l['Đến ngày'] && l['Đến ngày'] !== l['Từ ngày'] ? ' – ' + esc(l['Đến ngày']) : ''} · ${esc(l['Buổi'] || '')}<small>${esc(l['Lý do'] || '')}</small></div>${pill(l['Trạng thái'])}</div>`; };
+B.tongquan = () => {
+  $$('[data-i]').forEach((el) => (el.onclick = () => {
+    const x = S._todo[+el.dataset.i]; if (!x) return;
+    if (x.m) S.month = prevMonth();
+    if (x.go === 'danhgia') S.ev = x.id || '';
+    if (x.go === 'hoso' && x.id) S.open = x.id;
+    if (x.go === 'luong' && x.pay) S.openPay = x.id;
+    if (x.go === 'daotao' && x.id) { S.tv = 'nguoi'; S.who = x.id; }
+    if (x.pv) { const p = pvList().find((r) => r['Mã'] === x.pv); if (p) setTimeout(() => pvForm(p), 50); }
+    location.hash = x.go;
+  }));
+  $$('[data-tile]').forEach((el) => (el.onclick = () => { const [tab, sub] = el.dataset.tile.split(':'); if (tab === 'hoso') S.hv = sub; if (tab === 'congdg') S.cv = sub; location.hash = tab; render(); }));
+  bindLeaveDecide();
+  bindCal();
+};
+function bindLeaveDecide() {
+  $$('[data-lv]').forEach((el) => (el.onclick = () => {
+    const l = D.leaves.find((x) => x['Mã'] === el.dataset.lv);
+    const o = modal(`<h2>Đơn nghỉ · ${esc(l['Người nghỉ'])}</h2><p>${esc(l['Từ ngày'])} – ${esc(l['Đến ngày'])} · ${esc(l['Buổi'])}<br><span class="muted">${esc(l['Lý do'])}</span></p>
+      <label>Ghi chú<input id="nt"></label><div class="acts"><button class="btn gh" data-x>Đóng</button><button class="btn gh" data-s="Không duyệt">Không duyệt</button><button class="btn gr" data-s="Đã duyệt">Duyệt</button></div>`);
+    $$('[data-s]', o).forEach((b) => (b.onclick = async () => { try { await call('leaveDecide', { code: l['Mã'], status: b.dataset.s, note: $('#nt', o).value }, 'api.php'); o.remove(); toast('Đã lưu'); load(); } catch (e) { toast(e.message, 1); } }));
+  }));
+}
+
+/* Lịch nhân sự: tuần hoặc tháng; lọc Tất cả / Cố định / Thời vụ / HNV; bấm tên xem riêng một người. Ca lấy từ Order nhân công (Vận hành), nghỉ lấy từ Lịch nghỉ. */
+function calRows() {
+  const C = S.cal, out = [];
+  active().forEach((s) => { if (C.f === 'all' || grpOf(s) === C.f) out.push({ k: s['Mã nhân sự'], n: s['Họ và tên'], p: s, g: grpOf(s) }); });
+  // Tên trong order chưa có hồ sơ: coi là thời vụ
+  if (C.f === 'all' || C.f === 'tv') {
+    const seen = new Set(out.map((r) => nameKey(r.n)));
+    (Array.isArray(S.lt) ? S.lt : []).forEach((o) => (o.names || []).forEach((n) => { const k = nameKey(n); if (!seen.has(k) && !ltWho(n)) { seen.add(k); out.push({ k: 'n:' + n, n, p: null, g: 'tv' }); } }));
+  }
+  const ord = { co: 0, tv: 1, hnv: 2 };
+  out.sort((a, b) => (ord[a.g] - ord[b.g]) || a.n.localeCompare(b.n, 'vi'));
+  return C.who ? out.filter((r) => r.k === C.who) : out;
+}
+function calCell(r, d) {
+  const iso = isoDay(d), sh = (Array.isArray(S.lt) ? S.lt : []).filter((o) => o.st !== 'Huỷ' && o.date === iso && (o.names || []).some((n) => r.p ? (ltWho(n) || {})['Mã nhân sự'] === r.p['Mã nhân sự'] : nameKey(n) === nameKey(r.n)));
+  const l = r.p ? leaveOn(leavesOf(r.p), d) : null, off = r.p && r.g === 'co' && fixedOff(r.p).includes(DOW[d.getDay()]);
+  return { sh, l, off };
+}
+function calView() {
+  S.cal = S.cal || { mode: 'week', f: 'all', who: '', d: today0() };
+  const C = S.cal, t0 = today0();
+  let days;
+  if (C.mode === 'week') { const m = new Date(C.d); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); days = [...Array(7)].map((_, i) => addDays(m, i)); }
+  else { const n = new Date(C.d.getFullYear(), C.d.getMonth() + 1, 0).getDate(); days = [...Array(n)].map((_, i) => new Date(C.d.getFullYear(), C.d.getMonth(), i + 1)); }
+  const rows = calRows(), wk = C.mode === 'week';
+  const label = wk ? `${ddmm(days[0]).slice(0, 5)} – ${ddmm(days[6]).slice(0, 5)}` : `Tháng ${mlabel(C.d)}`;
+  const head = days.map((d) => `<th class="${+d === +t0 ? 'today' : ''} ${[0, 6].includes(d.getDay()) ? 'we' : ''}">${wk ? `${DOW[d.getDay()]} ${ddmm(d).slice(0, 5)}` : `${d.getDate()}<br><small>${DOW[d.getDay()]}</small>`}</th>`).join('');
+  const cell = (r, d) => {
+    const c = calCell(r, d), td = +d === +t0 ? 'today' : '';
+    if (c.l) { const pend = c.l['Trạng thái'] !== 'Đã duyệt', half = c.l['Buổi'] && c.l['Buổi'] !== 'Cả ngày';
+      return `<td class="cl ${pend ? 'lvp' : 'lv'} ${td}" title="${esc((pend ? 'Xin nghỉ (chờ duyệt)' : 'Nghỉ') + (half ? ' ' + c.l['Buổi'] : '') + (CAN.full ? ': ' + (c.l['Lý do'] || '') : ''))}">${wk ? `<b>${pend ? 'Xin nghỉ' : 'Nghỉ'}</b>${half ? `<br>${esc(c.l['Buổi'])}` : ''}` : pend ? 'n' : 'N'}</td>`; }
+    if (c.sh.length) return `<td class="cl ${td}">${wk ? c.sh.map((o) => `<span class="sh"><b>${esc(o.role)}</b>${o.from ? esc(o.from) + (o.to ? '–' + esc(o.to) : '') : 'cả ngày'}${o.doan ? `<br>${esc(o.doan)}` : ''}</span>`).join('') : `<span class="dot" title="${esc(c.sh.map((o) => o.role).join(', '))}">●</span>`}</td>`;
+    if (c.off) return `<td class="cl off ${td}" title="Nghỉ cố định">${wk ? '<span class="muted sm">nghỉ cố định</span>' : '·'}</td>`;
+    return `<td class="cl ${td}"></td>`;
+  };
+  const nm = (r) => `<td class="nm"><a href="javascript:void 0" data-cw="${esc(r.k)}"><b>${esc(r.n)}</b></a><div class="muted sm">${GRP[r.g]}${r.p ? '' : ' · <span class="pill a">chưa có hồ sơ</span>'}</div></td>`;
+  return `<div class="sec">📅 Lịch nhân sự<span class="sp"></span>
+      <div class="chips" style="margin:0">${[['all', 'Tất cả'], ['co', 'Cố định'], ['tv', 'Thời vụ'], ['hnv', 'Hoạt náo viên']].map(([k, n]) => `<button class="${C.f === k && !C.who ? 'on' : ''}" data-cf="${k}">${n}</button>`).join('')}</div>
+      <div class="chips" style="margin:0"><button class="${wk ? 'on' : ''}" data-cm="week">Tuần</button><button class="${wk ? '' : 'on'}" data-cm="month">Tháng</button></div>
+      <div class="mnav"><button data-cn="-1">‹</button><b>${label}</b><button data-cn="1">›</button></div>
+      ${ME.chi ? '<button class="btn sm" id="lNew">＋ Ghi nghỉ</button>' : '<a class="btn sm gh" href="./#nghi" target="_top">＋ Xin nghỉ</a>'}</div>
+    ${C.who ? `<div class="note sm">Đang xem riêng lịch của <b>${esc((rows[0] || {}).n || '')}</b> · <a href="javascript:void 0" id="cwAll">Xem tất cả</a></div>` : ''}
+    ${!S.lt ? '<div class="muted sm">Đang đọc ca từ Phòng Vận hành…</div>' : S.lt.err ? `<div class="warn sm">Chưa đọc được ca thời vụ: ${esc(S.lt.err)}</div>` : ''}
+    <div class="box tbl"><table class="lt cal ${wk ? '' : 'mon'}"><thead><tr><th class="nm">Người</th>${head}</tr></thead>
+      <tbody>${rows.map((r) => `<tr>${nm(r)}${days.map((d) => cell(r, d)).join('')}</tr>`).join('') || `<tr><td colspan="${days.length + 1}" class="empty">Không có ai trong nhóm này.</td></tr>`}</tbody></table></div>
+    <p class="muted sm"><span class="lgd lv"></span> nghỉ đã duyệt · <span class="lgd lvp"></span> xin nghỉ chờ duyệt · ${wk ? 'ô ca' : '●'} ca thời vụ / HNV từ Order nhân công của Vận hành · ${wk ? 'nghỉ cố định' : '·'} ngày nghỉ cố định. Ô trống của nhân sự cố định là đi làm bình thường.</p>`;
+}
+function bindCal() {
+  const C = S.cal; if (!C) return;
+  $$('[data-cf]').forEach((b) => (b.onclick = () => { C.f = b.dataset.cf; C.who = ''; render(); }));
+  $$('[data-cm]').forEach((b) => (b.onclick = () => { C.mode = b.dataset.cm; render(); }));
+  $$('[data-cn]').forEach((b) => (b.onclick = () => { const n = +b.dataset.cn; C.d = C.mode === 'week' ? addDays(C.d, 7 * n) : new Date(C.d.getFullYear(), C.d.getMonth() + n, 1); render(); }));
+  $$('[data-cw]').forEach((a) => (a.onclick = () => { C.who = C.who === a.dataset.cw ? '' : a.dataset.cw; render(); }));
+  if ($('#cwAll')) $('#cwAll').onclick = () => { C.who = ''; render(); };
+  if ($('#lNew')) $('#lNew').onclick = leaveForOther;
+}
+
+/* ---------- Hồ sơ: Cố định (gồm thử việc) · Thời vụ · Hoạt náo viên · Đã nghỉ ---------- */
+const canEditP = (s) => CAN.full || (s && grpOf(s) !== 'co');
+const showPay = (s) => CAN.luong || (CAN.hnv && s && grpOf(s) !== 'co');
+V.hoso = () => {
+  if (!S.lt) ltLoad();
+  S.hv = S.hv || 'co';
+  const q = S.q.toLowerCase(), all = staff();
+  const inG = (s) => S.hv === 'nghi' ? /nghỉ|thôi/i.test(s['Trạng thái'] || '') : !/nghỉ|thôi/i.test(s['Trạng thái'] || '') && grpOf(s) === S.hv;
+  const rows = all.filter((s) => inG(s) && (!q || JSON.stringify(s).toLowerCase().includes(q)));
+  const cnt = (g) => all.filter((s) => g === 'nghi' ? /nghỉ|thôi/i.test(s['Trạng thái'] || '') : !/nghỉ|thôi/i.test(s['Trạng thái'] || '') && grpOf(s) === g).length;
+  const chips = `<div class="chips" style="margin:4px 0 10px">${[['co', '👥 Cố định, thử việc'], ['tv', '🧺 Thời vụ'], ['hnv', '🎉 Hoạt náo viên'], ['nghi', '🚪 Đã nghỉ']].map(([k, n]) => `<button class="${S.hv === k ? 'on' : ''}" data-hv="${k}">${n} · ${cnt(k)}</button>`).join('')}</div>`;
+  const add = S.hv === 'co' ? (CAN.full ? '<button class="btn sm" data-new="NS">＋ Nhân viên</button>' : '') : S.hv === 'tv' ? '<button class="btn sm" data-new="TV">＋ Thời vụ</button>' : S.hv === 'hnv' ? '<button class="btn sm" data-new="HNV">＋ Hoạt náo viên</button>' : '';
+  const head = `<div class="sec" style="margin-top:0"><input id="q" placeholder="Tìm tên, mã, vị trí…" value="${esc(S.q)}" style="max-width:280px"><span class="sp"></span>${add}</div>`;
+  if (S.hv === 'hnv') return chips + head + `<div class="cards">${rows.map((s) => { const tp = trainPct(s); return `<div class="pc" data-p="${esc(s['Mã nhân sự'])}" style="cursor:pointer"><h3>${esc(s['Họ và tên'])}</h3><div class="sub">${esc(s['Mã nhân sự'])} · ${esc(s['Số điện thoại'] || 'chưa có SĐT')}</div>
+      <div style="margin-top:6px">${pill(s['Trạng thái'])}</div>${s['Ghi chú cần thiết'] ? `<div class="sm" style="margin-top:6px">${esc(s['Ghi chú cần thiết'])}</div>` : ''}
+      ${tp ? `<div class="sm" style="margin-top:6px">Đào tạo ${tp.ok}/${tp.n} chặng</div><div class="bar"><i style="width:${tp.ok / tp.n * 100}%"></i></div>` : ''}</div>`; }).join('') || '<div class="box empty">Chưa có hoạt náo viên nào.</div>'}</div>
+    <p class="muted sm">Mã HNV- lưu ở People OS › tab Hoạt náo viên. Điều phối hoạt náo viên cho từng đoàn làm trong khung chốt đoàn của Phòng Vận hành.</p>`;
+  const tvExtra = S.hv === 'tv';
+  const ym = isoDay(thisMonth()).slice(0, 7), mrows = tvExtra && Array.isArray(S.lt) ? ltPeople(ltShifts(ym + '-01', ym + '-31')) : [];
+  const shOf = (s) => mrows.find((r) => r.p && r.p['Mã nhân sự'] === s['Mã nhân sự']);
+  const table = `<div class="box tbl"><table><thead><tr><th>Mã</th><th>Họ và tên</th><th>Vị trí</th><th>SĐT</th><th>${S.hv === 'nghi' ? 'Ngày kết thúc' : 'Bắt đầu'}</th><th>Trạng thái</th>
+      ${S.hv !== 'nghi' && (CAN.luong || (CAN.hnv && S.hv === 'tv')) ? '<th class="r">Lương / đơn giá</th>' : ''}${tvExtra ? `<th class="r">Tháng ${mlabel(thisMonth())}</th>` : '<th>Đào tạo</th>'}</tr></thead>
+    <tbody>${rows.map((s) => { const tp = trainPct(s), r = tvExtra && shOf(s); return `<tr ${canEditP(s) ? `data-p="${esc(s['Mã nhân sự'])}" style="cursor:pointer"` : ''}><td>${esc(s['Mã nhân sự'])}</td><td><b>${esc(s['Họ và tên'])}</b>${CAN.full && s['Ghi chú cần thiết'] ? `<div class="muted sm">${esc(String(s['Ghi chú cần thiết']).slice(0, 90))}</div>` : ''}</td>
+      <td>${esc(s['Tên vị trí'] || posName(s['Mã vị trí chính']))}</td><td>${esc(s['Số điện thoại'] || '—')}</td><td>${esc((S.hv === 'nghi' ? s['Ngày kết thúc'] : s['Ngày bắt đầu']) || '—')}</td><td>${pill(s['Trạng thái'])}${isTrial(s) && !/thử việc/i.test(s['Trạng thái'] || '') ? ' <span class="pill a">thử việc</span>' : ''}</td>
+      ${S.hv !== 'nghi' && (CAN.luong || (CAN.hnv && S.hv === 'tv')) ? `<td class="r">${money(s['Lương tháng / đơn giá (đ)'])}<div class="muted sm">${esc(s['Cơ sở lương hiện hành'] || '')}</div></td>` : ''}
+      ${tvExtra ? `<td class="r">${r ? `<b>${r.L.length}</b> buổi · ${ltH(r.L.reduce((a, o) => a + ltHours(o), 0))} giờ` : '<span class="muted">chưa có ca</span>'}</td>` : `<td>${tp ? `${tp.ok}/${tp.n} chặng<div class="bar"><i style="width:${tp.ok / tp.n * 100}%"></i></div>` : '—'}</td>`}</tr>`; }).join('') || `<tr><td colspan="8" class="empty">Không có ai.</td></tr>`}</tbody></table></div>`;
+  let more = '';
+  if (tvExtra && Array.isArray(S.lt)) {
+    const noP = mrows.filter((r) => !r.p);
+    const miss = S.lt.filter((o) => o.st !== 'Huỷ' && o.date >= isoDay(today0()) && (o.names || []).length < o.qty);
+    more = `${noP.length ? `<div class="sec">Người có ca tháng này nhưng chưa có hồ sơ · ${noP.length}</div><div class="box list">${noP.map((r) => `<div class="li"><div class="b"><b>${esc(r.n)}</b><small>${r.L.length} buổi · ${ltH(r.L.reduce((a, o) => a + ltHours(o), 0))} giờ</small></div><button class="btn sm gh" data-ltnew="${esc(r.n)}">＋ Tạo hồ sơ thời vụ</button></div>`).join('')}</div>` : ''}
+      ${miss.length ? `<div class="sec">🔴 Order nhân công còn thiếu người · ${miss.length}<span class="sp"></span><span class="muted sm">Xếp người ở Phòng Vận hành › Điều phối việc</span></div><div class="box list">${miss.slice(0, 12).map((o) => `<div class="li"><div class="b"><b>${esc(o.date.slice(8, 10) + '/' + o.date.slice(5, 7))}</b> · ${esc(o.role)} cần ${o.qty}, mới có ${(o.names || []).length}${o.from ? ' · ' + esc(o.from) + (o.to ? '–' + esc(o.to) : '') : ''}${o.doan ? ' · ' + esc(o.doan) : ''}</div><span class="pill r">thiếu ${o.qty - (o.names || []).length}</span></div>`).join('')}</div>` : ''}
+      ${CAN.full ? `<div style="margin-top:8px"><button class="btn sm gh" id="ltSync">Gửi lại công tháng này về People OS › Lịch thời vụ</button></div>` : ''}`;
+  }
+  const note = { co: 'Nhân sự cố định và người đang thử việc. Mã NS- không đổi khi chuyển vị trí.', tv: 'Thời vụ, tăng cường (mã TV-). Buổi và giờ đếm từ Order nhân công của Phòng Vận hành.', nghi: 'Người đã nghỉ việc. Xử lý đơn nghỉ việc ở tab 🚪 Nghỉ việc.' }[S.hv];
+  return chips + head + table + more + `<p class="muted sm">${note} Lưu trên web ngay, People OS nhận theo đợt.</p>`;
+};
+B.hoso = () => {
+  $$('[data-hv]').forEach((b) => (b.onclick = () => { S.hv = b.dataset.hv; render(); }));
+  const q = $('#q'); if (q) q.oninput = () => { S.q = q.value; const p = q.selectionStart; render(); const n = $('#q'); n.focus(); n.setSelectionRange(p, p); };
+  $$('[data-p]').forEach((r) => (r.onclick = () => personForm(byId(r.dataset.p))));
+  $$('[data-new]').forEach((b) => (b.onclick = () => personForm(null, b.dataset.new)));
+  $$('[data-ltnew]').forEach((b) => (b.onclick = () => personForm(null, 'TV', { 'Họ và tên': b.dataset.ltnew, 'Mã vị trí chính': 'VT08', 'Loại hợp đồng': 'Thời vụ' })));
   const y = $('#ltSync'); if (y) y.onclick = async () => {
     y.disabled = true;
-    try { const r = await call('lichSync', { ym: ltIso(S.ltM).slice(0, 7) }); toast(r.n ? `Đã xếp ${r.n} ca vào hàng chờ, People OS nhận trong đợt gửi tới` : 'Tháng này chưa có ca nào để gửi'); } catch (e) { toast(e.message, 1); }
+    try { const r = await call('lichSync', { ym: isoDay(thisMonth()).slice(0, 7) }); toast(r.n ? `Đã xếp ${r.n} ca vào hàng chờ, People OS nhận trong đợt gửi tới` : 'Tháng này chưa có ca nào để gửi'); } catch (e) { toast(e.message, 1); }
     y.disabled = false;
   };
+  if (S.open) { const p = byId(S.open); S.open = ''; if (p) personForm(p); }
 };
 
+/* ---------- Nghỉ việc: xử lý đơn (duyệt, bàn giao từng việc, chốt đã nghỉ) + danh sách người đã nghỉ ---------- */
+const QSTEPS = [['bangiao', 'Bàn giao việc dở, đồ dùng, chìa khoá'], ['taikhoan', 'Khoá tài khoản noibo (Quản trị › Người dùng)'], ['luong', 'Chốt công, lương cuối, khoản trả thêm'], ['giayto', 'Trả giấy tờ, xác nhận nghỉ']];
+const qDone = (x) => String(x['Xử lý'] || '').split(',').map((v) => v.trim()).filter(Boolean);
+V.nghiviec = () => {
+  const q = (D.quit || []).slice().reverse();
+  const wait = q.filter((x) => x['Trạng thái'] === 'Chờ duyệt'), doing = q.filter((x) => x['Trạng thái'] === 'Đã duyệt'), past = q.filter((x) => !['Chờ duyệt', 'Đã duyệt'].includes(x['Trạng thái']));
+  const gone = staff().filter((s) => /nghỉ|thôi/i.test(s['Trạng thái'] || ''));
+  const card = (x) => { const d = qDone(x), lastD = pdate(x['Ngày làm cuối']), left = lastD ? Math.round((lastD - today0()) / 864e5) : null;
+    return `<div class="pc"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><h3>${esc(x['Họ và tên'])}</h3><div class="sub">${esc(x['Mã nhân sự'])} · ${esc(posName(posOf(byId(x['Mã nhân sự']) || {})))} · làm tới <b>${esc(x['Ngày làm cuối'])}</b>${left !== null ? left > 0 ? ` (còn ${left} ngày)` : left === 0 ? ' (hôm nay)' : ' (đã qua)' : ''}</div></div>${pill(x['Trạng thái'])}</div>
+      <div class="sm" style="margin-top:6px"><span class="muted">Lý do:</span> ${esc(x['Lý do'] || '')}${x['Bàn giao'] ? `<br><span class="muted">Bàn giao:</span> ${esc(x['Bàn giao'])}` : ''}</div>
+      ${x['Trạng thái'] === 'Đã duyệt' ? `<div style="margin-top:8px">${QSTEPS.map(([k, n]) => `<label class="ck" style="display:flex"><input type="checkbox" data-qs="${esc(x['Mã'])}" value="${k}" ${d.includes(k) ? 'checked' : ''} ${ME.chi || CAN.full ? '' : 'disabled'}>${esc(n)}</label>`).join('')}</div>` : ''}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${ME.chi && x['Trạng thái'] === 'Chờ duyệt' ? `<button class="btn sm gr" data-qd="Đã duyệt" data-qc="${esc(x['Mã'])}">Duyệt</button><button class="btn sm gh" data-qd="Không duyệt" data-qc="${esc(x['Mã'])}">Không duyệt</button>` : ''}
+        ${ME.chi && x['Trạng thái'] === 'Đã duyệt' ? `<button class="btn sm" data-qd="Đã nghỉ" data-qc="${esc(x['Mã'])}" ${d.length < QSTEPS.length ? 'title="Còn bước chưa tích"' : ''}>✅ Đã nghỉ, bàn giao xong</button>` : ''}</div></div>`; };
+  return `<div class="sec" style="margin-top:4px">📝 Đơn chờ duyệt · ${wait.length}<span class="sp"></span><button class="btn sm gh" id="qNew">＋ Ghi đơn thay nhân viên</button></div>
+    ${wait.length ? `<div class="cards">${wait.map(card).join('')}</div>` : '<div class="box empty">Không có đơn chờ duyệt.</div>'}
+    <div class="sec">🔧 Đã duyệt, đang xử lý · ${doing.length}</div>
+    ${doing.length ? `<div class="cards">${doing.map(card).join('')}</div>` : '<div class="box empty">Không có ai đang chờ bàn giao.</div>'}
+    <div class="sec">🚪 Người đã nghỉ · ${gone.length}</div>
+    <div class="box list">${gone.map((s) => `<div class="li" data-p="${esc(s['Mã nhân sự'])}"><div class="b"><b>${esc(s['Họ và tên'])}</b><small>${esc(s['Mã nhân sự'])} · ${esc(s['Tên vị trí'] || posName(posOf(s)))}${s['Ngày kết thúc'] ? ' · nghỉ từ ' + esc(s['Ngày kết thúc']) : ''}</small></div><span class="muted">Hồ sơ ›</span></div>`).join('') || '<div class="empty">Chưa có ai.</div>'}</div>
+    ${past.length ? `<details class="grp" style="margin-top:8px"><summary><b>Đơn cũ (đã nghỉ, không duyệt, đã rút) · ${past.length}</b></summary><div class="list">${past.map((x) => `<div class="li"><div class="b"><b>${esc(x['Họ và tên'])}</b> · làm tới ${esc(x['Ngày làm cuối'])}<small>${esc(x['Lý do'] || '')}${x['Người duyệt'] ? ' · ' + esc(x['Người duyệt']) : ''}</small></div>${pill(x['Trạng thái'])}</div>`).join('')}</div></details>` : ''}
+    <p class="muted sm">Nhân viên gửi đơn ở Của tôi. Chị duyệt thì hồ sơ ghi ngày kết thúc; tích từng việc bàn giao; bấm "Đã nghỉ" thì hồ sơ chuyển Đã nghỉ. Lưu ở People OS › tab Nghỉ việc (cột Xử lý).</p>`;
+};
+B.nghiviec = () => {
+  $('#qNew').onclick = () => quitForm(true);
+  $$('[data-p]').forEach((r) => (r.onclick = () => personForm(byId(r.dataset.p))));
+  $$('[data-qd]').forEach((b) => (b.onclick = async () => {
+    const x = D.quit.find((y) => y['Mã'] === b.dataset.qc);
+    if (b.dataset.qd === 'Đã nghỉ' && qDone(x).length < QSTEPS.length && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Còn bước chưa tích, bấm lần nữa'; return; }
+    b.disabled = true;
+    try { await call('quitDecide', { code: x['Mã'], status: b.dataset.qd, note: '' }); toast('Đã lưu'); load(); } catch (e) { toast(e.message, 1); b.disabled = false; }
+  }));
+  $$('[data-qs]').forEach((c) => (c.onchange = async () => {
+    const code = c.dataset.qs, v = $$(`[data-qs="${code}"]`).filter((i) => i.checked).map((i) => i.value).join(', ');
+    try { await call('quitStep', { code, done: v }); toast('Đã lưu'); load(); } catch (e) { toast(e.message, 1); }
+  }));
+};
+
+/* ---------- Lương & chế độ theo bộ phận ---------- */
+const LSUB = [['cv', '📋 Công việc'], ['che', '⚖️ Chế độ lương, nghỉ'], ['ns', '👥 Nhân sự'], ['thuong', '🎁 Thưởng, phụ cấp'], ['them', '💵 Trả thêm'], ['bang', '🧾 Bảng lương tháng']];
+const CHEDO_F = [['Cơ sở lương', 'vd. Lương tháng theo công / Theo giờ', 1], ['Mức lương (đ)', 'vd. 8.000.000đ/tháng, 30.000đ/giờ', 1], ['Công chuẩn tháng', 'vd. 26', 1], ['Thử việc', 'vd. Làm thử 1 tuần, thử việc 1 tháng 85% lương', 0],
+  ['Lương thử việc (%)', 'vd. 85', 1], ['Ngày nghỉ mỗi tháng', 'vd. 4 ngày', 0], ['Ngày nghỉ cố định', 'vd. T2', 0], ['Báo nghỉ trước (ngày)', 'vd. 7', 0], ['Giờ làm', 'vd. 7:00 – 17:00', 0], ['Chế độ khác', 'bảo hiểm, cơm trưa, giữ xe…', 0]];
+const chedoOf = (g) => (D.chedo || []).find((r) => r['Bộ phận'] === g) || null;
+const CHEDO_HINT = { 'Chăm vườn': { 'Cơ sở lương': 'Lương tháng theo công', 'Mức lương (đ)': '8.000.000đ/tháng', 'Thử việc': 'Làm thử 1 tuần rồi đánh giá nhanh; chọn thì thử việc 1 tháng 85% lương; làm tốt trả lương cứng', 'Lương thử việc (%)': '85' } };
+const pplOfDept = (g) => active().filter((s) => !isOwner(s) && (g === 'Chung' ? !deptOf(posOf(s)) : deptOf(posOf(s)) === g));
+V.luong = () => {
+  const gs = [...new Set(bonusGroups())];
+  if (!gs.includes(S.ld)) S.ld = gs[1] || 'Chung';
+  const subs = LSUB.filter(([k]) => CAN.luong || ['cv', 'che', 'ns'].includes(k)).filter(([k]) => S.ld !== 'Chung' || k !== 'cv');
+  if (!subs.some(([k]) => k === S.ls)) S.ls = subs[0][0];
+  const g = S.ld;
+  const top = `<div class="chips" style="margin:4px 0 6px">${gs.map((x) => `<button class="${x === g ? 'on' : ''}" data-ld="${esc(x)}">${esc(x)}${x === 'Chung' ? ' (cả vườn)' : ` · ${pplOfDept(x).length}`}</button>`).join('')}</div>
+    <div class="chips" style="margin:0 0 12px">${subs.map(([k, n]) => `<button class="${S.ls === k ? 'on' : ''}" data-ls="${k}" style="font-size:13px">${n}</button>`).join('')}</div>`;
+  return top + (LV[S.ls] || LV.cv)(g);
+};
+const LV = {};
+LV.cv = (g) => {
+  const ps = (D.pos || []).filter((p) => (p.dept || p.name) === g);
+  return ps.map((p) => { const tc = tcOf(p.code), pp = active().filter((s) => posOf(s) === p.code);
+    return `<div class="box" style="margin-bottom:10px"><div class="sec" style="margin-top:0">${esc(p.code)} · ${esc(p.name)}<span class="sp"></span><span class="muted sm">${pp.length}/${esc(p.n || '?')} người · ${esc(p.st || '')}</span></div>
+      ${p.scope ? `<p style="white-space:pre-wrap;margin:4px 0" class="sm">${esc(p.scope)}</p>` : '<p class="muted sm">Chưa ghi phạm vi công việc (People OS › Vị trí).</p>'}
+      ${tc ? `<div class="sm"><b>5 tiêu chí đánh giá:</b> ${tc.names.map((n, i) => `${esc(n)} (${tc.w[i]}%)`).join(' · ')}</div>` : ''}</div>`; }).join('') || '<div class="box empty">Bộ phận này chưa có vị trí trong People OS › Vị trí.</div>';
+};
+LV.che = (g) => {
+  const r = chedoOf(g), h = CHEDO_HINT[g] || {};
+  const rows = CHEDO_F.filter(([, , pay]) => CAN.luong || !pay).map(([k]) => `<div class="dtr"><span>${esc(k)}</span><p>${r && r[k] ? esc(r[k]) : h[k] ? `<span class="muted">${esc(h[k])} (gợi ý, chưa lưu)</span>` : '<span class="muted">—</span>'}</p></div>`).join('');
+  return `<div class="box"><div class="sec" style="margin-top:0">⚖️ Chế độ của ${esc(g)}<span class="sp"></span>${CAN.luong ? '<button class="btn sm" id="cdEdit">Sửa chế độ</button>' : ''}</div>${rows}
+    ${r ? `<div class="muted sm" style="margin-top:6px">Cập nhật: ${esc(r['Người cập nhật'] || '')} ${esc(r['Cập nhật lúc'] || '')}</div>` : ''}</div>
+    <p class="muted sm">Người mới vào bộ phận nhận chế độ này. Ai khác chế độ (lương riêng, nghỉ cố định riêng) thì ghi ở hồ sơ người đó. Lưu ở People OS › tab Chế độ theo bộ phận.</p>`;
+};
+LV.ns = (g) => {
+  const ppl = pplOfDept(g);
+  return `<div class="box tbl"><table><thead><tr><th>Người</th><th>Vị trí</th><th>Nhóm</th><th>Trạng thái</th>${CAN.luong ? '<th class="r">Lương / đơn giá</th>' : ''}<th>Nghỉ cố định</th></tr></thead><tbody>
+    ${ppl.map((s) => `<tr ${canEditP(s) ? `data-p="${esc(s['Mã nhân sự'])}" style="cursor:pointer"` : ''}><td><b>${esc(s['Họ và tên'])}</b><div class="muted sm">${esc(s['Mã nhân sự'])}</div></td><td>${esc(posName(posOf(s)))}</td><td>${GRP[grpOf(s)]}${isTrial(s) ? ' · thử việc' : ''}</td><td>${pill(s['Trạng thái'])}</td>
+      ${CAN.luong ? `<td class="r">${money(s['Lương tháng / đơn giá (đ)'])}<div class="muted sm">${esc(s['Cơ sở lương hiện hành'] || '')}</div></td>` : ''}<td>${esc(fixedOff(s).join(', ') || '—')}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Chưa có ai.</td></tr>'}</tbody></table></div>`;
+};
+LV.thuong = (g) => {
+  const bs = (D.bonus || []).filter((b) => b['Bộ phận'] === g), sales = isSaleDept(g) ? D.policy || [] : [];
+  return `<div class="sec" style="margin-top:0">🎁 Chế độ thưởng, phụ cấp của ${esc(g)}<span class="sp"></span><button class="btn sm" data-bnadd="${esc(g)}">＋ Thêm</button></div>
+    <div class="box list">${bs.map((b) => `<div class="li" data-bn="${esc(b['Mã'])}" style="cursor:pointer"><div class="b"><b>${esc(b['Loại'])} · ${esc(b['Nội dung'])}</b><small>${[b['Mức'] && 'Mức: ' + b['Mức'], b['Cách tính'], b['Điều kiện'] && 'Điều kiện: ' + b['Điều kiện']].filter(Boolean).map(esc).join(' · ')}</small></div>${pill(b['Trạng thái'])}</div>`).join('')}
+      ${sales.map((p) => `<div class="li"><div class="b"><b>${esc(p['Hạng mục'])}</b> · ${esc(p['Mức / chỉ tiêu'])}<small>${esc(p['Vị trí'])} · ${esc(p['Điều kiện / phạm vi'])} · People OS › Chính sách lương Sales</small></div>${pill(p['Trạng thái'])}</div>`).join('')}
+      ${bs.length || sales.length ? '' : '<div class="empty">Chưa có chế độ thưởng, phụ cấp.</div>'}</div>
+    <p class="muted sm">Đây là luật áp dụng lâu dài (ngày đông +50.000đ, đạt KPI, 1% mỗi đoàn…). Chị chốt "Đang áp dụng" thì khi lập lương tháng sẽ hiện ra để tính. ${g === 'Chung' ? 'Mục Chung áp dụng cho cả vườn.' : ''}</p>`;
+};
+LV.them = (g) => {
+  const ids = new Set(pplOfDept(g).map((s) => s['Mã nhân sự'])), ky = `${S.month.getFullYear()}-${String(S.month.getMonth() + 1).padStart(2, '0')}`;
+  const ex = (D.extra || []).filter((x) => x['Mã nhân sự'] && (g === 'Chung' || ids.has(x['Mã nhân sự'])));
+  const cur = ex.filter((x) => x['Kỳ lương'] === ky), old = ex.filter((x) => x['Kỳ lương'] !== ky);
+  const row = (x) => `<tr data-ex="${esc(x['Mã khoản'])}" style="cursor:pointer"><td>${esc(x['Mã khoản'])}</td><td>${esc(x['Kỳ lương'])}</td><td>${esc(x['Họ và tên'] || (byId(x['Mã nhân sự']) || {})['Họ và tên'] || x['Mã nhân sự'])}</td><td>${esc(x['Mục lớn'] || x['Loại khoản'] || '')}</td><td>${esc(x['Mục chi tiết'] || '')}</td><td class="r">${money(x['Số tiền (đ)'])}</td><td>${pill(x['Trạng thái duyệt'])}</td></tr>`;
+  const th = '<thead><tr><th>Mã</th><th>Kỳ</th><th>Người</th><th>Mục</th><th>Nội dung</th><th class="r">Số tiền</th><th>Duyệt</th></tr></thead>';
+  return `<div class="sec" style="margin-top:0">${monthNav()}<span class="sp"></span><button class="btn sm" id="exNew">＋ Khoản trả thêm</button></div>
+    <div class="box tbl"><table>${th}<tbody>${cur.map(row).join('') || '<tr><td colspan="7" class="empty">Tháng này chưa có khoản trả thêm.</td></tr>'}</tbody></table></div>
+    <p class="muted sm">Khoản trả thật cho từng người trong tháng (thưởng đoàn 1%, làm thêm, đạt KPI…), chị duyệt từng khoản. Lưu ở People OS › Khoản trả thêm. Chỉ khoản đã duyệt mới chuyển Finance.</p>
+    ${old.length ? `<details class="grp"><summary><b>Các tháng khác · ${old.length}</b></summary><div class="tbl"><table>${th}<tbody>${old.map(row).join('')}</tbody></table></div></details>` : ''}`;
+};
+LV.bang = (g) => {
+  const ppl = pplOfDept(g).filter((s) => g !== 'Chung' || true).filter((s) => s['Lương tháng / đơn giá (đ)'] !== undefined);
+  const list = g === 'Chung' ? active().filter((s) => !isOwner(s) && s['Lương tháng / đơn giá (đ)'] !== undefined) : ppl;
+  const rows = list.map((s) => { const c = payCalc(s, S.month); return `<tr data-pay="${esc(s['Mã nhân sự'])}" style="cursor:pointer"><td><b>${esc(s['Họ và tên'])}</b><div class="muted sm">${esc(c.kind || 'Chưa có cơ sở lương')}</div></td>
+    <td class="r">${money(c.base)}</td><td class="r">${isNaN(c.std) ? '<span class="red">thiếu</span>' : c.std}</td><td class="r">${isNaN(c.cong) ? '<span class="muted">chưa chấm</span>' : c.cong}</td>
+    <td class="r">${money(c.luong)}</td><td class="r">${c.plus ? money(c.plus) : '—'}</td><td class="r">${c.minus ? '−' + money(c.minus) : '—'}</td><td class="r"><b>${money(c.net)}</b></td>
+    <td>${pill(c.p['Duyệt đầu vào lương'] || (c.p['Mã nhân sự'] ? 'Nháp' : 'Chưa lập'))}${c.ex.length ? `<div class="sm muted">+${c.ex.length} khoản trả thêm</div>` : ''}</td></tr>`; }).join('');
+  return `<div class="sec" style="margin-top:0">${monthNav()}<span class="sp"></span><span class="muted sm">${g === 'Chung' ? 'Cả vườn' : esc(g)} · ước tính quản trị nội bộ</span></div>
+    <div class="box tbl"><table><thead><tr><th>Người</th><th class="r">Mức lương</th><th class="r">Công chuẩn</th><th class="r">Công tính</th><th class="r">Lương theo công</th><th class="r">Thưởng, phụ cấp</th><th class="r">Khoản trừ</th><th class="r">Còn lại ước tính</th><th>Duyệt</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="9" class="empty">Chưa có ai có mức lương.</td></tr>'}</tbody></table></div>
+    <p class="muted sm">Bấm một người để nhập thưởng, phụ cấp, tạm ứng, khoản trừ và duyệt. Lương theo công = mức lương ÷ công chuẩn × công tính.</p>`;
+};
+B.luong = () => {
+  $$('[data-ld]').forEach((b) => (b.onclick = () => { S.ld = b.dataset.ld; render(); }));
+  $$('[data-ls]').forEach((b) => (b.onclick = () => { S.ls = b.dataset.ls; render(); }));
+  bindMonth();
+  $$('[data-p]').forEach((r) => (r.onclick = () => personForm(byId(r.dataset.p))));
+  $$('[data-bnadd]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); bonusForm(null, a.dataset.bnadd); }));
+  $$('[data-bn]').forEach((r) => (r.onclick = () => bonusForm((D.bonus || []).find((x) => x['Mã'] === r.dataset.bn))));
+  if (S.openPay) { const p = byId(S.openPay); S.openPay = ''; if (p) { S.ls = 'bang'; payForm(p); } }
+  $$('[data-pay]').forEach((r) => (r.onclick = () => payForm(byId(r.dataset.pay))));
+  $$('[data-ex]').forEach((r) => (r.onclick = () => extraForm((D.extra || []).find((x) => x['Mã khoản'] === r.dataset.ex))));
+  if ($('#exNew')) $('#exNew').onclick = () => extraForm(null);
+  if ($('#cdEdit')) $('#cdEdit').onclick = () => chedoForm(S.ld);
+};
+function chedoForm(g) {
+  const r = chedoOf(g) || {}, h = CHEDO_HINT[g] || {};
+  const o = modal(`<h2>Chế độ · ${esc(g)}</h2>
+    ${CHEDO_F.map(([k, ph]) => `<label>${esc(k)}<input name="${esc(k)}" value="${esc(r[k] || h[k] || '')}" placeholder="${esc(ph)}"></label>`).join('')}
+    <div class="acts"><button class="btn gh" data-x>Đóng</button><button class="btn" id="ok">Lưu</button></div>`, 1);
+  $('#ok', o).onclick = async () => { const cols = {}; $$('[name]', o).forEach((i) => (cols[i.name] = i.value.trim())); if (await save('chedo', { 'Bộ phận': g }, cols, 'Đã lưu chế độ')) o.remove(); };
+}
 /* ---------- Trao quyền (chỉ chị): quyền theo người, mẫu theo vị trí, quyền tạm có hạn, hạn mức duyệt chi, sổ thay đổi ---------- */
 const QYDAY = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : s; };
 async function qyLoad() { try { S.qy = await call('quyen'); } catch (e) { S.qy = { err: e.message }; } if (S.tab === 'quyen') render(); }

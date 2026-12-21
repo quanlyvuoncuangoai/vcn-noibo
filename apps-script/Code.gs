@@ -358,7 +358,7 @@ function archiveDone_() {
 /* ---------- Lịch nghỉ (People OS · tab Lịch nghỉ): nên đăng ký trước 7 ngày (chỉ nhắc), chị duyệt ---------- */
 
 const LEAVE_TAB = 'Lịch nghỉ';
-const LEAVE_COLS = ['Mã', 'Người nghỉ', 'Từ ngày', 'Đến ngày', 'Số ngày', 'Buổi', 'Lý do', 'Trạng thái', 'Gửi lúc', 'Người duyệt', 'Ghi chú duyệt'];
+const LEAVE_COLS = ['Mã', 'Người nghỉ', 'Từ ngày', 'Đến ngày', 'Số ngày', 'Buổi', 'Lý do', 'Trạng thái', 'Gửi lúc', 'Người duyệt', 'Ghi chú duyệt', 'Mã nhân sự'];
 const LEAVE_NOTICE_DAYS = 7;
 function leaveSheet_() {
   const ss = SpreadsheetApp.openById(IDS.PEOPLE);
@@ -404,7 +404,7 @@ function addLeave_(b) {
     const n = Math.round((to - from) / 864e5) + 1;
     set('Mã', code); set('Người nghỉ', b.by || ''); set('Từ ngày', fmt(from)); set('Đến ngày', fmt(to));
     set('Số ngày', half === 'Cả ngày' ? n : n / 2); set('Buổi', half); set('Lý do', reason.slice(0, 500));
-    set('Trạng thái', 'Chờ duyệt'); set('Gửi lúc', stampOf_(b));
+    set('Trạng thái', 'Chờ duyệt'); set('Gửi lúc', stampOf_(b)); set('Mã nhân sự', String(b.ns || ''));
     sh.appendRow(row);
     return { code };
   } finally { lock.releaseLock(); }
@@ -2815,7 +2815,10 @@ function kiotSeen_(b) {
  * Ghi một lệnh chung nsSave {kind, key:{cột khoá: giá trị}, cols:{cột: giá trị}}: tìm dòng theo khoá (không có thì dòng trống đầu tiên),
  * chỉ ghi ô không có công thức. Tháng "MM/yyyy" ghi thành ngày 01; ngày "dd/MM/yyyy" ghi thành ngày; số ghi thành số.
  */
-const NS_QUIT_COLS = ['Mã', 'Mã nhân sự', 'Họ và tên', 'Ngày làm cuối', 'Lý do', 'Bàn giao', 'Trạng thái', 'Gửi lúc', 'Người duyệt', 'Ghi chú duyệt'];
+const NS_QUIT_COLS = ['Mã', 'Mã nhân sự', 'Họ và tên', 'Ngày làm cuối', 'Lý do', 'Bàn giao', 'Trạng thái', 'Gửi lúc', 'Người duyệt', 'Ghi chú duyệt', 'Xử lý'];
+// Chế độ theo bộ phận (chị duyệt 21/12): mỗi bộ phận một dòng
+const NS_CHEDO_COLS = ['Bộ phận', 'Cơ sở lương', 'Mức lương (đ)', 'Công chuẩn tháng', 'Thử việc', 'Lương thử việc (%)', 'Ngày nghỉ mỗi tháng', 'Ngày nghỉ cố định', 'Báo nghỉ trước (ngày)',
+  'Giờ làm', 'Chế độ khác', 'Người cập nhật', 'Cập nhật lúc'];
 const NS_TRAIN_COLS = ['Mã', 'Mã nhân sự', 'Họ và tên', 'Mã vị trí', 'Chặng', 'Năng lực', 'Nhân viên tích', 'Kết quả', 'Người xác nhận', 'Ghi chú', 'Cập nhật lúc'];
 const NS_HNV_COLS = ['Mã nhân sự', 'Họ và tên', 'Số điện thoại', 'Ngày bắt đầu', 'Trạng thái', 'Ghi chú cần thiết', 'Người phụ trách', 'Lộ trình đào tạo thêm', 'Cập nhật lúc'];
 const NS_LICH_COLS = ['Mã', 'Ngày', 'Mã nhân sự', 'Họ và tên', 'Vai trò', 'Từ giờ', 'Đến giờ', 'Số giờ', 'Cho đoàn', 'Mã order', 'Trạng thái', 'Người xếp', 'Cập nhật lúc'];
@@ -2840,6 +2843,7 @@ const NS_TABS = {
   lich: ['Lịch thời vụ', 1, ['Mã'], NS_LICH_COLS],
   tuyen: ['Đăng tuyển', 1, ['Mã đợt'], NS_TUYEN_COLS],
   pv: ['Lịch phỏng vấn', 1, ['Mã'], NS_PV_COLS],
+  chedo: ['Chế độ theo bộ phận', 1, ['Bộ phận'], NS_CHEDO_COLS],
 };
 // Cột web được tự thêm vào cuối tab có sẵn (Nhân sự): ngày nghỉ cố định, lộ trình đào tạo gán thêm
 NS_TABS.person.push(null, ['Ngày nghỉ cố định', 'Lộ trình đào tạo thêm']);
@@ -2894,6 +2898,7 @@ function ns_() {
   // Hoạt náo viên: tab riêng trong People OS (mã HNV-)
   out.hnv = table_(P, nsSheet_('hnv').sh.getName(), 1).filter((o) => /^HNV-/.test(String(o['Mã nhân sự'] || ''))).map((o) => pick_(o, NS_HNV_COLS));
   out.bonus = table_(P, nsSheet_('bonus').sh.getName(), 1).filter((o) => o['Mã']).map((o) => pick_(o, NS_BONUS_COLS));
+  try { out.chedo = table_(P, nsSheet_('chedo').sh.getName(), 1).filter((o) => o['Bộ phận']).map((o) => pick_(o, NS_CHEDO_COLS)); } catch (err) { out.chedo = []; }
   try { out.tuyen = table_(P, nsSheet_('tuyen').sh.getName(), 1).filter((o) => o['Mã đợt']).map((o) => pick_(o, NS_TUYEN_COLS)); } catch (err) { out.tuyen = []; }
   try { out.pv = ss.getSheetByName('Lịch phỏng vấn') ? table_(P, 'Lịch phỏng vấn', 1).filter((o) => o['Họ và tên']).map((o) => pick_(o, NS_PV_COLS)) : []; } catch (err) { out.pv = []; }
   return out;
