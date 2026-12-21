@@ -4,6 +4,7 @@ require __DIR__ . '/app/lib.php';
 require __DIR__ . '/app/viec.php';
 require __DIR__ . '/app/sale.php';
 require __DIR__ . '/app/phong-khac.php';
+require __DIR__ . '/app/suathuchi.php';
 require __DIR__ . '/app/chienluoc.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -82,7 +83,7 @@ try {
         case 'data':
             $force = !empty($_GET['refresh']);
             // Phòng Chiến lược, Định hướng: phần chờ gửi nằm ở hàng chờ riêng (data/chienluoc.json), ghép vào trước khi trả
-            out(['ok' => true, 'data' => data_for($u, cl_overlay(sheet_data($force))), 'outbox' => ob_status($u['role'] === 'chi')]);
+            out(['ok' => true, 'data' => data_for($u, cl_overlay(sheet_data($force))) + ['sx' => sx_list_for($u)], 'outbox' => ob_status($u['role'] === 'chi')]);
 
         case 'task':
             if (!can($u, 'viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền cập nhật việc'], 403);
@@ -731,9 +732,14 @@ try {
             try { out(['ok' => true, 'result' => qt_quick_proof(['code' => (string) ($body['code'] ?? ''), 'files' => clean_files($body['files'] ?? [])], (string) $u['name'], can($u, 'taichinh') || ($u['role'] ?? '') === 'chi')]); }
             catch (RuntimeException $e) { out(['ok' => false, 'error' => $e->getMessage()], 400); }
 
+        // 21/12 chị dặn: chỉ chị sửa/xoá là đổi ngay; Tài chính, người tự nhập/tự lập phiếu sửa/xoá thì thành yêu cầu chờ chị duyệt
         case 'reqEdit':
-            if (!can($u, 'taichinh') && ($u['role'] ?? '') !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị và Phòng Tài chính sửa được phiếu'], 403);
-            try { out(['ok' => true, 'result' => qt_req_edit($body + ['code' => ''], (string) $u['name'])]); }
+        case 'quickEdit':
+            try { out(['ok' => true, 'result' => sx_submit($u, $body + ['kind' => $action === 'quickEdit' ? 'quick' : 'req'])]); }
+            catch (RuntimeException $e) { out(['ok' => false, 'error' => $e->getMessage()], 400); }
+
+        case 'sxDecide':
+            try { out(['ok' => true, 'result' => sx_decide($u, (string) ($body['id'] ?? ''), !empty($body['ok']), (string) ($body['note'] ?? ''))]); }
             catch (RuntimeException $e) { out(['ok' => false, 'error' => $e->getMessage()], 400); }
 
         case 'decide':

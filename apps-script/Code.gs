@@ -89,6 +89,7 @@ function doPost(e) {
     if (body.action === 'paid') return markPaid_(body);
     if (body.action === 'reqEdit') return editRequest_(body);
     if (body.action === 'quickProof') return quickProof_(body);
+    if (body.action === 'quickEdit') return quickEdit_(body);
     if (body.action === 'incident') return addIncident_(body);
     if (body.action === 'incidentUpdate') return updateIncident_(body);
     if (body.action === 'taskDecide') return decideTask_(body);
@@ -777,6 +778,37 @@ function proofCol_(sh) {
   let idx = headerIndex_(sh, 4);
   if (!idx['Chứng từ']) { sh.getRange(4, sh.getLastColumn() + 1).setValue('Chứng từ'); idx = headerIndex_(sh, 4); }
   return idx;
+}
+
+/** Sửa, xoá khoản Nhập nhanh (21/12: chị sửa thẳng, hoặc chị duyệt yêu cầu sửa của người khác trên web).
+ *  Xoá = Trạng thái "Loại · xoá" (Tài chính bỏ qua mọi trạng thái bắt đầu bằng "Loại"), dòng giữ lại. Ai sửa gì ghi vào ghi chú ô Nội dung. */
+function quickEdit_(b) {
+  const OK = ['Ngày giao dịch', 'Thu / Chi', 'Số tiền', 'Nội dung', 'Hình thức / tài khoản', 'Mã dự án', 'Trạng thái'];
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.FIN).getSheetByName('Nhập nhanh');
+    const idx = proofCol_(sh);
+    const row = rowByCode_(sh, idx, 0, b.code, 'Mã nhập', 5);
+    if (!row) throw new Error('Không thấy khoản ' + b.code + ' ở Nhập nhanh');
+    const cols = b.cols || {}, changed = [];
+    Object.keys(cols).forEach((k) => {
+      if (OK.indexOf(k) < 0 || !idx[k]) return;
+      const cell = sh.getRange(row, idx[k]);
+      if (cell.getFormula()) return;
+      let v = cols[k];
+      if (k === 'Số tiền') v = Number(String(v).replace(/[^\d]/g, '')) || 0;
+      const rule = cell.getDataValidation();
+      if (rule && typeof v === 'string' && v !== '') {
+        try { cell.setValue(v); } catch (e) { cell.setDataValidation(rule.copy().setAllowInvalid(true).build()); cell.setValue(v); }
+      } else cell.setValue(v);
+      changed.push(k);
+    });
+    if (b.log && idx['Nội dung']) { const c = sh.getRange(row, idx['Nội dung']), n = c.getNote(); c.setNote((n ? n + '\n' : '') + String(b.log).slice(0, 500)); }
+    return { code: b.code, changed };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /** Thêm ảnh chứng từ cho khoản Nhập nhanh đã có. */

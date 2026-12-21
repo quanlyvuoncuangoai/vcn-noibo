@@ -53,7 +53,7 @@ const LS_API = [
     'docSave' => ['sale', 'Lưu hồ sơ'], 'closeFlow' => ['chotdoan', 'Khung chốt đoàn'], 'hhSave' => ['sale', 'Hoa hồng'], 'progActs' => ['sale', 'Hoạt động mặc định chương trình'],
     'saleEdit' => ['sale', 'Sửa thông tin khách'], 'veCoc' => ['sale', 'Cọc vé web'], 'saleDel' => ['sale', 'Xoá khách'], 'checkin' => ['sale', 'Check-in khách lẻ'],
     'saleSet' => ['sale', 'Sửa tình trạng khách'], 'saleTask' => ['sale', 'Việc của khách'], 'lead' => ['sale', 'Thêm khách'],
-    'quick' => ['taichinh', 'Nhập nhanh thu chi'], 'request' => ['taichinh', 'Đề nghị chi'], 'decide' => ['taichinh', 'Duyệt chi'], 'paid' => ['taichinh', 'Báo đã trả'],
+    'quick' => ['taichinh', 'Nhập nhanh thu chi'], 'request' => ['taichinh', 'Đề nghị chi'], 'decide' => ['taichinh', 'Duyệt chi'], 'quickEdit' => ['taichinh', 'Sửa, xoá khoản thu chi'], 'sxDecide' => ['taichinh', 'Duyệt yêu cầu sửa thu chi'], 'paid' => ['taichinh', 'Báo đã trả'],
     'idea' => ['chienluoc', 'Thêm ý tưởng'], 'ideaUpdate' => ['chienluoc', 'Sửa ý tưởng'], 'stratEdit' => ['chienluoc', 'Sửa chiến lược'], 'projEdit' => ['chienluoc', 'Sửa dự án'],
     'stratAdd' => ['chienluoc', 'Tạo chiến lược'], 'projAdd' => ['chienluoc', 'Tạo dự án'], 'dhSave' => ['chienluoc', 'Sửa định hướng'], 'permSave' => ['chienluoc', 'Phân quyền dự án'],
     'marketAssign' => ['chienluoc', 'Giao thị trường'], 'productAdd' => ['sanpham', 'Thêm dịch vụ mới'],

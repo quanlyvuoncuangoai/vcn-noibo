@@ -141,3 +141,9 @@ table.ft{width:100%;border-collapse:collapse;font-size:14px}
 .gt.zero{background:#fff}
 .wrap>.top.vp-band{margin-top:-18px}
 .gt.zero .gth{padding:10px 14px;grid-template-columns:28px 1fr}.gt.zero .gth .big,.gt.zero .gth small,.gt.zero .gth .chev{display:none}.gt.zero .gth .ic{grid-row:auto;font-size:16px}
+/* 21/12: 5 tab, tab nhiều phần có hàng nút nhỏ */
+.subtabs{display:inline-flex;margin:0 0 14px}
+.subtabs a{padding:7px 14px;border-radius:10px;font-weight:600;font-size:14px;color:var(--muted);text-decoration:none}
+.subtabs a.on{background:#fff;color:var(--ink);box-shadow:var(--sh)}
+.subtabs .c{margin-left:6px;background:var(--sun);color:var(--brand);border-radius:8px;padding:0 6px;font-size:12px}
+.vp-tiles .vp-tile{font:inherit}

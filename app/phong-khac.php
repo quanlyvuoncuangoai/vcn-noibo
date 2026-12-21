@@ -58,6 +58,8 @@ function qt_request(array $a, string $by): array
 {
     // 21/12 chị dặn: lập phiếu chọn được "Chờ chi" (khoản vượt mức quản lý được chi): ghi là Đề nghị chi, Quyết định "Chờ chi"
     if (($a['type'] ?? '') === 'Chờ chi') { $a['type'] = 'Đề nghị chi'; $a['hold'] = 1; }
+    // 21/12: không lập phiếu "Sửa phiếu" nữa; sửa bấm ✏️ trên phiếu, thành yêu cầu sửa riêng (app/suathuchi.php)
+    if (($a['type'] ?? '') === 'Sửa phiếu') throw new RuntimeException('Muốn sửa phiếu thì mở phiếu đó, bấm ✏️ Sửa. Yêu cầu sửa gửi chị duyệt riêng.');
     $prefix = QT_REQ_TYPES[$a['type'] ?? ''] ?? null;
     if (!$prefix) throw new RuntimeException('Chọn loại phiếu');
     $amount = qt_amount($a['amount'] ?? '');

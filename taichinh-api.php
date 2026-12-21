@@ -5,6 +5,7 @@ require __DIR__ . '/app/lib.php';
 require __DIR__ . '/app/taichinh.php';
 require __DIR__ . '/app/kiot.php';
 require __DIR__ . '/app/pos.php';
+require __DIR__ . '/app/suathuchi.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
@@ -45,6 +46,7 @@ try {
             // Phiếu thu chi đã cấp số, cài đặt thuế (lưu trên web)
             $d['vouchers'] = jload('vouchers', ['list' => []])['list'] ?: new stdClass();
             $d['tax'] = jload('tax', []) ?: new stdClass();
+            $d['sx'] = sx_list_for($u); // yêu cầu sửa, xoá thu chi chờ chị duyệt (data/sua_thuchi.json)
             // Quầy bán hàng trên web (thay KiotViet): hoá đơn 40 ngày, chốt quầy, Tài chính đã xem hoá đơn huỷ nào
             $d['pos'] = pos_recent() + ['seen' => jload('pos_seen', []) ?: new stdClass(), 'today' => pos_now()->format('Y-m-d')];
             // Khách lẻ: chỉ cần tiền, không cần số điện thoại
