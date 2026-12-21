@@ -19,6 +19,12 @@ const NS_COLS = [
     // Đăng tuyển (chị dặn 21/12): ghi People OS tab Đăng tuyển; hai cột tự đếm là công thức, web không ghi
     'tuyen' => ['Đợt tuyển', 'Vị trí', 'Mã vị trí', 'Bộ phận', 'Số người cần', 'Lịch làm', 'Lương', 'Thưởng & phụ cấp', 'Lịch thử việc', 'Yêu cầu', 'Nơi đăng',
         'Ngày đăng', 'Trạng thái', 'Người phụ trách', 'Ghi chú'],
+    // Lịch phỏng vấn (chị dặn 21/12): Phòng Nhân sự nhập ứng viên trên web, theo từng bước phỏng vấn → làm thử / train → thử việc → nhận việc
+    'pv' => ['Đợt tuyển', 'Vị trí', 'Bộ phận', 'Họ và tên', 'Số điện thoại', 'Nguồn', 'Ngày liên hệ', 'Ngày PV', 'Giờ PV', 'Hình thức', 'Người PV', 'Trạng thái',
+        'Nhận xét / kết quả', 'Ngày làm thử', 'Thử từ', 'Thử đến', 'Lương thử việc (đ)', 'Lương chính thức (đ)', 'Đánh giá nhanh', 'Mã nhân sự', 'Ghi chú', 'Cập nhật lúc'],
+    // Chế độ theo bộ phận (chị duyệt 21/12): mỗi bộ phận một dòng, People OS tab Chế độ theo bộ phận
+    'chedo' => ['Cơ sở lương', 'Mức lương (đ)', 'Công chuẩn tháng', 'Thử việc', 'Lương thử việc (%)', 'Ngày nghỉ mỗi tháng', 'Ngày nghỉ cố định', 'Báo nghỉ trước (ngày)', 'Giờ làm',
+        'Chế độ khác', 'Người cập nhật', 'Cập nhật lúc'],
     'personPay' => ['Cơ sở lương hiện hành', 'Lương tháng / đơn giá (đ)', 'Công chuẩn tháng', 'Ngày hiệu lực lương', 'Căn cứ / thỏa thuận lương', 'Ghi chú lương'],
     'eval' => ['Mã vị trí kỳ đánh giá', 'Điểm TC1', 'Điểm TC2', 'Điểm TC3', 'Điểm TC4', 'Điểm TC5', 'Minh chứng / link', 'Người đánh giá', 'Ý kiến nhân sự',
         'Hành động tháng tới', 'Phê duyệt', 'Người duyệt', 'Ngày duyệt', 'An toàn / sự cố cần rà soát'],
@@ -27,21 +33,22 @@ const NS_COLS = [
         'Phụ cấp / bổ sung duyệt (đ)', 'Tạm ứng (đ)', 'BH NLĐ đã xác minh (đ)', 'TNCN đã xác minh (đ)', 'Khoản trừ khác hợp lệ (đ)', 'Duyệt đầu vào lương', 'Người duyệt',
         'Ngày duyệt', 'Căn cứ / chứng từ duyệt'],
     'extra' => ['Kỳ lương', 'Mã nhân sự', 'Loại khoản', 'Mục lớn', 'Mục chi tiết', 'Số tiền (đ)', 'Mã tài khoản chi', 'Booking ID / Task ID', 'Căn cứ / chứng từ', 'Trạng thái duyệt'],
-    'quit' => ['Mã nhân sự', 'Họ và tên', 'Ngày làm cuối', 'Lý do', 'Bàn giao', 'Trạng thái', 'Gửi lúc', 'Người duyệt', 'Ghi chú duyệt'],
+    'quit' => ['Mã nhân sự', 'Họ và tên', 'Ngày làm cuối', 'Lý do', 'Bàn giao', 'Trạng thái', 'Gửi lúc', 'Người duyệt', 'Ghi chú duyệt', 'Xử lý'],
     'train' => ['Mã nhân sự', 'Họ và tên', 'Mã vị trí', 'Chặng', 'Năng lực', 'Nhân viên tích', 'Kết quả', 'Người xác nhận', 'Ghi chú', 'Cập nhật lúc'],
 ];
 const NS_NUM = ['Điểm TC1', 'Điểm TC2', 'Điểm TC3', 'Điểm TC4', 'Điểm TC5', 'Lương tháng / đơn giá (đ)', 'Công chuẩn tháng', 'Điều chỉnh công trả lương',
     'Tiền / đơn giá bonus (đ)', 'Đơn vị bonus được duyệt', 'Thưởng kết quả duyệt (đ)', 'Phụ cấp / bổ sung duyệt (đ)', 'Tạm ứng (đ)', 'BH NLĐ đã xác minh (đ)',
-    'TNCN đã xác minh (đ)', 'Khoản trừ khác hợp lệ (đ)', 'Số tiền (đ)', 'Số người cần'];
+    'TNCN đã xác minh (đ)', 'Khoản trừ khác hợp lệ (đ)', 'Số tiền (đ)', 'Số người cần', 'Lương thử việc (đ)', 'Lương chính thức (đ)'];
 /** Danh sách trong bản đọc ứng với từng loại, và cột khoá. */
-const NS_LIST = ['person' => 'staff', 'hnv' => 'staff', 'eval' => 'evals', 'att' => 'att', 'pay' => 'pay', 'extra' => 'extra', 'quit' => 'quit', 'train' => 'trainLog', 'bonus' => 'bonus', 'tuyen' => 'tuyen'];
+const NS_LIST = ['person' => 'staff', 'hnv' => 'staff', 'eval' => 'evals', 'att' => 'att', 'pay' => 'pay', 'extra' => 'extra', 'quit' => 'quit', 'train' => 'trainLog', 'bonus' => 'bonus', 'tuyen' => 'tuyen', 'pv' => 'pv', 'chedo' => 'chedo'];
 const NS_KEYS = ['person' => ['Mã nhân sự'], 'hnv' => ['Mã nhân sự'], 'eval' => ['Tháng', 'Mã nhân sự'], 'att' => ['Tháng', 'Mã nhân sự'], 'pay' => ['Tháng', 'Mã nhân sự'],
-    'extra' => ['Mã khoản'], 'quit' => ['Mã'], 'train' => ['Mã'], 'bonus' => ['Mã'], 'tuyen' => ['Mã đợt']];
+    'extra' => ['Mã khoản'], 'quit' => ['Mã'], 'train' => ['Mã'], 'bonus' => ['Mã'], 'tuyen' => ['Mã đợt'], 'pv' => ['Mã'], 'chedo' => ['Bộ phận']];
 
 /** Hoạt náo viên (HNV-) lưu ở tab riêng "Hoạt náo viên" trong People OS; còn lại ở tab Nhân sự. */
 function ns_pkind(string $sid): string { return str_starts_with($sid, 'HNV-') ? 'hnv' : 'person'; }
 const NS_ATT_CODES = ['', 'L', 'N', 'O', 'P', 'V'];
 const NS_TUYEN_ST = ['Nháp', 'Đang tuyển', 'Tạm dừng', 'Đã đủ người', 'Đóng'];
+const NS_PV_ST = ['Đã hẹn', 'Đã phỏng vấn', 'Làm thử 1 tuần', 'Train 1 buổi', 'Thử việc 1 tháng', 'Đã nhận việc', 'Không đạt', 'Không đến'];
 
 /** Ghép khoá dòng: "11/2026|NS-001". Tháng "1/2026" và "01/2026" như nhau. */
 function ns_k(string $kind, array $r): string
@@ -162,3 +169,10 @@ const NS_PAY_STAFF = ['Cơ sở lương hiện hành', 'Lương tháng / đơn g
 
 /** Hoạt náo viên: vị trí VT05 hoặc mã HNV-. */
 function ns_is_hnv(array $s): bool { return ($s['Mã vị trí chính'] ?? '') === 'VT05' || str_starts_with((string) ($s['Mã nhân sự'] ?? ''), 'HNV-'); }
+
+/** Thời vụ, tăng cường: mã TV-, vị trí VT08 hoặc hợp đồng thời vụ. */
+function ns_is_tv(array $s): bool { return str_starts_with((string) ($s['Mã nhân sự'] ?? ''), 'TV-') || ($s['Mã vị trí chính'] ?? '') === 'VT08' || preg_match('/thời vụ|tăng cường/iu', (string) ($s['Loại hợp đồng'] ?? '')) === 1; }
+
+/** Cột hồ sơ nhân sự cố định mà Vận hành được xem (chị duyệt 21/12: xem danh sách, không xem lương thưởng). */
+const NS_BASIC = ['Mã nhân sự', 'Họ và tên', 'Mã vị trí chính', 'Tên vị trí', 'Số điện thoại', 'Ngày bắt đầu', 'Trạng thái', 'Loại hợp đồng', 'Ngày kết thúc', 'Ngày nghỉ cố định', 'Lộ trình đào tạo thêm'];
+

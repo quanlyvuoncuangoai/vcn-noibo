@@ -136,6 +136,17 @@ function qv_dmy(string $v): ?DateTime
     return new DateTime("$m[3]-$m[2]-$m[1] 00:00:00", new DateTimeZone('Asia/Ho_Chi_Minh'));
 }
 
+/** Mã nhân sự theo tên người nghỉ (đủ họ tên, không thì tên gọi nếu chỉ một người). Đọc bản đệm People OS, không gọi Apps Script. */
+function qv_ns_code(string $name): string
+{
+    $c = jload('nhansu-cache', []);
+    $all = array_merge($c['d']['staff'] ?? [], $c['d']['hnv'] ?? []);
+    $norm = fn($x) => preg_replace('/\s+/', ' ', mb_strtolower(trim((string) $x)));
+    $hit = array_values(array_filter($all, fn($s) => $norm($s['Họ và tên'] ?? '') === $norm($name)));
+    if (count($hit) !== 1) $hit = array_values(array_filter($all, fn($s) => person_key((string) ($s['Họ và tên'] ?? '')) === person_key($name) && !preg_match('/nghỉ|thôi/iu', (string) ($s['Trạng thái'] ?? ''))));
+    return count($hit) === 1 ? (string) ($hit[0]['Mã nhân sự'] ?? '') : '';
+}
+
 /** Đăng ký nghỉ (giống addLeave_): NÊN báo trước 7 ngày (chỉ nhắc, chị chốt 19/12), vẫn nhận đơn gần ngày; không lùi về quá khứ, tối đa 31 ngày, có lý do. */
 function qv_leave(array $b, string $by, ?string $actor = null): array
 {
@@ -154,7 +165,11 @@ function qv_leave(array $b, string $by, ?string $actor = null): array
     $row = ['Mã' => $code, 'Người nghỉ' => $by, 'Từ ngày' => $from->format('d/m/Y'), 'Đến ngày' => $to->format('d/m/Y'),
         'Số ngày' => (string) ($half === 'Cả ngày' ? $days : $days / 2), 'Buổi' => $half, 'Lý do' => $reason, 'Trạng thái' => 'Chờ duyệt',
         'Gửi lúc' => ob_stamp(), 'Người duyệt' => '', 'Ghi chú duyệt' => ''];
-    ob_push('viec', ['action' => 'leave', 'code' => $code, 'from' => $from->format('d/m/Y'), 'to' => $to->format('d/m/Y'), 'half' => $half, 'reason' => $reason, 'by' => $by],
+    // 21/12: đơn nghỉ ghi kèm mã nhân sự để nối hồ sơ, chấm công, lịch nhân sự (People OS › Lịch nghỉ cột Mã nhân sự)
+    $ns = trim((string) ($b['ns'] ?? ''));
+    if ($ns === '') $ns = qv_ns_code($by);
+    $row['Mã nhân sự'] = $ns;
+    ob_push('viec', ['action' => 'leave', 'code' => $code, 'from' => $from->format('d/m/Y'), 'to' => $to->format('d/m/Y'), 'half' => $half, 'reason' => $reason, 'by' => $by, 'ns' => $ns],
         [['op' => 'add', 'list' => 'leaves', 'key' => 'Mã', 'id' => $code, 'row' => $row]], $actor ?? $by);
     return ['code' => $code, 'queued' => true];
 }
