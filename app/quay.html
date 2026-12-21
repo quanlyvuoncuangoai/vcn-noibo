@@ -371,11 +371,12 @@ const catPic = (x) => { const c = String(x.cat || ''), n = String(x.name || '');
   if (/kit|quà/i.test(c)) return ['🎁', 5];
   return ['🌿', 0]; };
 /** Kho ở quầy (chị dặn 21/12): nhân viên quầy chỉ cần hàng bán tại quầy (nước, bánh kẹo, kem…); kho nguyên liệu đầy đủ chỉ chị và người không bán (Tài chính). */
-const fullKho = () => D.may.chi || (!D.may.ban && (D.may.kho || D.may.bc));
+/* 21/12 20:28 chị dặn: trong Quầy chỉ cần biết tồn hàng ở quầy, không nhập/xuất/huỷ. Kho đầy đủ: người không bán (Tài chính) hoặc chị bấm xem riêng. */
+const fullKho = () => (!D.may.kiem && (D.may.kho || D.may.bc)) || (D.may.chi && !!UI.fullk);
 function render() {
   const r = route(), live = D.sum.n, may = D.may;
   const main = [['ban', 'Bán hàng'], ['hd', 'Hoá đơn', live], ['bep', 'Bếp chuẩn bị'], ['coc', 'Cọc đồ', rentOpen().length], ['chot', D.close && D.close.at ? 'Đã chốt quầy' : 'Chốt quầy']];
-  const more = [['giao', 'Đơn giao', UI.shipN || 0]].concat(fullKho() ? [['kho', 'Kho nguyên liệu']] : may.kiem ? [['kho', 'Hàng ở quầy']] : [], may.bc ? [['bc', 'Báo cáo']] : [], may.menu ? [['menu', 'Thực đơn, giá']] : []);
+  const more = [['giao', 'Đơn giao', UI.shipN || 0]].concat(fullKho() && !may.kiem ? [['kho', 'Kho nguyên liệu']] : may.kiem ? [['kho', 'Hàng ở quầy']] : [], may.bc ? [['bc', 'Báo cáo']] : [], may.menu ? [['menu', 'Thực đơn, giá']] : []);
   const inMore = more.find(([k]) => k === r), moreN = more.reduce((t, x) => t + (+x[2] || 0), 0);
   const lnk = ([k, l, n]) => `<a href="#${k}" class="${r === k ? 'on' : ''}">${l}${n ? `<span class="n">${n}</span>` : ''}</a>`;
   $('#app').innerHTML = `<div class="top"><div class="logo"><img src="assets/logo.png" alt="Vườn Của Ngoại"></div><div><h1>Quầy bán hàng</h1><small>${dmy(D.day)}${D.day !== D.today ? ' · <b class="red">đang xem ngày cũ</b>' : ''} · ${esc(D.by)}</small></div>
@@ -834,6 +835,7 @@ document.addEventListener('click', async (e) => {
     if (ds.sv !== undefined) { UI.sv = ds.sv; return render(); }
     if (ds.svsort !== undefined) { UI.svsort = !UI.svsort; return render(); }
     if (ds.served) { t.disabled = true; const j = await api('served', { no: ds.served, off: ds.off ? 1 : 0 }); const i = D.bills.findIndex((x) => x.no === j.bill.no); if (i >= 0) D.bills[i] = j.bill; toast(ds.off ? 'Đã bỏ tích' : 'Đã tích lên món ' + j.bill.no); return render(); }
+    if (ds.fullk !== undefined) { UI.fullk = ds.fullk === '1'; UI.kho = null; UI.hq = null; render(); return khoLoad(); }
     if (ds.rentcart !== undefined) { const sg = ds.rentcart === 's' ? rentSuggest(c) : null; return rentCartModal(sg ? sg.items : null); }
     if (ds.rentcartx !== undefined) { c.rent = null; c.rentNo = 1; keep(); return render(); }
     if (ds.rentno !== undefined) { c.rentNo = 1; keep(); return render(); }
@@ -1067,7 +1069,7 @@ function vHangQuay() {
   const f = fold(UI.kq || ''), its = K.items.filter((x) => x.def && (!f || fold(x.name + ' ' + x.cat).includes(f)));
   const low = (x) => { const q = K.qty[x.m] || 0, mn = K.min[x.m] || 0; return q <= 0 || (mn && q <= mn); };
   const cats = [...new Set(its.map((x) => x.cat))], nLow = its.filter(low).length;
-  return `<div class="box"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;font-size:18px;flex:1">Hàng ở quầy</h2><button class="btn sm" data-kiem>✅ Kiểm quầy</button><button class="btn gh sm" data-hqref>Tải lại</button></div>
+  return `<div class="box"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;font-size:18px;flex:1">Hàng ở quầy</h2><button class="btn sm" data-kiem>✅ Kiểm quầy</button><button class="btn gh sm" data-hqref>Tải lại</button>${D.may.chi ? '<button class="btn gh sm" data-fullk="1" title="Chỉ chị thấy">Kho nguyên liệu đầy đủ</button>' : ''}</div>
     <p class="muted sm" style="margin:6px 0 10px">Nước, bánh kẹo, kem, đồ bán tại quầy. Bán món nào máy tự trừ. ${nLow ? `<b class="red">${nLow} món sắp hết hoặc hết</b>, báo chị hoặc Vận hành nhập thêm.` : 'Chưa có món nào sắp hết.'}</p>
     <div class="srch"><input id="kq" placeholder="Tìm hàng…" value="${esc(UI.kq || '')}"></div>
     ${cats.map((c) => `<h3 style="font-size:15px;margin:12px 0 6px">${esc(c)}</h3><div class="hq">${its.filter((x) => x.cat === c).sort((a, b) => low(b) - low(a) || a.name.localeCompare(b.name)).map((x) => { const q = K.qty[x.m] || 0, mn = K.min[x.m] || 0;
@@ -1087,7 +1089,7 @@ function vKho() {
   const val = [...used].reduce((t, m) => t + Math.max(0, (K.qty || {})[m] || 0) * ((M[m] || {}).cost || 0), 0);
   const menu = (D.menu || []).filter((x) => x.on), noLink = menu.filter((x) => !x.pcode).length, noBom = menu.filter((x) => x.pcode && !(K.bom || {})[x.pcode]).length;
   const kind = { ban: 'Bán (tự trừ)', hoan: 'Huỷ / trả (cộng lại)', in: 'Nhập hàng', out: 'Xuất kho', huy: 'Huỷ hàng', check: 'Kiểm kho' };
-  return `<div class="box"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;font-size:18px;flex:1">Kho nguyên liệu</h2>
+  return `<div class="box"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;font-size:18px;flex:1">Kho nguyên liệu</h2>${D.may.chi && D.may.kiem ? '<button class="btn gh sm" data-fullk="0">← Hàng ở quầy</button>' : ''}
       ${D.may.kho ? '<a class="btn sm" href="./#kho" target="_top" title="Cùng trang kho với Phòng Vận hành">📦 Mở Kho đầy đủ</a><button class="btn gh sm" data-kact="in">＋ Nhập hàng</button><button class="btn gh sm" data-kact="out">Xuất kho</button><button class="btn gh sm" data-kact="huy">Huỷ hàng</button><button class="btn gh sm" data-kact="check">Kiểm kho</button><button class="btn gh sm" data-kact="min">Mức báo sắp hết</button>' : ''}<button class="btn gh sm" data-kref>Lấy công thức mới</button></div>
     ${D.may.kho ? '<p class="muted sm" style="margin:6px 0 0">Quầy và Vận hành nhập, xuất, huỷ, kiểm cùng một kho. Mỗi phiếu tự ghi về Supply OS · tab Nhật ký kho noibo (ai làm, lúc nào, lý do). “Mở Kho đầy đủ” có nhập hàng loạt, kiểm theo nhóm, quét mã, in phiếu.</p>' : ''}
     <div class="kpi"><div class="kc"><div class="n">Nguyên liệu đang theo dõi</div><div class="v">${used.size}</div><div class="sm muted">công thức ${Object.keys(K.bom || {}).length} món · Product OS ${K.at ? new Date(K.at * 1000).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '—'}</div></div>
