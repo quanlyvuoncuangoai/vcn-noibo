@@ -256,7 +256,7 @@ function kitchenOf(items) {
     else if (FOOD.test(own.cat || '')) add(x.name, q); });
   return Object.entries(out).map(([n, q]) => [n, +q.toFixed(2)]).sort((a, b) => b[1] - a[1]);
 }
-const kidTxt = (k) => (k && (k.n || k.bb) ? '👶 ' + [k.n ? k.n + ' bé có vé' : '', k.bb ? k.bb + ' bé không vé mặc bà ba (cọc)' : ''].filter(Boolean).join(', ') : '');
+const kidTxt = (k) => (k && (k.n || k.bb) ? '👶 ' + [k.n ? k.n + ' bé' : '', k.bb ? k.bb + ' bộ bà ba (cọc)' : ''].filter(Boolean).join(', ') : '');
 const kTxt = (L) => L.map(([n, q]) => q + ' ' + n).join(', ');
 /** Bảng bếp theo giờ lên món, từ các hoá đơn chưa tích "đã lên món" */
 function serveBoard(bills, title) {
@@ -288,7 +288,7 @@ const kidBB = (c) => (c.kids && c.kids.bb) || 0;
 function kidLine(c) {
   const n = kidN(c), bb = kidBB(c), baby = c.cust && c.lines.some((l) => l.wk) ? +c.cust.baby || 0 : 0;
   if (!n && !bb && !baby) return '';
-  const txt = [n ? n + ' bé có vé' : '', bb ? bb + ' bé không vé mặc bà ba (cọc)' : '', baby ? baby + ' bé dưới 3 tuổi: hỏi khách' : ''].filter(Boolean).join(' · ');
+  const txt = [n ? n + ' bé' : '', bb ? bb + ' bộ bà ba (cọc)' : baby || n ? 'chưa ghi bộ bà ba' : '', baby ? baby + ' bé dưới 3 tuổi' : ''].filter(Boolean).join(' · ');
   return `<button class="kline" data-rentcart>👶 <span>${esc(txt)}</span><u>sửa</u></button>`;
 }
 /** Số bé không vé mặc bà ba → dòng "Đồ bà ba" trong cọc đồ của đơn (tiền cọc tự tính theo mức chị đặt). */
@@ -305,18 +305,18 @@ function rentCartModal(pre) {
   const extra = Object.keys(got).filter((k) => !items.includes(k)), list = items.filter((n) => n !== 'Phụ kiện').concat(extra);
   const baby = c.cust && c.lines.some((l) => l.wk) ? +c.cust.baby || 0 : 0;
   modal(`<h2>👶 Bé, cọc đồ trong đơn này</h2>
-    <div class="kids" style="margin:0 0 10px"><div class="r" style="margin:0"><span><b>Bé có vé</b> <span class="sm muted">· mặc bà ba không cọc${kidAuto(c) ? ' · máy đếm ' + kidAuto(c) : ''}</span></span><input id="rk" type="number" min="0" inputmode="numeric" value="${kidN(c) || ''}" placeholder="0" style="width:80px;text-align:right"></div>
-      ${baby ? `<div class="sm" style="color:var(--amber);margin-top:4px">Vé web có ${baby} bé dưới 3 tuổi: hỏi khách bé có mặc bà ba không. Bé không vé mặc thì ghi ở dòng Đồ bà ba bên dưới (có cọc).</div>` : ''}</div>
-    <p class="sm muted" style="margin:0 0 8px"><b>Cọc đồ:</b> bé không vé mặc bà ba, khách thuê võng, giường… Tiền cọc cộng vào tiền khách trả, không tính doanh thu; khách trả đồ thì hoàn ở tab Cọc đồ.</p>
+    <div class="kids" style="margin:0 0 10px"><div class="r" style="margin:0"><span><b>Số bé trong đơn</b> <span class="sm muted">· để chuẩn bị cho bé${kidAuto(c) ? ' · máy đếm ' + kidAuto(c) : ''}</span></span><input id="rk" type="number" min="0" inputmode="numeric" value="${kidN(c) || ''}" placeholder="0" style="width:80px;text-align:right"></div>
+      ${baby ? `<div class="sm" style="color:var(--amber);margin-top:4px">Vé web có thêm ${baby} bé dưới 3 tuổi.</div>` : ''}</div>
+    <p class="sm muted" style="margin:0 0 8px"><b>Cọc đồ:</b> đưa mấy bộ bà ba (bé nào mặc cũng cọc), võng, giường… thì ghi số bộ, máy tự tính tiền cọc. Tiền cọc cộng vào tiền khách trả, không tính doanh thu; khách trả đồ thì hoàn ở tab Cọc đồ.</p>
     <div class="row2"><label>Số điện thoại khách <b class="red">*</b><input id="rp" inputmode="tel" value="${esc(cur.phone || (c.cust && c.cust.phone) || '')}"></label><label>Tên khách<input id="rn" value="${esc(cur.name || (c.cust && c.cust.name) || c.label || '')}"></label></div>
-    ${list.map((n, i) => `<div class="row2" style="align-items:center;margin-top:4px"><div><b>${esc(n)}</b>${n === 'Đồ bà ba' ? ' <span class="sm muted">· bé không vé</span>' : ''}${rentRate(n) ? ` <span class="sm muted">cọc ${vnd(rentRate(n))}/bộ</span>` : ''}</div><input data-rq="${i}" data-n="${esc(n)}" type="number" min="0" inputmode="numeric" value="${got[n] || ''}" placeholder="0"></div>`).join('')}
+    ${list.map((n, i) => `<div class="row2" style="align-items:center;margin-top:4px"><div><b>${esc(n)}</b>${n === 'Đồ bà ba' ? ' <span class="sm muted">· số bộ</span>' : ''}${rentRate(n) ? ` <span class="sm muted">cọc ${vnd(rentRate(n))}/bộ</span>` : ''}</div><input data-rq="${i}" data-n="${esc(n)}" type="number" min="0" inputmode="numeric" value="${got[n] || ''}" placeholder="0"></div>`).join('')}
     <div class="row2" style="align-items:center;margin-top:4px"><input id="rxn" placeholder="Phụ kiện khác (ghi rõ)" value=""><input id="rxq" type="number" min="0" inputmode="numeric" placeholder="0"></div>
-    <label style="margin-top:8px">Tiền cọc (đ)<input id="rd" inputmode="numeric" value="${esc(cur.dep || '')}" placeholder="${Object.values((D.cfg || {}).rentDep || {}).length ? 'máy tự tính theo mức chị đặt' : 'gõ số tiền cọc'}"></label>
+    <label style="margin-top:8px">Tiền cọc (đ)<input id="rd" inputmode="numeric" value="${esc(cur.dep || '')}" placeholder="${Object.values((D.cfg || {}).rentDep || {}).length ? 'máy tự tính theo mức chị đặt' : 'gõ số tiền cọc'}"></label>${rentRate('Đồ bà ba') ? '' : `<div class="sm" style="color:var(--amber)">Chưa có mức cọc mỗi bộ bà ba nên máy chưa tự tính.${D.may.chi ? ' Chị đặt ở tab Cọc đồ › Mức cọc mỗi bộ.' : ' Gõ tay số tiền cọc.'}</div>`}
     <div class="acts"><button class="btn gh" data-x>Huỷ</button><button class="btn" id="ok">Lưu vào đơn</button></div>`, (ov) => {
     let typed = !!cur.dep;
     const read = () => { const o = {}; ov.querySelectorAll('[data-rq]').forEach((x) => { if (+x.value > 0) o[x.dataset.n] = +x.value; }); const xn = $('#rxn', ov).value.trim(); if (xn && +$('#rxq', ov).value > 0) o[xn] = +$('#rxq', ov).value; return o; };
     const calc = () => { if (typed) return; const o = read(), v = Object.entries(o).reduce((t, [n, q]) => t + rentRate(n) * q, 0); if (v) $('#rd', ov).value = v; };
-    ov.addEventListener('input', (e) => { if (e.target.id === 'rd') typed = !!e.target.value; else calc(); }); calc();
+    ov.addEventListener('input', (e) => { if (e.target.id === 'rd') typed = !!e.target.value; else if (e.target.id !== 'rk') { typed = false; calc(); } }); calc();
     $('#ok', ov).onclick = () => { const o = read(), ph = $('#rp', ov).value.replace(/\D/g, '');
       c.kids = { n: Math.max(0, +$('#rk', ov).value || 0), bb: o['Đồ bà ba'] || 0 };
       if (!Object.keys(o).length) {
