@@ -116,6 +116,14 @@ kbd{font:600 11px/1 ui-monospace,Menlo,monospace;background:rgba(0,0,0,.12);bord
 .hub .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}.hub .seg button{min-height:58px;font-size:16px}
 .hub details{border:1px solid var(--line);border-radius:12px;margin-top:8px}.hub summary{padding:10px 12px;cursor:pointer;font-weight:600;display:flex;justify-content:space-between}.hub summary span{color:var(--brand)}.hub details>div{padding:0 12px 10px}
 @media (max-width:700px){kbd{display:none}.more .pop{position:fixed;right:12px;top:110px}}
+.cc{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:#fffdf9}.cc-h{display:flex;gap:10px;align-items:center}
+.av{width:36px;height:36px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
+.cc-n{flex:1;min-width:0}.cc-n b{display:block;font-size:15px}.cc-n small{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc-x{border:0;background:none;font-size:22px;line-height:1;color:var(--muted);cursor:pointer;width:32px;height:32px;border-radius:8px}.cc-x:hover{background:var(--gy);color:var(--red)}
+.cc-l{margin-top:8px;padding:7px 10px;font-size:14px}
+.cc-m{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.cc-m>div{padding:6px 8px;text-align:center}.cc-m>div+div{border-left:1px solid var(--line)}.cc-m small{display:block;color:var(--muted);font-size:11.5px}.cc-m b{font-size:14.5px}
+.cc-s{font-size:13px;color:var(--muted);margin-top:6px}.cc-s .btn{width:100%}.lk{border:0;background:none;color:var(--brand);text-decoration:underline;cursor:pointer;font-size:13px;padding:0 2px}
 .hq{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.hq .kc.low{border-color:var(--red);background:var(--red-2)}
 </style></head><body>
 <div class="wrap" id="app"><div class="box"><p class="muted">Đang mở quầy…</p></div></div>
@@ -449,17 +457,23 @@ async function p1Go(btn) {
   c.label = P.table.trim() ? P.table.trim() + (P.name.trim() ? ' · ' + P.name.trim() : '') : (P.name.trim() || j.cust.code);
   c.step = 2; UI.p1 = null; keep(); render(); toast((j.cust.old ? 'Khách cũ ' : 'Đã tạo mã khách ') + j.cust.code);
 }
+/** Thẻ khách trong giỏ (chị chê ô cũ "xấu, không chuyên nghiệp" 21/12): tên, mã, số tiền vé web chia cột. */
+function custCard(c) {
+  if (!c.cust) return `<div class="row2"><input id="lbl" placeholder="Tên khách / số bàn" value="${esc(c.label)}"><button class="btn gh sm" data-cust>＋ Gắn khách</button></div>`;
+  const u = c.cust, web = u.kind === 'le' && (u.items || u.paid || u.total), inBill = c.lines.some((l) => l.wk), left = wkLeft(u);
+  const sub = [u.code, u.pkg, u.n ? u.n + ' người' : '', u.phone ? u.phone.replace(/(\d{4})(\d{3})(\d+)/, '$1 $2 $3') + ' · ' + (u.pts || 0) + ' điểm' : ''].filter(Boolean).map(esc).join(' · ');
+  return `<div class="cc"><div class="cc-h"><div class="av">${esc((u.name || 'K').trim().split(/\s+/).pop().charAt(0).toUpperCase())}</div><div class="cc-n"><b>${esc(u.name || 'Khách')}</b><small>${sub}</small></div><button class="cc-x" data-uncust title="Bỏ khách khỏi đơn" aria-label="Bỏ khách">×</button></div>
+    <input id="lbl" class="cc-l" placeholder="Bàn / ghi chú đơn" value="${esc(c.label && c.label !== u.name ? c.label : '')}">
+    ${web ? `<div class="cc-m"><div><small>Tổng đơn</small><b>${u.total ? vnd(u.total) : '—'}</b></div><div><small>Đã cọc</small><b class="green">${vnd(u.paid || 0)}</b></div><div><small>Còn thu</small><b class="${left ? 'red' : 'green'}">${u.total ? vnd(left) : '—'}</b></div></div>
+      ${u.items ? `<div class="cc-s">Món đặt trước: ${esc(u.items)}</div>` : ''}
+      <div class="cc-s">${inBill ? `✓ Đơn vé đã vào hoá đơn, trừ cọc ${vnd(u.paid || 0)} <button class="lk" data-wkbill="0">bỏ</button>` : u.total && left ? `<button class="btn sm" data-wkbill="1">Thu phần còn lại ${vnd(left)}</button>` : 'Món mua thêm khách trả riêng.'}</div>` : ''}</div>`;
+}
 function vCart() {
   const c = cart(), t = totals();
   return `<div class="box cart"><div class="orders">${CARTS.map((x, i) => `<button data-ord="${i}" class="${i === CUR ? 'on' : ''}">${esc(x.label || 'Đơn ' + (i + 1))}${x.lines.length ? ' · ' + x.lines.reduce((a, l) => a + l.qty, 0) : ''}</button>`).join('')}<button data-ordnew title="Mở thêm đơn (bàn khác)">＋ Đơn</button></div>
-    <div class="row2"><input id="lbl" placeholder="Tên khách / số bàn" value="${esc(c.label)}"><div>${c.cust ? `<span class="tag b">${esc(c.cust.name)}${c.cust.code ? ' · ' + esc(c.cust.code) : ''}${c.cust.phone ? ' · ' + (c.cust.pts || 0) + ' điểm' : ''}</span> <button class="btn gh sm" data-uncust>Bỏ</button>` : '<button class="btn gh sm" data-cust style="width:100%">Gắn khách</button>'}</div></div>
+    ${custCard(c)}
     <div class="mid">
     ${c.ship && c.ship.on ? `<div class="note" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><div style="flex:1">🛵 <b>Đơn giao · ${esc(c.ship.via)}</b><div class="sm">${esc(c.ship.name)} · ${esc(c.ship.phone)}<br>${esc(c.ship.addr)}${c.ship.note ? '<br>' + esc(c.ship.note) : ''}</div></div><button class="btn gh sm" data-ship>Sửa</button><button class="btn gh sm" data-unship>Bỏ</button></div>` : ''}
-    ${c.cust && c.cust.kind === 'le' && (c.cust.items || c.cust.paid || c.cust.total) ? `<div class="note"><b>Đơn vé web ${esc(c.cust.code)}</b>${c.cust.pkg ? ' · ' + esc(c.cust.pkg) : ''}${c.cust.items ? `<br>Món đặt trước: ${esc(c.cust.items)}` : ''}
-      <br>${c.cust.total ? `Tổng đơn <b>${vnd(c.cust.total)}</b> · ` : ''}${wkMoney(c.cust)}
-      ${c.lines.some((l) => l.wk) ? `<div class="sm" style="margin-top:6px">Đã đưa đơn vé vào hoá đơn này, trừ ${c.cust.paid ? 'cọc ' + vnd(c.cust.paid) : '0đ'}. <button class="btn gh sm" data-wkbill="0">Bỏ</button></div>`
-        : c.cust.total && wkLeft(c.cust) ? `<div style="margin-top:6px"><button class="btn sm" data-wkbill="1">Thu phần còn lại của đơn vé: ${vnd(wkLeft(c.cust))}</button></div><div class="sm muted" style="margin-top:4px">Món mua thêm ở quầy khách trả riêng, không trừ tiền cọc.</div>`
-        : `<div class="sm muted" style="margin-top:4px">Món mua thêm ở quầy khách trả riêng, không trừ tiền ${c.cust.paid ? 'khách đã trả' : 'cọc'}.</div>`}</div>` : ''}
     <div class="lines">${c.lines.map((l, i) => `<div class="ln"><div class="click" data-note="${i}" title="Bấm để ghi chú món"><b>${esc(lineN(l))}</b>${partsOf(l).length ? `<small>gồm ${esc(partsTxt(partsOf(l)))}</small>` : ''}<small>${vnd(lineP(l))}${l.note ? ` · <b style="color:var(--amber)">${esc(l.note)}</b>` : ' · <u>ghi chú</u>'}${(l.sent || 0) >= l.qty ? ' · ✓ đã báo bếp' : (l.sent ? ` · đã báo bếp ${l.sent}` : '')}</small></div><div class="qty"><button data-qm="${i}">−</button><span>${l.qty}</span><button data-qp="${i}">+</button></div><b>${vnd(lineP(l) * l.qty)}</b></div>`).join('') || '<div class="empty">Bấm món bên trái để thêm.</div>'}</div>
     ${c.lines.length ? kidsRow(c) : ''}
     ${c.lines.length ? `<div class="row2" style="margin-top:8px;align-items:end"><label>Giờ lên món<select id="serve"><option value="">Lên ngay</option>${SERVE_SLOTS.map((h) => `<option value="${h}" ${c.serve === h ? 'selected' : ''}>${h}</option>`).join('')}<option value="*" ${c.serve && !SERVE_SLOTS.includes(c.serve) || (c.srvX && !c.serve) ? 'selected' : ''}>Giờ khác…</option></select></label>${c.srvX || (c.serve && !SERVE_SLOTS.includes(c.serve)) ? `<label>Giờ đặc biệt<input id="serveX" type="time" value="${esc(c.serve || '')}"></label>` : '<div></div>'}</div>` : ''}
@@ -852,7 +866,7 @@ document.addEventListener('input', (e) => {
   const id = e.target.id, c = D && cart();
   if (id === 'kq') { UI.kq = e.target.value; render(); const k = $('#kq'); k.focus(); k.setSelectionRange(k.value.length, k.value.length); return; }
   if (id === 'q') { UI.q = e.target.value; UI.focus = true; render(); UI.focus = false; return; }
-  if (id === 'lbl') { c.label = e.target.value; keep(); return; }
+  if (id === 'lbl') { c.label = e.target.value.trim() ? (c.cust && c.cust.name && !e.target.value.includes(c.cust.name) ? e.target.value + ' · ' + c.cust.name : e.target.value) : (c.cust && c.cust.name) || ''; keep(); return; }
   if (id === 'p1name' || id === 'p1table' || id === 'p1phone') { UI.p1[id.slice(2)] = e.target.value; if (id === 'p1phone') p1Find(); return; }
   if (id === 'disc' || id === 'pre' || id === 'dwhy' || id === 'pts') { c[id === 'dwhy' ? 'discWhy' : id] = e.target.value; keep(); return; }
   if (id === 'ccount' || id === 'cstart') return lechNow();
