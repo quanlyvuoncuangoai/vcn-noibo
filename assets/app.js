@@ -3761,8 +3761,8 @@
   document.addEventListener('click',e=>{if(e.target.closest('[data-vbbgo]'))vb.tab='Thưởng';});
   function vbBonusMini(main){
     const B=vbBonLoad();if(!B||B.err)return '';
-    const ym=vbIso().slice(0,7),mon=(B.done||[]).filter(x=>String(x.at||x.date).slice(0,7)===ym),got=mon.reduce((a,x)=>a+x.amt,0),soon=(B.soon||[]).reduce((a,x)=>a+x.amt,0);
-    return '<div class="card" style="border:2px solid #cfe3c4;background:#f6fbf2"><div class="vh-row" style="justify-content:space-between"><h2 style="margin:0">💵 Thưởng Vận hành '+(B.cfg.rate||1)+'% mỗi đoàn thành công</h2>'+(main?'<a class="btn ghost sm" href="#phong-vanhanh" data-vbbgo="1">Xem chi tiết</a>':'<button type="button" class="btn ghost sm" data-vbtab="Thưởng">Xem chi tiết</button>')+'</div>'+
+    const ym=vbIso().slice(0,7),mon=(B.done||[]).filter(x=>String(x.at||x.date).slice(0,7)===ym),got=mon.reduce((a,x)=>a+x.amt,0),soon=(B.soon||[]).reduce((a,x)=>a+x.amt,0),bs='display:inline-flex;align-items:center;min-height:36px;padding:6px 14px;font-size:14px;text-decoration:none;white-space:nowrap';
+    return '<div class="card" style="border:2px solid #cfe3c4;background:#f6fbf2"><div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between"><h2 style="margin:0">💵 Thưởng Vận hành '+(B.cfg.rate||1)+'% mỗi đoàn thành công</h2>'+(main?'<a class="btn ghost sm" style="'+bs+'" href="#phong-vanhanh" data-vbbgo="1">Xem chi tiết</a>':'<button type="button" class="btn ghost sm" style="'+bs+'" data-vbtab="Thưởng">Xem chi tiết</button>')+'</div>'+
       '<p style="margin:8px 0 0">Tháng này: <b>'+mon.length+' đoàn</b> · thưởng <b>'+vbM(got)+'</b>'+((B.soon||[]).length?' · sắp có <b>'+vbM(soon)+'</b> từ '+B.soon.length+' đoàn đã cọc':'')+(B.cfg.name?' · người nhận: '+esc(B.cfg.name):' · <span style="color:var(--red)">chị chưa chọn người nhận</span>')+'</p></div>';
   }
   // Thưởng theo đánh giá (chị OK 19/12): đoàn đạt tự chờ chị duyệt; đoàn tạm giữ chị chọn trả đủ / một nửa / không; cuối tháng chị duyệt một lần, chia theo hoạt náo viên trực đoàn
