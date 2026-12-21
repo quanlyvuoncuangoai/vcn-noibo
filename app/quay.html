@@ -316,7 +316,11 @@ function rentCartModal(pre) {
     ov.addEventListener('input', (e) => { if (e.target.id === 'rd') typed = !!e.target.value; else calc(); }); calc();
     $('#ok', ov).onclick = () => { const o = read(), ph = $('#rp', ov).value.replace(/\D/g, '');
       c.kids = { n: Math.max(0, +$('#rk', ov).value || 0), bb: o['Đồ bà ba'] || 0 };
-      if (!Object.keys(o).length) { c.rent = null; keep(); ov.remove(); return render(); }
+      if (!Object.keys(o).length) {
+        /* 21/12 chị gõ tiền cọc mà chưa ghi số bộ: trước đây hộp đóng và bỏ cọc không báo gì. Giờ nhắc ghi số bộ. */
+        if (num($('#rd', ov).value)) { const f = ov.querySelector('[data-rq]'); if (f) { f.focus(); f.style.outline = '2px solid var(--red, #c0392b)'; } return toast('Ghi khách cọc cho món gì, mấy bộ (vd Đồ bà ba: 2) rồi bấm Lưu', 1); }
+        c.rent = null; keep(); ov.remove(); return render();
+      }
       if (ph.length < 9) return toast('Ghi số điện thoại khách để gọi khi khách chưa trả đồ', 1);
       if (!num($('#rd', ov).value)) return toast('Ghi số tiền cọc', 1);
       c.rent = { items: o, dep: String(num($('#rd', ov).value)), phone: ph, name: $('#rn', ov).value.trim() }; c.rentNo = 0; keep(); ov.remove(); render(); };
