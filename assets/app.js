@@ -269,7 +269,7 @@
     myDaily: () => D.tasks().filter((t) => t['Loại'] === 'Hằng ngày' && (!myDepts().length || inMyDept(t))),
     careMonth: () => (S.data.care || []).filter((c) => { const d = pdate(c['Ngày follow tiếp']); if (!d) return /cần/i.test(c['Trạng thái follow-up']); const t = today(); return d.getFullYear() < t.getFullYear() || (d.getFullYear() === t.getFullYear() && d.getMonth() <= t.getMonth()); }),
     pipeOpen: () => (S.data.pipeline || []).filter((p) => !/thắng|thua|hủy|huỷ|hoàn tất|đã chốt/i.test(p['Giai đoạn'])),
-    requests: () => (S.data.requests || []).map((r) => ({ ...r, _st: reqStatus(r) })).reverse(),
+    requests: () => (S.data.requests || []).filter((r) => r['Quyết định'] !== 'Đã xoá').map((r) => ({ ...r, _st: reqStatus(r) })).reverse(),
     incidents: () => (S.data.incidents || []).slice().reverse(),
     incOpen: () => D.incidents().filter((x) => !/Đã xong/.test(x['Trạng thái'])),
     projects: () => (S.data.projects || []).filter((p) => !/hoàn thành|tạm dừng|hủy/i.test(p['Trạng thái kế hoạch'])),
@@ -527,6 +527,34 @@
   const spendLim = () => (S.user && S.user.spendLimit != null && S.user.spendLimit !== '' ? num(S.user.spendLimit) : null);
   const reqOver = (r) => r._st === 'Chờ duyệt' && (r['Quyết định'] === 'Chờ chi' || (spendLim() != null && num(r['Số tiền đề nghị']) > spendLim()));
   const myOver = (r) => S.user && S.user.role !== 'chi' && (r['Quyết định'] === 'Chờ chi' || (S.user.limit != null && S.user.limit !== '' && num(r['Số tiền đề nghị']) > num(S.user.limit)));
+  /* Chứng từ của khoản Nhập nhanh: cột Chứng từ (link Drive hoặc "N ảnh chờ gửi") + link dán trong nội dung (Duy ghi "| Chứng từ: link") */
+  const qProof = (x) => {
+    const links = [...new Set((String(x['Chứng từ'] || '') + ' ' + String(x['Nội dung'] || '')).match(/https?:\/\/[^\s|]+/g) || [])];
+    return { links, wait: /chờ gửi/.test(x['Chứng từ'] || ''), has: links.length > 0 || /chờ gửi/.test(x['Chứng từ'] || '') };
+  };
+  const qText = (x) => String(x['Nội dung'] || '').replace(/\s*\|?\s*Chứng từ:\s*https?:\/\/\S+/g, '').trim();
+  const driveId = (u) => (String(u).match(/\/d\/([\w-]{20,})/) || String(u).match(/[?&]id=([\w-]{20,})/) || [])[1];
+  const proofView = (links) => links.map((l, i) => { const id = driveId(l); return `<a href="${esc(l)}" target="_blank" rel="noopener" style="display:inline-block;margin:4px 6px 0 0">${id ? `<img src="https://drive.google.com/thumbnail?id=${esc(id)}&sz=w400" alt="chứng từ ${i + 1}" style="max-width:150px;max-height:150px;border-radius:8px;border:1px solid var(--line)" onerror="this.replaceWith(document.createTextNode('📎 chứng từ ${i + 1}'))">` : '📎 chứng từ ' + (i + 1)}</a>`; }).join('');
+  function openQuickItem(code) {
+    const x = (S.data.quick || []).find((o) => o['Mã nhập'] === code); if (!x) return;
+    const pf = qProof(x), mine = x['Người nhập'] === S.user.name, fin = can('taichinh') || S.user.role === 'chi';
+    const el = sheet(`<div class="row"><span class="chip ${x['Thu / Chi'] === 'Thu' ? 'green' : 'sun'}">${esc(x['Thu / Chi'])}</span>${chip(x['Trạng thái'])}${pf.has ? '' : '<span class="chip red">Thiếu chứng từ</span>'}</div>
+      <h2 style="margin-top:8px" class="${x['Thu / Chi'] === 'Thu' ? 'in' : 'out'}">${x['Thu / Chi'] === 'Thu' ? '+' : '−'}${money(x['Số tiền'])}</h2><div>${esc(qText(x))}</div>
+      ${kv([['Mã', esc(x['Mã nhập'])], ['Ngày giao dịch', esc(x['Ngày giao dịch'])], ['Người nhập', esc(x['Người nhập'])], ['Lúc nhập', esc(x['Thời điểm nhập'])], ['Hình thức', esc(x['Hình thức / tài khoản'])], ['Dự án', esc(x['Mã dự án'])]])}
+      <div style="margin-top:10px"><b>Chứng từ</b><div>${pf.links.length ? proofView(pf.links) : ''}${pf.wait ? '<div class="small muted">Ảnh mới đang chờ gửi lên Drive (đợt gửi tới).</div>' : ''}${pf.has ? '' : '<div class="msg err" style="margin-top:6px">Chưa có ảnh chứng từ.</div>'}</div></div>
+      ${mine || fin ? `<div class="form" style="margin-top:10px"><label class="drop">📷 Thêm ảnh chứng từ<input type="file" id="qpf" multiple accept="image/*,application/pdf"></label><div id="qpmsg"></div><button class="btn" id="qpok">Lưu ảnh chứng từ</button></div>` : ''}`);
+    const ok = el.querySelector('#qpok'); if (!ok) return;
+    ok.onclick = async () => {
+      const inp = el.querySelector('#qpf'); if (!inp.files.length) { el.querySelector('#qpmsg').innerHTML = '<div class="msg err">Chọn ảnh trước.</div>'; return; }
+      ok.disabled = true;
+      try {
+        const files = await packAll(inp, ok);
+        await api('quickProof', { code, files });
+        x['Chứng từ'] = (String(x['Chứng từ'] || '') + '\n' + files.length + ' ảnh chờ gửi lên Drive').trim();
+        el.remove(); S.toast = 'Đã thêm chứng từ cho ' + code; render(); toast();
+      } catch (err) { el.querySelector('#qpmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; ok.disabled = false; ok.textContent = 'Lưu ảnh chứng từ'; }
+    };
+  }
   const reqType = (r) => r['Loại phiếu'] || (/^TU_/.test(r['Mã yêu cầu']) ? 'Tạm ứng' : /^SUA_/.test(r['Mã yêu cầu']) ? 'Sửa phiếu' : 'Đề nghị chi');
   const reqLi = (r) => `<li class="click" data-req="${esc(r['Mã yêu cầu'])}"><div class="body">
       <div class="row"><span class="chip ${reqType(r) === 'Tạm ứng' ? 'blue' : reqType(r) === 'Sửa phiếu' ? 'red' : 'sun'}">${esc(reqType(r))}</span><span class="small muted">${esc(r['Mã yêu cầu'])} · ${esc(r['Ngày yêu cầu'])} · ${esc(r['Người yêu cầu'])}</span></div>
@@ -1108,11 +1136,13 @@
         const dn = {}; live.forEach((x) => { dn[dk(x)] = (dn[dk(x)] || 0) + 1; });
         const dup = (x) => !out(x) && dn[dk(x)] > 1, dupN = live.filter(dup).length, fin = can('taichinh');
         const sum = (t) => live.filter((x) => x['Thu / Chi'] === t).reduce((a, x) => a + num(x['Số tiền']), 0);
+        const noPf = live.filter((x) => !qProof(x).has).length;
         return `<div class="filters">${seg}${btns}</div>
           <div class="sum"><div class="card"><b class="in">+${money(sum('Thu'))}</b><span class="small muted">thu (${live.filter((x) => x['Thu / Chi'] === 'Thu').length} khoản)</span></div>
             <div class="card"><b class="out">−${money(sum('Chi'))}</b><span class="small muted">chi (${live.filter((x) => x['Thu / Chi'] === 'Chi').length} khoản)</span></div></div>
+          ${noPf ? `<div class="banner" style="margin:0 0 10px;border-color:var(--red);color:var(--red)">📷 <b>${noPf}</b> khoản chưa có ảnh chứng từ (tô đỏ). Bấm vào khoản để thêm ảnh hoá đơn, biên lai.</div>` : ''}
           ${dupN ? `<div class="banner" style="margin:0 0 10px">⚠️ Có <b>${dupN}</b> khoản giống hệt nhau (cùng người ghi, cùng số tiền, cùng nội dung), có thể bị ghi 2 lần. ${fin ? 'Kiểm lại sao kê, khoản nào thừa thì bấm "Bỏ khoản trùng".' : 'Báo Tài chính kiểm lại giúp.'}</div>` : ''}
-          <div class="card">${q.length ? `<ul class="list">${q.map((x) => `<li${out(x) ? ' style="opacity:.55"' : ''}><div class="when">${esc(String(x['Ngày giao dịch']).slice(0, 5))}</div><div class="body"><div class="t">${out(x) ? `<s>${esc(x['Nội dung'])}</s>` : esc(x['Nội dung'])}</div>
+          <div class="card">${q.length ? `<ul class="list">${q.map((x) => `<li class="click" data-qx="${esc(x['Mã nhập'] || '')}" style="${out(x) ? 'opacity:.55;' : ''}${!out(x) && !qProof(x).has ? 'background:#fdecea;border-left:4px solid var(--red);' : ''}"><div class="when">${esc(String(x['Ngày giao dịch']).slice(0, 5))}</div><div class="body"><div class="t">${out(x) ? `<s>${esc(qText(x))}</s>` : esc(qText(x))}${!out(x) && !qProof(x).has ? ' <span class="chip red">Thiếu chứng từ</span>' : qProof(x).links.length ? ' <span class="small">📎' + qProof(x).links.length + '</span>' : ''}</div>
               <div class="s">${esc([x['Người nhập'], x['Hình thức / tài khoản'], x['Mã dự án'], dup(x) || out(x) ? x['Ngày giao dịch'] : ''].filter(Boolean).join(' · '))}</div>
               ${fin && x['Mã nhập'] && (dup(x) || out(x)) ? `<button class="btn ghost" style="min-height:32px;padding:4px 10px;margin-top:6px" data-qdup="${esc(x['Mã nhập'])}" data-qst="${out(x) ? 'Chờ đối soát' : 'Loại · trùng'}">${out(x) ? '↩ Tính lại khoản này' : '✕ Bỏ khoản trùng'}</button>` : ''}</div>
               <div style="text-align:right"><div class="num ${x['Thu / Chi'] === 'Thu' ? 'in' : 'out'}">${x['Thu / Chi'] === 'Thu' ? '+' : '−'}${money(x['Số tiền'])}</div>${dup(x) ? '<span class="chip red">Có thể trùng</span>' : chip(x['Trạng thái'])}</div></li>`).join('')}</ul>` : '<div class="empty">Chưa có khoản nào.</div>'}</div>
@@ -1130,7 +1160,7 @@
         <div class="dtabs">${Object.entries(RG).map(([k, [l, a]]) => `<button data-rqv="${k}" class="${rv === k ? 'on' : ''}">${l} · ${a.length}</button>`).join('')}</div>
         ${rv === 'over' ? `<div class="banner" style="margin:0 0 10px">${L != null ? `<b>Chờ chi</b>: phiếu lớn hơn <b>${money(L)}</b>, mức cao nhất quản lý được tự duyệt chi. Các khoản này chờ chị duyệt.` : 'Chưa đặt hạn mức chi cho quản lý nào, nên chưa có khoản Chờ chi. Chị đặt ở Phòng Nhân sự › Trao quyền › Hạn mức duyệt chi.'}</div>` : ''}
         <div class="card">${list(RG[rv][1], reqLi, rv === 'all' ? 'Chưa có phiếu nào.' : 'Không có phiếu ở mục này.')}</div>
-        <p class="small muted">Phiếu ghi vào Financial OS · YeuCauChi. Số tiền trên phiếu không sửa được: cần sửa thì mở phiếu, bấm Đề nghị sửa để tạo phiếu mới.</p>`;
+        <p class="small muted">Phiếu ghi vào Financial OS · YeuCauChi. Bấm vào phiếu để xem chi tiết. Phòng Tài chính và chị sửa, xoá phiếu được; người khác bấm Đề nghị sửa.</p>`;
     },
 
     suco() {
@@ -2982,10 +3012,11 @@
 
   function openRequest(orig) {
     const pj = D.projects();
-    const types = orig ? ['Sửa phiếu'] : ['Đề nghị chi', 'Tạm ứng'];
+    const types = orig ? ['Sửa phiếu'] : ['Đề nghị chi', 'Tạm ứng', 'Chờ chi'];
     const el = sheet(`<form class="form" id="rf2"><h2>${orig ? 'Đề nghị sửa phiếu ' + esc(orig['Mã yêu cầu']) : 'Đề nghị chi / tạm ứng'}</h2>
       ${orig ? `<div class="banner" style="margin:0">Phiếu gốc: ${esc(orig['Nội dung'])} · <b>${money(orig['Số tiền đề nghị'])}</b>. Phiếu gốc giữ nguyên, phiếu sửa này chờ chị duyệt.</div>` : ''}
-      <div class="tt">${types.map((t, i) => `<button type="button" data-y="${t}" class="thu ${i === 0 ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <div class="tt" ${types.length > 2 ? 'style="grid-template-columns:repeat(3,1fr)"' : ''}>${types.map((t, i) => `<button type="button" data-y="${t}" class="thu ${i === 0 ? 'on' : ''}">${t}</button>`).join('')}</div>
+      ${orig ? '' : '<div class="small muted" id="rtip" style="display:none">Chờ chi: khoản vượt mức quản lý được chi, chỉ chị duyệt.</div>'}
       <label>${orig ? 'Số tiền đúng (sau khi sửa)' : 'Số tiền'}<input name="amount" inputmode="numeric" placeholder="Ví dụ 1.500.000" required></label>
       <label>${orig ? 'Sửa gì, vì sao' : 'Nội dung, chi cho việc gì'}<textarea name="content" required placeholder="${orig ? 'Ví dụ: ghi nhầm 1.500.000, đúng là 1.050.000 theo hoá đơn' : 'Ví dụ: mua 20 bao phân bón cho vườn rau'}"></textarea></label>
       ${orig ? '' : `<label>Cần chi trước ngày<input name="due" type="date"></label>
@@ -2995,7 +3026,7 @@
       <div id="rmsg"></div><button class="btn">Gửi chị duyệt</button></form>`);
     const f = el.querySelector('#rf2');
     let type = types[0];
-    f.querySelectorAll('[data-y]').forEach((b) => (b.onclick = () => { type = b.dataset.y; f.querySelectorAll('[data-y]').forEach((x) => x.classList.toggle('on', x === b)); }));
+    f.querySelectorAll('[data-y]').forEach((b) => (b.onclick = () => { type = b.dataset.y; f.querySelectorAll('[data-y]').forEach((x) => x.classList.toggle('on', x === b)); const t = f.querySelector('#rtip'); if (t) t.style.display = type === 'Chờ chi' ? '' : 'none'; }));
     f.amount.oninput = () => { const n = num(f.amount.value); f.amount.value = n ? n.toLocaleString('vi-VN') : ''; };
     f.onsubmit = async (e) => {
       e.preventDefault();
@@ -3018,7 +3049,10 @@
     if (can('duyetchi') && r._st === 'Chờ duyệt') acts.push(myOver(r) ? `<div class="msg" style="flex-basis:100%">Chờ chi: khoản này vượt mức quản lý được chi${S.user.limit != null && S.user.limit !== '' ? ' (' + money(S.user.limit) + ')' : ''}, để chị duyệt.</div><button class="btn ghost" data-act="Từ chối">Từ chối</button>` : '<button class="btn" data-act="Đồng ý">✓ Đồng ý</button><button class="btn ghost" data-act="Từ chối">Từ chối</button>');
     if (can('thanhtoan') && r._st === 'Chờ thanh toán') acts.push('<select id="pm2" style="border:1px solid var(--line);border-radius:12px;padding:10px"><option>Chuyển khoản</option><option>Tiền mặt</option></select><button class="btn sun" data-act="paid">💸 Đã thanh toán</button>');
     // 21/12 chị dặn: Phòng Tài chính (và chị) sửa thẳng phiếu ở Phòng Tài chính › Duyệt chi
-    if (can('taichinh') || (S.user && S.user.role === 'chi')) acts.push(`<a class="btn ghost" href="#taichinh-duyet">✏️ Sửa phiếu (Phòng Tài chính)</a>`);
+    if (can('taichinh') || (S.user && S.user.role === 'chi')) {
+      acts.push(`<a class="btn ghost" href="#taichinh-duyet">✏️ Sửa phiếu (Phòng Tài chính)</a>`);
+      if (r._st !== 'Đã thanh toán') acts.push('<button class="btn ghost" data-act="xoa" style="color:var(--red)">🗑 Xoá phiếu</button>');
+    }
     else if (can('denghi') && reqType(r) !== 'Sửa phiếu') acts.push('<button class="btn ghost" data-act="sua">✏️ Đề nghị sửa</button>');
     const el = sheet(`<div class="row"><span class="chip sun">${esc(reqType(r))}</span>${reqOver(r) ? '<span class="chip red">Chờ chi · vượt mức quản lý, chờ chị</span>' : chip(r._st === 'Chờ thanh toán' ? 'Đã duyệt · chờ thanh toán' : r._st)}</div>
       <h2 style="margin-top:8px">${money(r['Số tiền đề nghị'])}</h2><div>${esc(r['Nội dung'])}</div>
@@ -3033,11 +3067,13 @@
     el.querySelectorAll('[data-act]').forEach((b) => (b.onclick = async () => {
       const act = b.dataset.act;
       if (act === 'sua') { el.remove(); openRequest(r); return; }
+      if (act === 'xoa' && !confirm('Xoá phiếu ' + code + ' (' + money(r['Số tiền đề nghị']) + ')? Phiếu ẩn khỏi web, dòng trên Sheets ghi "Đã xoá".')) return;
       // Bấm xong có dấu đang xử lý, khoá cả hàng nút (chạy thử 19/12: chờ ~5 giây, dễ bấm 2 lần)
       el.querySelectorAll('[data-act]').forEach((x) => (x.disabled = true)); const t0 = b.textContent; b.textContent = '⏳ Đang lưu…';
       el.querySelector('#amsg').innerHTML = '<div class="msg">Đang ghi vào sổ, chị chờ vài giây…</div>';
       try {
-        if (act === 'paid') await api('paid', { code, method: el.querySelector('#pm2').value });
+        if (act === 'xoa') { await api('reqEdit', { code, decision: 'Đã xoá' }); const o = (S.data.requests || []).find((x) => x['Mã yêu cầu'] === code); if (o) o['Quyết định'] = 'Đã xoá'; }
+        else if (act === 'paid') await api('paid', { code, method: el.querySelector('#pm2').value });
         else await api('decide', { code, decision: act });
         el.remove(); render(); load();
       } catch (err) { el.querySelector('#amsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; b.textContent = t0; el.querySelectorAll('[data-act]').forEach((x) => (x.disabled = false)); }
@@ -3065,23 +3101,29 @@
       <label>Ngày<input name="date" type="date" value="${iso}"></label>
       <label>Hình thức<select name="method"><option>Tiền mặt</option><option>Chuyển khoản</option><option>Khác</option></select></label>
       <label>Dự án (nếu có)<select name="project"><option value="">—</option>${pj.map((p) => `<option value="${esc(p['Project ID'])}">${esc(p['Project ID'])}${p['Tên dự án chiến lược'] ? ' · ' + esc(String(p['Tên dự án chiến lược']).slice(0, 60)) : ''}</option>`).join('')}</select></label>
+      <label class="drop">📷 Ảnh chứng từ: hoá đơn, biên lai, ảnh chuyển khoản (bắt buộc)<input type="file" name="files" multiple accept="image/*,application/pdf"></label>
       <div id="qmsg"></div><button class="btn">Gửi</button></form>`);
     const f = el.querySelector('#qf');
-    let type = 'Chi', force = false; // force: đã báo "ghi rồi", bấm Gửi lần nữa là ghi thật
+    let type = 'Chi', force = false, noProofOk = false;
+    f.files.onchange = () => { noProofOk = false; }; // force: đã báo "ghi rồi", bấm Gửi lần nữa là ghi thật
     f.oninput = () => { force = false; };
     f.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { type = b.dataset.t; f.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === b)); }));
     f.amount.oninput = () => { const n = num(f.amount.value); f.amount.value = n ? n.toLocaleString('vi-VN') : ''; };
     setTimeout(() => f.amount.focus(), 50);
     f.onsubmit = async (e) => {
       e.preventDefault();
-      const v = Object.fromEntries(new FormData(f));
+      const v = Object.fromEntries(new FormData(f)); delete v.files;
       const [y, m, dd] = (v.date || '').split('-');
-      const btn = f.querySelector('.btn'); if (btn.disabled) return; btn.disabled = true; const label = btn.textContent; btn.textContent = 'Đang ghi…';
+      const btn = f.querySelector('.btn'); if (btn.disabled) return;
+      // 21/12 chị dặn: khoản nào cũng phải có ảnh chứng từ; chưa có vẫn cho gửi nhưng hỏi lại và khoản đó tô đỏ
+      if (!f.files.files.length && !noProofOk) { noProofOk = true; el.querySelector('#qmsg').innerHTML = '<div class="msg err">Chưa có ảnh chứng từ. Chụp hoá đơn hoặc ảnh chuyển khoản rồi gửi. Chưa có thật thì bấm <b>Gửi, bổ sung ảnh sau</b>: khoản này sẽ tô đỏ tới khi thêm ảnh.</div>'; btn.textContent = 'Gửi, bổ sung ảnh sau'; return; }
+      btn.disabled = true; const label = btn.textContent; btn.textContent = 'Đang ghi…';
       try {
-        await api('quick', { ...v, type, date: dd ? `${dd}/${m}/${y}` : '', force: force ? 1 : 0 });
+        const files = await packAll(f.files, btn);
+        await api('quick', { ...v, type, date: dd ? `${dd}/${m}/${y}` : '', force: force ? 1 : 0, files });
         const t0 = new Date();
         (S.data.quick = S.data.quick || []).push({ 'Ngày giao dịch': dd ? `${dd}/${m}/${y}` : `${String(t0.getDate()).padStart(2, '0')}/${String(t0.getMonth() + 1).padStart(2, '0')}/${t0.getFullYear()}`,
-          'Nội dung': v.content, 'Số tiền': num(v.amount), 'Thu / Chi': type, 'Người nhập': S.user.name, 'Hình thức / tài khoản': v.method || '', 'Mã dự án': v.project || '', 'Trạng thái': 'Chờ đối soát' });
+          'Nội dung': v.content, 'Số tiền': num(v.amount), 'Thu / Chi': type, 'Người nhập': S.user.name, 'Hình thức / tài khoản': v.method || '', 'Mã dự án': v.project || '', 'Trạng thái': 'Chờ đối soát', 'Chứng từ': files.length ? files.length + ' ảnh chờ gửi lên Drive' : '' });
         el.remove(); S.tcView = 'nhanh'; render(); S.toast = 'Đã ghi ' + type.toLowerCase() + ' ' + money(num(v.amount)); toast(); load();
       } catch (err) { el.querySelector('#qmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = label; if (/đã ghi khoản này rồi/.test(err.message)) { force = true; btn.textContent = 'Vẫn gửi'; } }
     };
@@ -3203,6 +3245,7 @@
       document.querySelectorAll('[data-tc]').forEach((b) => (b.onclick = () => { S.tcView = b.dataset.tc; render(); }));
       document.querySelectorAll('[data-rqv]').forEach((b) => (b.onclick = () => { S.rqView = b.dataset.rqv; render(); }));
       document.querySelectorAll('[data-req]').forEach((li) => (li.onclick = () => openReq(li.dataset.req)));
+      document.querySelectorAll('[data-qx]').forEach((li) => (li.onclick = (e) => { if (!e.target.closest('button,a') && li.dataset.qx) openQuickItem(li.dataset.qx); }));
       // 19/12: Tài chính bỏ khoản Nhập nhanh bị ghi trùng (Trạng thái "Loại · trùng", sổ không cộng) hoặc tính lại
       document.querySelectorAll('[data-qdup]').forEach((b) => (b.onclick = async () => {
         if (b.disabled) return; b.disabled = true; const code = b.dataset.qdup, st = b.dataset.qst;

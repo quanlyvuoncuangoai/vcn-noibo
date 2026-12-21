@@ -687,7 +687,7 @@ try {
             if (!can($u, 'thuchi')) out(['ok' => false, 'error' => 'Bạn chưa có quyền nhập thu chi'], 403);
             $args = ['action' => 'quickEntry', 'type' => (string) $body['type'], 'amount' => (string) $body['amount'],
                     'content' => (string) $body['content'], 'project' => (string) ($body['project'] ?? ''),
-                    'method' => (string) ($body['method'] ?? ''), 'date' => (string) ($body['date'] ?? ''), 'by' => $u['name']];
+                    'method' => (string) ($body['method'] ?? ''), 'date' => (string) ($body['date'] ?? ''), 'by' => $u['name'], 'files' => clean_files($body['files'] ?? [])];
             if (ob_on('thuchi')) out(['ok' => true, 'result' => qt_quick($args + ['force' => !empty($body['force'])], (string) $u['name'])]);
             $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => 'NN-DEMO', 'demo' => true];
             cache_stale();
@@ -725,6 +725,11 @@ try {
             $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => 'YC-DEMO', 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
+
+        case 'quickProof':
+            if (!can($u, 'thuchi') && !can($u, 'taichinh')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
+            try { out(['ok' => true, 'result' => qt_quick_proof(['code' => (string) ($body['code'] ?? ''), 'files' => clean_files($body['files'] ?? [])], (string) $u['name'], can($u, 'taichinh') || ($u['role'] ?? '') === 'chi')]); }
+            catch (RuntimeException $e) { out(['ok' => false, 'error' => $e->getMessage()], 400); }
 
         case 'reqEdit':
             if (!can($u, 'taichinh') && ($u['role'] ?? '') !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị và Phòng Tài chính sửa được phiếu'], 403);

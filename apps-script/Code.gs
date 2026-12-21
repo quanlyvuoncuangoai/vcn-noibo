@@ -88,6 +88,7 @@ function doPost(e) {
     if (body.action === 'decide') return decideRequest_(body);
     if (body.action === 'paid') return markPaid_(body);
     if (body.action === 'reqEdit') return editRequest_(body);
+    if (body.action === 'quickProof') return quickProof_(body);
     if (body.action === 'incident') return addIncident_(body);
     if (body.action === 'incidentUpdate') return updateIncident_(body);
     if (body.action === 'taskDecide') return decideTask_(body);
@@ -549,7 +550,7 @@ function quick_() {
     .filter((o) => o['Mã nhập'])
     .slice(-60)
     .map((o) => pick_(o, ['Mã nhập', 'Thời điểm nhập', 'Ngày giao dịch', 'Thu / Chi', 'Số tiền', 'Nội dung',
-      'Mã dự án', 'Hình thức / tài khoản', 'Người nhập', 'Trạng thái']));
+      'Mã dự án', 'Hình thức / tài khoản', 'Người nhập', 'Trạng thái', 'Chứng từ']));
 }
 
 /* ---------- ghi ---------- */
@@ -744,7 +745,7 @@ function quickEntry_(b) {
   lock.waitLock(10000);
   try {
     const sh = SpreadsheetApp.openById(IDS.FIN).getSheetByName('Nhập nhanh');
-    const idx = headerIndex_(sh, 4);
+    const idx = proofCol_(sh);
     const now = new Date();
     const w = webCode_(sh, idx['Mã nhập'], 5, b, /^NN-\d{6}-\d{6}$/, 'NN-' + Utilities.formatDate(now, 'Asia/Ho_Chi_Minh', 'yyMMdd-HHmmss'));
     if (w.dup) return { code: w.code, dup: true };
@@ -763,8 +764,35 @@ function quickEntry_(b) {
     set('Người nhập', b.by || '');
     set('Câu gốc', 'noibo.vuoncuangoai.com');
     set('Trạng thái', 'Chờ đối soát');
+    set('Chứng từ', saveFiles_(b.files, code, 'VCN Nội bộ · Chứng từ thu chi', 'QUICK_FOLDER_ID').join('\n'));
     sh.appendRow(row);
     return { code };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Tab Nhập nhanh: thêm cột "Chứng từ" ở cuối nếu chưa có (21/12 chị dặn khoản nào cũng phải có ảnh). */
+function proofCol_(sh) {
+  let idx = headerIndex_(sh, 4);
+  if (!idx['Chứng từ']) { sh.getRange(4, sh.getLastColumn() + 1).setValue('Chứng từ'); idx = headerIndex_(sh, 4); }
+  return idx;
+}
+
+/** Thêm ảnh chứng từ cho khoản Nhập nhanh đã có. */
+function quickProof_(b) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.FIN).getSheetByName('Nhập nhanh');
+    const idx = proofCol_(sh);
+    const row = rowByCode_(sh, idx, 0, b.code, 'Mã nhập', 5);
+    if (!row) throw new Error('Không thấy khoản ' + b.code + ' ở Nhập nhanh');
+    const links = saveFiles_(b.files, b.code, 'VCN Nội bộ · Chứng từ thu chi', 'QUICK_FOLDER_ID');
+    const cell = sh.getRange(row, idx['Chứng từ']);
+    const cur = String(cell.getValue() || '').split('\n').filter((x) => /^https?:/.test(x));
+    cell.setValue(cur.concat(links).join('\n'));
+    return { code: b.code, links };
   } finally {
     lock.releaseLock();
   }
@@ -860,6 +888,7 @@ function requests_() {
 }
 
 function addRequest_(b) {
+  if (b.type === 'Chờ chi') { b.type = 'Đề nghị chi'; b.hold = 1; }
   const prefix = REQ_TYPES[b.type];
   if (!prefix) throw new Error('Chọn loại phiếu');
   const amount = Number(String(b.amount || '').replace(/[^\d]/g, ''));
@@ -890,7 +919,7 @@ function addRequest_(b) {
     set('Hạn chi', b.due || '');
     set('Mã booking / mua hàng', b.ref || '');
     set('Chứng từ', links.join('\n'));
-    set('Quyết định', 'Chờ duyệt');
+    set('Quyết định', b.hold ? 'Chờ chi' : 'Chờ duyệt');
     set('Mã dự án', b.project || '');
     set('Loại phiếu', b.type);
     set('Phiếu gốc', b.original || '');
@@ -934,7 +963,7 @@ function decideRequest_(b) {
 /** Phòng Tài chính sửa phiếu (21/12): web đã kiểm, ở đây chỉ ghi các cột cho phép.
  *  Ô có danh sách chọn mà giá trị mới chưa có (vd "Chờ chi") thì cho phép ghi kèm cảnh báo, không bỏ danh sách. */
 function editRequest_(b) {
-  const OK = ['Loại phiếu', 'Số tiền đề nghị', 'Nội dung', 'Hạn chi', 'Mã dự án', 'Mã booking / mua hàng', 'Quyết định', 'Ngày quyết định', 'Kiểm tra'];
+  const OK = ['Loại phiếu', 'Số tiền đề nghị', 'Nội dung', 'Hạn chi', 'Mã dự án', 'Mã booking / mua hàng', 'Quyết định', 'Ngày quyết định'];
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -952,6 +981,7 @@ function editRequest_(b) {
         try { cell.setValue(v); } catch (e) { cell.setDataValidation(rule.copy().setAllowInvalid(true).build()); cell.setValue(v); }
       } else cell.setValue(v);
     });
+    if (b.log && idx['Nội dung']) { const c = sh.getRange(r, idx['Nội dung']), n = c.getNote(); c.setNote((n ? n + '\n' : '') + String(b.log).slice(0, 500)); }
     return { code: b.code, edited: Object.keys(cols).length };
   } finally {
     lock.releaseLock();
@@ -2255,7 +2285,7 @@ function fin_() {
   out.ledger = table_(IDS.FIN, '06_DongTien', 4).filter((o) => o['Mã dòng tiền'] && o['Số tiền']).map((o) => pick_(o, ['Mã dòng tiền', 'Ngày', 'Nội dung', 'Thu / Chi', 'Số tiền', 'Mã tài khoản',
     'Loại nghiệp vụ', 'Đối tác / người', 'Mã khoản nợ', 'Mã booking', 'Link chứng từ', 'Trạng thái', 'Kiểm tra tự động', 'Danh mục', 'Trung tâm chi phí', 'Mã dự án']));
   out.quick = table_(IDS.FIN, 'Nhập nhanh', 4).filter((o) => o['Mã nhập']).map((o) => pick_(o, ['Mã nhập', 'Thời điểm nhập', 'Ngày giao dịch', 'Thu / Chi', 'Số tiền', 'Nội dung',
-    'Mã dự án', 'Danh mục', 'Hình thức / tài khoản', 'Người nhập', 'Trạng thái', 'Mã dòng tiền 06']));
+    'Mã dự án', 'Danh mục', 'Hình thức / tài khoản', 'Người nhập', 'Trạng thái', 'Mã dòng tiền 06', 'Chứng từ']));
   out.ap = debt('AP_PhaiTra'); out.ar = debt('AR_PhaiThu'); out.tu = debt('TamUng');
   out.acc = table_(IDS.FIN, '04_TaiKhoan', 4).filter((o) => o['Mã tài khoản']).map((o) => pick_(o, ['Mã tài khoản', 'Tên sử dụng', 'Ngân hàng', 'Người đứng tên / giữ', 'Trạng thái',
     'Số dư theo sổ', 'Tiền thuộc VCN?', 'Loại tài khoản', 'Mục đích', 'Số dư đầu kỳ', 'Ngày đầu kỳ', 'Tổng thu', 'Tổng chi', 'Số dư đối chiếu', 'Ngày đối chiếu', 'Chênh lệch so sổ']));

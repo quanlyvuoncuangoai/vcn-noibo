@@ -33,13 +33,31 @@ function qt_quick(array $a, string $by): array
     $code = ob_time_code('NN-', 'ymd-His', 'quick', 'Mã nhập');
     $row = ['Mã nhập' => $code, 'Thời điểm nhập' => ob_stamp(), 'Ngày giao dịch' => ($a['date'] ?? '') ?: ob_now()->format('d/m/Y'),
         'Thu / Chi' => $a['type'], 'Số tiền' => number_format($amount, 0, ',', '.'), 'Nội dung' => mb_substr((string) $a['content'], 0, 500),
-        'Mã dự án' => $a['project'] ?? '', 'Hình thức / tài khoản' => $a['method'] ?? '', 'Người nhập' => $by, 'Trạng thái' => 'Chờ đối soát'];
+        'Mã dự án' => $a['project'] ?? '', 'Hình thức / tài khoản' => $a['method'] ?? '', 'Người nhập' => $by, 'Trạng thái' => 'Chờ đối soát',
+        'Chứng từ' => ($nf = count($a['files'] ?? [])) ? $nf . ' ảnh chờ gửi lên Drive' : ''];
     ob_push('thuchi', $a + ['code' => $code], [['op' => 'add', 'list' => 'quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => $row, 'end' => 1]], $by);
+    return ['code' => $code, 'queued' => true];
+}
+
+/** Thêm ảnh chứng từ cho khoản Nhập nhanh đã ghi (21/12: khoản nào cũng phải có ảnh, thiếu thì tô đỏ). */
+function qt_quick_proof(array $a, string $by, bool $fin): array
+{
+    $code = (string) ($a['code'] ?? '');
+    $q = ob_find('quick', 'Mã nhập', $code);
+    if (!$q) throw new RuntimeException('Không tìm thấy khoản ' . $code);
+    if (!$fin && ($q['Người nhập'] ?? '') !== $by) throw new RuntimeException('Chỉ người nhập khoản này hoặc Tài chính thêm chứng từ được');
+    $nf = count($a['files'] ?? []);
+    if (!$nf) throw new RuntimeException('Chọn ảnh chứng từ');
+    $cur = trim((string) ($q['Chứng từ'] ?? ''));
+    $args = ['action' => 'quickProof', 'code' => $code, 'by' => $by, 'files' => $a['files']];
+    ob_push('thuchi', $args, [['op' => 'set', 'list' => 'quick', 'key' => 'Mã nhập', 'id' => $code, 'cols' => ['Chứng từ' => trim($cur . "\n" . $nf . ' ảnh chờ gửi lên Drive')]]], $by);
     return ['code' => $code, 'queued' => true];
 }
 
 function qt_request(array $a, string $by): array
 {
+    // 21/12 chị dặn: lập phiếu chọn được "Chờ chi" (khoản vượt mức quản lý được chi): ghi là Đề nghị chi, Quyết định "Chờ chi"
+    if (($a['type'] ?? '') === 'Chờ chi') { $a['type'] = 'Đề nghị chi'; $a['hold'] = 1; }
     $prefix = QT_REQ_TYPES[$a['type'] ?? ''] ?? null;
     if (!$prefix) throw new RuntimeException('Chọn loại phiếu');
     $amount = qt_amount($a['amount'] ?? '');
@@ -52,7 +70,7 @@ function qt_request(array $a, string $by): array
     $nf = count($a['files'] ?? []);
     $row = ['Mã yêu cầu' => $code, 'Ngày yêu cầu' => ob_now()->format('d/m/Y'), 'Người yêu cầu' => $by, 'Nội dung' => $content,
         'Số tiền đề nghị' => number_format($amount, 0, ',', '.'), 'Hạn chi' => $a['due'] ?? '', 'Mã booking / mua hàng' => $a['ref'] ?? '',
-        'Chứng từ' => $nf ? $nf . ' file chờ gửi lên Drive' : '', 'Quyết định' => 'Chờ duyệt', 'Ngày quyết định' => '', 'Mã dòng tiền đã chi' => '',
+        'Chứng từ' => $nf ? $nf . ' file chờ gửi lên Drive' : '', 'Quyết định' => empty($a['hold']) ? 'Chờ duyệt' : 'Chờ chi', 'Ngày quyết định' => '', 'Mã dòng tiền đã chi' => '',
         'Kiểm tra' => '', 'Mã dự án' => $a['project'] ?? '', 'Loại phiếu' => $a['type'], 'Thanh toán' => '', 'Ngày thanh toán' => '', 'Phiếu gốc' => $a['original'] ?? ''];
     ob_push('thuchi', $a + ['code' => $code], [['op' => 'add', 'list' => 'requests', 'key' => 'Mã yêu cầu', 'id' => $code, 'row' => $row, 'end' => 1]], $by);
     return ['code' => $code, 'queued' => true];
@@ -80,8 +98,9 @@ function qt_decide(string $action, array $a, string $by): array
 
 /* Sửa phiếu đề nghị chi / tạm ứng (chị dặn 21/12: Phòng Tài chính được sửa). Chỉ chị và người có quyền taichinh.
  * Quyết định "Chờ chi" = khoản vượt mức quản lý được chi, chờ chị duyệt (quản lý không duyệt được).
- * Phiếu đã trả thì không đổi số tiền, trạng thái (lập phiếu thu/chi bù ở Sổ thu chi). Mỗi lần sửa ghi thêm vào cột Kiểm tra. */
-const QT_REQ_DEC = ['Chờ duyệt', 'Chờ chi', 'Đồng ý', 'Từ chối', 'Hủy'];
+ * Phiếu đã trả thì không đổi số tiền, trạng thái (lập phiếu thu/chi bù ở Sổ thu chi).
+ * Xoá = Quyết định "Đã xoá" (web ẩn, dòng Sheets giữ lại). Ai sửa gì ghi vào ghi chú ô Nội dung trên Sheets (cột Kiểm tra là công thức, không ghi đè). */
+const QT_REQ_DEC = ['Chờ duyệt', 'Chờ chi', 'Đồng ý', 'Từ chối', 'Hủy', 'Đã xoá'];
 
 function qt_req_edit(array $a, string $by): array
 {
@@ -124,15 +143,13 @@ function qt_req_edit(array $a, string $by): array
         if (!in_array($dec, QT_REQ_DEC, true)) throw new RuntimeException('Trạng thái không hợp lệ');
         $cur = (string) ($q['Quyết định'] ?? '') ?: 'Chờ duyệt';
         if ($dec !== $cur) {
-            if ($paid) throw new RuntimeException('Phiếu đã trả, không đổi trạng thái được.');
+            if ($paid) throw new RuntimeException($dec === 'Đã xoá' ? 'Phiếu đã trả, không xoá được (sổ đã ghi tiền ra). Lệch thì lập phiếu thu/chi bù.' : 'Phiếu đã trả, không đổi trạng thái được.');
             $cols['Quyết định'] = $dec; $log[] = 'trạng thái ' . $cur . ' → ' . $dec;
-            $cols['Ngày quyết định'] = in_array($dec, ['Đồng ý', 'Từ chối', 'Hủy'], true) ? ob_now()->format('d/m/Y') : '';
+            $cols['Ngày quyết định'] = in_array($dec, ['Đồng ý', 'Từ chối', 'Hủy', 'Đã xoá'], true) ? ob_now()->format('d/m/Y') : '';
         }
     }
     if (!$cols) throw new RuntimeException('Chưa đổi gì trên phiếu');
-    $note = trim((string) ($q['Kiểm tra'] ?? ''));
-    $cols['Kiểm tra'] = mb_substr(($note !== '' ? $note . ' | ' : '') . 'Sửa ' . ob_stamp() . ' ' . $by . ': ' . implode('; ', $log), -1500);
-    $args = ['action' => 'reqEdit', 'code' => $code, 'cols' => $cols, 'by' => $by];
+    $args = ['action' => 'reqEdit', 'code' => $code, 'cols' => $cols, 'log' => 'Sửa ' . ob_stamp() . ' ' . $by . ': ' . implode('; ', $log), 'by' => $by];
     if (!ob_on('thuchi')) { if (cfg('api_url')) api_call('POST', [], $args); cache_stale(); return ['code' => $code, 'cols' => $cols]; }
     ob_push('thuchi', $args, [['op' => 'set', 'list' => 'requests', 'key' => 'Mã yêu cầu', 'id' => $code, 'cols' => $cols]], $by);
     return ['code' => $code, 'cols' => $cols, 'queued' => true];

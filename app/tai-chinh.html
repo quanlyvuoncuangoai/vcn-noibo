@@ -397,7 +397,7 @@ function build() {
     const st = /từ chối|không|hủy|huỷ/i.test(dec) ? 'no' : dec === 'Đồng ý' ? (pay === 'Đã thanh toán' ? 'paid' : 'ok') : 'wait';
     return { code: r['Mã yêu cầu'], d: pdv(r['Ngày yêu cầu']), who: r['Người yêu cầu'], text: r['Nội dung'], v: num(r['Số tiền đề nghị']), due: pdv(r['Hạn chi']), ref: r['Mã booking / mua hàng'], proof: r['Chứng từ'],
       dec, decD: r['Ngày quyết định'], cf: r['Mã dòng tiền đã chi'], check: r['Kiểm tra'], proj: r['Mã dự án'] || '', type: r['Loại phiếu'] || 'Đề nghị chi', pay, payD: r['Ngày thanh toán'], st };
-  }).filter((r) => r.code);
+  }).filter((r) => r.code && r.dec !== 'Đã xoá');
   const cfProj = {}; REQ.forEach((r) => { if (r.cf && r.proj) cfProj[r.cf] = r.proj; });
   const ledgerCodes = new Set();
   ACT = [];
@@ -410,7 +410,8 @@ function build() {
   (F.quick || []).forEach((o) => {
     const st = o['Trạng thái'] || '';
     if (/^loại/i.test(st) || /đã (ghi|chuyển|vào|đối soát)/i.test(st) || String(o['Mã dòng tiền 06'] || '').trim()) return;
-    ACT.push({ src: 'quick', pending: true, code: o['Mã nhập'], d: pdv(o['Ngày giao dịch']) || pdv(o['Thời điểm nhập']), text: o['Nội dung'], k: o['Thu / Chi'] === 'Thu' ? 'Thu' : 'Chi', v: num(o['Số tiền']), cat: o['Danh mục'] || '', proj: o['Mã dự án'] || '', ownProj: o['Mã dự án'] || '', st: st || 'Chờ đối soát', who: o['Người nhập'] || '', acc: o['Hình thức / tài khoản'] || '' });
+    ACT.push({ src: 'quick', pending: true, code: o['Mã nhập'], d: pdv(o['Ngày giao dịch']) || pdv(o['Thời điểm nhập']), text: o['Nội dung'], k: o['Thu / Chi'] === 'Thu' ? 'Thu' : 'Chi', v: num(o['Số tiền']), cat: o['Danh mục'] || '', proj: o['Mã dự án'] || '', ownProj: o['Mã dự án'] || '', st: st || 'Chờ đối soát', who: o['Người nhập'] || '', acc: o['Hình thức / tài khoản'] || '',
+      noPf: !/^loại/i.test(st || '') && !/https?:\/\/|chờ gửi/.test(String(o['Chứng từ'] || '') + ' ' + String(o['Nội dung'] || '')) });
   });
   // Phiếu đã trả nhưng sổ chưa có giao dịch: vẫn tính là đã chi (chờ vào sổ), để dự án không thiếu
   REQ.filter((r) => r.st === 'paid' && !(r.cf && ledgerCodes.has(r.cf))).forEach((r) => ACT.push({ src: 'req', pending: true, code: r.code, d: pdv(r.payD) || r.d, text: r.text, k: 'Chi', v: r.v, cat: '', proj: r.proj, st: 'Đã trả · chờ vào sổ', who: r.who }));
@@ -493,13 +494,13 @@ function reqCard(r) {
   if (r.st === 'wait' && can('duyetchi')) acts = `<div class="acts"><button class="btn sm" data-dec="${esc(r.code)}|Đồng ý">Đồng ý chi</button><button class="btn gh sm" data-dec="${esc(r.code)}|Từ chối">Không duyệt</button></div>`;
   if (r.st === 'ok' && can('thanhtoan')) acts = `<div class="acts"><button class="btn sm" data-paid="${esc(r.code)}">Báo đã trả</button></div>`;
   if (canEditReq()) acts = acts ? acts.replace(/<\/div>$/, `<button class="btn gh sm" data-reqed="${esc(r.code)}">✏️ Sửa</button></div>`) : `<div class="acts"><button class="btn gh sm" data-reqed="${esc(r.code)}">✏️ Sửa</button></div>`;
-  return `<div class="req ${r.st}"><div><b>${esc(r.text)}</b> ${pendTag(r.code)}<div class="meta">${esc(r.type)} · ${esc(r.who || '')} · ${dmy(r.d)}${r.due ? ' · cần trước ' + dm(r.due) : ''} · ${projLink(r.proj)}${r.ref ? ' · ' + esc(r.ref) : ''}</div>
+  return `<div class="req ${r.st}" ${canEditReq() ? `data-reqed="${esc(r.code)}" style="cursor:pointer" title="Bấm xem chi tiết, sửa"` : ''}><div><b>${esc(r.text)}</b> ${pendTag(r.code)}<div class="meta">${esc(r.type)} · ${esc(r.who || '')} · ${dmy(r.d)}${r.due ? ' · cần trước ' + dm(r.due) : ''} · ${projLink(r.proj)}${r.ref ? ' · ' + esc(r.ref) : ''}</div>
       <div class="meta">${reqTag(r)}${r.decD ? ' ' + esc(r.decD) : ''}${r.payD ? ' · trả ' + esc(r.payD) : ''}${r.cf ? ' · ' + esc(r.cf) : ''}${isUrl ? ` · <a href="${esc(r.proof)}" target="_blank" rel="noopener">Chứng từ</a>` : r.proof ? ' · ' + esc(r.proof) : ''}</div></div>
     <div class="amt">${vnd(r.v)}</div>${acts}</div>`;
 }
 function actRow(a, showProj) {
   const tag = `<button class="tagbtn ${(showProj ? a.proj || a.cat : a.cat) ? 'set' : ''}" ${a.src === 'req' ? 'disabled title="Phiếu đề nghị: gắn dự án trên phiếu"' : `data-tag="${a.src}|${esc(a.code)}"`}>${(showProj ? a.proj || a.cat : a.cat) ? esc([showProj ? short(projName(a.proj), 26) : '', a.cat].filter(Boolean).join(' · ')) : showProj ? '＋ Gắn dự án' : '＋ Cấu phần'}</button>`;
-  return `<tr><td class="l">${dmy(a.d)}</td><td class="l"><b style="font-weight:600">${esc(short(a.text, 90))}</b> ${pendTag(a.code)}<small>${esc(a.code)}${a.who ? ' · ' + esc(a.who) : ''}${a.pending ? ' · ' + esc(a.st) : ''}${a.inh ? ' · dự án lấy theo phiếu đề nghị' : ''}</small></td>
+  return `<tr${a.noPf ? ' style="background:#fdecea" title="Thiếu ảnh chứng từ"' : ''}><td class="l">${dmy(a.d)}</td><td class="l"><b style="font-weight:600">${esc(short(a.text, 90))}</b>${a.noPf ? ' <span class="tag r">Thiếu chứng từ</span>' : ''} ${pendTag(a.code)}<small>${esc(a.code)}${a.who ? ' · ' + esc(a.who) : ''}${a.pending ? ' · ' + esc(a.st) : ''}${a.inh ? ' · dự án lấy theo phiếu đề nghị' : ''}</small></td>
     <td class="l">${tag}</td><td class="money pos">${a.k === 'Thu' ? vnd(a.v) : ''}</td><td class="money">${a.k === 'Chi' ? vnd(a.v) : ''}</td></tr>`;
 }
 
@@ -714,7 +715,7 @@ function tagForm(src, code) {
 }
 
 function reqForm(proj) {
-  modal('Đề nghị chi / tạm ứng', `<div class="two"><label>Loại<select name="type"><option>Đề nghị chi</option><option>Tạm ứng</option></select></label><label>Số tiền (đồng)<input name="amount" inputmode="numeric" placeholder="1.500.000"></label></div>
+  modal('Đề nghị chi / tạm ứng', `<div class="two"><label>Loại<select name="type"><option>Đề nghị chi</option><option>Tạm ứng</option><option value="Chờ chi">Chờ chi (vượt mức quản lý, chị duyệt)</option></select></label><label>Số tiền (đồng)<input name="amount" inputmode="numeric" placeholder="1.500.000"></label></div>
     <label>Chi cho việc gì<textarea name="content" rows="3" placeholder="Nội dung, nhà cung cấp, số lượng"></textarea></label>
     <div class="two"><label>Dự án<select name="project">${projOptions(proj, true)}</select></label><label>Cần chi trước<input type="date" name="due"></label></div>
     <label>Mã booking / mua hàng (nếu có)<input name="ref"></label>
@@ -744,7 +745,9 @@ function reqEditForm(code) {
     <label>Chi cho việc gì<textarea name="content" rows="3">${esc(r.text || '')}</textarea></label>
     <div class="two"><label>Dự án<select name="project">${projOptions(r.proj, true)}${r.proj && !PROJ[r.proj] ? `<option value="${esc(r.proj)}" selected>${esc(r.proj)}</option>` : ''}</select></label><label>Cần chi trước<input type="date" name="due" value="${r.due ? isoOf(r.due) : ''}"></label></div>
     <label>Mã booking / mua hàng<input name="ref" value="${esc(r.ref || '')}"></label>
-    <p class="muted sm" style="margin:0">Người đề nghị: ${esc(r.who || '')} · ${dmy(r.d)}. Mỗi lần sửa ghi lại ở cột Kiểm tra (ai sửa, sửa gì). Lưu trên web ngay, Financial OS nhận ở đợt gửi tới.</p>`, async (el) => {
+    <div><b class="sm">Chứng từ</b> ${(String(r.proof || '').match(/https?:\/\/\S+/g) || []).map((l, i) => `<a href="${esc(l)}" target="_blank" rel="noopener">📎 file ${i + 1}</a>`).join(' · ') || `<span class="muted sm">${esc(r.proof || 'chưa có')}</span>`}</div>
+    ${paid ? '' : `<button type="button" class="btn gh sm" data-reqdel="${esc(r.code)}" style="color:#c0392b;justify-self:start">🗑 Xoá phiếu</button>`}
+    <p class="muted sm" style="margin:0">Người đề nghị: ${esc(r.who || '')} · ${dmy(r.d)}. Mỗi lần sửa ghi lại trên Sheets (ghi chú ô Nội dung: ai sửa, sửa gì). Lưu trên web ngay, Financial OS nhận ở đợt gửi tới.</p>`, async (el) => {
     const due = fv(el, 'due'), b = { code, content: fv(el, 'content'), project: fv(el, 'project'), due: due ? due.split('-').reverse().join('/') : '', ref: fv(el, 'ref') };
     if (r.type !== 'Sửa phiếu') b.type = fv(el, 'type');
     if (!paid) { b.amount = fv(el, 'amount'); b.decision = fv(el, 'decision'); }
@@ -778,7 +781,7 @@ async function budDecide(id, ok, btn) {
 
 /* ---------- sự kiện ---------- */
 document.addEventListener('click', async (e) => {
-  const t = e.target.closest('button,[data-go],[data-open],[data-jump],[data-tf],[data-qo],[data-mo],[data-dk],[data-acced],[data-rv],[data-pjo],[data-kd],a'); if (!t) return;
+  const t = e.target.closest('button,[data-go],[data-open],[data-jump],[data-tf],[data-qo],[data-mo],[data-dk],[data-acced],[data-rv],[data-pjo],[data-kd],[data-reqed],a'); if (!t) return;
   const d = t.dataset;
   try {
     if (t.id === 'reloadBtn') { t.disabled = true; await load(true, false); return toast('Đã lấy số mới từ Financial OS'); }
@@ -836,6 +839,13 @@ document.addEventListener('click', async (e) => {
     if (d.dec) { const [code, dec] = d.dec.split('|'); return decide(code, dec, t); }
     if (d.paid) return paidForm(d.paid);
     if (d.reqed) return reqEditForm(d.reqed);
+    if (d.reqdel) {
+      const r = REQ.find((x) => x.code === d.reqdel); if (!r) return;
+      if (!await ask(`Xoá phiếu ${r.code} · ${vnd(r.v)}?\n${r.text}\nPhiếu ẩn khỏi web, dòng trên Sheets ghi "Đã xoá".`, 'Xoá phiếu')) return;
+      t.disabled = true;
+      try { await papi('reqEdit', { code: r.code, decision: 'Đã xoá' }); document.querySelectorAll('.ov').forEach((x) => x.remove()); toast('Đã xoá phiếu ' + r.code); await load(false, false); } catch (err) { t.disabled = false; toast(err.message, 1); }
+      return;
+    }
     if (d.bud) { const [id, k] = d.bud.split('|'); return budDecide(id, k === 'ok', t); }
   } catch (err) { toast(err.message, 1); }
 });
