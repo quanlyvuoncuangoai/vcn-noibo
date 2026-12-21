@@ -156,7 +156,7 @@ try {
 
         case 'cfg':
             if (!$post || !$chi) pos_out(['ok' => false, 'error' => 'Chỉ chị đổi cách tích điểm'], 403);
-            $c = ['earn' => max(0, min(10000000, (int) ($b['earn'] ?? 0))), 'ptVal' => max(0, min(1000000, (int) ($b['ptVal'] ?? 0)))];
+            $c = ['earn' => max(0, min(10000000, (int) ($b['earn'] ?? 0))), 'ptVal' => max(0, min(1000000, (int) ($b['ptVal'] ?? 0))), 'rentDep' => pos_cfg()['rentDep']];
             jsave('pos_cfg', $c);
             pos_out(['ok' => true, 'cfg' => pos_cfg()]);
 
@@ -231,6 +231,13 @@ try {
 
         case 'rent':
             pos_out(['ok' => true, 'list' => pos_rent_list(), 'items' => POS_RENT_ITEMS, 'cash' => pos_rent_cash(pos_now()->format('Y-m-d'))]);
+
+        case 'rentCfg':
+            // mức cọc mỗi bộ đồ cho thuê: chỉ chị đặt
+            if (!$post || !$chi) pos_out(['ok' => false, 'error' => 'Chỉ chị đặt mức cọc'], 403);
+            $c = jload('pos_cfg', []); $c['rentDep'] = [];
+            foreach (POS_RENT_ITEMS as $n) { $v = (int) preg_replace('/\D/', '', (string) (($b['rentDep'] ?? [])[$n] ?? '0')); if ($v > 0 && $v <= 10000000) $c['rentDep'][$n] = $v; }
+            jsave('pos_cfg', $c); pos_out(['ok' => true, 'cfg' => pos_cfg()]);
 
         case 'rentSave':
             if (!$post || !$may['ban']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền bán hàng ở quầy'], 403);
