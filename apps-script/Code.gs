@@ -2823,7 +2823,9 @@ const NS_BONUS_COLS = ['Mã', 'Bộ phận', 'Loại', 'Nội dung', 'Mức', 'C
 // Đăng tuyển (chị dặn 21/12): mỗi đợt tuyển một dòng; Lịch phỏng vấn mỗi ứng viên một dòng (web chỉ đọc, chị ghi trên Sheets)
 const NS_TUYEN_COLS = ['Mã đợt', 'Đợt tuyển', 'Vị trí', 'Mã vị trí', 'Bộ phận', 'Số người cần', 'Đã nhận (tự đếm)', 'Ứng viên (tự đếm)', 'Lịch làm', 'Lương',
   'Thưởng & phụ cấp', 'Lịch thử việc', 'Yêu cầu', 'Nơi đăng', 'Ngày đăng', 'Trạng thái', 'Người phụ trách', 'Ghi chú'];
-const NS_PV_COLS = ['Mã', 'Đợt tuyển', 'Vị trí', 'Họ và tên', 'Số điện thoại', 'Ngày PV', 'Giờ PV', 'Hình thức', 'Người PV', 'Trạng thái', 'Nhận xét / kết quả', 'Ngày làm thử'];
+// 21/12: Phòng Nhân sự nhập lịch phỏng vấn trên web (mã PV-yymm-nn), theo bước làm thử / train / thử việc 1 tháng 85% / nhận việc
+const NS_PV_COLS = ['Mã', 'Đợt tuyển', 'Vị trí', 'Họ và tên', 'Số điện thoại', 'Nguồn', 'Ngày liên hệ', 'Ngày PV', 'Giờ PV', 'Hình thức', 'Người PV', 'Trạng thái',
+  'Nhận xét / kết quả', 'Ngày làm thử', 'Ghi chú', 'Cập nhật lúc', 'Bộ phận', 'Thử từ', 'Thử đến', 'Lương thử việc (đ)', 'Lương chính thức (đ)', 'Đánh giá nhanh', 'Mã nhân sự'];
 const NS_TABS = {
   person: ['Nhân sự', 7, ['Mã nhân sự']],
   eval: ['Đánh giá tháng', 7, ['Tháng', 'Mã nhân sự']],
@@ -2837,6 +2839,7 @@ const NS_TABS = {
   // Lịch thời vụ (chị dặn 21/12): mỗi dòng một người một ca, từ Order nhân công của Phòng Vận hành trên noibo
   lich: ['Lịch thời vụ', 1, ['Mã'], NS_LICH_COLS],
   tuyen: ['Đăng tuyển', 1, ['Mã đợt'], NS_TUYEN_COLS],
+  pv: ['Lịch phỏng vấn', 1, ['Mã'], NS_PV_COLS],
 };
 // Cột web được tự thêm vào cuối tab có sẵn (Nhân sự): ngày nghỉ cố định, lộ trình đào tạo gán thêm
 NS_TABS.person.push(null, ['Ngày nghỉ cố định', 'Lộ trình đào tạo thêm']);
@@ -2901,7 +2904,7 @@ function nsVal_(k, v) {
   if (typeof v === 'number' || typeof v === 'boolean') return v;
   const s = String(v);
   if (NS_TEXT.indexOf(k) >= 0) return /^[0+]/.test(s) ? "'" + s : s;
-  if (k === 'Từ giờ' || k === 'Đến giờ' || k === 'Cập nhật lúc') return "'" + s; // giữ chữ 07:30, không để Sheets đổi thành giờ/ngày
+  if (k === 'Từ giờ' || k === 'Đến giờ' || k === 'Giờ PV' || k === 'Cập nhật lúc') return "'" + s; // giữ chữ 07:30, không để Sheets đổi thành giờ/ngày
   let m = s.match(/^(\d{1,2})\/(\d{4})$/);
   if (m && k === 'Tháng') return new Date(+m[2], +m[1] - 1, 1);
   m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
@@ -2932,7 +2935,7 @@ function nsSave_(b) {
     let idx = headerIndex_(sh, head);
     // Tab web tạo (Nghỉ việc, Tiến độ đào tạo) thiếu cột thì thêm cột cuối
     const addOk = (k) => !!NS_TABS[b.kind][3] || (NS_TABS[b.kind][4] || []).indexOf(k) >= 0;
-    Object.keys(cols).forEach((k) => { if (!idx[k] && addOk(k)) { const c = sh.getLastColumn() + 1; sh.getRange(head, c).setValue(k).setFontWeight('bold'); idx[k] = c; } });
+    Object.keys(cols).forEach((k) => { if (!idx[k] && addOk(k)) { const c = sh.getLastColumn() + 1; if (c > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), 1); sh.getRange(head, c).setValue(k).setFontWeight('bold'); idx[k] = c; } });
     const width = sh.getLastColumn(), last = sh.getLastRow();
     const norm = (x) => String(x || '').trim().replace(/^0(\d\/)/, '$1');
     let row = 0, empty = 0;

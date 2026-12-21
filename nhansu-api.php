@@ -120,6 +120,16 @@ try {
                     $need(in_array($in['Trạng thái'] ?? '', NS_TUYEN_ST, true), 'Trạng thái không đúng');
                     if (($in['Ngày đăng'] ?? '') !== '') $need(preg_match('/^\d{1,2}\/\d{1,2}\/20\d{2}$/', (string) $in['Ngày đăng']) === 1, 'Ngày đăng dạng 21/12/2026');
                     break;
+                case 'pv':
+                    $need($full, 'Chỉ Phòng Nhân sự nhập lịch phỏng vấn');
+                    $need(preg_match('/^PV-\d{4}-\d{2,}$/', (string) ($key['Mã'] ?? '')) === 1, 'Mã dạng PV-2612-01');
+                    $need(trim((string) ($in['Họ và tên'] ?? '')) !== '', 'Ghi họ tên ứng viên');
+                    if (isset($in['Trạng thái'])) $need(in_array($in['Trạng thái'], NS_PV_ST, true), 'Trạng thái không đúng');
+                    foreach (['Ngày PV', 'Ngày liên hệ', 'Ngày làm thử', 'Thử từ', 'Thử đến'] as $c)
+                        if (($in[$c] ?? '') !== '') $need(preg_match('/^\d{1,2}\/\d{1,2}\/20\d{2}$/', (string) $in[$c]) === 1, $c . ' dạng 21/12/2026');
+                    if ((isset($in['Lương thử việc (đ)']) || isset($in['Lương chính thức (đ)'])) && !$luong) { unset($in['Lương thử việc (đ)'], $in['Lương chính thức (đ)']); }
+                    $in['Cập nhật lúc'] = ob_stamp();
+                    break;
                 case 'eval':
                     $need($full, 'Chỉ Phòng Nhân sự đánh giá');
                     $need((bool) $person, 'Không thấy mã nhân sự');
