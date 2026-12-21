@@ -2820,6 +2820,10 @@ const NS_TRAIN_COLS = ['Mã', 'Mã nhân sự', 'Họ và tên', 'Mã vị trí'
 const NS_HNV_COLS = ['Mã nhân sự', 'Họ và tên', 'Số điện thoại', 'Ngày bắt đầu', 'Trạng thái', 'Ghi chú cần thiết', 'Người phụ trách', 'Lộ trình đào tạo thêm', 'Cập nhật lúc'];
 const NS_LICH_COLS = ['Mã', 'Ngày', 'Mã nhân sự', 'Họ và tên', 'Vai trò', 'Từ giờ', 'Đến giờ', 'Số giờ', 'Cho đoàn', 'Mã order', 'Trạng thái', 'Người xếp', 'Cập nhật lúc'];
 const NS_BONUS_COLS = ['Mã', 'Bộ phận', 'Loại', 'Nội dung', 'Mức', 'Cách tính', 'Điều kiện', 'Trạng thái', 'Người cập nhật', 'Cập nhật lúc'];
+// Đăng tuyển (chị dặn 21/12): mỗi đợt tuyển một dòng; Lịch phỏng vấn mỗi ứng viên một dòng (web chỉ đọc, chị ghi trên Sheets)
+const NS_TUYEN_COLS = ['Mã đợt', 'Đợt tuyển', 'Vị trí', 'Mã vị trí', 'Bộ phận', 'Số người cần', 'Đã nhận (tự đếm)', 'Ứng viên (tự đếm)', 'Lịch làm', 'Lương',
+  'Thưởng & phụ cấp', 'Lịch thử việc', 'Yêu cầu', 'Nơi đăng', 'Ngày đăng', 'Trạng thái', 'Người phụ trách', 'Ghi chú'];
+const NS_PV_COLS = ['Mã', 'Đợt tuyển', 'Vị trí', 'Họ và tên', 'Số điện thoại', 'Ngày PV', 'Giờ PV', 'Hình thức', 'Người PV', 'Trạng thái', 'Nhận xét / kết quả', 'Ngày làm thử'];
 const NS_TABS = {
   person: ['Nhân sự', 7, ['Mã nhân sự']],
   eval: ['Đánh giá tháng', 7, ['Tháng', 'Mã nhân sự']],
@@ -2832,10 +2836,11 @@ const NS_TABS = {
   bonus: ['Thưởng theo bộ phận', 1, ['Mã'], NS_BONUS_COLS],
   // Lịch thời vụ (chị dặn 21/12): mỗi dòng một người một ca, từ Order nhân công của Phòng Vận hành trên noibo
   lich: ['Lịch thời vụ', 1, ['Mã'], NS_LICH_COLS],
+  tuyen: ['Đăng tuyển', 1, ['Mã đợt'], NS_TUYEN_COLS],
 };
 // Cột web được tự thêm vào cuối tab có sẵn (Nhân sự): ngày nghỉ cố định, lộ trình đào tạo gán thêm
 NS_TABS.person.push(null, ['Ngày nghỉ cố định', 'Lộ trình đào tạo thêm']);
-const NS_TEXT = ['Số điện thoại', 'Mã nhân sự', 'Mã khoản', 'Kỳ lương', 'Mã', 'Chặng'];
+const NS_TEXT = ['Số điện thoại', 'Mã nhân sự', 'Mã khoản', 'Kỳ lương', 'Mã', 'Chặng', 'Mã đợt'];
 
 function nsSheet_(kind) {
   const t = NS_TABS[kind];
@@ -2886,6 +2891,8 @@ function ns_() {
   // Hoạt náo viên: tab riêng trong People OS (mã HNV-)
   out.hnv = table_(P, nsSheet_('hnv').sh.getName(), 1).filter((o) => /^HNV-/.test(String(o['Mã nhân sự'] || ''))).map((o) => pick_(o, NS_HNV_COLS));
   out.bonus = table_(P, nsSheet_('bonus').sh.getName(), 1).filter((o) => o['Mã']).map((o) => pick_(o, NS_BONUS_COLS));
+  try { out.tuyen = table_(P, nsSheet_('tuyen').sh.getName(), 1).filter((o) => o['Mã đợt']).map((o) => pick_(o, NS_TUYEN_COLS)); } catch (err) { out.tuyen = []; }
+  try { out.pv = ss.getSheetByName('Lịch phỏng vấn') ? table_(P, 'Lịch phỏng vấn', 1).filter((o) => o['Họ và tên']).map((o) => pick_(o, NS_PV_COLS)) : []; } catch (err) { out.pv = []; }
   return out;
 }
 

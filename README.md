@@ -63,6 +63,7 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 - Ghi: hàng chờ chung, phòng `nhansu`, một lệnh `nsSave {kind, key, cols}` (person, eval, att, pay, extra, quit, train). Apps Script tìm dòng theo khoá (Tháng + Mã nhân sự, Mã khoản, Mã), không có thì dòng trống đầu tiên, **không đè ô công thức**. Lương duyệt xong tự chốt cơ sở, mức lương, công chuẩn kỳ (AN:AP). Thay đổi ghép ngay lên bản đọc qua `data/nhansu-pend.json`.
 - Tab mới Apps Script tự tạo trong People OS: `Nghỉ việc`, `Tiến độ đào tạo` (Mã = `NS-002|VT04-0`). Mã người: NS- nhân viên, HNV- hoạt náo viên, TV- thời vụ.
 - Apps Script phải có `ns_`, `nsSave_` (deploy bản mới) trước khi lên web.
+- Đăng tuyển (21/12): tab Đào tạo › 📢 Đăng tuyển. Đọc People OS tab `Đăng tuyển` (khoá `Mã đợt` TD-yymm-nn, Phòng Nhân sự sửa qua `nsSave` kind `tuyen`) và tab `Lịch phỏng vấn` (chỉ đọc, chỉ Phòng Nhân sự thấy vì có SĐT ứng viên) để đếm ứng viên, đã nhận việc, lịch hẹn sắp tới. Cần Apps Script có `NS_TABS.tuyen` và `out.tuyen`, `out.pv` trong `ns_`.
 
 ## Lịch sử sửa (app/lichsu.php, chị dặn 19/12)
 - Mọi lệnh POST lưu, sửa, xoá, duyệt trả lời thành công tự ghi một dòng (`ls_hook()` cuối lib.php, không cần sửa từng trang): lúc, ai, phòng, sửa gì, chi tiết (bỏ PIN, khoá, ảnh, file). Lưu `data/lichsu/<nhóm>.json`, mỗi nhóm giữ 4.000 dòng mới nhất. Lệnh chỉ đọc nằm trong `LS_SKIP`; trang mới có file `*-api.php` thì thêm vào `LS_SCRIPT`.
