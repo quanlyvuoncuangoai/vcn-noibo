@@ -300,7 +300,7 @@ function ob_what(array $a): string
         'finPlan' => 'Dự toán dự án', 'finTag' => 'Gắn dự án cho khoản thu chi', 'finAcc' => 'Quỹ, tài khoản', 'kiotCount' => 'Quầy đếm tiền', 'kiotSeen' => 'Tài chính xem sửa/xoá Kiot', 'nsSave' => 'Phòng Nhân sự', 'cdBook' => 'Chốt đoàn → Booking Calendar', 'hnvPlan' => 'Phân công hoạt náo viên → Operation OS', 'wfSync' => 'Quy trình các phòng → Operation OS'];
     $t = $names[$act] ?? $act;
     if ($act === 'finPlan' && !empty($a['f']['text'])) $a['text'] = $a['f']['text'];
-    if ($act === 'nsSave') $t .= ' · ' . (['person' => 'Hồ sơ', 'eval' => 'Đánh giá', 'att' => 'Chấm công', 'pay' => 'Lương', 'extra' => 'Khoản trả thêm', 'quit' => 'Nghỉ việc', 'train' => 'Đào tạo'][$a['kind'] ?? ''] ?? '');
+    if ($act === 'nsSave') $t .= ' · ' . (['person' => 'Hồ sơ', 'eval' => 'Đánh giá', 'att' => 'Chấm công', 'pay' => 'Lương', 'extra' => 'Khoản trả thêm', 'quit' => 'Nghỉ việc', 'train' => 'Đào tạo', 'lich' => 'Lịch thời vụ'][$a['kind'] ?? ''] ?? '');
     foreach (['title', 'name', 'content', 'text', 'problem', 'note', 'code'] as $k) {
         if (!empty($a[$k]) && is_string($a[$k])) { $t .= ': ' . mb_substr(trim($a[$k]), 0, 80); break; }
     }

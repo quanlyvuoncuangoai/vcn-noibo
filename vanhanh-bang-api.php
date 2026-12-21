@@ -10,6 +10,7 @@ declare(strict_types=1);
 require __DIR__ . '/app/lib.php';
 require_once __DIR__ . '/app/outbox.php';
 require_once __DIR__ . '/app/chotdoan.php';
+require_once __DIR__ . '/app/lichtv.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: private, no-store');
@@ -215,7 +216,7 @@ try {
                     if (($o['id'] ?? '') !== (string) ($b['id'] ?? '')) continue;
                     $hit = true;
                     if (($o['date'] ?? '') !== $date) throw new RuntimeException('Mở đúng ngày của order rồi xếp người');
-                    if (!empty($b['cancel'])) { $o['st'] = 'Huỷ'; $o['cby'] = $by; }
+                    if (!empty($b['cancel'])) { $o['st'] = 'Huỷ'; $o['cby'] = $by; foreach ($o['names'] ?? [] as $x) ltv_later($o, (string) $x, 'Huỷ', $by); }
                     else {
                         $closedErr();
                         $nm = vb_txt($b['n'] ?? '', 80); if ($nm === '') throw new RuntimeException('Ghi tên người');
@@ -229,6 +230,7 @@ try {
                         }
                         $d['slot'] = array_filter($d['slot']);
                         $o['st'] = count($o['names']) >= (int) $o['qty'] ? 'Đủ người' : 'Chờ người';
+                        ltv_later($o, $nm, !empty($b['add']) ? 'Đã xếp' : 'Đã bỏ', $by); // People OS › Lịch thời vụ
                     }
                     $g['orders'][$i] = $o;
                 }
@@ -250,4 +252,5 @@ try {
         return $d;
     });
 } catch (RuntimeException $e) { vb_fail($e->getMessage(), 409); }
+ltv_flush(); // ca vừa xếp/bỏ/huỷ → People OS › Lịch thời vụ
 $reply($res);

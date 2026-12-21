@@ -6,6 +6,7 @@ declare(strict_types=1);
 require __DIR__ . '/app/lib.php';
 require __DIR__ . '/app/nhansu.php';
 require __DIR__ . '/app/daotao.php';
+require_once __DIR__ . '/app/lichtv.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
@@ -240,6 +241,31 @@ try {
             // Duyệt xong: hồ sơ ghi ngày kết thúc; đã nghỉ thì trạng thái Đã nghỉ
             if (in_array($st, ['Đã duyệt', 'Đã nghỉ'], true)) ns_save(ns_pkind((string) $q['Mã nhân sự']), ['Mã nhân sự' => (string) $q['Mã nhân sự']], ['Ngày kết thúc' => (string) $q['Ngày làm cuối']] + ($st === 'Đã nghỉ' ? ['Trạng thái' => 'Đã nghỉ'] : []), $by, true);
             ns_out(['ok' => true, 'result' => $r]);
+
+        /* ---------- Lịch thời vụ (chị dặn 21/12): cùng bảng Order nhân công của Phòng Vận hành, Nhân sự xem + đếm công ---------- */
+        case 'lich':
+            $need($full || $hnv, 'Bạn chưa có quyền xem lịch nhân sự');
+            ns_out(['ok' => true, 'orders' => ltv_orders()]);
+
+        case 'lichSync': // gửi lại cả tháng về People OS › Lịch thời vụ (lần đầu, hoặc sau khi tạo hồ sơ cho người chưa có mã)
+            if (!$post) break;
+            $need($full, 'Chỉ Phòng Nhân sự gửi lại lịch');
+            $ym = (string) ($b['ym'] ?? '');
+            $need(preg_match('/^20\d\d-\d\d$/', $ym) === 1, 'Tháng chưa đúng');
+            $key = fn($x) => preg_replace('/\s+/u', ' ', mb_strtolower(trim(strtr((class_exists('Normalizer') ? \Normalizer::normalize((string) $x, \Normalizer::FORM_D) : '') ?: (string) $x, ['đ' => 'd', 'Đ' => 'd']))));
+            $strip = fn($x) => preg_replace('/\p{Mn}+/u', '', $key($x));
+            $codes = [];
+            foreach (ns_data(false)['staff'] ?? [] as $p) if (!empty($p['Họ và tên'])) $codes[$strip($p['Họ và tên'])][] = (string) ($p['Mã nhân sự'] ?? '');
+            $n = 0;
+            foreach (ltv_orders() as $o) {
+                if (!str_starts_with($o['date'], $ym)) continue;
+                foreach ($o['names'] as $nm) {
+                    $c = $codes[$strip($nm)] ?? [];
+                    ltv_push($o, $nm, $o['st'] === 'Huỷ' ? 'Huỷ' : 'Đã xếp', $by, count($c) === 1 ? $c[0] : '');
+                    $n++;
+                }
+            }
+            ns_out(['ok' => true, 'n' => $n]);
 
         /* ---------- Trao quyền (chỉ chị): quyền theo vị trí, quyền tạm có hạn, hạn mức duyệt chi, sổ thay đổi ---------- */
         case 'quyen':
