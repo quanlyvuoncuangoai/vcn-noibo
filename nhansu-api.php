@@ -78,6 +78,9 @@ try {
                 $o['policy'] = $d['policy'] ?? [];
                 $o['bonus'] = $d['bonus'] ?? [];
             }
+            // Đăng tuyển (tab Đào tạo): Phòng Nhân sự và Vận hành xem; lịch phỏng vấn (có SĐT ứng viên) chỉ Phòng Nhân sự
+            if ($full || $hnv) $o['tuyen'] = $d['tuyen'] ?? [];
+            if ($full) $o['pv'] = $d['pv'] ?? [];
             $o['codes'] = ['NS' => ns_next_code('NS', $staff), 'HNV' => ns_next_code('HNV', $staff), 'TV' => ns_next_code('TV', $staff)];
             ns_out(['ok' => true, 'data' => $o, 'at' => $d['_at'], 'stale' => $d['_stale'] ?? '', 'pend' => $d['_pend'], 'csrf' => $_SESSION['csrf'] ?? '',
                 'name' => $u['name'], 'by' => $by, 'chi' => $chi, 'can' => ['full' => $full, 'luong' => $luong, 'hnv' => $hnv, 'chi' => $chi], 'live' => (bool) cfg('api_url')]);
@@ -109,6 +112,13 @@ try {
                     $need(in_array($in['Trạng thái'] ?? '', ['Nháp', 'Đang áp dụng', 'Ngưng'], true), 'Trạng thái không đúng');
                     if (($in['Trạng thái'] ?? '') === 'Đang áp dụng') $need($chi, 'Chỉ chị chốt áp dụng chính sách');
                     $in['Người cập nhật'] = $by; $in['Cập nhật lúc'] = ob_stamp();
+                    break;
+                case 'tuyen':
+                    $need($full, 'Chỉ Phòng Nhân sự sửa đăng tuyển');
+                    $need(preg_match('/^TD-\d{4}-\d{2,}$/', (string) ($key['Mã đợt'] ?? '')) === 1, 'Mã đợt dạng TD-2612-01');
+                    $need(trim((string) ($in['Đợt tuyển'] ?? '')) !== '' && trim((string) ($in['Vị trí'] ?? '')) !== '', 'Ghi tên đợt và vị trí');
+                    $need(in_array($in['Trạng thái'] ?? '', NS_TUYEN_ST, true), 'Trạng thái không đúng');
+                    if (($in['Ngày đăng'] ?? '') !== '') $need(preg_match('/^\d{1,2}\/\d{1,2}\/20\d{2}$/', (string) $in['Ngày đăng']) === 1, 'Ngày đăng dạng 21/12/2026');
                     break;
                 case 'eval':
                     $need($full, 'Chỉ Phòng Nhân sự đánh giá');

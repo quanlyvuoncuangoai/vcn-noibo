@@ -16,6 +16,9 @@ const NS_COLS = [
         'Ghi chú cần thiết', 'Ngày kết thúc', 'Tình trạng đào tạo', 'Ngày nghỉ cố định', 'Lộ trình đào tạo thêm'],
     'hnv' => ['Họ và tên', 'Số điện thoại', 'Ngày bắt đầu', 'Trạng thái', 'Ghi chú cần thiết', 'Người phụ trách', 'Lộ trình đào tạo thêm', 'Cập nhật lúc'],
     'bonus' => ['Bộ phận', 'Loại', 'Nội dung', 'Mức', 'Cách tính', 'Điều kiện', 'Trạng thái', 'Người cập nhật', 'Cập nhật lúc'],
+    // Đăng tuyển (chị dặn 21/12): ghi People OS tab Đăng tuyển; hai cột tự đếm là công thức, web không ghi
+    'tuyen' => ['Đợt tuyển', 'Vị trí', 'Mã vị trí', 'Bộ phận', 'Số người cần', 'Lịch làm', 'Lương', 'Thưởng & phụ cấp', 'Lịch thử việc', 'Yêu cầu', 'Nơi đăng',
+        'Ngày đăng', 'Trạng thái', 'Người phụ trách', 'Ghi chú'],
     'personPay' => ['Cơ sở lương hiện hành', 'Lương tháng / đơn giá (đ)', 'Công chuẩn tháng', 'Ngày hiệu lực lương', 'Căn cứ / thỏa thuận lương', 'Ghi chú lương'],
     'eval' => ['Mã vị trí kỳ đánh giá', 'Điểm TC1', 'Điểm TC2', 'Điểm TC3', 'Điểm TC4', 'Điểm TC5', 'Minh chứng / link', 'Người đánh giá', 'Ý kiến nhân sự',
         'Hành động tháng tới', 'Phê duyệt', 'Người duyệt', 'Ngày duyệt', 'An toàn / sự cố cần rà soát'],
@@ -29,15 +32,16 @@ const NS_COLS = [
 ];
 const NS_NUM = ['Điểm TC1', 'Điểm TC2', 'Điểm TC3', 'Điểm TC4', 'Điểm TC5', 'Lương tháng / đơn giá (đ)', 'Công chuẩn tháng', 'Điều chỉnh công trả lương',
     'Tiền / đơn giá bonus (đ)', 'Đơn vị bonus được duyệt', 'Thưởng kết quả duyệt (đ)', 'Phụ cấp / bổ sung duyệt (đ)', 'Tạm ứng (đ)', 'BH NLĐ đã xác minh (đ)',
-    'TNCN đã xác minh (đ)', 'Khoản trừ khác hợp lệ (đ)', 'Số tiền (đ)'];
+    'TNCN đã xác minh (đ)', 'Khoản trừ khác hợp lệ (đ)', 'Số tiền (đ)', 'Số người cần'];
 /** Danh sách trong bản đọc ứng với từng loại, và cột khoá. */
-const NS_LIST = ['person' => 'staff', 'hnv' => 'staff', 'eval' => 'evals', 'att' => 'att', 'pay' => 'pay', 'extra' => 'extra', 'quit' => 'quit', 'train' => 'trainLog', 'bonus' => 'bonus'];
+const NS_LIST = ['person' => 'staff', 'hnv' => 'staff', 'eval' => 'evals', 'att' => 'att', 'pay' => 'pay', 'extra' => 'extra', 'quit' => 'quit', 'train' => 'trainLog', 'bonus' => 'bonus', 'tuyen' => 'tuyen'];
 const NS_KEYS = ['person' => ['Mã nhân sự'], 'hnv' => ['Mã nhân sự'], 'eval' => ['Tháng', 'Mã nhân sự'], 'att' => ['Tháng', 'Mã nhân sự'], 'pay' => ['Tháng', 'Mã nhân sự'],
-    'extra' => ['Mã khoản'], 'quit' => ['Mã'], 'train' => ['Mã'], 'bonus' => ['Mã']];
+    'extra' => ['Mã khoản'], 'quit' => ['Mã'], 'train' => ['Mã'], 'bonus' => ['Mã'], 'tuyen' => ['Mã đợt']];
 
 /** Hoạt náo viên (HNV-) lưu ở tab riêng "Hoạt náo viên" trong People OS; còn lại ở tab Nhân sự. */
 function ns_pkind(string $sid): string { return str_starts_with($sid, 'HNV-') ? 'hnv' : 'person'; }
 const NS_ATT_CODES = ['', 'L', 'N', 'O', 'P', 'V'];
+const NS_TUYEN_ST = ['Nháp', 'Đang tuyển', 'Tạm dừng', 'Đã đủ người', 'Đóng'];
 
 /** Ghép khoá dòng: "11/2026|NS-001". Tháng "1/2026" và "01/2026" như nhau. */
 function ns_k(string $kind, array $r): string
