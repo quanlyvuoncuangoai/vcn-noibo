@@ -193,8 +193,30 @@
   // Lịch HNV xen kẽ (chị dặn 19/12: lịch giống nhau 100% thì không chạy chương trình được). Giữ cố định đón đoàn, ăn, nghỉ, tổng kết;
   // các hoạt động còn lại xoay vòng theo thứ tự bạn trong đoàn: bạn 1 bắt đầu hoạt động 1, bạn 2 bắt đầu hoạt động 2…
   const FIXED = /^(đón|chào|khai mạc|ăn|suất|bữa|nghỉ|tổng kết|bế mạc|chơi tự do|tập trung|lên xe|về)/i;
+  // Duy góp ý 19/12 (GY-261219-160558), chị duyệt 21/12: sáng chỉ xoay vòng trò chơi, vận động; workshop chỉ làm buổi chiều và xoay vòng riêng.
+  // Ranh giới sáng/chiều: mục ăn trưa, nghỉ trưa đầu tiên; không có thì 12:00. Chương trình không có buổi chiều thì giữ như cũ.
+  const WS_RE = /workshop|lam banh|\bbanh\b|\bve\b|to tranh|to mau|tranh |gom|nen thom|lam nen|xa phong|dieu|la dua|nhuom|keo bong|da bao|sen da|heo dat|chau|binh tuoi|nguoi rom|xeng|bang ten|khoe tay|son mai|\bquat\b|long den|thu cong/;
+  const fold0 = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase();
+  const isWs = (t) => !FIXED.test(String(t || '')) && WS_RE.test(fold0(t));
+  const LUNCH = /(ăn|bữa|suất|nghỉ)\s*trưa/i;
+  // Chỉ số mục đầu tiên thuộc buổi chiều trong danh sách L (bắt đầu lúc t0)
+  const pmIdx = (L, t0) => { const li = L.findIndex((y) => LUNCH.test(y.t)); if (li >= 0) return li; let t = t0; for (let i = 0; i < L.length; i++) { if (t >= 720) return i; t += +L[i].m || 0; } return L.length; };
   const rot = (r, k) => { const L = sched(r).map((y) => ({ t: y.t, m: +y.m || 30, ...(y.n ? { n: y.n } : {}) })), mv = L.map((y, i) => (FIXED.test(y.t) ? -1 : i)).filter((i) => i >= 0);
-    if (mv.length < 2 || !k) return L; const pick = mv.map((_, j) => L[mv[(j + k) % mv.length]]), out = L.slice(); mv.forEach((i, j) => { out[i] = pick[j]; }); return out; };
+    const cut = pmIdx(L, startMin(r)), am = mv.filter((i) => i < cut), pm = mv.filter((i) => i > cut || (i === cut && !LUNCH.test(L[i].t)));
+    const spin = (a, n) => (a.length ? a.map((_, j) => a[(j + n) % a.length]) : a), out = L.slice();
+    if (!pm.length || !am.length) { if (mv.length < 2 || !k) return L; const pick = spin(mv.map((i) => L[i]), k); mv.forEach((i, j) => { out[i] = pick[j]; }); return out; }
+    // Workshop dồn về buổi chiều, trò chơi lên buổi sáng; mỗi buổi xoay vòng riêng theo thứ tự bạn
+    const acts = mv.map((i) => L[i]), W = acts.filter((y) => isWs(y.t)), G = acts.filter((y) => !isWs(y.t));
+    const pmA = W.slice(0, pm.length), amA = G.slice(0, am.length);
+    const rest = G.slice(am.length).concat(W.slice(pm.length)); // phần dư khi số mục mỗi buổi không khớp
+    while (pmA.length < pm.length && rest.length) pmA.push(rest.shift());
+    while (amA.length < am.length && rest.length) amA.push(rest.shift());
+    const a1 = spin(amA, k || 0), p1 = spin(pmA, k || 0); am.forEach((i, j) => { out[i] = a1[j]; }); pm.forEach((i, j) => { out[i] = p1[j]; });
+    return out; };
+  // Workshop nằm buổi sáng (chỉ khi chương trình có buổi chiều): trả các mục để báo đỏ
+  const wsAm = (r, L) => { const t0 = startMin(r), cut = pmIdx(L, t0); let t = t0; const out = [];
+    const hasPm = L.some((y, i) => i >= cut && !FIXED.test(y.t)); if (!hasPm) return out;
+    L.forEach((y, i) => { if (i < cut && isWs(y.t)) out.push({ i, t: y.t, at: hm(t) }); t += +y.m || 0; }); return out; };
   const hIdx = (r, id) => Math.max(0, (D(r, 'cb').hnv || []).indexOf(id));
   const planT = (r, id) => { let t = startMin(r); return (((D(r, 'cb').plan || {})[id]) || rot(r, hIdx(r, id))).map((y) => { const a0 = t; t += +y.m || 0; return { ...y, at: hm(a0) }; }); };
   // Duy góp ý 19/12: 2 nhóm không được trùng một hoạt động trong cùng khung giờ. Trả danh sách chỗ trùng giữa các hoạt náo viên.
@@ -346,14 +368,14 @@
         const P = d.plan || {}, pick = ids.includes(st.tool['pt:' + cid]) ? st.tool['pt:' + cid] : ids[0] || '', free = st.hnv.filter((y) => y.active !== false && !ids.includes(y.id));
         h += `<div class="cd-panel"><p class="cd-sm">Cần ít nhất <b>${need}</b> hoạt náo viên (1 bạn cho 25 bé)${ids.length < need && !lock ? ` · đang thiếu <b>${need - ids.length}</b> <button class="cd-btn ghost" data-cd="hreq" data-c="${esc(cid)}" data-n="${need - ids.length}">📣 Yêu cầu Nhân sự tìm thêm ${need - ids.length} bạn</button>` : ''}. Mỗi bạn một tab: bấm tab để xem, chỉnh lịch hoạt động của riêng bạn đó (tên hoạt động, số phút, nội dung, lưu ý). Lịch tự ghi về Operation OS tab “Phân công HNV”.</p>`
           + `<div class="cd-ptabs">${ids.map((id) => `<button class="cd-ptab${id === pick ? ' on' : ''}" data-cd="ptab" data-c="${esc(cid)}" data-id="${esc(id)}">${esc(id)} · ${esc(hName(id))}<small>${(P[id] || []).length || sched(r).length} hoạt động</small></button>`).join('')}`
-          + (() => { const sig = ids.map((id) => planSig(P[id] || rot(r, ids.indexOf(id)))), dup = ids.filter((id, i) => sig.indexOf(sig[i]) !== i), cl = clash(r);
-            return (cl.length ? `<p class="cd-sm" style="color:#b23a35;font-weight:700">⚠ ${cl.length} chỗ hai nhóm trùng hoạt động cùng giờ: ${cl.slice(0, 6).map((c) => esc(c.at + ' ' + c.t + ' (' + hName(c.x) + ', ' + hName(c.y) + ')')).join('; ')}. Bấm “Xếp lịch xen kẽ” hoặc đổi lịch một bạn; còn trùng thì chưa tích xong bước Chuẩn bị được.</p>` : '') + (dup.length ? `<p class="cd-sm" style="color:#b23a35;font-weight:700">⚠ ${dup.map((id) => esc(hName(id))).join(', ')} có lịch giống hệt bạn khác, các nhóm sẽ dồn cùng một trạm.</p>` : '')
-              + (ids.length > 1 && !lock ? `<p style="margin:4px 0"><button class="cd-btn" data-cd="prot" data-c="${esc(cid)}">🔄 Xếp lịch xen kẽ cho cả ${ids.length} bạn</button> <span class="cd-sm cd-mut">Mỗi bạn bắt đầu ở một hoạt động khác, xoay vòng; giữ nguyên giờ đón, ăn, tổng kết.</span></p>` : ''); })()
+          + (() => { const sig = ids.map((id) => planSig(P[id] || rot(r, ids.indexOf(id)))), dup = ids.filter((id, i) => sig.indexOf(sig[i]) !== i), cl = clash(r), wa = ids.map((id) => [id, wsAm(r, P[id] || rot(r, ids.indexOf(id)))]).filter((x) => x[1].length);
+            return (wa.length ? `<p class="cd-sm" style="color:#b23a35;font-weight:700">⚠ Workshop đang xếp buổi sáng: ${wa.map(([id, L]) => esc(hName(id) + ' (' + L.map((y) => y.at + ' ' + y.t).join(', ') + ')')).join('; ')}. Workshop chỉ làm buổi chiều, sáng chỉ xoay trò chơi. Bấm “Xếp lịch xen kẽ” để máy tự dời, hoặc dùng ↑↓ đưa xuống sau giờ ăn trưa.</p>` : '') + (cl.length ? `<p class="cd-sm" style="color:#b23a35;font-weight:700">⚠ ${cl.length} chỗ hai nhóm trùng hoạt động cùng giờ: ${cl.slice(0, 6).map((c) => esc(c.at + ' ' + c.t + ' (' + hName(c.x) + ', ' + hName(c.y) + ')')).join('; ')}. Bấm “Xếp lịch xen kẽ” hoặc đổi lịch một bạn; còn trùng thì chưa tích xong bước Chuẩn bị được.</p>` : '') + (dup.length ? `<p class="cd-sm" style="color:#b23a35;font-weight:700">⚠ ${dup.map((id) => esc(hName(id))).join(', ')} có lịch giống hệt bạn khác, các nhóm sẽ dồn cùng một trạm.</p>` : '')
+              + (ids.length > 1 && !lock ? `<p style="margin:4px 0"><button class="cd-btn" data-cd="prot" data-c="${esc(cid)}">🔄 Xếp lịch xen kẽ cho cả ${ids.length} bạn</button> <span class="cd-sm cd-mut">Sáng xoay vòng trò chơi, chiều xoay vòng workshop; mỗi bạn bắt đầu ở một hoạt động khác; giữ nguyên giờ đón, ăn, tổng kết.</span></p>` : ''); })()
           + (lock ? '' : `<span class="cd-padd"><select id="cdPh-${esc(cid)}" aria-label="Chọn hoạt náo viên"><option value="">＋ Thêm hoạt náo viên…</option>${free.map((y) => `<option value="${esc(y.id)}">${esc(y.id)} · ${esc(y.name)}${y.skill ? ' · ' + esc(y.skill) : ''}</option>`).join('')}</select><button class="cd-btn" data-cd="padd" data-c="${esc(cid)}">Thêm</button></span>`) + '</div>'
           + (free.length || lock ? '' : '<p class="cd-sm cd-mut">Đã xếp hết hoạt náo viên trong danh sách. Thêm người mới ở Phòng Nhân sự (tab Hoạt náo viên) hoặc ô bên dưới.</p>');
-        if (pick) { const L = P[pick] || rot(r, ids.indexOf(pick)); let t0 = startMin(r); const hv = st.hnv.find((y) => y.id === pick) || {};
+        if (pick) { const L = P[pick] || rot(r, ids.indexOf(pick)); let t0 = startMin(r); const hv = st.hnv.find((y) => y.id === pick) || {}, wsBad = new Set(wsAm(r, L).map((y) => y.i));
           h += `<div class="cd-pbox"><div class="cd-ph-h"><b>${esc(pick)} · ${esc(hv.name || '')}</b>${hv.phone ? ' · ' + esc(hv.phone) : ''}${P[pick] ? '' : ' <span class="cd-tag">đang theo lịch chương trình</span>'}${lock ? '' : ` <button class="cd-x" data-cd="prm" data-c="${esc(cid)}" data-id="${esc(pick)}">Bỏ bạn này khỏi đoàn</button>`}</div>`
-            + L.map((y, i) => { const a0 = t0; t0 += +y.m || 0; return `<div class="cd-sr cd-sr2"><span class="cd-t">${hm(a0)}<small>${+y.m || 0} phút</small></span><div>`
+            + L.map((y, i) => { const a0 = t0; t0 += +y.m || 0; return `<div class="cd-sr cd-sr2"${wsBad.has(i) ? ' style="border-color:#b23a35;background:#fdecea"' : ''}><span class="cd-t"${wsBad.has(i) ? ' style="color:#b23a35"' : ''}>${hm(a0)}<small>${+y.m || 0} phút</small>${wsBad.has(i) ? '<small>⚠ workshop buổi sáng</small>' : ''}</span><div>`
               + (lock ? `<b>${esc(y.t)}</b>${y.n ? `<p class="cd-sm">${esc(y.n)}</p>` : ''}` : `<input class="cd-an" value="${esc(y.t)}" data-cd="pname" data-c="${esc(cid)}" data-id="${esc(pick)}" data-i="${i}" aria-label="Tên hoạt động"><input class="cd-an" style="font-weight:400;margin-top:4px" value="${esc(y.n || '')}" data-cd="pnote" data-c="${esc(cid)}" data-id="${esc(pick)}" data-i="${i}" placeholder="Nội dung, cần lưu ý gì" aria-label="Nội dung, lưu ý">`
                 + `<div class="cd-mv"><button data-cd="pmv" data-c="${esc(cid)}" data-id="${esc(pick)}" data-i="${i}" data-d="-1" aria-label="Lên">↑</button><button data-cd="pmv" data-c="${esc(cid)}" data-id="${esc(pick)}" data-i="${i}" data-d="1" aria-label="Xuống">↓</button><input type="number" min="5" step="5" value="${+y.m || 0}" data-cd="pmin" data-c="${esc(cid)}" data-id="${esc(pick)}" data-i="${i}" aria-label="Số phút"><button data-cd="pdel" data-c="${esc(cid)}" data-id="${esc(pick)}" data-i="${i}">Bỏ</button></div>`)
               + '</div></div>'; }).join('')
