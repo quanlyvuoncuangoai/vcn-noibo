@@ -112,8 +112,10 @@ try {
                     $need($luong, 'Bạn chưa có quyền lương');
                     $need(preg_match('/^TB-\d{3,}$/', (string) ($key['Mã'] ?? '')) === 1, 'Mã dạng TB-001');
                     $need(trim((string) ($in['Bộ phận'] ?? '')) !== '' && trim((string) ($in['Nội dung'] ?? '')) !== '', 'Ghi bộ phận và nội dung');
-                    $need(in_array($in['Trạng thái'] ?? '', ['Nháp', 'Đang áp dụng', 'Ngưng'], true), 'Trạng thái không đúng');
+                    $need(in_array($in['Trạng thái'] ?? '', ['Nháp', 'Đang áp dụng', 'Ngưng', 'Đã xoá'], true), 'Trạng thái không đúng');
                     if (($in['Trạng thái'] ?? '') === 'Đang áp dụng') $need($chi, 'Chỉ chị chốt áp dụng chính sách');
+                    // 21/12: xoá = Trạng thái "Đã xoá" (web ẩn, People OS giữ dòng). Chính sách đang áp dụng thì chỉ chị xoá.
+                    if (($in['Trạng thái'] ?? '') === 'Đã xoá') foreach (($d['bonus'] ?? []) as $r) if (($r['Mã'] ?? '') === ($key['Mã'] ?? '') && ($r['Trạng thái'] ?? '') === 'Đang áp dụng') $need($chi, 'Chính sách đang áp dụng chỉ chị xoá');
                     $in['Người cập nhật'] = $by; $in['Cập nhật lúc'] = ob_stamp();
                     break;
                 case 'tuyen':
