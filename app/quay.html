@@ -229,7 +229,7 @@ async function api(a, body, q = '') {
 function toast(m, err) { document.querySelectorAll('.toast').forEach((x) => x.remove()); const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), err ? 6000 : 3000); }
 async function load(day) {
   const j = await api('data', null, day ? '&day=' + day : '');
-  D = j; CSRF = j.csrf || CSRF; UI.day = j.day; mergeOpen(j.open); render(); showNet(); if (qGet().length) setTimeout(flushQ, 500);
+  D = j; CSRF = j.csrf || CSRF; UI.day = j.day; mergeOpen(j.open); render(); showNet(); if (j.wipe && !localStorage.getItem('wipe2112')) { localStorage.setItem('wipe2112', '1'); toast(`Đã xoá dữ liệu chạy thử chiều 21/12: ${j.wipe.bills.length} hoá đơn, ${j.wipe.rent.length} phiếu cọc, ${j.wipe.cust.length} khách tích điểm${j.wipe.close ? ', chốt quầy 21/12' : ''}. Bản sao lưu đã giữ trên máy chủ.`); } if (qGet().length) setTimeout(flushQ, 500);
   if (route() === 'kho' && !UI.kho) khoLoad(); if (route() === 'bc' && !UI.rep) reportPreset('today'); if (route() === 'giao') shipLoad(); else shipLoad(true); if (route() === 'bep') prepLoad();
 }
 
