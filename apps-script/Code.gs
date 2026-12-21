@@ -2820,7 +2820,9 @@ const NS_QUIT_COLS = ['Mã', 'Mã nhân sự', 'Họ và tên', 'Ngày làm cu�
 const NS_CHEDO_COLS = ['Bộ phận', 'Cơ sở lương', 'Mức lương (đ)', 'Công chuẩn tháng', 'Thử việc', 'Lương thử việc (%)', 'Ngày nghỉ mỗi tháng', 'Ngày nghỉ cố định', 'Báo nghỉ trước (ngày)',
   'Giờ làm', 'Chế độ khác', 'Người cập nhật', 'Cập nhật lúc'];
 const NS_TRAIN_COLS = ['Mã', 'Mã nhân sự', 'Họ và tên', 'Mã vị trí', 'Chặng', 'Năng lực', 'Nhân viên tích', 'Kết quả', 'Người xác nhận', 'Ghi chú', 'Cập nhật lúc'];
-const NS_HNV_COLS = ['Mã nhân sự', 'Họ và tên', 'Số điện thoại', 'Ngày bắt đầu', 'Trạng thái', 'Ghi chú cần thiết', 'Người phụ trách', 'Lộ trình đào tạo thêm', 'Cập nhật lúc'];
+// 21/12 tối chị dặn: mỗi nhân sự có số tài khoản để chị tự tạo QR chuyển lương (web chỉ người có quyền lương / Vận hành với thời vụ, HNV thấy)
+const NS_BANK = ['Ngân hàng', 'Số tài khoản', 'Chủ tài khoản'];
+const NS_HNV_COLS = ['Mã nhân sự', 'Họ và tên', 'Số điện thoại', 'Ngày bắt đầu', 'Trạng thái', 'Ghi chú cần thiết', 'Người phụ trách', 'Lộ trình đào tạo thêm', 'Cập nhật lúc', 'Ngân hàng', 'Số tài khoản', 'Chủ tài khoản'];
 const NS_LICH_COLS = ['Mã', 'Ngày', 'Mã nhân sự', 'Họ và tên', 'Vai trò', 'Từ giờ', 'Đến giờ', 'Số giờ', 'Cho đoàn', 'Mã order', 'Trạng thái', 'Người xếp', 'Cập nhật lúc'];
 const NS_BONUS_COLS = ['Mã', 'Bộ phận', 'Loại', 'Nội dung', 'Mức', 'Cách tính', 'Điều kiện', 'Trạng thái', 'Người cập nhật', 'Cập nhật lúc'];
 // Đăng tuyển (chị dặn 21/12): mỗi đợt tuyển một dòng; Lịch phỏng vấn mỗi ứng viên một dòng (web chỉ đọc, chị ghi trên Sheets)
@@ -2846,8 +2848,8 @@ const NS_TABS = {
   chedo: ['Chế độ theo bộ phận', 1, ['Bộ phận'], NS_CHEDO_COLS],
 };
 // Cột web được tự thêm vào cuối tab có sẵn (Nhân sự): ngày nghỉ cố định, lộ trình đào tạo gán thêm
-NS_TABS.person.push(null, ['Ngày nghỉ cố định', 'Lộ trình đào tạo thêm']);
-const NS_TEXT = ['Số điện thoại', 'Mã nhân sự', 'Mã khoản', 'Kỳ lương', 'Mã', 'Chặng', 'Mã đợt'];
+NS_TABS.person.push(null, ['Ngày nghỉ cố định', 'Lộ trình đào tạo thêm'].concat(NS_BANK));
+const NS_TEXT = ['Số tài khoản', 'Số điện thoại', 'Mã nhân sự', 'Mã khoản', 'Kỳ lương', 'Mã', 'Chặng', 'Mã đợt'];
 
 function nsSheet_(kind) {
   const t = NS_TABS[kind];
@@ -2868,7 +2870,7 @@ function ns_() {
   const code = (o) => /^(NS|HNV|TV)-/.test(String(o['Mã nhân sự'] || ''));
   out.staff = table_(P, 'Nhân sự', 7).filter(code).map((o) => pick_(o, ['Mã nhân sự', 'Họ và tên', 'Mã vị trí chính', 'Tên vị trí', 'Số điện thoại', 'Ngày bắt đầu',
     'Trạng thái', 'Loại hợp đồng', 'Link hồ sơ / hợp đồng', 'Người phụ trách', 'Ghi chú cần thiết', 'Ngày kết thúc', 'Tình trạng đào tạo', 'Ngày nghỉ cố định', 'Lộ trình đào tạo thêm', 'Cơ sở lương hiện hành',
-    'Lương tháng / đơn giá (đ)', 'Công chuẩn tháng', 'Ngày hiệu lực lương', 'Căn cứ / thỏa thuận lương', 'Ghi chú lương', 'Department ID (tự động)']));
+    'Lương tháng / đơn giá (đ)', 'Công chuẩn tháng', 'Ngày hiệu lực lương', 'Căn cứ / thỏa thuận lương', 'Ghi chú lương', 'Department ID (tự động)'].concat(NS_BANK)));
   // Vị trí: bảng vị trí (tiêu đề hàng 7) và bảng 5 tiêu chí + tỷ trọng (dòng tiêu đề có TC1)
   const vs = ss.getSheetByName('Vị trí'), vv = vs.getRange(1, 1, vs.getLastRow(), 12).getDisplayValues();
   out.pos = []; out.tc = {};
