@@ -21,6 +21,8 @@ function pos_lock(callable $fn)
     try { return $fn(); } finally { flock($fp, LOCK_UN); fclose($fp); }
 }
 
+/** Bé trong đơn: n = bé có vé, bb = bé không vé mặc bà ba (có cọc). */
+function pos_kids($k): ?array { if (!is_array($k)) return null; $n = max(0, min(200, (int) ($k['n'] ?? 0))); $bb = max(0, min(200, (int) ($k['bb'] ?? 0))); return $n || $bb ? ['n' => $n, 'bb' => $bb] : null; }
 function pos_now(): DateTime { return new DateTime('now', new DateTimeZone('Asia/Ho_Chi_Minh')); }
 function pos_month_key(string $day): string { return 'pos_' . substr($day, 0, 4) . '_' . substr($day, 5, 2); }
 
@@ -380,7 +382,9 @@ function pos_bill_save(array $in, string $by): array
         'ptsUse' => $ptsUse, 'ptsV' => $ptsV, 'ptsEarn' => $phone !== '' && $cfg['earn'] > 0 ? intdiv($total, $cfg['earn']) : 0,
         'pre' => $pre, 'total' => $total, 'pay' => $pay, 'tmA' => $tmA, 'ckA' => $total - $tmA,
         'got' => $pay === 'TM' ? max($total + $coc, (int) preg_replace('/\D/', '', (string) ($in['got'] ?? '0'))) : ($pay === 'HH' ? max($tmA + $cocTm, (int) preg_replace('/\D/', '', (string) ($in['got'] ?? '0'))) : $total + $coc),
-        'cust' => $cust, 'table' => mb_substr(trim((string) ($in['table'] ?? '')), 0, 30), 'st' => 'ok', 'key' => mb_substr((string) ($in['key'] ?? ''), 0, 40), 'memo' => $pay === 'TM' ? '' : mb_substr(preg_replace('/[^A-Za-z0-9 ]/', '', (string) ($in['memo'] ?? '')), 0, 40)] + ($ship ? ['ship' => $ship] : []) + (pos_serve($in['serve'] ?? '') !== '' ? ['serve' => pos_serve($in['serve'] ?? '')] : []) + ($off ? ['off' => pos_now()->format('d/m H:i')] : []) + ($rent ? ['coc' => ['dep' => $coc, 'tm' => $cocTm]] : []);
+        'cust' => $cust, 'table' => mb_substr(trim((string) ($in['table'] ?? '')), 0, 30), 'st' => 'ok', 'key' => mb_substr((string) ($in['key'] ?? ''), 0, 40), 'memo' => $pay === 'TM' ? '' : mb_substr(preg_replace('/[^A-Za-z0-9 ]/', '', (string) ($in['memo'] ?? '')), 0, 40)] + ($ship ? ['ship' => $ship] : []) + (pos_serve($in['serve'] ?? '') !== '' ? ['serve' => pos_serve($in['serve'] ?? '')] : []) + ($off ? ['off' => pos_now()->format('d/m H:i')] : []) + ($rent ? ['coc' => ['dep' => $coc, 'tm' => $cocTm]] : [])
+        // 21/12 chị dặn: đơn có bé (có vé / không vé mặc bà ba phải cọc) để chuẩn bị cho bé
+        + (($kids = pos_kids($in['kids'] ?? null)) ? ['kids' => $kids] : []);
     return pos_lock(function () use ($bill, $day, $rent, $now) {
         $k = pos_month_key($day); $d = jload($k, ['bills' => [], 'seq' => []]);
         // bấm 2 lần (mạng chậm): cùng khoá máy quầy thì trả lại hoá đơn đã lưu
