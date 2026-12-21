@@ -269,7 +269,10 @@
     myDaily: () => D.tasks().filter((t) => t['Loại'] === 'Hằng ngày' && (!myDepts().length || inMyDept(t))),
     careMonth: () => (S.data.care || []).filter((c) => { const d = pdate(c['Ngày follow tiếp']); if (!d) return /cần/i.test(c['Trạng thái follow-up']); const t = today(); return d.getFullYear() < t.getFullYear() || (d.getFullYear() === t.getFullYear() && d.getMonth() <= t.getMonth()); }),
     pipeOpen: () => (S.data.pipeline || []).filter((p) => !/thắng|thua|hủy|huỷ|hoàn tất|đã chốt/i.test(p['Giai đoạn'])),
-    requests: () => (S.data.requests || []).filter((r) => r['Quyết định'] !== 'Đã xoá').map((r) => ({ ...r, _st: reqStatus(r) })).reverse(),
+    // 21/12 Duy góp ý: phiếu đã có phiếu "Sửa phiếu" (chưa bị từ chối, chưa xoá) thì ẩn phiếu cũ, chỉ còn phiếu sửa
+    requests: () => { const all = (S.data.requests || []).filter((r) => r['Quyết định'] !== 'Đã xoá');
+      const fixed = new Set(all.filter((r) => r['Phiếu gốc'] && !/Từ chối|Hủy|Huỷ/.test(r['Quyết định'] || '')).map((r) => r['Phiếu gốc']));
+      return all.filter((r) => !fixed.has(r['Mã yêu cầu'])).map((r) => ({ ...r, _st: reqStatus(r) })).reverse(); },
     incidents: () => (S.data.incidents || []).slice().reverse(),
     incOpen: () => D.incidents().filter((x) => !/Đã xong/.test(x['Trạng thái'])),
     projects: () => (S.data.projects || []).filter((p) => !/hoàn thành|tạm dừng|hủy/i.test(p['Trạng thái kế hoạch'])),
@@ -966,10 +969,8 @@
         const items = ps.filter((p) => (p['Giai đoạn'] || 'Chưa phân loại') === s);
         return `<div class="col"><h3>${esc(s)}<span>${items.length}</span></h3>${items.map((p) => `<div class="mini">
           <div class="t">${esc(p['Khách hàng'])}</div>
-          <div class="s">${esc(p['Nhu cầu / chương trình'])}</div>
-          ${p['Hành động tiếp'] ? `<div class="s">👉 ${esc(p['Hành động tiếp'])}${p['Ngày hành động'] ? ' · ' + esc(p['Ngày hành động']) : ''}</div>` : ''}
-          ${p['SĐT liên hệ'] ? `<div class="s">📞 ${phoneLinks(p['SĐT liên hệ'])}</div>` : can('lien_he') ? '<div class="s muted">📞 chưa có số, ghi vào cột “SĐT liên hệ” ở Sales Pipeline</div>' : ''}
-          <div class="s">${esc([p['Phụ trách'], p['Tỉnh / thành'], p['Nguồn']].filter(Boolean).join(' · '))}</div></div>`).join('')}</div>`;
+          <div class="s">${p['Phụ trách'] ? 'Sale: <b>' + esc(p['Phụ trách']) + '</b> · ' : ''}${esc(p['Giai đoạn'] || 'Chưa phân loại')}</div>
+          ${p['SĐT liên hệ'] ? `<div class="s">📞 ${phoneLinks(p['SĐT liên hệ'])}</div>` : can('lien_he') ? '<div class="s muted">📞 chưa có số</div>' : ''}</div>`).join('')}</div>`;
       }).join('') || '<div class="empty">Chưa có cơ hội đang mở.</div>'}</div>`;
     },
 
@@ -1127,7 +1128,7 @@
       const canPhieu = canAny(['denghi', 'denghi_all', 'duyetchi', 'thanhtoan']), canNhanh = canAny(['thuchi', 'thuchi_all']);
       const tv = !canPhieu ? 'nhanh' : !canNhanh ? 'phieu' : (S.tcView || 'phieu');
       const seg = canPhieu && canNhanh ? `<div class="seg"><button data-tc="phieu" class="${tv === 'phieu' ? 'on' : ''}">Đề nghị chi & tạm ứng</button><button data-tc="nhanh" class="${tv === 'nhanh' ? 'on' : ''}">Thu chi gần đây</button></div>` : '';
-      const btns = `<div class="row" style="margin-left:auto">${can('thuchi') ? '<button class="btn ghost" id="addq">＋ Nhập thu chi</button>' : ''}${can('denghi') ? '<button class="btn sun" id="addr">＋ Đề nghị chi / tạm ứng</button>' : ''}</div>`;
+      const btns = `<div class="row" style="margin-left:auto">${can('thuchi') ? '<button class="btn ghost" id="addq">＋ Nhập thu chi</button>' : ''}${can('denghi') ? '<button class="btn sun" id="addr">＋ Đề nghị chi / tạm ứng / chờ chi</button>' : ''}</div>`;
       if (tv === 'nhanh') {
         const q = (S.data.quick || []).slice().reverse().slice(0, 30);
         // 19/12: khoản đã bỏ vì trùng không cộng; khoản giống hệt nhau (cùng người, thu/chi, số tiền, nội dung) báo "Có thể trùng"
@@ -3095,7 +3096,8 @@
     const pj = D.projects();
     const d = today(), iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const el = sheet(`<form class="form" id="qf"><h2>Nhập thu chi</h2>
-      <div class="tt"><button type="button" data-t="Thu" class="thu">＋ Thu</button><button type="button" data-t="Chi" class="chi on">－ Chi</button></div>
+      <div class="tt" ${can('denghi') ? 'style="grid-template-columns:repeat(3,1fr)"' : ''}><button type="button" data-t="Thu" class="thu">＋ Thu</button><button type="button" data-t="Chi" class="chi on">－ Chi</button>${can('denghi') ? '<button type="button" data-t="Chờ chi" class="chi">⏳ Chờ chi</button>' : ''}</div>
+      <div class="small muted" id="qtip" style="display:none">Chờ chi: khoản cần chi nhưng chưa chi (vượt mức quản lý được chi, hoặc chờ chị duyệt). Ghi thành phiếu Chờ chi, chị duyệt rồi mới chi.</div>
       <label>Số tiền<input name="amount" inputmode="numeric" placeholder="Ví dụ 350.000" required></label>
       <label>Nội dung<input name="content" placeholder="Mua phân bón, thu cọc trường ABC…" required></label>
       <label>Ngày<input name="date" type="date" value="${iso}"></label>
@@ -3107,7 +3109,7 @@
     let type = 'Chi', force = false, noProofOk = false;
     f.files.onchange = () => { noProofOk = false; }; // force: đã báo "ghi rồi", bấm Gửi lần nữa là ghi thật
     f.oninput = () => { force = false; };
-    f.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { type = b.dataset.t; f.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === b)); }));
+    f.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { type = b.dataset.t; f.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === b)); f.querySelector('#qtip').style.display = type === 'Chờ chi' ? '' : 'none'; }));
     f.amount.oninput = () => { const n = num(f.amount.value); f.amount.value = n ? n.toLocaleString('vi-VN') : ''; };
     setTimeout(() => f.amount.focus(), 50);
     f.onsubmit = async (e) => {
@@ -3115,6 +3117,17 @@
       const v = Object.fromEntries(new FormData(f)); delete v.files;
       const [y, m, dd] = (v.date || '').split('-');
       const btn = f.querySelector('.btn'); if (btn.disabled) return;
+      // 21/12 Duy góp ý: nhập được khoản Chờ chi ngay ở Nhập thu chi → ghi thành phiếu Chờ chi (YeuCauChi), chị duyệt
+      if (type === 'Chờ chi') {
+        btn.disabled = true; btn.textContent = 'Đang ghi…';
+        try {
+          const files = await packAll(f.files, btn);
+          const note = [v.content, v.method ? 'Hình thức: ' + v.method : ''].filter(Boolean).join(' | ');
+          await api('request', { type: 'Chờ chi', amount: v.amount, content: note, due: dd ? `${dd}/${m}/${y}` : '', ref: '', project: v.project || '', original: '', files });
+          el.remove(); S.tcView = 'phieu'; S.rqView = 'over'; render(); S.toast = 'Đã ghi phiếu Chờ chi ' + money(num(v.amount)); toast(); load();
+        } catch (err) { el.querySelector('#qmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = 'Gửi'; }
+        return;
+      }
       // 21/12 chị dặn: khoản nào cũng phải có ảnh chứng từ; chưa có vẫn cho gửi nhưng hỏi lại và khoản đó tô đỏ
       if (!f.files.files.length && !noProofOk) { noProofOk = true; el.querySelector('#qmsg').innerHTML = '<div class="msg err">Chưa có ảnh chứng từ. Chụp hoá đơn hoặc ảnh chuyển khoản rồi gửi. Chưa có thật thì bấm <b>Gửi, bổ sung ảnh sau</b>: khoản này sẽ tô đỏ tới khi thêm ảnh.</div>'; btn.textContent = 'Gửi, bổ sung ảnh sau'; return; }
       btn.disabled = true; const label = btn.textContent; btn.textContent = 'Đang ghi…';
