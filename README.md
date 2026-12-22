@@ -77,6 +77,11 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 - Sự cố: luôn ghi vào file "VCN Nội bộ · Góp ý hệ thống" tab Sổ sự cố. Khách phàn nàn ghi thêm 1 dòng sang Sales OS · Khiếu nại & phản hồi; An toàn, Cơ sở vật chất, Cây / khu vườn ghi thêm sang Operation OS · Hạng mục & sự cố (cột N–R, ISS mới).
 - Ghi vào Sheets chỉ qua các thao tác: cập nhật trạng thái/báo cáo task (Task OS · Giao việc) và thêm dòng Nhập nhanh (Financial OS, trạng thái Chờ đối soát).
 
+## Đào tạo Sale (dao-tao-sale.php, chị dặn 22/12)
+- `noibo.vuoncuangoai.com/dao-tao-sale`: 7 mục (clip, bài tập), sơ đồ tình huống, tra câu trả lời, tập báo giá bằng mã trường tập (xong thì xoá mã), trang chấm. Cần đăng nhập và quyền `phong_sale` (học) hoặc `phong_vanhanh` (học và chấm).
+- Nội dung khoá ở `app/dts/*.bin` vì kho mã công khai. Chị dán mã mở một lần (`data/dts_key.json`). Đóng gói lại bằng `tools/dao-tao-sale/pack.php`, dùng đúng khoá cũ.
+- Bài làm lưu `data/dts.json`, chưa gửi về Sheets. Mã trường tập không tạo khách trong Sales OS.
+
 ## Đăng ký ca làm (lichnhansu.php, chị dặn 22/12)
 - `noibo.vuoncuangoai.com/lichnhansu`: các bạn xem lịch tháng ca cần người, lương, thưởng, hỗ trợ, yêu cầu rồi đăng ký. Không đăng nhập, không gắn lên website, noindex. Không hiện SĐT, tên đoàn, ghi chú nội bộ.
 - Đặt người ở Phòng Vận hành › Điều phối việc (vẫn là order nhân công `data/vhb_glob.json › orders`, thêm open, lock, title, amt, unit, bonus, perks, req, train, job, `reg[]`). Logic ở `app/dangkyca.php`.
