@@ -451,6 +451,7 @@
       const base = location.origin + location.pathname.replace(/[^/]*$/, ''), link = st.tool['rv:' + cid] || ((r.rv || {}).url ? base + r.rv.url : '');
       const rvBtn = has('sale') && !done(r, 'rv') ? (link ? `<div class="cd-qr">${qrSvg(link)}<div><b>Link đánh giá cho ${esc(kh.ai)}</b><br><input type="text" readonly value="${esc(link)}" onclick="this.select()"><br><button class="cd-btn" data-cd="copy" data-v="${esc(rvMsg(r, link))}" data-ok="Đã chép tin, dán vào Zalo gửi ${esc(kh.ai)}">Chép tin gửi ${esc(kh.ai)}</button> <button class="cd-btn ghost" data-cd="copy" data-v="${esc(link)}">Chỉ chép link</button></div></div>` : `<p><button class="cd-btn" data-cd="link" data-c="${esc(cid)}" data-kind="rv">⭐ Tạo link đánh giá gửi ${esc(kh.ai)}</button> <span class="cd-sm cd-mut">Tạo một lần là link để sẵn ở đây. ${esc(kh.Ai)} đánh giá xong là hồ sơ tự khoá.</span></p>`) : '';
       const ph = photoBox(cid, r);
+      if (done(r, 'rv') && !d.s && !chi()) return ph + kcHtml + iss + '<p>Cô đã đánh giá xong. Chị xem phần này.</p>';
       if (done(r, 'rv')) return ph + kcHtml + iss + `<p class="cd-big">${'★'.repeat(d.s || 0)}<span class="cd-mut">${'★'.repeat(5 - (d.s || 0))}</span></p><p>“${esc(d.t || '')}”</p>${(d.s || 0) <= 3 ? '<p class="cd-red">Đã tự mở việc cho chị xử lý trong Task OS</p>' : ''}`;
       if (!isCur) return ph + iss;
       return rvBtn + ph + kcHtml + iss;
@@ -461,7 +462,7 @@
   function summary(r, k) {
     const x = money(r), s = r[k] || {};
     if (!s.done) return '';
-    return { hd: 'Báo cọc ' + vnd(x.dep), coc: 'Đã nhận cọc ' + vnd(x.dep), cb: (D(r, 'cb').hnv || []).length + ' hoạt náo viên', ngay: x.kids + ' bé thực tế · niêm phong ' + (D(r, 'ngay').niem || ''), ky: onlySale() ? 'Cô đã ký' : s.by + ' ký', tt: 'Đã thu đủ', csk: 'Đã chăm sóc', rv: (D(r, 'rv').s || 0) + ' sao · ' + (D(r, 'rv').iss || []).length + ' vấn đề' }[k] || '';
+    return { hd: 'Báo cọc ' + vnd(x.dep), coc: 'Đã nhận cọc ' + vnd(x.dep), cb: (D(r, 'cb').hnv || []).length + ' hoạt náo viên', ngay: x.kids + ' bé thực tế · niêm phong ' + (D(r, 'ngay').niem || ''), ky: onlySale() ? 'Cô đã ký' : s.by + ' ký', tt: 'Đã thu đủ', csk: 'Đã chăm sóc', rv: (D(r, 'rv').s ? D(r, 'rv').s + ' sao · ' : 'Cô đã đánh giá · ') + (D(r, 'rv').iss || []).length + ' vấn đề' }[k] || '';
   }
   function khung(cid, only) {
     // Đoàn đã xong 8 bước, hồ sơ đã khoá vào lưu trữ: hiện tóm tắt lượt đã xong, không mở lượt mới trống (lỗi 19/12)

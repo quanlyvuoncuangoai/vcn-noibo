@@ -545,7 +545,8 @@ function payCalc(s, m) {
   const ex = (D.extra || []).filter((x) => x['Mã nhân sự'] === id && x['Kỳ lương'] === ky && x['Trạng thái duyệt'] !== 'Hủy');
   return { p, a, base, std, kind, ca, adj, cong, luong, bonus, plus, minus, net: isNaN(luong) ? NaN : luong + plus - minus, ex, ky };
 }
-function bonusGroups() { const g = ['Chung'].concat(depts()); (D.bonus || []).forEach((b) => { if (b['Bộ phận'] && !g.includes(b['Bộ phận'])) g.push(b['Bộ phận']); }); return g; }
+// Bộ phận có nhiều vị trí (Vận hành: quản lý, quầy…) thì thêm từng vị trí, để mỗi người chỉ thấy mức của mình
+function bonusGroups() { const g = ['Chung'].concat(depts()); (D.pos || []).forEach((p) => { if (p.name && p.dept && !g.includes(p.name) && D.pos.filter((x) => x.dept === p.dept).length > 1) g.push(p.name); }); (D.bonus || []).forEach((b) => { if (b['Bộ phận'] && !g.includes(b['Bộ phận'])) g.push(b['Bộ phận']); }); return g; }
 const isSaleDept = (g) => /sale|kinh doanh|booking/i.test(g);
 function bonusSec() {
   const bs = D.bonus || [];
@@ -593,7 +594,7 @@ function payForm(s) {
   const inp = (k, lbl, ph) => `<label>${lbl || k}<input name="${esc(k)}" value="${v(k)}" inputmode="numeric" placeholder="${ph || '0 nếu không có'}" ${lock ? 'disabled' : ''}></label>`;
   const o = modal(`<h2>Lương ${mlabel(S.month)} · ${esc(s['Họ và tên'])}</h2>
     <div class="ctx">Mức ${money(c.base)} · ${esc(c.kind || 'chưa có cơ sở')} · công chuẩn ${isNaN(c.std) ? '<b class="red">thiếu</b>' : c.std} · ca quy đổi ${isNaN(c.ca) ? '<b>chưa chấm</b>' : c.ca}${c.a['Duyệt tháng'] !== 'Đã duyệt' ? ' (chấm công chưa duyệt)' : ''}
-      <br>Lương theo công ước tính: <b>${money(c.luong)}</b>${(() => { const g = deptOf(posOf(s)), bs = (D.bonus || []).filter((b) => b['Bộ phận'] === g && b['Trạng thái'] === 'Đang áp dụng'); return bs.length ? `<br>🎁 Bộ phận ${esc(g)} được thêm: ${bs.map((b) => esc(b['Loại'] + ' ' + b['Nội dung'] + (b['Mức'] ? ' (' + b['Mức'] + ')' : ''))).join('; ')}` : ''; })()}${c.ex.length ? `<br>Khoản trả thêm kỳ ${c.ky}: ${c.ex.map((x) => esc(x['Mục lớn']) + ' ' + money(x['Số tiền (đ)'])).join(', ')} (tính riêng, tránh trùng)` : ''}</div>
+      <br>Lương theo công ước tính: <b>${money(c.luong)}</b>${(() => { const g = deptOf(posOf(s)), bs = (D.bonus || []).filter((b) => [g, posName(posOf(s)), 'Chung'].includes(b['Bộ phận']) && b['Trạng thái'] === 'Đang áp dụng'); return bs.length ? `<br>🎁 Bộ phận ${esc(g)} được thêm: ${bs.map((b) => esc(b['Loại'] + ' ' + b['Nội dung'] + (b['Mức'] ? ' (' + b['Mức'] + ')' : ''))).join('; ')}` : ''; })()}${c.ex.length ? `<br>Khoản trả thêm kỳ ${c.ky}: ${c.ex.map((x) => esc(x['Mục lớn']) + ' ' + money(x['Số tiền (đ)'])).join(', ')} (tính riêng, tránh trùng)` : ''}</div>
     <div class="row2">${inp('Điều chỉnh công trả lương', 'Điều chỉnh công (phép, lễ…)')}<label>Vị trí đánh giá<select name="Mã vị trí đánh giá" ${lock ? 'disabled' : ''}>${(D.pos || []).map((x) => `<option ${(p['Mã vị trí đánh giá'] || posOf(s)) === x.code ? 'selected' : ''}>${x.code}</option>`).join('')}</select></label></div>
     <div class="row3"><label>Bonus cao điểm<select name="Cách bonus cao điểm" ${lock ? 'disabled' : ''}>${['', 'Không có', 'Số tiền duyệt', 'Đơn giá × đơn vị'].map((x) => `<option ${(p['Cách bonus cao điểm'] || '') === x ? 'selected' : ''} value="${x}">${x || 'Chưa chốt'}</option>`).join('')}</select></label>${inp('Tiền / đơn giá bonus (đ)', 'Tiền / đơn giá')}${inp('Đơn vị bonus được duyệt', 'Số đơn vị')}</div>
     <div class="row2">${inp('Thưởng kết quả duyệt (đ)', 'Thưởng kết quả')}${inp('Phụ cấp / bổ sung duyệt (đ)', 'Phụ cấp, bổ sung')}</div>
@@ -1333,7 +1334,7 @@ const CHEDO_F = [['Cơ sở lương', 'vd. Lương tháng theo công / Theo gi�
   ['Lương thử việc (%)', 'vd. 85', 1], ['Ngày nghỉ mỗi tháng', 'vd. 4 ngày', 0], ['Ngày nghỉ cố định', 'vd. T2', 0], ['Báo nghỉ trước (ngày)', 'vd. 7', 0], ['Giờ làm', 'vd. 7:00 – 17:00', 0], ['Chế độ khác', 'bảo hiểm, cơm trưa, giữ xe…', 0]];
 const chedoOf = (g) => (D.chedo || []).find((r) => r['Bộ phận'] === g) || null;
 const CHEDO_HINT = { 'Chăm vườn': { 'Cơ sở lương': 'Lương tháng theo công', 'Mức lương (đ)': '8.000.000đ/tháng', 'Thử việc': 'Làm thử 1 tuần rồi đánh giá nhanh; chọn thì thử việc 1 tháng 85% lương; làm tốt trả lương cứng', 'Lương thử việc (%)': '85' } };
-const pplOfDept = (g) => active().filter((s) => !isOwner(s) && (g === 'Chung' ? !deptOf(posOf(s)) : deptOf(posOf(s)) === g));
+const pplOfDept = (g) => active().filter((s) => !isOwner(s) && (g === 'Chung' ? !deptOf(posOf(s)) : deptOf(posOf(s)) === g || posName(posOf(s)) === g));
 V.luong = () => {
   const gs = [...new Set(bonusGroups())];
   if (!gs.includes(S.ld)) S.ld = gs[1] || 'Chung';
@@ -1346,7 +1347,7 @@ V.luong = () => {
 };
 const LV = {};
 LV.cv = (g) => {
-  const ps = (D.pos || []).filter((p) => (p.dept || p.name) === g);
+  const ps = (D.pos || []).filter((p) => (p.dept || p.name) === g || p.name === g);
   return ps.length ? `<div class="box list">${ps.map((p) => { const tc = tcOf(p.code), pp = active().filter((s) => posOf(s) === p.code);
     return `<details class="vt-row"><summary><b>${esc(p.code)}</b> ${esc(p.name)}<span class="sp"></span><span class="muted sm">${pp.length}/${esc(p.n || '?')} người</span></summary>
       ${p.st ? `<div class="muted sm" style="margin-top:6px">${esc(p.st)}</div>` : ''}

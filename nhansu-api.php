@@ -61,11 +61,12 @@ try {
                 // Tab Học & thưởng (chị dặn 19/12): mỗi người thấy thưởng của bộ phận mình đang áp dụng và khoản trả thêm của mình
                 'extra' => array_map(fn($r) => $pick($r, ['Mã khoản', 'Kỳ lương', 'Loại khoản', 'Mục lớn', 'Mục chi tiết', 'Số tiền (đ)', 'Trạng thái duyệt']), $mine($d['extra'] ?? [])),
             ];
-            $myDept = '';
-            foreach (($d['pos'] ?? []) as $p) if (($p['code'] ?? '') !== '' && ($p['code'] ?? '') === ($me['Mã vị trí chính'] ?? '')) { $myDept = (string) (($p['dept'] ?? '') ?: ($p['name'] ?? '')); break; }
+            $myDept = ''; $myPos = ''; // chính sách ghi theo bộ phận hoặc theo đúng tên vị trí (22/12: mỗi người chỉ thấy mức của vị trí mình)
+            $vt = (string) ($me['Mã vị trí chính'] ?? '') ?: (str_starts_with($myId, 'HNV-') ? 'VT05' : '');
+            foreach (($d['pos'] ?? []) as $p) if (($p['code'] ?? '') !== '' && ($p['code'] ?? '') === $vt) { $myPos = (string) ($p['name'] ?? ''); $myDept = (string) (($p['dept'] ?? '') ?: $myPos); break; }
             $o['my']['dept'] = $myDept;
-            $o['my']['bonus'] = array_values(array_filter($d['bonus'] ?? [], fn($r) => $myDept !== '' && ($r['Bộ phận'] ?? '') === $myDept && ($r['Trạng thái'] ?? '') === 'Đang áp dụng'));
-            $o['my']['policy'] = preg_match('/sale|kinh doanh|booking/iu', $myDept) ? array_values(array_filter($d['policy'] ?? [], fn($r) => !preg_match('/ngưng|dừng|bỏ/iu', (string) ($r['Trạng thái'] ?? '')))) : [];
+            $o['my']['bonus'] = array_values(array_filter($d['bonus'] ?? [], fn($r) => $myDept !== '' && in_array($r['Bộ phận'] ?? '', [$myDept, $myPos, 'Chung'], true) && ($r['Trạng thái'] ?? '') === 'Đang áp dụng'));
+            $o['my']['policy'] = preg_match('/sale|kinh doanh|booking/iu', $myDept) ? array_values(array_filter($d['policy'] ?? [], fn($r) => preg_match('/^(đang áp dụng|đã duyệt)$/iu', trim((string) ($r['Trạng thái'] ?? ''))) === 1)) : [];
             if ($full) {
                 $o['staff'] = $luong ? $staff : array_map(fn($s) => array_diff_key($s, array_flip(NS_PAY_STAFF)), $staff);
                 foreach (['evals', 'att', 'trainLog', 'quit'] as $k) $o[$k] = $d[$k] ?? [];

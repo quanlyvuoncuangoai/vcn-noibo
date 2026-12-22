@@ -385,7 +385,10 @@ try {
                 if (in_array($step, ['hd', 'coc'], true)) cd_vh_alert($cid, $by);
                 out(['ok' => true, 'row' => $row]);
             }
-            out(['ok' => true, 'rows' => jload('close_flow', [])['rows'] ?? new stdClass()]);
+            require_once __DIR__ . '/app/chotdoan.php';
+            $rows = jload('close_flow', [])['rows'] ?? [];
+            if (cd_kin($u)) $rows = array_map(fn($r) => is_array($r) ? cd_an_rv($r) : $r, $rows);
+            out(['ok' => true, 'rows' => $rows ?: new stdClass()]);
         // Hoa hồng Sale: chi và tạm ứng hoa hồng, lập phiếu chi nối Finance OS (chị dặn 19/12)
         case 'hoahong':
         case 'hhSave':

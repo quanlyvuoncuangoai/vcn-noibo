@@ -41,6 +41,29 @@ function cd_vhb_grade(array $r): array
     if ($khan) $why[] = $khan . ' sự cố Khẩn';
     return ['st' => $why ? 'giu' : 'dat', 'why' => $why ? implode(' · ', $why) : 'Đạt', 's' => $s, 'khan' => $khan];
 }
+/**
+ * Chị chốt 22/12: mỗi đoàn hai phần riêng. Quản lý vận hành 1% khi đoàn chạy đủ chương trình; hoạt náo viên 1% khi được cô khen.
+ * Cô khen: chị tích khi duyệt; chưa tích thì lấy mục "Hoạt náo viên" cô chấm đủ 5 sao.
+ */
+const VHB_HNV = 1;
+function cd_vhb_khen(array $r, ?array $dc): bool
+{
+    if (isset($dc['kh'])) return $dc['kh'] === '1';
+    return (int) ($r['rv']['d']['c']['hnv'] ?? 0) >= 5;
+}
+/** Người nhận phần Quản lý vận hành: chị đã chọn thì theo chị, chưa chọn thì người đang làm vị trí VT01 (chỉ khi có đúng một người). */
+function vhb_mgr(array $cfg, array $staff): string
+{
+    if (($cfg['ns'] ?? '') !== '') return (string) $cfg['ns'];
+    $L = array_values(array_filter($staff, fn($p) => ($p['Mã vị trí chính'] ?? '') === 'VT01' && !preg_match('/nghỉ|thôi/iu', (string) ($p['Trạng thái'] ?? ''))));
+    return count($L) === 1 ? (string) ($L[0]['Mã nhân sự'] ?? '') : '';
+}
+/** Tên vị trí VT01 trong People OS › Vị trí: chính sách ghi theo vị trí thì chỉ người giữ vị trí đó thấy. */
+function vhb_vt01(): string
+{
+    foreach (ns_data(false)['pos'] ?? [] as $p) if (($p['code'] ?? '') === 'VT01' && ($p['name'] ?? '') !== '') return (string) $p['name'];
+    return 'Vận hành';
+}
 /** Khoá quyết định thưởng của một lượt đoàn: mã đoàn + lúc Tài chính xác nhận thu đủ. */
 function cd_vhb_key(string $cid, array $r): string { return $cid . '|' . (string) ($r['tt']['at'] ?? ''); }
 
@@ -72,10 +95,21 @@ function cd_done(array $r, string $k): bool { return !empty($r[$k]['done']); }
 function cd_current(array $r): string { foreach (array_keys(CD_STEPS) as $k) if (!cd_done($r, $k)) return $k; return ''; }
 
 /** Phần người này được xem. Sale không xem biên bản cô ký; chỉ chị và Sale thấy hoa hồng. */
+/**
+ * Chị dặn 22/12: người nhận thưởng đoàn không được xem cô nhận xét, chấm sao. Vận hành (không giữ Phòng Sale) chỉ biết cô đã đánh giá.
+ */
+function cd_kin(array $u): bool { return ($u['role'] ?? '') !== 'chi' && can($u, 'phong_vanhanh') && !can($u, 'phong_sale'); }
+function cd_an_rv(array $r): array
+{
+    if (isset($r['rv']['d'])) $r['rv']['d'] = array_intersect_key((array) $r['rv']['d'], ['iss' => 1, 'kc' => 1, 'gift' => 1, 'at' => 1]);
+    return $r;
+}
+
 function cd_view(array $r, array $roles): array
 {
     $chi = in_array('chi', $roles, true);
-    $only_sale = $roles === ['sale'];
+    if (in_array('kin', $roles, true)) $r = cd_an_rv($r);
+    $only_sale = array_values(array_diff($roles, ['kin'])) === ['sale'];
     if ($only_sale && isset($r['ky'])) $r['ky'] = array_intersect_key($r['ky'], ['done' => 1, 'at' => 1, 'by' => 1, 'kids' => 1, 'doc' => 1]);
     if (!$chi && !in_array('sale', $roles, true)) unset($r['com']);
     unset($r['ky']['tok'], $r['rv']['tok']);
@@ -147,7 +181,7 @@ function cd_task_done(string $cid, string $k, string $by): void
 const CD_TASK_FOR = ['hd' => 'coc', 'coc' => 'cb', 'tt' => 'csk'];
 
 /**
- * Thưởng Vận hành (chị dặn 19/12 13:31): 1% doanh thu mỗi đoàn tới thành công (Tài chính xác nhận thu đủ).
+ * Thưởng Quản lý vận hành (chị dặn 19/12, chốt lại 22/12): 1% doanh thu mỗi đoàn chạy đủ chương trình, Tài chính xác nhận thu đủ. Hoạt náo viên tính riêng, xem cd_vhb_khen.
  * Cài đặt data/vh_bonus.json {rate, ns, name}: chị chọn người nhận. Mỗi đoàn ghi r.vhb và một dòng People OS › Khoản trả thêm (Chờ duyệt).
  */
 function vhb_cfg(): array { return jload('vh_bonus', []) + ['rate' => 1, 'ns' => '', 'name' => '']; }
