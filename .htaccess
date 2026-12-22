@@ -8,4 +8,5 @@ RedirectMatch 404 ^/(app|data|apps-script|tools|\.git)(/|$)
   RewriteEngine On
   RewriteCond %{HTTPS} off
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+  RewriteRule ^lichnhansu/?$ lichnhansu.php [L]
 </IfModule>

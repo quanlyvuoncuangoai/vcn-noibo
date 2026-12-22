@@ -637,8 +637,8 @@
     if (!can('phong_vanhanh')) return [];
     if ((S.vhNewL && Date.now() - (S.vhNewAt || 0) < 120000) || S.vhNewLoading) return S.vhNewL;
     S.vhNewLoading = true;
-    fetch('chotdoan-api.php?op=vhnew', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => { S.vhNewL = j.ok ? j.rows || [] : []; })
-      .catch(() => { S.vhNewL = S.vhNewL || []; }).finally(() => { S.vhNewLoading = false; S.vhNewAt = Date.now(); const n = (S.vhNewL || []).filter((x) => !x.ack).length; const ch = n !== S.vhNew; S.vhNew = n; if (ch || ['homnay', 'phong'].includes(route())) render(); });
+    fetch('chotdoan-api.php?op=vhnew', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => { S.vhNewL = j.ok ? j.rows || [] : []; S.vhHold = j.ok ? j.holds || 0 : 0; })
+      .catch(() => { S.vhNewL = S.vhNewL || []; }).finally(() => { S.vhNewLoading = false; S.vhNewAt = Date.now(); const n = (S.vhNewL || []).filter((x) => !x.ack).length; const ch = n !== S.vhNew || S.vhHold !== S.vhHoldSeen; S.vhNew = n; S.vhHoldSeen = S.vhHold; if (ch || ['homnay', 'phong'].includes(route())) render(); });
     return S.vhNewL;
   }
   function vhNewCard() {
@@ -1343,7 +1343,7 @@
   function roomBadge(r) {
     try {
       if (r.key === 'vanhanh') vhNewLoad();
-      if (r.key === 'vanhanh' && S.vhNew) return S.vhNew + lateOf(roomTasks(r)).length;
+      if (r.key === 'vanhanh' && (S.vhNew || S.vhHold)) return (S.vhNew || 0) + (S.vhHold || 0) + lateOf(roomTasks(r)).length;
       if (r.key === 'taichinh') { const f = apFin(); return f && !f.err ? f.coc.length + f.req.wait[0] + f.req.ok[0] + f.bud + f.kiot : 0; }
       if (S.user.role === 'chi' && AP_ROOM[r.key]) return apRoomCount(r.key, approvals());
       return lateOf(roomTasks(r)).length;
@@ -3576,6 +3576,11 @@
   const VB_TRAM=['Dẫn đoàn','Trạm làm nông','Trạm vẽ gốm','Trạm bắt cá','Trạm vật nuôi','Trạm trò chơi dân gian'];
   // Xếp người theo vai trò trong ngày, không chia nhỏ từng khu (chị dặn 19/12): HNV dẫn nhóm đi các hoạt động
   const VB_ROLE=['Quầy','Bếp','Phụ bếp','HNV cho bé','HNV cho đoàn','Nhân sự workshop','Hướng dẫn','Hỗ trợ','Nhà vệ sinh'];
+  // Loại việc đặt người (22/12): thêm livestream, đi trường, làm vườn; loại tự thêm nhớ theo mẫu đã lưu (vb.data.tpl)
+  const LO_ROLE=()=>[...new Set(['Livestream','Đi trường','Làm vườn',...VB_ROLE,...Object.keys(vb.data?.tpl||{})])];
+  const LO_C=[[/live/i,'#f7b3a4'],[/quầy/i,'#f9cf73'],[/hnv|hoạt náo/i,'#b7dba6'],[/trường/i,'#d9c8f0'],[/vườn/i,'#cfe0ef']],LO_P=['#f4b6d2','#a9dcd6','#e3d0a4','#f5bd94','#c3c9d6'];
+  const loColor=x=>{const l=LO_C.find(c=>c[0].test(x));if(l)return l[1];let h=0;for(const c of String(x))h=(h*31+c.charCodeAt(0))>>>0;return LO_P[h%LO_P.length];}; // cùng màu với lichnhansu.php
+  const LNS_URL='https://noibo.vuoncuangoai.com/lichnhansu';
   const vb={tab:'Hôm nay',open:'',team:'Tất cả',show:'',supDay:'',form:null,date:'',data:null,err:'',busy:false,sup:null,supErr:'',supLoading:false};
   const vbDate=()=>vh.day||(vh.day=today());
   const vbIso=()=>vhIso(vbDate());
@@ -3733,7 +3738,7 @@
       stepBox(1,'Kiểm tình trạng từng khu vực','Đã kiểm '+kn+'/'+zones.length+' khu'+(kbad?' · <b style="color:var(--red)">'+kbad+' khu cần xử lý</b>':''),
         '<button type="button" class="btn" data-vbtab="Khu &amp; sự cố">Vào kiểm khu</button>')+
       stepBox(2,'Bàn giao việc cho nhân sự',work.length+' người đi làm'+(off.length?' · '+off.length+' người nghỉ':'')+(()=>{const O=(vb.data?.orders||[]).filter(o=>o.date===iso&&o.st!=='Huỷ'),miss=O.reduce((a,o)=>a+Math.max(0,o.qty-(o.names||[]).length),0);return O.length?' · '+O.length+' order nhân công'+(miss?' · <b style="color:var(--red)">thiếu '+miss+' người</b>':' đủ người'):'';})(),
-        '<button type="button" class="btn" data-vbgiao="1">＋ Giao việc</button><button type="button" class="btn ghost" data-vbtab="Điều phối nhân sự">Order nhân công, xếp người</button>')+
+        '<button type="button" class="btn" data-vbgiao="1">＋ Giao việc</button><button type="button" class="btn ghost" data-vbtab="Điều phối nhân sự">Đặt người, xếp ca</button>')+
       stepBox(3,'Công việc hôm nay',TT.length+' việc đang mở'+(hg?' · '+hg+' việc chị Hương giao':''),
         '',list(TT.slice(0,8),taskLi,'Không còn việc nào đang mở.')+(TT.length>8?'<p class="small muted">Còn '+(TT.length-8)+' việc, xem ở trang Việc.</p>':''))+
       (vh.doc&&!vh.doc.boss&&vh.doc.mine?.length?'<div class="card"><h2>Bước được giao cho bạn</h2>'+vh.doc.mine.map(x=>'<div class="vh-line">'+vhTick(x,x.i,x.plan,false)+'</div>').join('')+'</div>':'')+
@@ -3785,29 +3790,54 @@
       '<div class="card"><h2>Nhân sự · '+show.length+'</h2><div class="scroll"><table class="vbt"><thead><tr><th>Tên</th><th>Bộ phận</th><th>Hôm nay</th></tr></thead><tbody>'+show.map(p=>{const z=zones.find(zz=>(day.slot[zz]||[]).includes(p.name));return '<tr><td>'+esc(p.name)+'</td><td>'+esc(p.team)+'</td><td>'+(vbOff(p.name,iso)?'<span class="chip red">Nghỉ</span>':z?'<span class="chip green">'+esc(z)+'</span>':'<span class="chip">Chưa xếp</span>')+'</td></tr>';}).join('')+'</tbody></table></div></div>'+
       vbCampCard();
   }
-  // Order nhân công (chị dặn 19/12): Vận hành đặt cần mấy người, vai trò gì, giờ nào, cho đoàn nào; xếp tên vào order là tự vào ô vai trò của ngày
+  // Đặt người (order nhân công 19/12, làm lại 22/12): lịch tháng, đặt cần mấy người kèm lương, thưởng, hỗ trợ, yêu cầu, link train.
+  // Mở đăng ký thì ca hiện ở /lichnhansu cho các bạn tự đăng ký (app/dangkyca.php). Xếp tên vào ca là tự vào ô vai trò của ngày.
+  const loTaken=o=>(o.names||[]).length+(o.reg||[]).filter(r=>r.st==='hold').length;
+  function loCal(all){
+    const cur=vbDate(),y=cur.getFullYear(),m=cur.getMonth(),lead=(new Date(y,m,1).getDay()+6)%7,len=new Date(y,m+1,0).getDate(),now=vhIso(today()),sel=vbIso();
+    let c='';
+    for(let i=0;i<Math.ceil((lead+len)/7)*7;i++){const n=i-lead+1;if(n<1||n>len){c+='<span class="lo-c out"></span>';continue;}
+      const k=vhIso(new Date(y,m,n)),L=all.filter(o=>o.date===k);
+      c+='<button type="button" class="lo-c'+(k===sel?' sel':'')+(k<now?' old':'')+(k===now?' now':'')+'" data-logo="'+k+'" aria-label="Ngày '+n+', '+L.length+' ca"><b>'+n+'</b>'+L.map(o=>{const f=o.qty-loTaken(o);return '<span class="lo-e'+(f>0?'':' no')+'" style="background:'+loColor(o.role)+'"><span>'+esc(o.role)+'</span><i>'+(f>0?'thiếu '+f:'đủ')+'</i></span>';}).join('')+'</button>';}
+    return '<div class="lo-cal"><div class="lo-h"><button type="button" data-lomv="-1" aria-label="Tháng trước">‹</button><b>Tháng '+(m+1)+'/'+y+'</b><button type="button" data-lomv="1" aria-label="Tháng sau">›</button></div><div class="lo-g">'+['T2','T3','T4','T5','T6','T7','CN'].map(t=>'<span class="lo-w">'+t+'</span>').join('')+c+'</div></div>';
+  }
+  function loForm(f,o){
+    const doan=vbDayEv(vbDate()).filter(e=>e.kind==='doan').map(e=>e.name||''),v=k=>esc(f[k]??''),ta=(k,l,ph)=>'<label class="w2">'+l+'<textarea data-lf="'+k+'" rows="3" placeholder="'+ph+'">'+v(k)+'</textarea></label>';
+    return '<div class="vb-form lo-f" data-loform="'+(o?esc(o.id):'')+'">'+
+      (o?'':'<label>Loại việc<select data-lf="role" id="loR">'+LO_ROLE().map(r=>'<option'+(f.role===r?' selected':'')+'>'+esc(r)+'</option>').join('')+'<option value="+"'+(f.role==='+'?' selected':'')+'>＋ Loại việc khác</option></select></label>'+
+        (f.role==='+'?'<label>Tên loại việc mới<input data-lf="newRole" maxlength="30" placeholder="Chụp ảnh, giữ xe…" value="'+v('newRole')+'"></label>':''))+
+      '<label>Tên ca<input data-lf="title" maxlength="80" placeholder="Để trống thì lấy loại việc" value="'+v('title')+'"></label>'+
+      '<label>Cần mấy bạn<input data-lf="qty" type="number" min="1" max="50" inputmode="numeric" value="'+esc(f.qty||1)+'"></label>'+
+      '<label>Từ giờ<input data-lf="from" type="time" value="'+esc(f.from||'07:30')+'"></label><label>Đến giờ<input data-lf="to" type="time" value="'+esc(f.to||'16:00')+'"></label>'+
+      '<label>Lương (đồng)<input data-lf="amt" inputmode="numeric" placeholder="250.000" value="'+(+f.amt?num(f.amt).toLocaleString('vi-VN'):'')+'"></label><label>Tính theo<select data-lf="unit"><option'+(f.unit==='giờ'?'':' selected')+'>buổi</option><option'+(f.unit==='giờ'?' selected':'')+'>giờ</option></select></label>'+
+      ta('job','Miêu tả công việc','Bạn đó làm gì trong ca')+ta('req','Yêu cầu, mỗi dòng một ý','Mang giày thể thao, có mặt trước 15 phút…')+ta('bonus','Thưởng, mỗi dòng một ý','Thưởng theo đơn chốt…')+ta('perks','Quyền lợi, hỗ trợ, mỗi dòng một ý','Cơm trưa, xe đưa đón, áo vườn…')+
+      '<label class="w4">Link train (hiện sau khi bạn đó nhận ca)<input data-lf="train" type="url" inputmode="url" placeholder="https://" value="'+v('train')+'"></label>'+
+      '<label>Cho đoàn (chỉ nội bộ thấy)<input data-lf="doan" list="loDL" placeholder="Để trống nếu cả ngày" value="'+v('doan')+'"></label><datalist id="loDL">'+doan.map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist><label>Ghi chú nội bộ<input data-lf="note" value="'+v('note')+'"></label>'+
+      '<label class="lo-ck w4"><input type="checkbox" data-lf="open"'+(f.open===false?'':' checked')+'><span>Mở đăng ký ở trang lichnhansu<small class="muted">Bỏ tích thì chỉ Vận hành tự xếp người, các bạn không thấy ca này.</small></span></label>'+
+      '<button type="button" class="btn" data-losave="1">'+(o?'Lưu ca':'Đặt người')+'</button>'+(o?'<button type="button" class="btn ghost" data-loedit="">Thôi</button>':'')+'</div>';
+  }
   function vbOrderCard(){
-    const iso=vbIso(),all=(vb.data?.orders||[]).filter(o=>o.st!=='Huỷ'),today=all.filter(o=>o.date===iso),later=all.filter(o=>o.date>iso);
-    const doan=vbDayEv(vbDate()).filter(e=>e.kind==='doan').map(e=>e.name||'');
+    const iso=vbIso(),all=(vb.data?.orders||[]).filter(o=>o.st!=='Huỷ'),day=all.filter(o=>o.date===iso),past=iso<vhIso(today());
     const st=vb.data?.staff||[],hnv=vbHnv(),pool=[...new Set([...hnv,...st.map(p=>p.name)])].filter(n=>!vbOff(n,iso));
-    const f=vb.lo||{};
-    const card=o=>{const n=(o.names||[]).length,full=n>=o.qty;return '<div class="vb-slip" style="padding:10px 12px"><div class="vh-row" style="justify-content:space-between;gap:8px"><div><b>'+esc(o.role)+' × '+o.qty+'</b> <span class="chip '+(full?'green':'red')+'">'+n+'/'+o.qty+(full?' đủ người':' còn thiếu '+(o.qty-n))+'</span>'+
-      '<div class="small muted">'+esc(o.id)+(o.from?' · '+esc(o.from)+(o.to?'–'+esc(o.to):''):'')+(o.doan?' · cho '+esc(o.doan):'')+(o.note?' · '+esc(o.note):'')+' · '+esc(o.by||'')+'</div></div>'+
-      '<button type="button" class="btn ghost sm" data-lox="'+esc(o.id)+'">Huỷ order</button></div>'+
-      '<div style="margin-top:6px">'+(o.names||[]).map(x=>'<span class="vb-person">'+esc(x)+'<button type="button" aria-label="Bỏ '+esc(x)+'" data-lorm="'+esc(o.id)+'|'+esc(x)+'">×</button></span>').join('')+
-      (full?'':'<span class="vh-row" style="display:inline-flex;gap:6px"><input id="loN-'+esc(o.id)+'" list="loPL" placeholder="Gõ hoặc chọn tên" style="min-width:160px"><button type="button" class="btn sm" data-loadd="'+esc(o.id)+'">Xếp</button></span>')+'</div></div>';};
-    return '<div class="card"><h2>🧑‍🌾 Order nhân công · '+esc(fdate(vbDate()))+'</h2><p class="small muted">Đặt cần mấy người, làm gì, giờ nào. Xếp tên vào order là người đó tự vào ô vai trò của ngày. Order chưa đủ người hiện đỏ.</p>'+
-      '<datalist id="loPL">'+pool.map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'+
-      (today.length?today.map(card).join(''):'<div class="empty">Ngày này chưa có order nhân công.</div>')+
-      '<details class="vb-slip"'+(vb.loOpen?' open':'')+' data-lonew="1"><summary class="click"><b>＋ Order nhân công</b></summary><div class="vb-form">'+
-        '<label>Vai trò<select id="loR">'+VB_ROLE.map(r=>'<option'+(f.role===r?' selected':'')+'>'+esc(r)+'</option>').join('')+'</select></label>'+
-        '<label>Số người<input id="loQ" type="number" min="1" max="50" inputmode="numeric" value="'+esc(f.qty||1)+'"></label>'+
-        '<label>Từ giờ<input id="loF" type="time" value="'+esc(f.from||'07:30')+'"></label><label>Đến giờ<input id="loT" type="time" value="'+esc(f.to||'16:00')+'"></label>'+
-        '<label>Cho đoàn<input id="loD" list="loDL" placeholder="Để trống nếu cả ngày" value="'+esc(f.doan||'')+'"><datalist id="loDL">'+doan.map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist></label>'+
-        '<label>Ghi chú<input id="loNote" placeholder="biết tiếng Anh, có xe…" value="'+esc(f.note||'')+'"></label>'+
-        '<button type="button" class="btn" data-lonewgo="1">Đặt order</button></div></details>'+
-      (later.length?'<div class="sec">Order các ngày tới</div>'+later.map(o=>{const n=(o.names||[]).length;return '<div class="vh-line"><b>'+esc(o.date.slice(8,10)+'/'+o.date.slice(5,7))+'</b> · '+esc(o.role)+' × '+o.qty+' <span class="chip '+(n>=o.qty?'green':'red')+'">'+n+'/'+o.qty+'</span>'+(o.doan?' <span class="small muted">'+esc(o.doan)+'</span>':'')+' <button type="button" class="btn ghost sm" data-logo="'+esc(o.date)+'">Mở ngày</button></div>';}).join(''):'')+
-      '</div>';
+    const holds=[];all.filter(o=>o.date>=vhIso(today())).forEach(o=>(o.reg||[]).forEach(r=>{if(r.st==='hold')holds.push([o,r]);}));
+    const tel=p=>'<a href="tel:'+esc(p)+'">'+esc(p)+'</a> · <a href="https://zalo.me/'+esc(p)+'" target="_blank" rel="noopener">Zalo</a>';
+    const card=o=>{const reg=o.reg||[],n=loTaken(o),full=n>=o.qty,id=esc(o.id);
+      if(vb.loEdit===o.id)return '<div class="vb-slip" style="padding:10px 12px"><b>Sửa ca '+esc(o.title||o.role)+'</b>'+loForm(vb.loE||o,o)+'</div>';
+      const row=(nm,r)=>'<div class="lo-p"><span><b>'+esc(nm)+'</b> '+(r?tel(r.p)+(r.st==='hold'?' <span class="chip red">Bạn mới'+(r.code?' '+esc(r.code):'')+', gọi xác nhận</span>':r.st==='wait'?' <span class="chip">Đang chờ chỗ</span>':o.train?' <span class="chip '+(r.tr?'green">Đã xem train':'amber">Chưa xem train')+'</span>':''):'<span class="small muted">Vận hành xếp</span>')+'</span><span class="vh-row" style="gap:6px">'+
+        (r&&r.st==='hold'?'<button type="button" class="btn sm" data-loreg="'+id+'|'+esc(r.p)+'|nhan">Nhận</button>':'')+
+        (r?'<button type="button" class="btn ghost sm" data-loreg="'+id+'|'+esc(r.p)+'|bo">Bỏ</button>':'<button type="button" class="btn ghost sm" data-lorm="'+id+'|'+esc(nm)+'">Bỏ</button>')+'</span></div>';
+      return '<div class="vb-slip" style="padding:10px 12px;border-left:6px solid '+loColor(o.role)+'"><div class="vh-row" style="justify-content:space-between;gap:8px"><div><b>'+esc(o.title||o.role)+'</b> <span class="chip '+(full?'green':'red')+'">'+n+'/'+o.qty+(full?' đủ người':' còn thiếu '+(o.qty-n))+'</span> '+(o.open?(o.lock?'<span class="chip amber">Đã khoá đăng ký</span>':'<span class="chip blue">Đang mở đăng ký</span>'):'<span class="chip">Chỉ nội bộ</span>')+
+        '<div class="small muted">'+esc(o.role)+(o.from?' · '+esc(o.from)+(o.to?' đến '+esc(o.to):''):'')+(+o.amt?' · '+money(o.amt)+' mỗi '+esc(o.unit||'buổi'):'')+(o.doan?' · cho '+esc(o.doan):'')+(o.note?' · '+esc(o.note):'')+' · '+esc(o.by||'')+'</div></div>'+
+        '<div class="vh-row" style="gap:6px"><button type="button" class="btn ghost sm" data-loedit="'+id+'">Sửa</button>'+(o.open?'<button type="button" class="btn ghost sm" data-lolock="'+id+'|'+(o.lock?0:1)+'">'+(o.lock?'Mở lại':'Khoá đăng ký')+'</button>':'')+'<button type="button" class="btn ghost sm" data-lox="'+id+'">Huỷ ca</button></div></div>'+
+        (o.names||[]).map(x=>row(x,reg.find(r=>r.st==='ok'&&r.sys===x))).join('')+reg.filter(r=>r.st!=='ok').map(r=>row(r.sys||r.n,r)).join('')+
+        (full?'':'<div class="vh-row" style="gap:6px;margin-top:8px"><input id="loN-'+id+'" class="lo-in" list="loPL" placeholder="Tự xếp: gõ hoặc chọn tên" style="min-width:160px;flex:1;max-width:320px"><button type="button" class="btn sm" data-loadd="'+id+'">Xếp</button></div>')+'</div>';};
+    const f=vb.lo||{role:LO_ROLE()[0],...((vb.data?.tpl||{})[LO_ROLE()[0]]||{})};
+    return '<div class="card" id="loCard"><div class="vh-row" style="justify-content:space-between"><h2 style="margin:0">🧑‍🌾 Đặt người</h2><div class="vh-row" style="gap:6px"><button type="button" class="btn ghost sm" data-locopy="1">Chép link gửi các bạn</button><a class="btn ghost sm" href="lichnhansu.php" target="_blank" rel="noopener">Xem trang đăng ký</a></div></div>'+
+      '<p class="small muted">Bấm vào ngày rồi đặt cần mấy bạn. Ca mở đăng ký hiện ở '+LNS_URL.replace('https://','')+', ai đăng ký trước được trước.</p>'+
+      (holds.length?'<div class="vb-box" style="border-color:#e2a29b;background:#fff6f5"><b>'+new Set(holds.map(([,r])=>r.p)).size+' bạn mới chờ gọi xác nhận</b>'+holds.map(([o,r])=>'<div class="lo-p"><span><b>'+esc(r.sys||r.n)+'</b> '+tel(r.p)+' <span class="small muted">'+esc(o.title||o.role)+', '+o.date.slice(8,10)+'/'+o.date.slice(5,7)+'</span></span><button type="button" class="btn ghost sm" data-logo="'+esc(o.date)+'">Mở ngày</button></div>').join('')+'</div>':'')+
+      '<datalist id="loPL">'+pool.map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'+loCal(all)+
+      '<div class="sec">'+esc(fdate(vbDate()))+'</div>'+(day.length?day.map(card).join(''):'<div class="empty">Ngày này chưa đặt người.</div>')+
+      (past?'':'<details class="vb-slip"'+(vb.loOpen?' open':'')+' data-lonew="1"><summary class="click"><b>＋ Đặt người cho '+esc(fdate(vbDate()))+'</b></summary>'+loForm(f)+'</details>')+'</div>';
   }
   // Thưởng Vận hành (chị dặn 19/12): 1% doanh thu mỗi đoàn tới thành công, ghi People OS › Khoản trả thêm; chị ghi thêm thưởng, bonus
   function vbBonLoad(force){
@@ -4037,7 +4067,7 @@
     if(vb.date!==vbIso())vbLoad();
     const body=vb.tab==='Lịch & chốt đoàn'?vbLich():!vb.data?'<div class="card">'+esc(vb.err||'Đang lấy dữ liệu Vận hành…')+'</div>':
       vb.tab==='Điều phối nhân sự'?vbStaff():vb.tab==='Supply'?vbSupplyView():vb.tab==='Khu & sự cố'?vbKhu():vb.tab==='Thu chi'?vbThuchi():vb.tab==='Kết ca'?vbKetca():vb.tab==='Thưởng'?vbBonus():vbToday();
-    const badge=t=>{const day=vb.data?.day;if(!day)return 0;if(t==='Hôm nay')return VB_DAILY.filter(x=>!day.daily[x[2]]).length;if(t==='Khu & sự cố')return D.incOpen().length;return 0;};
+    const badge=t=>{const day=vb.data?.day;if(!day)return 0;if(t==='Hôm nay')return VB_DAILY.filter(x=>!day.daily[x[2]]).length;if(t==='Khu & sự cố')return D.incOpen().length;if(t==='Điều phối nhân sự'){const t0=vhIso(today());return new Set((vb.data?.orders||[]).filter(o=>o.st!=='Huỷ'&&o.date>=t0).flatMap(o=>(o.reg||[]).filter(r=>r.st==='hold').map(r=>r.p))).size;}return 0;};
     return '<div id="vh"><div class="crumb"><a href="#phong">‹ Các phòng</a></div><div class="vh-band"><p>Trưởng vận hành điều phối nhân sự vườn · '+esc(fdate(d))+'</p>'+
       '<div class="vb-tabs">'+VB_TABS.map(t=>{const n=badge(t);return '<button type="button" class="'+(t===vb.tab?'on':'')+'" data-vbtab="'+esc(t)+'">'+esc(VB_LABEL[t]||t)+(n?' <i>'+n+'</i>':'')+'</button>';}).join('')+'</div></div>'+
       (vb.tab==='Lịch & chốt đoàn'&&vb.open?'':'<div class="vh-row"><input type="date" aria-label="Ngày" id="vhDate" value="'+vbIso()+'"><button type="button" class="btn ghost" data-vh="sync" title="Lấy lại dữ liệu" aria-label="Làm mới">↻</button></div>')+
@@ -4066,6 +4096,11 @@
 #vh .vb-form select,#vh .vb-form input,#vh .vb-lb input,#vh .vb-lb textarea,#vh .vbt input{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink);width:100%}
 #vh .vbt{width:100%;border-collapse:collapse;font-size:14px}#vh .vbt th,#vh .vbt td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:middle}#vh .vbt th{font-size:13px;color:var(--muted)}#vh .scroll{overflow-x:auto}
 #vh{overflow-wrap:anywhere}#vh .vh-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0;font-size:13px}
+#vh .lo-cal{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:10px 0}#vh .lo-h{display:flex;align-items:center;justify-content:space-between;background:var(--sun);color:#2b1d1a;padding:6px 8px}#vh .lo-h b{font-size:17px}#vh .lo-h button{width:44px;height:40px;border:0;border-radius:10px;background:rgba(43,29,26,.12);color:#2b1d1a;font-size:20px;cursor:pointer}
+#vh .lo-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}#vh .lo-w{text-align:center;font-size:13px;font-weight:700;color:var(--muted);padding:6px 0}#vh .lo-c{border:0;border-top:1px solid var(--line);border-left:1px solid var(--line);background:white;color:var(--ink);font:inherit;text-align:left;min-height:78px;padding:5px;display:flex;flex-direction:column;gap:3px;cursor:pointer}#vh .lo-c:nth-child(7n+1){border-left:0}#vh .lo-c b{font-size:14px}#vh .lo-c.old,#vh .lo-c.out{min-height:40px;color:var(--muted);cursor:default}#vh .lo-c.old{cursor:pointer}#vh .lo-c.now b{background:var(--brand);color:white;border-radius:99px;width:26px;height:26px;display:grid;place-items:center}#vh .lo-c.sel{background:#fff2d3;box-shadow:inset 0 0 0 3px var(--sun)}
+#vh .lo-e{display:flex;justify-content:space-between;gap:4px;border-radius:6px;padding:2px 5px;font-size:12.5px;font-weight:600;color:#2b1d1a;white-space:nowrap}#vh .lo-e span{overflow:hidden;text-overflow:ellipsis}#vh .lo-e i{font-style:normal;font-weight:800;flex:none}#vh .lo-e.no{background:#efe7dc!important;color:var(--muted)}
+#vh .lo-p{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:7px 0;margin-top:7px}#vh .lo-p+.lo-p{margin-top:0}#vh .vb-form textarea{font:inherit;font-size:16px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink)}#vh .lo-f{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end;padding:6px 0 10px}#vh .lo-f .w2{grid-column:span 2}#vh .lo-f .w4{grid-column:1/-1}#vh .lo-f .lo-ck{display:flex;gap:10px;align-items:flex-start;cursor:pointer}#vh .lo-f .lo-ck input{width:22px;min-height:22px;height:22px;padding:0;flex:none;accent-color:var(--green)}#vh .lo-ck small{display:block}#vh .lo-in{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink)}#vh a.btn.sm{display:inline-flex;align-items:center;text-decoration:none}
+@media(max-width:740px){#vh .lo-f{grid-template-columns:repeat(2,minmax(0,1fr))}#vh .lo-c{padding:4px 2px;align-items:center}#vh .lo-e{width:100%;justify-content:center;padding:2px 0;font-size:11.5px}#vh .lo-e span{display:none}}
 #vh .btn,#vh input[type=date]{width:auto;padding:8px 12px;font-size:14px;border-radius:12px}#vh input[type=date]{background:white;border:1px solid var(--line)}
 #vh .vh-week{display:grid;grid-template-columns:repeat(7,minmax(93px,1fr));overflow:auto;gap:6px;margin:15px 0}
 #vh .vh-week button,#vh .vh-pick{border:1px solid var(--line);background:white;color:var(--ink);border-radius:14px;padding:12px 4px;cursor:pointer;font:inherit}
@@ -4111,13 +4146,24 @@
       try{await cdPost({op:'vhbCfg',ns,name,rate:root.querySelector('#vbbRate')?.value||'1'});S.toast='Đã lưu cài thưởng Vận hành';toast();vbBonLoad(true);}catch(e){el.disabled=false;S.toast=e.message;toast();}});
     on('[data-vbxadd]',async el=>{const g=id=>root.querySelector(id)?.value||'';el.disabled=true;
       try{const j=await cdPost({op:'vhbAdd',ns:g('#vbxNs'),kind:g('#vbxK'),amt:g('#vbxA'),why:g('#vbxW'),ref:g('#vbxR')});S.toast='Đã ghi '+j.pt+' vào People OS';toast();vbBonLoad(true);}catch(e){el.disabled=false;S.toast=e.message;toast();}});
-    on('[data-lonewgo]',async()=>{const g=id=>root.querySelector(id)?.value||'';vb.lo={role:g('#loR'),qty:g('#loQ'),from:g('#loF'),to:g('#loT'),doan:g('#loD'),note:g('#loNote')};
-      if(await vbSend('lord',vb.lo)){vb.lo=null;vb.loOpen=false;render();S.toast='Đã đặt order nhân công';toast();}});
+    // Đặt người: giữ chữ đang gõ khi trang vẽ lại; đổi loại việc thì điền mẫu đã lưu của loại đó
+    const loRead=box=>{const f={};box.querySelectorAll('[data-lf]').forEach(e=>f[e.dataset.lf]=e.type==='checkbox'?e.checked:e.value);return f;};
+    root.querySelectorAll('[data-loform]').forEach(box=>{const ed=box.dataset.loform,keep=()=>{if(ed)vb.loE=loRead(box);else vb.lo=loRead(box);};box.oninput=keep;
+      const sel=box.querySelector('#loR');if(sel)sel.onchange=e=>{e.stopPropagation();const o=vb.lo||{};vb.lo={role:sel.value,qty:o.qty||1,doan:o.doan||'',open:o.open,...((vb.data?.tpl||{})[sel.value]||{})};vb.loOpen=true;render();};
+      box.querySelector('[data-losave]').onclick=async()=>{const f=loRead(box);
+        if(ed){if(await vbSend('lordEdit',{id:ed,...f})){vb.loEdit='';vb.loE=null;render();S.toast='Đã lưu ca';toast();}return;}
+        vb.lo=f;const role=f.role==='+'?(f.newRole||'').trim():f.role;if(!role){S.toast='Ghi tên loại việc mới';toast();return;}
+        if(await vbSend('lord',{...f,role})){vb.lo=null;vb.loOpen=false;render();S.toast='Đã đặt người';toast();}};});
+    on('[data-loedit]',el=>{vb.loEdit=el.dataset.loedit;vb.loE=null;render();});
+    on('[data-lolock]',el=>{const [id,l]=el.dataset.lolock.split('|');vbSend('lordLock',{id,lock:+l});});
+    on('[data-loreg]',el=>{const [id,p,d]=el.dataset.loreg.split('|');if(d==='bo'&&!el.dataset.sure){el.dataset.sure=1;el.textContent='Bấm lần nữa để bỏ';return;}vbSend('lordReg',{id,p,do:d}).then(ok=>{if(ok)S.vhNewAt=0;});});
+    on('[data-locopy]',async()=>{try{await navigator.clipboard.writeText(LNS_URL);S.toast='Đã chép link, dán vào Zalo gửi các bạn';}catch(e){S.toast=LNS_URL;}toast();});
+    on('[data-lomv]',el=>{const d=vbDate(),t=today(),n=new Date(d.getFullYear(),d.getMonth()+ +el.dataset.lomv,1);vh.day=n.getFullYear()===t.getFullYear()&&n.getMonth()===t.getMonth()?t:n;vb.date='';vbLoad(true);});
     root.querySelectorAll('[data-lonew]').forEach(d=>d.ontoggle=()=>{vb.loOpen=d.open;});
     on('[data-loadd]',el=>{const id=el.dataset.loadd,n=(root.querySelector('#loN-'+CSS.escape(id))?.value||'').trim();if(!n){S.toast='Gõ hoặc chọn tên';toast();return;}vbSend('lordSet',{id,n,add:1});});
     on('[data-lorm]',el=>{const i=el.dataset.lorm.indexOf('|');vbSend('lordSet',{id:el.dataset.lorm.slice(0,i),n:el.dataset.lorm.slice(i+1),add:0});});
     on('[data-lox]',el=>{if(!el.dataset.sure){el.dataset.sure=1;el.textContent='Bấm lần nữa để huỷ';return;}vbSend('lordSet',{id:el.dataset.lox,cancel:1});});
-    on('[data-logo]',el=>{const [y,m,d]=el.dataset.logo.split('-').map(Number);vh.day=new Date(y,m-1,d);vb.date='';vbLoad(true);});
+    on('[data-logo]',el=>{vb.loEdit='';const [y,m,d]=el.dataset.logo.split('-').map(Number);vh.day=new Date(y,m-1,d);vb.date='';vbLoad(true);});
     on('[data-hnvsave]',el=>vbHnvSave(el.dataset.hnvsave,el.closest('[data-hnvrow]')));
     root.querySelectorAll('[data-hnvrow]').forEach(d=>d.ontoggle=()=>{if(d.open)vb.hnvOpen=d.dataset.hnvrow;else if(vb.hnvOpen===d.dataset.hnvrow)vb.hnvOpen='';});
     on('[data-vbzone]',el=>{const s=root.querySelector('#vbZ');if(s)s.value=el.dataset.vbzone;const p=root.querySelector('#vbP');if(p){p.scrollIntoView({block:'center',behavior:'smooth'});p.focus();}});

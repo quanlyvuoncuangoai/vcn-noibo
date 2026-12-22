@@ -2889,6 +2889,8 @@ const NS_TUYEN_COLS = ['Mã đợt', 'Đợt tuyển', 'Vị trí', 'Mã vị tr
 // 21/12: Phòng Nhân sự nhập lịch phỏng vấn trên web (mã PV-yymm-nn), theo bước làm thử / train / thử việc 1 tháng 85% / nhận việc
 const NS_PV_COLS = ['Mã', 'Đợt tuyển', 'Vị trí', 'Họ và tên', 'Số điện thoại', 'Nguồn', 'Ngày liên hệ', 'Ngày PV', 'Giờ PV', 'Hình thức', 'Người PV', 'Trạng thái',
   'Nhận xét / kết quả', 'Ngày làm thử', 'Ghi chú', 'Cập nhật lúc', 'Bộ phận', 'Thử từ', 'Thử đến', 'Lương thử việc (đ)', 'Lương chính thức (đ)', 'Đánh giá nhanh', 'Mã nhân sự'];
+// Mô tả ca theo vị trí (chị dặn 22/12): Vận hành đặt người trên noibo thì lưu miêu tả, yêu cầu, lương, thưởng, hỗ trợ của từng vị trí, mỗi vị trí một dòng
+const NS_MOTA_COLS = ['Vị trí', 'Miêu tả công việc', 'Yêu cầu', 'Lương (đ)', 'Tính theo', 'Thưởng', 'Quyền lợi, hỗ trợ', 'Link train', 'Khung giờ', 'Người cập nhật', 'Cập nhật lúc'];
 const NS_TABS = {
   person: ['Nhân sự', 7, ['Mã nhân sự']],
   eval: ['Đánh giá tháng', 7, ['Tháng', 'Mã nhân sự']],
@@ -2904,6 +2906,7 @@ const NS_TABS = {
   tuyen: ['Đăng tuyển', 1, ['Mã đợt'], NS_TUYEN_COLS],
   pv: ['Lịch phỏng vấn', 1, ['Mã'], NS_PV_COLS],
   chedo: ['Chế độ theo bộ phận', 1, ['Bộ phận'], NS_CHEDO_COLS],
+  mota: ['Mô tả ca theo vị trí', 1, ['Vị trí'], NS_MOTA_COLS],
 };
 // Cột web được tự thêm vào cuối tab có sẵn (Nhân sự): ngày nghỉ cố định, lộ trình đào tạo gán thêm
 NS_TABS.person.push(null, ['Ngày nghỉ cố định', 'Lộ trình đào tạo thêm'].concat(NS_BANK));
