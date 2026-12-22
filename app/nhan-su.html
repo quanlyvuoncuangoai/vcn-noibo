@@ -120,6 +120,8 @@ details.grp{background:#fff;border:1px solid var(--line);border-radius:14px;padd
 .dti button{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}
 .td-c .sub{margin-top:2px}.td-more summary,.vt-row summary{cursor:pointer;color:var(--brand,#6b2d2a);font-weight:600;list-style:none}.td-more summary::-webkit-details-marker,.vt-row summary::-webkit-details-marker{display:none}.td-more summary:before{content:'▸ '}.td-more[open] summary:before{content:'▾ '}
 .vt-row{padding:10px 4px;border-bottom:1px solid var(--line,#eee)}.vt-row:last-child{border-bottom:0}.vt-row .sp{flex:1}.vt-row>summary{display:flex;gap:8px;align-items:center;color:var(--ink,#222);font-weight:400}.vt-row>summary:before{content:'▸';color:var(--muted,#999)}.vt-row[open]>summary:before{content:'▾'}
+.s7g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:10px}.s7b{display:flex;gap:12px;align-items:center;text-align:left;font:inherit;color:inherit;background:#eef6ea;border:0;border-radius:12px;padding:14px;cursor:pointer;min-height:64px}.s7b:hover{background:#dfeed8}.s7b i{font-style:normal;font-weight:700;font-size:24px;color:#1d5b32;min-width:22px}.s7b b,.s7b small{display:block}.s7b small{margin-top:2px;color:#55665a}
+.s7h{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.s7f{width:100%;height:min(82vh,900px);border:1px solid #d8e2d6;border-radius:12px;background:#fff}
 </style></head><body>
 <div class="wrap" id="app"><div class="empty">Đang mở Phòng Nhân sự…</div></div>
 <script>
@@ -638,6 +640,23 @@ function extraForm(x) {
 }
 
 /* ---------- Đào tạo ---------- */
+// 22/12 chị dặn: 7 phần đào tạo Sale (clip, bài test) nằm ngay trong Đào tạo. Nội dung ở dao-tao-sale.php, mở trong khung.
+const S7 = ['Hiểu Vườn', 'Gói và bảng giá', 'Tư vấn từng loại khách', 'Báo giá, giảm giá, hoa hồng cô', 'Dùng web nội bộ', 'Làm việc cùng AI', 'Chăm khách và gọi trường'];
+let s7 = null, s7At = 0;
+function s7Load() {
+  if (Date.now() - s7At < 60000) return; s7At = Date.now();
+  fetch('dao-tao-sale-api.php?a=get', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => { s7 = j; const e = $('#s7'); if (e && !S.d7) { e.innerHTML = s7In(); s7Bind(); } }).catch(() => { s7At = 0; });
+}
+function s7In() {
+  if (s7 && !s7.ok) return '<div class="note">Bạn chưa có quyền xem phần này. Nhắn quản lý mở quyền Phòng Sale.</div>';
+  const J = s7 || {}, nop = (i) => Object.values(J.bai || {}).filter((b) => (b.muc || {})[i]).length, dat = (i) => Object.values(J.duyet || {}).filter((d) => ((d.muc || {})[i] || {}).ok).length;
+  const st = (i) => !s7 ? 'Clip và bài test' : J.adm ? `${nop(i)} bạn nộp bài · ${dat(i)} bạn đạt` : dat(i) ? 'Đã đạt' : nop(i) ? 'Đã nộp, chờ chấm' : 'Chưa nộp bài';
+  if (S.d7) return `<div class="s7h"><button class="btn sm gh" data-s7="0">‹ Các phần</button>${S.d7 > 1 ? `<button class="btn sm gh" data-s7="${S.d7 - 1}">Phần trước</button>` : ''}${S.d7 < 7 ? `<button class="btn sm gh" data-s7="${S.d7 + 1}">Phần sau</button>` : ''}<a class="sm" href="dao-tao-sale.php#muc-${S.d7}" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="s7f" src="dao-tao-sale.php?p=${S.d7}#muc-${S.d7}" title="Phần ${S.d7}: ${esc(S7[S.d7 - 1])}" allow="fullscreen; clipboard-write" allowfullscreen></iframe>`;
+  return `${J.ok && !J.mo ? '<div class="note">Phần này chưa mở khoá. Chị mở một lần là mọi người học được.</div>' : ''}<div class="s7g">${S7.map((t, i) => `<button class="s7b" data-s7="${i + 1}"><i>${i + 1}</i><span><b>${esc(t)}</b><small>${st(i + 1)}</small></span></button>`).join('')}</div>
+    <p class="muted sm">Bấm vào phần nào thì xem clip và làm bài test của phần đó. <a href="dao-tao-sale.php#phong-tap" target="_blank" rel="noopener">Tập báo giá</a> · <a href="dao-tao-sale.php#tra" target="_blank" rel="noopener">Tra câu trả lời khách</a>${J.adm ? ' · <a href="dao-tao-sale.php#cham" target="_blank" rel="noopener">Chấm bài</a>' : ''}</p>`;
+}
+const s7Box = () => { setTimeout(s7Load, 0); return `<div class="box"><div class="sec" style="margin-top:0">🎬 Đào tạo Sale · 7 phần, có clip và bài test</div><div id="s7">${s7In()}</div></div>`; };
+function s7Bind() { $$('[data-s7]').forEach((b) => (b.onclick = () => { S.d7 = +b.dataset.s7; const e = $('#s7'); e.innerHTML = s7In(); s7Bind(); })); }
 function trainList(s, log, opts) {
   const ps = pathsOf(s);
   if (!ps.length) return '<div class="note">Chưa có vị trí, chưa có lộ trình đào tạo.</div>';
@@ -658,6 +677,7 @@ function trainPath(s, vt, log, opts) {
   }).join('');
 }
 function bindTrain() {
+  s7Bind();
   $$('[data-tr]').forEach((b) => (b.onclick = async () => {
     const [ns, vt, step, result] = b.dataset.tr.split('|');
     b.disabled = true;
@@ -967,13 +987,13 @@ V.daotao = () => {
           <div style="margin-top:6px">${inP.map((s) => `<span class="pill">${esc(s['Họ và tên'])}</span>`).join(' ') || '<span class="muted sm">Chưa có ai</span>'}</div></div>`; };
       const groups = depts().filter((g) => vts.some((v) => deptOf(v) === g));
       const rest = vts.filter((v) => !groups.includes(deptOf(v)));
-      return sw + groups.map((g) => `<div class="sec">${esc(g)}</div><div class="cards">${vts.filter((v) => deptOf(v) === g).map(card).join('')}</div>`).join('') + (rest.length ? `<div class="sec">📚 Chương trình đào tạo riêng</div><div class="cards">${rest.map(card).join('')}</div>` : '')
+      return sw + (CAN.full ? s7Box() : '') + groups.map((g) => `<div class="sec">${esc(g)}</div><div class="cards">${vts.filter((v) => deptOf(v) === g).map(card).join('')}</div>`).join('') + (rest.length ? `<div class="sec">📚 Chương trình đào tạo riêng</div><div class="cards">${rest.map(card).join('')}</div>` : '')
         + (CAN.full ? `<div style="margin:12px 0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="ctNew">＋ Tạo chương trình đào tạo mới</button><button class="btn sm gh" id="pNew">＋ Tạo lộ trình cho vị trí khác</button></div>` : '')
         + `<p class="muted sm">Người mới tự vào lộ trình của vị trí chính. Muốn học thêm lộ trình bộ phận khác (vd. Trang học thêm Sale) thì bấm vào lộ trình → "＋ Thêm người", một lần là có đủ các chặng.</p>`;
     }
     const st = trainSteps(S.path), inP = ppl.filter((s) => pathsOf(s).includes(S.path));
     const cell = (r) => r === 'Đạt' ? '<span class="pill g">✓</span>' : /chờ xác nhận/i.test(r) ? '<span class="pill a">chờ</span>' : /Học lại|Chưa đạt/.test(r) ? '<span class="pill r">lại</span>' : '<span class="muted">·</span>';
-    return sw + `<button class="btn sm gh" id="pBack" style="margin-bottom:8px">‹ Các lộ trình</button>
+    return sw + `<button class="btn sm gh" id="pBack" style="margin-bottom:8px">‹ Các lộ trình</button>${S.path === 'VT03' ? s7Box() : ''}
       <div class="box"><div class="sec" style="margin-top:0">🎓 Lộ trình ${esc(S.path)} · ${esc(posName(S.path))} · ${st.length} chặng<span class="sp"></span>${CAN.full || S.path === 'VT05' ? '<button class="btn sm" id="pAdd">＋ Thêm người vào lộ trình</button>' : ''}</div>
       <div class="tbl"><table class="mx"><thead><tr><th class="nm">Người</th>${st.map((t) => `<th title="${esc(t.skill)}">${esc(t.step)}</th>`).join('')}<th>Xong</th><th></th></tr></thead><tbody>
       ${inP.map((s) => { const id = s['Mã nhân sự'], ok = st.filter((t) => stepRes(id, t) === 'Đạt').length, extra = posOf(s) !== S.path;
@@ -1496,7 +1516,7 @@ V.hoc = () => {
   const next = todo.slice(0, 3);
   const ex = (my.extra || []).slice().reverse();
   const pays = (my.pay || []).filter((p) => nz(p['Bonus cao điểm (đ)']) + nz(p['Thưởng kết quả duyệt (đ)']) + nz(p['Phụ cấp / bổ sung duyệt (đ)'])).slice().reverse();
-  return `<div class="kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:4px 0 12px">
+  return `${ps.includes('VT03') ? s7Box() : ''}<div class="kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:4px 0 12px">
       <div class="pc"><div class="sub">Đào tạo</div><h3>${done.length}/${steps.length} chặng đạt · ${pct}%</h3></div>
       <div class="pc"><div class="sub">Chờ người kèm xác nhận</div><h3>${wait.length}</h3></div>
       <div class="pc"><div class="sub">Còn phải học</div><h3>${todo.length} chặng</h3></div>
