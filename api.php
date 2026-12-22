@@ -847,6 +847,12 @@ try {
             require_once __DIR__ . '/app/don-thu-2.php';
             out(['ok' => true, 'run' => !empty($body['run']), 'removed' => dt2_run(!empty($body['run']))]);
 
+        // Dòng chưa gửi được: gửi lại một dòng (id) hoặc tất cả ('*', trừ dòng đã có bản mới hơn)
+        case 'obRetry':
+            if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị gửi lại được'], 403);
+            $n = ob_retry_failed((string) ($body['id'] ?? ''));
+            out(['ok' => true, 'n' => $n, 'outbox' => ob_status(true)]);
+
         case 'obDrop':
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị bỏ được'], 403);
             $id = (string) ($body['id'] ?? '');

@@ -181,7 +181,7 @@
     const late = chi && o.pending && o.oldest && Date.now() / 1000 - o.oldest > (o.every || 1800) + 900;
     if (late) t += ` ⚠️ Đã quá ${Math.round((Date.now() / 1000 - o.oldest) / 60)} phút chưa tự gửi: lịch tự động (Cron Jobs trên Hostinger) có thể chưa chạy.`;
     const fl = chi && failed.length ? `<details style="margin-top:6px"><summary>${failed.length} thay đổi chưa gửi được, chị xem</summary><ul style="margin:6px 0 0;padding-left:18px">${failed.map((f) =>
-      `<li>${esc(f.action)} ${esc(f.code || '')} · ${esc(f.by)} · ${hm(f.t)}: ${esc(f.err)} <a href="#" data-obdrop="${esc(f.id)}">Bỏ</a></li>`).join('')}</ul></details>` : '';
+      `<li>${esc(f.action)} ${esc(f.code || '')} · ${esc(f.by)} · ${hm(f.t)}: ${esc(f.err)} ${/^cl:/.test(f.id) ? '' : `<a href="#" data-obretry="${esc(f.id)}"${f.newer ? ' data-newer="1"' : ''}>Gửi lại</a> · `}<a href="#" data-obdrop="${esc(f.id)}">Bỏ</a></li>`).join('')}</ul>${failed.filter((f) => !/^cl:/.test(f.id) && !f.newer).length > 1 ? '<a href="#" data-obretry="*">Gửi lại tất cả</a>' : ''}</details>` : '';
     return `<div class="small muted" id="obLine" style="margin:0 0 12px">${esc(t)}${chi && o.pending ? ' <a href="#" id="obNow">Gửi ngay</a>' : ''}${chi ? ' · <a href="#quantri">Lịch sử</a>' : ''}${fl}</div>`;
   }
   document.addEventListener('click', async (e) => {
@@ -193,6 +193,10 @@
       el.textContent = 'Đang gửi về Google Sheets…';
       try { const j = await api('obSync', {}).finally(() => clearInterval(iv)); S.outbox = j.outbox; S.toast = 'Đã gửi ' + (j.result.n || 0) + ' thay đổi về Google Sheets'; render(); toast(); load(); }
       catch (err) { alertMsg(err.message); render(); } }
+    const rt = el.closest('[data-obretry]');
+    if (rt) { e.preventDefault(); if (rt.dataset.newer && !rt.dataset.sure) { rt.dataset.sure = 1; rt.textContent = 'Mã này đã có bản mới hơn ở Sheets. Bấm lần nữa để ghi đè'; return; }
+      try { const j = await api('obRetry', { id: rt.dataset.obretry }); S.outbox = j.outbox; S.toast = 'Đã đưa ' + j.n + ' thay đổi về hàng chờ, bấm Gửi ngay để gửi liền'; render(); toast(); } catch (err) { alertMsg(err.message); }
+      return; }
     const dr = el.closest('[data-obdrop]');
     if (dr) { e.preventDefault(); if (!dr.dataset.sure) { dr.dataset.sure = 1; dr.textContent = 'Bấm lần nữa để bỏ (không ghi vào Sheets)'; return; }
       try { const j = await api('obDrop', { id: dr.dataset.obdrop }); S.outbox = j.outbox; render(); } catch (err) { alertMsg(err.message); } }
@@ -2992,6 +2996,31 @@
 
   const INC_KINDS = [['Khách phàn nàn', '🙋'], ['An toàn', '🩹'], ['Cơ sở vật chất', '🔧'], ['Cây / khu vườn', '🌳'], ['Món / bếp', '🍲'], ['Booking / vé', '🎟️'], ['Nhân sự / phối hợp', '👥'], ['Khác', '•']];
   const fileBox = () => can('dinh_kem') ? '<label class="drop">📷 Ảnh hiện trường (nếu có)<input type="file" name="files" multiple accept="image/*,application/pdf"></label>' : '';
+  /**
+   * Ô chọn ảnh chứng từ, ảnh sự cố, góp ý (.drop): chọn hay chụp nhiều lần thì cộng dồn, không mất ảnh chọn trước (22/12).
+   * Danh sách cộng dồn được gán ngược vào input.files nên các form đọc input.files như cũ.
+   */
+  const DROP_MAX = 10;
+  document.addEventListener('change', (e) => {
+    const inp = e.target;
+    if (!inp || inp.type !== 'file' || !inp.multiple || !inp.closest('.drop') || typeof DataTransfer !== 'function') return;
+    const list = inp._list || (inp._list = []);
+    const same = (a, b) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+    let over = false;
+    for (const f of [...inp.files]) { if (list.some((x) => same(x, f))) continue; if (list.length >= DROP_MAX) { over = true; break; } list.push(f); }
+    if (over) { S.toast = `Tối đa ${DROP_MAX} ảnh, file mỗi lần gửi`; toast(); }
+    const box = inp.closest('.drop');
+    let g = box.nextElementSibling;
+    if (!g || !g.classList.contains('drop-g')) { g = document.createElement('div'); g.className = 'drop-g'; box.after(g); }
+    const draw = () => {
+      const dt = new DataTransfer(); list.forEach((f) => dt.items.add(f)); inp.files = dt.files;
+      g.querySelectorAll('img').forEach((im) => URL.revokeObjectURL(im.src));
+      g.innerHTML = list.length ? `<div class="small muted">Đã chọn ${list.length}/${DROP_MAX}. Bấm ô trên để thêm nữa.</div><div class="pick-g">${list.map((f, i) => `<div class="pk">${/^image\//.test(f.type) ? `<img src="${URL.createObjectURL(f)}" alt="">` : `<div class="pk-f">📄<span>${esc(f.name)}</span></div>`}<button type="button" data-rm="${i}" aria-label="Bỏ">×</button></div>`).join('')}</div>` : '';
+      g.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { list.splice(+b.dataset.rm, 1); draw(); }));
+    };
+    draw();
+  }, true);
+
   async function packAll(input, btn) {
     const files = [];
     for (const f of [...((input && input.files) || [])].slice(0, 10)) { btn.textContent = 'Đang gửi ' + f.name + '…'; files.push(await packFile(f)); }
@@ -3144,8 +3173,8 @@
       e.preventDefault();
       const btn = f.querySelector('.btn'); btn.disabled = true;
       try {
-        const files = [];
-        for (const x of [...f.files.files].slice(0, 5)) files.push(await packFile(x));
+        const files = await packAll(f.files, btn);
+        btn.textContent = 'Đang gửi…';
         const due = f.due && f.due.value ? f.due.value.split('-').reverse().join('/') : '';
         await api('request', { type, amount: f.amount.value, content: f.content.value, due, ref: f.ref ? f.ref.value : '', project: f.project ? f.project.value : '', original: orig ? orig['Mã yêu cầu'] : '', files });
         el.remove(); S.tcView = 'phieu'; render(); load();
