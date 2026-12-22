@@ -228,6 +228,7 @@
     document.querySelectorAll('[data-req]').forEach((li) => (li.onclick = () => openReq(li.dataset.req)));
     const hw = document.getElementById('hnWho'); if (hw) hw.onchange = () => { S.hnWho = hw.value; render(); };
     document.querySelectorAll('[data-aptab]').forEach((b) => (b.onclick = () => { S.apTab = b.dataset.aptab; render(); }));
+    sxBind(document);
     document.querySelectorAll('[data-aproom]').forEach((b) => (b.onclick = () => { S.apRoom = b.dataset.aproom; render(); }));
   }
 
@@ -269,10 +270,7 @@
     myDaily: () => D.tasks().filter((t) => t['Loại'] === 'Hằng ngày' && (!myDepts().length || inMyDept(t))),
     careMonth: () => (S.data.care || []).filter((c) => { const d = pdate(c['Ngày follow tiếp']); if (!d) return /cần/i.test(c['Trạng thái follow-up']); const t = today(); return d.getFullYear() < t.getFullYear() || (d.getFullYear() === t.getFullYear() && d.getMonth() <= t.getMonth()); }),
     pipeOpen: () => (S.data.pipeline || []).filter((p) => !/thắng|thua|hủy|huỷ|hoàn tất|đã chốt/i.test(p['Giai đoạn'])),
-    // 21/12 Duy góp ý: phiếu đã có phiếu "Sửa phiếu" (chưa bị từ chối, chưa xoá) thì ẩn phiếu cũ, chỉ còn phiếu sửa
-    requests: () => { const all = (S.data.requests || []).filter((r) => r['Quyết định'] !== 'Đã xoá');
-      const fixed = new Set(all.filter((r) => r['Phiếu gốc'] && !/Từ chối|Hủy|Huỷ/.test(r['Quyết định'] || '')).map((r) => r['Phiếu gốc']));
-      return all.filter((r) => !fixed.has(r['Mã yêu cầu'])).map((r) => ({ ...r, _st: reqStatus(r) })).reverse(); },
+    requests: () => (S.data.requests || []).filter((r) => r['Quyết định'] !== 'Đã xoá' && !isSua(r)).map((r) => ({ ...r, _st: reqStatus(r) })).reverse(),
     incidents: () => (S.data.incidents || []).slice().reverse(),
     incOpen: () => D.incidents().filter((x) => !/Đã xong/.test(x['Trạng thái'])),
     projects: () => (S.data.projects || []).filter((p) => !/hoàn thành|tạm dừng|hủy/i.test(p['Trạng thái kế hoạch'])),
@@ -562,7 +560,19 @@
       <h2 style="margin-top:8px" class="${x['Thu / Chi'] === 'Thu' ? 'in' : 'out'}">${x['Thu / Chi'] === 'Thu' ? '+' : '−'}${money(x['Số tiền'])}</h2><div>${esc(qText(x))}</div>
       ${kv([['Mã', esc(x['Mã nhập'])], ['Ngày giao dịch', esc(x['Ngày giao dịch'])], ['Người nhập', esc(x['Người nhập'])], ['Lúc nhập', esc(x['Thời điểm nhập'])], ['Hình thức', esc(x['Hình thức / tài khoản'])], ['Dự án', esc(x['Mã dự án'])]])}
       <div style="margin-top:10px"><b>Chứng từ</b><div>${pf.links.length ? proofView(pf.links) : ''}${pf.wait ? '<div class="small muted">Ảnh mới đang chờ gửi lên Drive (đợt gửi tới).</div>' : ''}${pf.has ? '' : '<div class="msg err" style="margin-top:6px">Chưa có ảnh chứng từ.</div>'}</div></div>
-      ${mine || fin ? `<div class="form" style="margin-top:10px"><label class="drop">📷 Thêm ảnh chứng từ<input type="file" id="qpf" multiple accept="image/*,application/pdf"></label><div id="qpmsg"></div><button class="btn" id="qpok">Lưu ảnh chứng từ</button></div>` : ''}`);
+      ${mine || fin ? `<div class="form" style="margin-top:10px"><label class="drop">📷 Thêm ảnh chứng từ<input type="file" id="qpf" multiple accept="image/*,application/pdf"></label><div id="qpmsg"></div><button class="btn" id="qpok">Lưu ảnh chứng từ</button></div>` : ''}
+      ${sxWaitFor(code) ? `<div class="msg" style="margin-top:10px">⏳ Đang có yêu cầu ${sxWaitFor(code).op === 'delete' ? 'xoá' : 'sửa'} của ${esc(sxWaitFor(code).by)} chờ chị duyệt.</div>` : ''}
+      ${(mine || fin) && !/^loại/i.test(x['Trạng thái'] || '') ? `<div class="row" style="margin-top:12px"><button class="btn ghost" id="qed">✏️ ${S.user.role === 'chi' ? 'Sửa' : 'Xin sửa'}</button><button class="btn ghost" id="qdel" style="color:var(--red)">🗑 ${S.user.role === 'chi' ? 'Xoá khoản' : 'Xin xoá'}</button></div><div id="qdmsg"></div>` : ''}`);
+    const qed = el.querySelector('#qed'); if (qed) qed.onclick = () => { el.remove(); openQuickEdit(x); };
+    const qdel = el.querySelector('#qdel');
+    if (qdel) qdel.onclick = async () => {
+      let why = '';
+      if (S.user.role === 'chi') { if (!confirm('Xoá khoản ' + code + ' (' + money(x['Số tiền']) + ')? Khoản ẩn khỏi sổ, dòng Sheets ghi "Loại · xoá".')) return; }
+      else { why = prompt('Xin chị xoá khoản ' + code + '. Vì sao xoá?'); if (why === null) return; }
+      qdel.disabled = true;
+      try { const j = await api('quickEdit', { code, delete: 1, why }); el.remove(); sxAfter(j, code, () => { x['Trạng thái'] = 'Loại · xoá'; }); render(); toast(); load(); }
+      catch (err) { qdel.disabled = false; el.querySelector('#qdmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
+    };
     const ok = el.querySelector('#qpok'); if (!ok) return;
     ok.onclick = async () => {
       const inp = el.querySelector('#qpf'); if (!inp.files.length) { el.querySelector('#qpmsg').innerHTML = '<div class="msg err">Chọn ảnh trước.</div>'; return; }
@@ -575,12 +585,26 @@
       } catch (err) { el.querySelector('#qpmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; ok.disabled = false; ok.textContent = 'Lưu ảnh chứng từ'; }
     };
   }
+  /* 21/12: phiếu "Sửa phiếu" kiểu cũ (SUA_) không phải tiền ra; nằm ở mục Yêu cầu sửa, không ở danh sách đề nghị chi, tạm ứng */
+  /* Nội dung phiếu Duy chuyển từ sổ cũ có đuôi "| Ngày ghi sổ gốc: … | Hình thức: …": tên ngắn ở trên, phần đuôi để dòng nhỏ */
+  const isSua = (r) => /^SUA_/.test(r['Mã yêu cầu'] || '') || r['Loại phiếu'] === 'Sửa phiếu';
+  const cleanT = (t) => { const a = String(t || '').split(/\s*\|\s*/); return { t: a[0] || String(t || ''), more: a.slice(1).filter((x) => !/^Chứng từ:/.test(x)).join(' · ') }; };
   const reqType = (r) => r['Loại phiếu'] || (/^TU_/.test(r['Mã yêu cầu']) ? 'Tạm ứng' : /^SUA_/.test(r['Mã yêu cầu']) ? 'Sửa phiếu' : 'Đề nghị chi');
-  const reqLi = (r) => `<li class="click" data-req="${esc(r['Mã yêu cầu'])}"><div class="body">
-      <div class="row"><span class="chip ${reqType(r) === 'Tạm ứng' ? 'blue' : reqType(r) === 'Sửa phiếu' ? 'red' : 'sun'}">${esc(reqType(r))}</span><span class="small muted">${esc(r['Mã yêu cầu'])} · ${esc(r['Ngày yêu cầu'])} · ${esc(r['Người yêu cầu'])}</span></div>
-      <div class="t" style="margin-top:3px">${esc(r['Nội dung'])}</div>
-      ${r['Hạn chi'] ? `<div class="s">Hạn chi ${esc(r['Hạn chi'])}</div>` : ''}</div>
-      <div style="text-align:right"><div class="num out">${money(r['Số tiền đề nghị'])}</div>${reqOver(r) ? '<span class="chip red" title="Vượt mức quản lý được chi, chờ chị duyệt">Chờ chi</span>' : chip(r._st === 'Chờ thanh toán' ? 'Đã duyệt · chờ thanh toán' : r._st)}</div></li>`;
+  const sxWaitFor = (code) => (S.data.sx || []).find((x) => x.st === 'wait' && x.code === code);
+  const reqLi = (r) => { const c = cleanT(r['Nội dung']), sw = sxWaitFor(r['Mã yêu cầu']); return `<li class="click" data-req="${esc(r['Mã yêu cầu'])}"><div class="when">${esc(String(r['Ngày yêu cầu'] || '').slice(0, 5))}</div><div class="body">
+      <div class="t">${esc(c.t)} ${sw ? '<span class="chip red">⏳ chờ chị duyệt ' + (sw.op === 'delete' ? 'xoá' : 'sửa') + '</span>' : ''}</div>
+      <div class="s">${esc([reqType(r), r['Người yêu cầu'], r['Hạn chi'] ? 'cần trước ' + r['Hạn chi'] : '', c.more].filter(Boolean).join(' · '))}</div></div>
+      <div style="text-align:right"><div class="num out">${money(r['Số tiền đề nghị'])}</div>${reqOver(r) ? '<span class="chip red" title="Vượt mức quản lý được chi, chờ chị duyệt">Chờ chi</span>' : chip(r._st === 'Chờ thanh toán' ? 'Đã duyệt · chờ chuyển tiền' : r._st)}</div></li>`; };
+  /** Yêu cầu sửa, xoá thu chi (21/12): người khác sửa → chờ chị duyệt. Chị bấm Đồng ý là web đổi khoản đó. */
+  const SXL = { type: 'Loại', amount: 'Số tiền', content: 'Nội dung', due: 'Hạn chi', project: 'Dự án', ref: 'Mã booking', decision: 'Trạng thái', date: 'Ngày', method: 'Hình thức' };
+  const sxLi = (x) => `<li><div class="body"><div class="row"><span class="chip ${x.op === 'delete' ? 'red' : 'sun'}">${x.op === 'delete' ? '🗑 Xin xoá' : '✏️ Xin sửa'}</span><span class="small muted">${esc(x.kind === 'req' ? x.tk || 'Phiếu' : (x.tk || '') + ' đã ghi')} · ${esc(x.code)} · ${esc(x.by)} · ${esc(x.at)}</span></div>
+      <div class="t" style="margin-top:3px">${esc(cleanT(x.title).t)} · <b>${money(x.amt)}</b></div>
+      ${x.op === 'delete' ? '' : Object.entries(x.diff || {}).map(([k, [o, n]]) => `<div class="s">${esc(SXL[k] || k)}: <s>${esc(String(o || '(trống)').slice(0, 80))}</s> → <b>${esc(String(n || '(trống)').slice(0, 80))}</b></div>`).join('')}
+      ${x.why ? `<div class="s">💬 ${esc(x.why)}</div>` : ''}</div>
+      <div style="text-align:right;display:flex;flex-direction:column;gap:6px;align-items:flex-end">${x.st === 'wait' && S.user.role === 'chi' ? `<button class="btn" style="min-height:34px;padding:5px 12px" data-sxok="${esc(x.id)}">Đồng ý</button><button class="btn ghost" style="min-height:34px;padding:5px 12px" data-sxno="${esc(x.id)}">Không</button>` : chip(x.st === 'wait' ? 'Chờ chị duyệt' : x.st === 'ok' ? 'Chị đã đồng ý' : 'Chị không duyệt')}</div></li>`;
+  const suaOld = (r) => `<li><div class="body"><div class="row"><span class="chip red">Yêu cầu sửa kiểu cũ</span><span class="small muted">${esc(r['Mã yêu cầu'])} · ${esc(r['Người yêu cầu'])} · ${esc(r['Ngày yêu cầu'])}</span></div>
+      <div class="t" style="margin-top:3px">${esc(r['Nội dung'])}</div><div class="s">Lần trước bấm Đồng ý chưa đổi phiếu gốc. Mở phiếu gốc sửa tay, xong bấm Đã xử lý.</div></div>
+      <div style="text-align:right;display:flex;flex-direction:column;gap:6px;align-items:flex-end">${r['Phiếu gốc'] ? `<button class="btn ghost" style="min-height:34px;padding:5px 12px" data-req="${esc(r['Phiếu gốc'])}">Mở phiếu gốc</button>` : ''}<button class="btn" style="min-height:34px;padding:5px 12px" data-suadone="${esc(r['Mã yêu cầu'])}">Đã xử lý</button></div></li>`;
 
   /** Khách cần chăm: gọn còn tên, điện thoại (bấm gọi), tình trạng, lưu ý. Bấm dòng để sửa ngay. */
   const careLi = (c) => `<li class="click" data-care="${esc(c['Customer ID'])}"><div class="body">
@@ -608,7 +632,7 @@
     if (k === 'khach') return openLeadForm();
     if (k === 'quick') return openQuick();
     if (k === 'denghi') return openRequest();
-    if (k === 'duyetchi') { S.tcView = 'phieu'; location.hash = '#thuchi'; return; }
+    if (k === 'duyetchi') { S.tcF = 'wait'; location.hash = '#thuchi'; return; }
     if (k === 'suco') return openIncident();
     if (k === 'nghi') return openLeaveForm();
     if (k === 'ytuong') return openIdeaForm('Ý tưởng');
@@ -620,7 +644,8 @@
     const check = D.openTasks().filter((t) => /Chờ kiểm tra|Chờ duyệt/.test(t['Trạng thái']));
     const leaves = (S.data.leaves || []).filter((l) => l['Trạng thái'] === 'Chờ duyệt');
     const reqs = can('duyetchi') ? D.requests().filter((r) => r._st === 'Chờ duyệt' && !myOver(r)) : [];
-    return { dec, check, leaves, reqs, n: dec.length + check.length + leaves.length + reqs.length };
+    const sx = S.user.role === 'chi' ? (S.data.sx || []).filter((x) => x.st === 'wait') : []; // yêu cầu sửa, xoá thu chi (21/12)
+    return { dec, check, leaves, reqs, sx, n: dec.length + check.length + leaves.length + reqs.length + sx.length };
   }
   const decLi = (t) => `<li class="click" data-dec="${esc(t['Mã'])}"><div class="body">
       <div class="t">${esc(t['Công việc'])}</div>
@@ -747,9 +772,9 @@
   function apCard(ap) {
     apMkt(); apFin();
     const rooms = ROOMS.map((r) => [r.key, r, apRoomCount(r.key, ap)]);
-    const roomN = rooms.reduce((a, x) => a + x[2], 0) - ap.dec.length - ap.check.length - ap.reqs.length - ap.leaves.length;
-    const tabs = [['dec', 'Cần chị quyết', ap.dec.length], ['check', 'Việc đã nộp', ap.check.length], ['leave', 'Đơn nghỉ', ap.leaves.length], ['req', 'Đề nghị chi', ap.reqs.length], ['room', 'Các phòng', rooms.reduce((a, x) => a + x[2], 0)]];
-    if (!S.apTab) S.apTab = (tabs.find((t) => t[2]) || tabs[4])[0];
+    const roomN = rooms.reduce((a, x) => a + x[2], 0) - ap.dec.length - ap.check.length - ap.reqs.length - ap.leaves.length - ap.sx.length;
+    const tabs = [['dec', 'Cần chị quyết', ap.dec.length], ['check', 'Việc đã nộp', ap.check.length], ['leave', 'Đơn nghỉ', ap.leaves.length], ['req', 'Đề nghị chi', ap.reqs.length]].concat(ap.sx.length ? [['sx', 'Xin sửa thu chi', ap.sx.length]] : []).concat([['room', 'Các phòng', rooms.reduce((a, x) => a + x[2], 0)]]);
+    if (!S.apTab || !tabs.some((t) => t[0] === S.apTab)) S.apTab = (tabs.find((t) => t[2]) || tabs[tabs.length - 1])[0];
     const total = ap.n + Math.max(0, roomN);
     const seg = `<div class="seg apseg">${tabs.map(([k, l, n]) => `<button data-aptab="${k}" class="${S.apTab === k ? 'on' : ''}">${l}${n ? ` <b class="cnt">${n}</b>` : ''}</button>`).join('')}</div>`;
     let body;
@@ -757,6 +782,7 @@
     else if (S.apTab === 'check') body = list(ap.check, checkLi, 'Không có việc nào đã nộp chờ chị xem.');
     else if (S.apTab === 'leave') body = list(ap.leaves, leaveLi, 'Không có đơn nghỉ chờ duyệt.');
     else if (S.apTab === 'req') body = list(ap.reqs, reqLi, 'Không có đề nghị chi chờ duyệt.');
+    else if (S.apTab === 'sx') body = list(ap.sx, sxLi, 'Không có yêu cầu sửa, xoá thu chi.');
     else {
       if (!S.apRoom) S.apRoom = (rooms.find((x) => x[2]) || rooms[0])[0];
       body = `<div class="seg apseg apsub">${rooms.map(([k, r, n]) => `<button data-aproom="${k}" class="${S.apRoom === k ? 'on' : ''}">${r.ic} ${esc(r.name.replace('Phòng ', ''))}${n ? ` <b class="cnt">${n}</b>` : ''}</button>`).join('')}</div>${apRoomBody(S.apRoom, ap)}
@@ -1155,44 +1181,52 @@
         ${foot}`;
     },
 
+    /* Thu chi (21/12 làm gọn): một nút "Ghi khoản tiền", một danh sách chung (phiếu xin tiền + khoản đã chi/thu), lọc bằng ô màu.
+       Yêu cầu sửa, xoá đứng riêng ở trên (chỉ chị duyệt), không lẫn vào phiếu đề nghị chi, tạm ứng. */
     thuchi() {
       const canPhieu = canAny(['denghi', 'denghi_all', 'duyetchi', 'thanhtoan']), canNhanh = canAny(['thuchi', 'thuchi_all']);
-      const tv = !canPhieu ? 'nhanh' : !canNhanh ? 'phieu' : (S.tcView || 'phieu');
-      const seg = canPhieu && canNhanh ? `<div class="seg"><button data-tc="phieu" class="${tv === 'phieu' ? 'on' : ''}">Đề nghị chi & tạm ứng</button><button data-tc="nhanh" class="${tv === 'nhanh' ? 'on' : ''}">Thu chi gần đây</button></div>` : '';
-      const btns = `<div class="row" style="margin-left:auto">${can('thuchi') ? '<button class="btn ghost" id="addq">＋ Nhập thu chi</button>' : ''}${can('denghi') ? '<button class="btn sun" id="addr">＋ Đề nghị chi / tạm ứng / chờ chi</button>' : ''}</div>`;
-      if (tv === 'nhanh') {
-        const q = (S.data.quick || []).slice().reverse().slice(0, 30);
-        // 19/12: khoản đã bỏ vì trùng không cộng; khoản giống hệt nhau (cùng người, thu/chi, số tiền, nội dung) báo "Có thể trùng"
-        const out = (x) => /^loại/i.test(x['Trạng thái'] || ''), live = q.filter((x) => !out(x));
-        const dk = (x) => [x['Người nhập'], x['Thu / Chi'], num(x['Số tiền']), fold(String(x['Nội dung'] || '')).replace(/\s+/g, ' ').trim()].join('|');
-        const dn = {}; live.forEach((x) => { dn[dk(x)] = (dn[dk(x)] || 0) + 1; });
-        const dup = (x) => !out(x) && dn[dk(x)] > 1, dupN = live.filter(dup).length, fin = can('taichinh');
-        const sum = (t) => live.filter((x) => x['Thu / Chi'] === t).reduce((a, x) => a + num(x['Số tiền']), 0);
-        const noPf = live.filter((x) => !qProof(x).has).length;
-        return `<div class="filters">${seg}${btns}</div>
-          <div class="sum"><div class="card"><b class="in">+${money(sum('Thu'))}</b><span class="small muted">thu (${live.filter((x) => x['Thu / Chi'] === 'Thu').length} khoản)</span></div>
-            <div class="card"><b class="out">−${money(sum('Chi'))}</b><span class="small muted">chi (${live.filter((x) => x['Thu / Chi'] === 'Chi').length} khoản)</span></div></div>
-          ${noPf ? `<div class="banner" style="margin:0 0 10px;border-color:var(--red);color:var(--red)">📷 <b>${noPf}</b> khoản chưa có ảnh chứng từ (tô đỏ). Bấm vào khoản để thêm ảnh hoá đơn, biên lai.</div>` : ''}
-          ${dupN ? `<div class="banner" style="margin:0 0 10px">⚠️ Có <b>${dupN}</b> khoản giống hệt nhau (cùng người ghi, cùng số tiền, cùng nội dung), có thể bị ghi 2 lần. ${fin ? 'Kiểm lại sao kê, khoản nào thừa thì bấm "Bỏ khoản trùng".' : 'Báo Tài chính kiểm lại giúp.'}</div>` : ''}
-          <div class="card">${q.length ? `<ul class="list">${q.map((x) => `<li class="click" data-qx="${esc(x['Mã nhập'] || '')}" style="${out(x) ? 'opacity:.55;' : ''}${!out(x) && !qProof(x).has ? 'background:#fdecea;border-left:4px solid var(--red);' : ''}"><div class="when">${esc(String(x['Ngày giao dịch']).slice(0, 5))}</div><div class="body"><div class="t">${out(x) ? `<s>${esc(qText(x))}</s>` : esc(qText(x))}${!out(x) && !qProof(x).has ? ' <span class="chip red">Thiếu chứng từ</span>' : qProof(x).links.length ? ' <span class="small">📎' + qProof(x).links.length + '</span>' : ''}</div>
-              <div class="s">${esc([x['Người nhập'], x['Hình thức / tài khoản'], x['Mã dự án'], dup(x) || out(x) ? x['Ngày giao dịch'] : ''].filter(Boolean).join(' · '))}</div>
-              ${fin && x['Mã nhập'] && (dup(x) || out(x)) ? `<button class="btn ghost" style="min-height:32px;padding:4px 10px;margin-top:6px" data-qdup="${esc(x['Mã nhập'])}" data-qst="${out(x) ? 'Chờ đối soát' : 'Loại · trùng'}">${out(x) ? '↩ Tính lại khoản này' : '✕ Bỏ khoản trùng'}</button>` : ''}</div>
-              <div style="text-align:right"><div class="num ${x['Thu / Chi'] === 'Thu' ? 'in' : 'out'}">${x['Thu / Chi'] === 'Thu' ? '+' : '−'}${money(x['Số tiền'])}</div>${dup(x) ? '<span class="chip red">Có thể trùng</span>' : chip(x['Trạng thái'])}</div></li>`).join('')}</ul>` : '<div class="empty">Chưa có khoản nào.</div>'}</div>
-          <p class="small muted">${can('thuchi_all') ? 'Của cả nhà.' : 'Chỉ các khoản bạn nhập.'} Khoản mới vào tab Nhập nhanh ở trạng thái Chờ đối soát.</p>`;
-      }
-      const rs = D.requests(), L = spendLim();
+      const boss = S.user.role === 'chi', fin = can('taichinh') || boss;
+      const out = (x) => /^loại/i.test(x['Trạng thái'] || '');
+      const qs = canNhanh ? (S.data.quick || []).filter((x) => !/^loại · xoá/i.test(x['Trạng thái'] || '')) : [];
+      const live = qs.filter((x) => !out(x));
+      // 19/12: khoản giống hệt nhau (cùng người, thu/chi, số tiền, nội dung) báo "Có thể trùng"
+      const dk = (x) => [x['Người nhập'], x['Thu / Chi'], num(x['Số tiền']), fold(String(x['Nội dung'] || '')).replace(/\s+/g, ' ').trim()].join('|');
+      const dn = {}; live.forEach((x) => { dn[dk(x)] = (dn[dk(x)] || 0) + 1; });
+      const dup = (x) => !out(x) && dn[dk(x)] > 1, dupN = live.filter(dup).length;
+      const rs = canPhieu ? D.requests() : [], L = spendLim();
       const over = rs.filter(reqOver), wait = rs.filter((r) => r._st === 'Chờ duyệt' && !reqOver(r)), topay = rs.filter((r) => r._st === 'Chờ thanh toán');
-      const sumv = (a) => money(a.reduce((t, r) => t + num(r['Số tiền đề nghị']), 0));
-      const RG = { all: ['Tất cả', rs], wait: ['Chờ duyệt', wait], over: ['Chờ chi', over], pay: ['Chờ thanh toán', topay], done: ['Đã xong', rs.filter((r) => !['Chờ duyệt', 'Chờ thanh toán'].includes(r._st))] };
-      const rv = RG[S.rqView] ? S.rqView : 'all';
-      return `<div class="filters">${seg}${btns}</div>
-        <div class="sum"><div class="card click" data-rqv="wait"><b style="color:var(--amber)">${wait.length}</b><span class="small muted">chờ duyệt · ${sumv(wait)}</span></div>
-          <div class="card click" data-rqv="over"><b style="color:var(--red)">${over.length}</b><span class="small muted">chờ chi · vượt mức quản lý, chờ chị · ${sumv(over)}</span></div>
-          <div class="card click" data-rqv="pay"><b style="color:var(--blue)">${topay.length}</b><span class="small muted">đã duyệt, chờ thanh toán · ${sumv(topay)}</span></div></div>
-        <div class="dtabs">${Object.entries(RG).map(([k, [l, a]]) => `<button data-rqv="${k}" class="${rv === k ? 'on' : ''}">${l} · ${a.length}</button>`).join('')}</div>
-        ${rv === 'over' ? `<div class="banner" style="margin:0 0 10px">${L != null ? `<b>Chờ chi</b>: phiếu lớn hơn <b>${money(L)}</b>, mức cao nhất quản lý được tự duyệt chi. Các khoản này chờ chị duyệt.` : 'Chưa đặt hạn mức chi cho quản lý nào, nên chưa có khoản Chờ chi. Chị đặt ở Phòng Nhân sự › Trao quyền › Hạn mức duyệt chi.'}</div>` : ''}
-        <div class="card">${list(RG[rv][1], reqLi, rv === 'all' ? 'Chưa có phiếu nào.' : 'Không có phiếu ở mục này.')}</div>
-        <p class="small muted">Phiếu ghi vào Financial OS · YeuCauChi. Bấm vào phiếu để xem chi tiết. Phòng Tài chính và chị sửa, xoá phiếu được; người khác bấm Đề nghị sửa.</p>`;
+      const noPf = live.filter((x) => !qProof(x).has);
+      const sumv = (a, k) => money(a.reduce((t, r) => t + num(r[k]), 0));
+      const qLi = (x) => `<li class="click" data-qx="${esc(x['Mã nhập'] || '')}" style="${out(x) ? 'opacity:.55;' : ''}${!out(x) && !qProof(x).has ? 'background:#fdecea;border-left:4px solid var(--red);' : ''}"><div class="when">${esc(String(x['Ngày giao dịch']).slice(0, 5))}</div><div class="body"><div class="t">${out(x) ? `<s>${esc(qText(x))}</s>` : esc(qText(x))}${!out(x) && !qProof(x).has ? ' <span class="chip red">Thiếu chứng từ</span>' : qProof(x).links.length ? ' <span class="small">📎' + qProof(x).links.length + '</span>' : ''}${sxWaitFor(x['Mã nhập']) ? ' <span class="chip red">⏳ chờ chị duyệt ' + (sxWaitFor(x['Mã nhập']).op === 'delete' ? 'xoá' : 'sửa') + '</span>' : ''}</div>
+          <div class="s">${esc([x['Thu / Chi'] === 'Thu' ? 'Đã thu' : 'Đã chi', x['Người nhập'], x['Hình thức / tài khoản'], x['Mã dự án'], dup(x) || out(x) ? x['Ngày giao dịch'] : ''].filter(Boolean).join(' · '))}</div>
+          ${fin && x['Mã nhập'] && (dup(x) || out(x)) ? `<button class="btn ghost" style="min-height:32px;padding:4px 10px;margin-top:6px" data-qdup="${esc(x['Mã nhập'])}" data-qst="${out(x) ? 'Chờ đối soát' : 'Loại · trùng'}">${out(x) ? '↩ Tính lại khoản này' : '✕ Bỏ khoản trùng'}</button>` : ''}</div>
+          <div style="text-align:right"><div class="num ${x['Thu / Chi'] === 'Thu' ? 'in' : 'out'}">${x['Thu / Chi'] === 'Thu' ? '+' : '−'}${money(x['Số tiền'])}</div>${dup(x) ? '<span class="chip red">Có thể trùng</span>' : chip(x['Trạng thái'])}</div></li>`;
+      // Một danh sách chung, mới nhất trên đầu
+      const dOf = (s) => pdate(String(s || '').slice(0, 10));
+      const all = rs.map((r) => ({ d: dOf(r['Ngày yêu cầu']), c: r['Mã yêu cầu'], html: () => reqLi(r), f: reqOver(r) ? 'over' : r._st === 'Chờ duyệt' ? 'wait' : r._st === 'Chờ thanh toán' ? 'pay' : 'done' }))
+        .concat(qs.map((x) => ({ d: dOf(x['Ngày giao dịch']) || dOf(x['Thời điểm nhập']), c: x['Mã nhập'] || '', html: () => qLi(x), f: !out(x) && !qProof(x).has ? 'nopf' : 'done', q: 1 })))
+        .sort((x, y) => (y.d || 0) - (x.d || 0) || String(y.c).localeCompare(String(x.c)));
+      const F = { all: ['Tất cả', all], wait: ['Chờ duyệt', all.filter((x) => x.f === 'wait')], over: ['Chờ chi', all.filter((x) => x.f === 'over')], pay: ['Chờ chuyển tiền', all.filter((x) => x.f === 'pay')],
+        nopf: ['Thiếu chứng từ', all.filter((x) => x.f === 'nopf')], done: ['Xong, đã ghi', all.filter((x) => x.f === 'done')] };
+      const fv = F[S.tcF] ? S.tcF : 'all', rows = F[fv][1];
+      const tile = (k, cls, ic, n, t, sub) => `<button class="vp-tile ${cls} ${fv === k ? 'sel' : ''} ${n ? '' : 'zero'}" data-tcf="${k}"><span class="ic">${ic}</span><span class="tn">${t}</span><b>${n}</b><span class="td">${sub}</span></button>`;
+      // Yêu cầu sửa, xoá: mục riêng
+      const sx = (S.data.sx || []).slice().reverse(), sxW = sx.filter((x) => x.st === 'wait'), sxDone = sx.filter((x) => x.st !== 'wait').slice(0, 10);
+      const suaOlds = boss ? (S.data.requests || []).filter((r) => isSua(r) && !['Đã xoá', 'Hủy', 'Từ chối'].includes(r['Quyết định'] || '')) : [];
+      const sxBox = sxW.length || suaOlds.length ? `<div class="card" style="margin-bottom:14px;border:2px solid var(--red)"><h2>✏️ Yêu cầu sửa, xoá chờ chị duyệt · ${sxW.length + suaOlds.length}</h2>
+          <ul class="list">${sxW.map(sxLi).join('')}${suaOlds.map(suaOld).join('')}</ul>
+          <p class="small muted" style="margin:6px 0 0">${boss ? 'Chị bấm Đồng ý thì khoản đó đổi ngay, Sheets nhận ở đợt gửi tới. Không thì khoản giữ nguyên.' : 'Chỉ chị sửa, xoá là đổi ngay. Yêu cầu của bạn chờ chị duyệt.'}</p></div>` : '';
+      const add = can('thuchi') || can('denghi') ? '<button class="btn sun" id="addtc">＋ Ghi khoản tiền</button>' : '';
+      return `<div class="filters"><span class="small muted">Thu, chi, xin tạm ứng, đề nghị chi: ghi ở một chỗ</span><div class="row" style="margin-left:auto">${add}</div></div>
+        ${sxBox}
+        <div class="vp-tiles">${canPhieu ? tile('wait', 'vc4', '⏳', wait.length, 'Chờ duyệt', sumv(wait, 'Số tiền đề nghị')) + tile('over', 'vc9', '⚠️', over.length, 'Chờ chi · chị duyệt', sumv(over, 'Số tiền đề nghị')) + tile('pay', 'vc5', '💸', topay.length, 'Duyệt rồi, chờ chuyển tiền', sumv(topay, 'Số tiền đề nghị')) : ''}
+          ${canNhanh ? tile('nopf', 'vc2', '📷', noPf.length, 'Thiếu ảnh chứng từ', 'bấm khoản để thêm ảnh') : ''}</div>
+        ${fv === 'over' ? `<div class="banner" style="margin:0 0 10px">${L != null ? `<b>Chờ chi</b>: phiếu lớn hơn <b>${money(L)}</b>, mức cao nhất quản lý được tự duyệt chi. Các khoản này chờ chị duyệt.` : 'Chưa đặt hạn mức chi cho quản lý nào, nên chưa có khoản Chờ chi. Chị đặt ở Phòng Nhân sự › Trao quyền › Hạn mức duyệt chi.'}</div>` : ''}
+        ${dupN ? `<div class="banner" style="margin:0 0 10px">⚠️ Có <b>${dupN}</b> khoản giống hệt nhau (cùng người ghi, cùng số tiền, cùng nội dung), có thể bị ghi 2 lần. ${fin ? 'Kiểm lại sao kê, khoản nào thừa thì bấm "Bỏ khoản trùng".' : 'Báo Tài chính kiểm lại giúp.'}</div>` : ''}
+        <div class="dtabs">${Object.entries(F).map(([k, [l, a]]) => `<button data-tcf="${k}" class="${fv === k ? 'on' : ''}">${l} · ${a.length}</button>`).join('')}</div>
+        <div class="card">${rows.length ? `<ul class="list">${rows.slice(0, 80).map((x) => x.html()).join('')}</ul>${rows.length > 80 ? '<p class="small muted">Hiện 80 khoản mới nhất.</p>' : ''}` : '<div class="empty">Không có khoản nào ở mục này.</div>'}</div>
+        ${sxDone.length ? `<div class="card" style="margin-top:14px"><h2>Yêu cầu sửa, xoá đã xử lý</h2><ul class="list">${sxDone.map(sxLi).join('')}</ul></div>` : ''}
+        <p class="small muted">${can('thuchi_all') ? 'Của cả nhà.' : 'Chỉ các khoản của bạn.'} Bấm vào khoản để xem chi tiết, thêm ảnh chứng từ, sửa hoặc xoá. Chỉ chị sửa, xoá là đổi ngay; người khác sửa thì gửi chị duyệt.</p>`;
     },
 
     suco() {
@@ -3073,6 +3107,98 @@
     };
   }
 
+  const canTouchReq = (r) => S.user.role === 'chi' || can('taichinh') || (can('denghi') && r['Người yêu cầu'] === S.user.name);
+  /** Sau khi bấm sửa/xoá: chị thì đổi ngay; người khác thì báo đã gửi chị duyệt, ghi tạm vào danh sách yêu cầu. */
+  function sxAfter(j, code, applied) {
+    const r = (j && j.result) || {};
+    if (r.proposed) { S.toast = 'Đã gửi chị duyệt. Chị đồng ý thì khoản ' + code + ' mới đổi.'; }
+    else { applied(); S.toast = 'Đã lưu ' + code; }
+  }
+  /** Nút trên mục Yêu cầu sửa, xoá (Thu chi, Hôm nay): chị Đồng ý / Không; phiếu sửa kiểu cũ: Đã xử lý (ẩn). */
+  function sxBind(root) {
+    root.querySelectorAll('[data-sxok],[data-sxno]').forEach((b) => (b.onclick = async (e) => {
+      e.stopPropagation(); if (b.disabled) return;
+      const id = b.dataset.sxok || b.dataset.sxno, ok = !!b.dataset.sxok;
+      let note = '';
+      if (!ok) { note = prompt('Không duyệt yêu cầu này. Ghi lý do (không bắt buộc):', ''); if (note === null) return; }
+      root.querySelectorAll('[data-sxok],[data-sxno]').forEach((x) => (x.disabled = true)); b.textContent = '⏳';
+      try { await api('sxDecide', { id, ok: ok ? 1 : 0, note }); S.toast = ok ? 'Đã đồng ý, khoản đã đổi' : 'Đã không duyệt, khoản giữ nguyên'; render(); toast(); load(); }
+      catch (err) { alert(err.message); render(); }
+    }));
+    root.querySelectorAll('[data-suadone]').forEach((b) => (b.onclick = async (e) => {
+      e.stopPropagation(); if (b.disabled) return; b.disabled = true;
+      try { await api('reqEdit', { code: b.dataset.suadone, decision: 'Đã xoá' }); const o = (S.data.requests || []).find((x) => x['Mã yêu cầu'] === b.dataset.suadone); if (o) o['Quyết định'] = 'Đã xoá'; S.toast = 'Đã ẩn yêu cầu sửa cũ'; render(); toast(); }
+      catch (err) { b.disabled = false; alert(err.message); }
+    }));
+  }
+  /** Nút "＋ Ghi khoản tiền": hỏi một câu rồi mở đúng mẫu. */
+  function openAddMoney() {
+    const q = can('thuchi'), r = can('denghi');
+    if (q && !r) return openQuick();
+    if (r && !q) return openRequest();
+    const el = sheet(`<h2>Ghi khoản tiền gì?</h2><div class="form">
+      <button class="btn" data-am="q" style="justify-content:flex-start;text-align:left;min-height:64px;background:#e3efd9;color:var(--ink)"><span style="font-size:22px;margin-right:10px">🧾</span><span><b>Đã chi, đã thu rồi</b><br><span class="small">Có hoá đơn, chụp ảnh chứng từ luôn. Vào sổ, chờ Tài chính đối soát.</span></span></button>
+      <button class="btn" data-am="r" style="justify-content:flex-start;text-align:left;min-height:64px;background:#fbecc4;color:var(--ink)"><span style="font-size:22px;margin-right:10px">🙋</span><span><b>Xin tiền để đi chi</b><br><span class="small">Tạm ứng hoặc đề nghị chi. Chờ duyệt rồi mới chuyển tiền.</span></span></button></div>`);
+    el.querySelectorAll('[data-am]').forEach((b) => (b.onclick = () => { el.remove(); if (b.dataset.am === 'q') openQuick(); else openRequest(); }));
+  }
+  const projSel = (cur) => { const pj = D.projects(); return `<option value="">—</option>${pj.map((p) => `<option value="${esc(p['Project ID'])}" ${p['Project ID'] === cur ? 'selected' : ''}>${esc(p['Project ID'])}${p['Tên dự án chiến lược'] ? ' · ' + esc(String(p['Tên dự án chiến lược']).slice(0, 60)) : ''}</option>`).join('')}${cur && !pj.some((p) => p['Project ID'] === cur) ? `<option selected>${esc(cur)}</option>` : ''}`; };
+  const isoOfVN = (s) => { const m = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
+  const vnOfIso = (s) => s ? s.split('-').reverse().join('/') : '';
+  /** Sửa phiếu đề nghị chi / tạm ứng. Chị: lưu ngay. Người khác: gửi chị duyệt. */
+  function openReqEdit(r) {
+    const boss = S.user.role === 'chi', paid = r._st === 'Đã thanh toán', code = r['Mã yêu cầu'];
+    const el = sheet(`<form class="form" id="ref"><h2>${boss ? 'Sửa' : 'Xin sửa'} phiếu ${esc(code)}</h2>
+      ${boss ? '' : '<div class="banner" style="margin:0">Sửa xong bấm gửi: chị duyệt thì phiếu mới đổi.</div>'}
+      ${paid ? '<div class="msg">Phiếu đã trả: không đổi số tiền được. Lệch tiền thì ghi khoản thu/chi bù.</div>' : ''}
+      <div class="tt">${['Đề nghị chi', 'Tạm ứng'].map((t) => `<button type="button" data-y="${t}" class="thu ${(reqType(r) === t) ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <label>Số tiền<input name="amount" inputmode="numeric" value="${num(r['Số tiền đề nghị']).toLocaleString('vi-VN')}" ${paid ? 'disabled' : ''}></label>
+      <label>Nội dung, chi cho việc gì<textarea name="content">${esc(r['Nội dung'])}</textarea></label>
+      <label>Cần chi trước ngày<input name="due" type="date" value="${isoOfVN(r['Hạn chi'])}"></label>
+      <label>Dự án<select name="project">${projSel(r['Mã dự án'] || '')}</select></label>
+      <label>Mã booking / đơn mua<input name="ref" value="${esc(r['Mã booking / mua hàng'] || '')}"></label>
+      ${boss ? '' : '<label>Vì sao sửa<input name="why" placeholder="Ví dụ: ghi nhầm số tiền theo hoá đơn"></label>'}
+      <div id="remsg"></div><button class="btn">${boss ? 'Lưu' : 'Gửi chị duyệt'}</button></form>`);
+    const f = el.querySelector('#ref');
+    let type = reqType(r);
+    f.querySelectorAll('[data-y]').forEach((b) => (b.onclick = () => { type = b.dataset.y; f.querySelectorAll('[data-y]').forEach((x) => x.classList.toggle('on', x === b)); }));
+    f.amount.oninput = () => { const n = num(f.amount.value); f.amount.value = n ? n.toLocaleString('vi-VN') : ''; };
+    f.onsubmit = async (e) => {
+      e.preventDefault(); const btn = f.querySelector('.btn'); if (btn.disabled) return; btn.disabled = true;
+      const b = { code, content: f.content.value, due: vnOfIso(f.due.value), project: f.project.value, ref: f.ref.value, why: f.why ? f.why.value : '' };
+      if (!paid) b.amount = f.amount.value;
+      if (reqType(r) !== 'Sửa phiếu') b.type = type;
+      try { const j = await api('reqEdit', b); el.remove(); sxAfter(j, code, () => {}); render(); toast(); load(); }
+      catch (err) { el.querySelector('#remsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
+    };
+  }
+  /** Sửa khoản thu chi đã ghi (Nhập nhanh). Chị: lưu ngay. Người khác: gửi chị duyệt. */
+  function openQuickEdit(x) {
+    const boss = S.user.role === 'chi', code = x['Mã nhập'];
+    const el = sheet(`<form class="form" id="qef"><h2>${boss ? 'Sửa' : 'Xin sửa'} khoản ${esc(code)}</h2>
+      ${boss ? '' : '<div class="banner" style="margin:0">Sửa xong bấm gửi: chị duyệt thì khoản mới đổi.</div>'}
+      <div class="tt"><button type="button" data-t="Thu" class="thu ${x['Thu / Chi'] === 'Thu' ? 'on' : ''}">＋ Thu</button><button type="button" data-t="Chi" class="chi ${x['Thu / Chi'] !== 'Thu' ? 'on' : ''}">－ Chi</button></div>
+      <label>Số tiền<input name="amount" inputmode="numeric" value="${num(x['Số tiền']).toLocaleString('vi-VN')}"></label>
+      <label>Nội dung<input name="content" value="${esc(x['Nội dung'])}"></label>
+      <label>Ngày<input name="date" type="date" value="${isoOfVN(x['Ngày giao dịch'])}"></label>
+      <label>Hình thức<select name="method">${['Tiền mặt', 'Chuyển khoản', 'Khác'].concat(['Tiền mặt', 'Chuyển khoản', 'Khác'].includes(x['Hình thức / tài khoản'] || 'Tiền mặt') ? [] : [x['Hình thức / tài khoản']]).map((m) => `<option ${m === (x['Hình thức / tài khoản'] || '') ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>
+      <label>Dự án<select name="project">${projSel(x['Mã dự án'] || '')}</select></label>
+      ${boss ? '' : '<label>Vì sao sửa<input name="why" placeholder="Ví dụ: ghi nhầm ngày"></label>'}
+      <div id="qemsg"></div><button class="btn">${boss ? 'Lưu' : 'Gửi chị duyệt'}</button></form>`);
+    const f = el.querySelector('#qef');
+    let type = x['Thu / Chi'] === 'Thu' ? 'Thu' : 'Chi';
+    f.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { type = b.dataset.t; f.querySelectorAll('[data-t]').forEach((o) => o.classList.toggle('on', o === b)); }));
+    f.amount.oninput = () => { const n = num(f.amount.value); f.amount.value = n ? n.toLocaleString('vi-VN') : ''; };
+    f.onsubmit = async (e) => {
+      e.preventDefault(); const btn = f.querySelector('.btn'); if (btn.disabled) return; btn.disabled = true;
+      const b = { code, type, amount: f.amount.value, content: f.content.value, date: vnOfIso(f.date.value), method: f.method.value, project: f.project.value, why: f.why ? f.why.value : '' };
+      try {
+        const j = await api('quickEdit', b); el.remove();
+        sxAfter(j, code, () => Object.assign(x, { 'Thu / Chi': type, 'Số tiền': num(b.amount), 'Nội dung': b.content, 'Ngày giao dịch': b.date, 'Hình thức / tài khoản': b.method, 'Mã dự án': b.project }));
+        render(); toast(); load();
+      } catch (err) { el.querySelector('#qemsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
+    };
+  }
+
   function openReq(code) {
     const r = D.requests().find((x) => x['Mã yêu cầu'] === code);
     if (!r) return;
@@ -3080,12 +3206,13 @@
     const acts = [];
     if (can('duyetchi') && r._st === 'Chờ duyệt') acts.push(myOver(r) ? `<div class="msg" style="flex-basis:100%">Chờ chi: khoản này vượt mức quản lý được chi${S.user.limit != null && S.user.limit !== '' ? ' (' + money(S.user.limit) + ')' : ''}, để chị duyệt.</div><button class="btn ghost" data-act="Từ chối">Từ chối</button>` : '<button class="btn" data-act="Đồng ý">✓ Đồng ý</button><button class="btn ghost" data-act="Từ chối">Từ chối</button>');
     if (can('thanhtoan') && r._st === 'Chờ thanh toán') acts.push('<select id="pm2" style="border:1px solid var(--line);border-radius:12px;padding:10px"><option>Chuyển khoản</option><option>Tiền mặt</option></select><button class="btn sun" data-act="paid">💸 Đã thanh toán</button>');
-    // 21/12 chị dặn: Phòng Tài chính (và chị) sửa thẳng phiếu ở Phòng Tài chính › Duyệt chi
-    if (can('taichinh') || (S.user && S.user.role === 'chi')) {
-      acts.push(`<a class="btn ghost" href="#taichinh-duyet">✏️ Sửa phiếu (Phòng Tài chính)</a>`);
-      if (r._st !== 'Đã thanh toán') acts.push('<button class="btn ghost" data-act="xoa" style="color:var(--red)">🗑 Xoá phiếu</button>');
+    // 21/12 chị dặn: chỉ chị sửa/xoá là đổi ngay; Tài chính, người lập phiếu bấm sửa/xoá thì gửi chị duyệt (mục Yêu cầu sửa riêng)
+    const sw = sxWaitFor(code);
+    if (sw) acts.push(`<div class="msg" style="flex-basis:100%">⏳ Đang có yêu cầu ${sw.op === 'delete' ? 'xoá' : 'sửa'} của ${esc(sw.by)} chờ chị duyệt.</div>`);
+    if (canTouchReq(r)) {
+      acts.push(`<button class="btn ghost" data-act="sua">✏️ ${S.user.role === 'chi' ? 'Sửa' : 'Xin sửa'}</button>`);
+      if (r._st !== 'Đã thanh toán') acts.push(`<button class="btn ghost" data-act="xoa" style="color:var(--red)">🗑 ${S.user.role === 'chi' ? 'Xoá phiếu' : 'Xin xoá'}</button>`);
     }
-    else if (can('denghi') && reqType(r) !== 'Sửa phiếu') acts.push('<button class="btn ghost" data-act="sua">✏️ Đề nghị sửa</button>');
     const el = sheet(`<div class="row"><span class="chip sun">${esc(reqType(r))}</span>${reqOver(r) ? '<span class="chip red">Chờ chi · vượt mức quản lý, chờ chị</span>' : chip(r._st === 'Chờ thanh toán' ? 'Đã duyệt · chờ thanh toán' : r._st)}</div>
       <h2 style="margin-top:8px">${money(r['Số tiền đề nghị'])}</h2><div>${esc(r['Nội dung'])}</div>
       ${kv([['Mã phiếu', esc(r['Mã yêu cầu'])], ['Người đề nghị', esc(r['Người yêu cầu'])], ['Ngày', esc(r['Ngày yêu cầu'])], ['Hạn chi', esc(r['Hạn chi'])],
@@ -3098,13 +3225,17 @@
     el.querySelectorAll('a[href^="#taichinh"]').forEach((x) => (x.onclick = () => el.remove()));
     el.querySelectorAll('[data-act]').forEach((b) => (b.onclick = async () => {
       const act = b.dataset.act;
-      if (act === 'sua') { el.remove(); openRequest(r); return; }
-      if (act === 'xoa' && !confirm('Xoá phiếu ' + code + ' (' + money(r['Số tiền đề nghị']) + ')? Phiếu ẩn khỏi web, dòng trên Sheets ghi "Đã xoá".')) return;
+      if (act === 'sua') { el.remove(); openReqEdit(r); return; }
+      let why = '';
+      if (act === 'xoa') {
+        if (S.user.role === 'chi') { if (!confirm('Xoá phiếu ' + code + ' (' + money(r['Số tiền đề nghị']) + ')? Phiếu ẩn khỏi web, dòng trên Sheets ghi "Đã xoá".')) return; }
+        else { why = prompt('Xin chị xoá phiếu ' + code + '. Vì sao xoá?'); if (why === null) return; }
+      }
       // Bấm xong có dấu đang xử lý, khoá cả hàng nút (chạy thử 19/12: chờ ~5 giây, dễ bấm 2 lần)
       el.querySelectorAll('[data-act]').forEach((x) => (x.disabled = true)); const t0 = b.textContent; b.textContent = '⏳ Đang lưu…';
       el.querySelector('#amsg').innerHTML = '<div class="msg">Đang ghi vào sổ, chị chờ vài giây…</div>';
       try {
-        if (act === 'xoa') { await api('reqEdit', { code, decision: 'Đã xoá' }); const o = (S.data.requests || []).find((x) => x['Mã yêu cầu'] === code); if (o) o['Quyết định'] = 'Đã xoá'; }
+        if (act === 'xoa') { const j = await api('reqEdit', { code, delete: 1, why }); sxAfter(j, code, () => { const o = (S.data.requests || []).find((x) => x['Mã yêu cầu'] === code); if (o) o['Quyết định'] = 'Đã xoá'; }); }
         else if (act === 'paid') await api('paid', { code, method: el.querySelector('#pm2').value });
         else await api('decide', { code, decision: act });
         el.remove(); render(); load();
@@ -3155,7 +3286,7 @@
           const files = await packAll(f.files, btn);
           const note = [v.content, v.method ? 'Hình thức: ' + v.method : ''].filter(Boolean).join(' | ');
           await api('request', { type: 'Chờ chi', amount: v.amount, content: note, due: dd ? `${dd}/${m}/${y}` : '', ref: '', project: v.project || '', original: '', files });
-          el.remove(); S.tcView = 'phieu'; S.rqView = 'over'; render(); S.toast = 'Đã ghi phiếu Chờ chi ' + money(num(v.amount)); toast(); load();
+          el.remove(); S.tcF = 'over'; render(); S.toast = 'Đã ghi phiếu Chờ chi ' + money(num(v.amount)); toast(); load();
         } catch (err) { el.querySelector('#qmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = 'Gửi'; }
         return;
       }
@@ -3286,12 +3417,11 @@
       };
     },
     thuchi() {
-      const q = document.getElementById('addq'); if (q) q.onclick = openQuick;
-      const r = document.getElementById('addr'); if (r) r.onclick = () => openRequest();
-      document.querySelectorAll('[data-tc]').forEach((b) => (b.onclick = () => { S.tcView = b.dataset.tc; render(); }));
-      document.querySelectorAll('[data-rqv]').forEach((b) => (b.onclick = () => { S.rqView = b.dataset.rqv; render(); }));
+      const add = document.getElementById('addtc'); if (add) add.onclick = openAddMoney;
+      document.querySelectorAll('[data-tcf]').forEach((b) => (b.onclick = () => { S.tcF = S.tcF === b.dataset.tcf && b.classList.contains('vp-tile') ? 'all' : b.dataset.tcf; render(); }));
       document.querySelectorAll('[data-req]').forEach((li) => (li.onclick = () => openReq(li.dataset.req)));
       document.querySelectorAll('[data-qx]').forEach((li) => (li.onclick = (e) => { if (!e.target.closest('button,a') && li.dataset.qx) openQuickItem(li.dataset.qx); }));
+      sxBind(document);
       // 19/12: Tài chính bỏ khoản Nhập nhanh bị ghi trùng (Trạng thái "Loại · trùng", sổ không cộng) hoặc tính lại
       document.querySelectorAll('[data-qdup]').forEach((b) => (b.onclick = async () => {
         if (b.disabled) return; b.disabled = true; const code = b.dataset.qdup, st = b.dataset.qst;
