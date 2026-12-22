@@ -179,7 +179,12 @@ function qt_req_edit(array $a, string $by): array
         if (!in_array($dec, QT_REQ_DEC, true)) throw new RuntimeException('Trạng thái không hợp lệ');
         $cur = (string) ($q['Quyết định'] ?? '') ?: 'Chờ duyệt';
         if ($dec !== $cur) {
-            if ($paid) throw new RuntimeException($dec === 'Đã xoá' ? 'Phiếu đã trả, không xoá được (sổ đã ghi tiền ra). Lệch thì lập phiếu thu/chi bù.' : 'Phiếu đã trả, không đổi trạng thái được.');
+            // 22/12 chị dặn: phiếu gốc đã có phiếu "Sửa phiếu" được đồng ý thay thế thì xoá được dù đã trả (khỏi tính chi 2 lần)
+            $replaced = false;
+            if ($dec === 'Đã xoá') foreach ((sheet_data(false)['requests'] ?? []) as $o)
+                if (($o['Phiếu gốc'] ?? '') === $code && ($o['Quyết định'] ?? '') === 'Đồng ý') { $replaced = true; break; }
+            if ($paid && !$replaced) throw new RuntimeException($dec === 'Đã xoá' ? 'Phiếu đã trả, không xoá được (sổ đã ghi tiền ra). Lệch thì lập phiếu thu/chi bù.' : 'Phiếu đã trả, không đổi trạng thái được.');
+            if ($replaced) $log[] = 'xoá vì đã có phiếu sửa thay thế';
             $cols['Quyết định'] = $dec; $log[] = 'trạng thái ' . $cur . ' → ' . $dec;
             $cols['Ngày quyết định'] = in_array($dec, ['Đồng ý', 'Từ chối', 'Hủy', 'Đã xoá'], true) ? ob_now()->format('d/m/Y') : '';
         }
