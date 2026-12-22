@@ -89,6 +89,7 @@ function doPost(e) {
     if (body.action === 'paid') return markPaid_(body);
     if (body.action === 'reqEdit') return editRequest_(body);
     if (body.action === 'quickProof') return quickProof_(body);
+    if (body.action === 'reqProof') return reqProof_(body);
     if (body.action === 'quickEdit') return quickEdit_(body);
     if (body.action === 'incident') return addIncident_(body);
     if (body.action === 'incidentUpdate') return updateIncident_(body);
@@ -1015,6 +1016,24 @@ function editRequest_(b) {
     });
     if (b.log && idx['Nội dung']) { const c = sh.getRange(r, idx['Nội dung']), n = c.getNote(); c.setNote((n ? n + '\n' : '') + String(b.log).slice(0, 500)); }
     return { code: b.code, edited: Object.keys(cols).length };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Thêm ảnh chứng từ cho phiếu đề nghị chi / tạm ứng đã có (22/12). */
+function reqProof_(b) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = SpreadsheetApp.openById(IDS.FIN).getSheetByName('YeuCauChi');
+    const idx = headerIndex_(sh, 4);
+    const r = findRequestRow_(sh, idx, b.code);
+    const links = saveFiles_(b.files, b.code, 'VCN Nội bộ · Chứng từ đề nghị chi', 'REQ_FOLDER_ID');
+    const cell = sh.getRange(r, idx['Chứng từ']);
+    const cur = String(cell.getValue() || '').split('\n').filter((x) => /^https?:/.test(x));
+    cell.setValue(cur.concat(links).join('\n'));
+    return { code: b.code, links };
   } finally {
     lock.releaseLock();
   }

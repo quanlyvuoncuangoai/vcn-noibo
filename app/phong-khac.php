@@ -78,6 +78,24 @@ function qt_request(array $a, string $by): array
     return ['code' => $code, 'queued' => true];
 }
 
+/**
+ * Thêm ảnh chứng từ cho phiếu đề nghị chi / tạm ứng đã lập (22/12: Vận hành lập phiếu xong không có chỗ thêm ảnh).
+ * Chỉ thêm ảnh, không đổi số tiền, trạng thái nên không cần chị duyệt. Phiếu đã trả vẫn thêm được (hoá đơn có sau khi chi).
+ */
+function qt_req_proof(array $a, string $by): array
+{
+    $code = (string) ($a['code'] ?? '');
+    $q = ob_find('requests', 'Mã yêu cầu', $code);
+    if (!$q) throw new RuntimeException('Không tìm thấy phiếu ' . $code);
+    if (($q['Quyết định'] ?? '') === 'Đã xoá') throw new RuntimeException('Phiếu này đã xoá');
+    $nf = count($a['files'] ?? []);
+    if (!$nf) throw new RuntimeException('Chọn ảnh chứng từ');
+    $proof = trim(trim((string) ($q['Chứng từ'] ?? '')) . "\n" . $nf . ' ảnh chờ gửi lên Drive');
+    ob_push('thuchi', ['action' => 'reqProof', 'code' => $code, 'by' => $by, 'files' => $a['files']],
+        [['op' => 'set', 'list' => 'requests', 'key' => 'Mã yêu cầu', 'id' => $code, 'cols' => ['Chứng từ' => $proof]]], $by);
+    return ['code' => $code, 'queued' => true, 'proof' => $proof];
+}
+
 /** Duyệt / từ chối phiếu, hoặc báo đã thanh toán (giống decideRequest_, markPaid_). */
 function qt_decide(string $action, array $a, string $by): array
 {
