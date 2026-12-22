@@ -24,7 +24,7 @@ try {
     if (!$post && $a === 'get') {
         $d = jload('dts', []);
         $mine = fn($c) => isset($d[$c][$uid]) ? [$uid => $d[$c][$uid]] : [];
-        out(['ok' => true, 'bai' => (object) ($adm ? ($d['bai'] ?? []) : $mine('bai')), 'duyet' => (object) ($adm ? ($d['duyet'] ?? []) : $mine('duyet')), 'ten' => (object) ($adm ? ($d['ten'] ?? []) : [])]);
+        out(['ok' => true, 'adm' => $adm, 'mo' => dts_open('index.html') !== null, 'bai' => (object) ($adm ? ($d['bai'] ?? []) : $mine('bai')), 'duyet' => (object) ($adm ? ($d['duyet'] ?? []) : $mine('duyet')), 'ten' => (object) ($adm ? ($d['ten'] ?? []) : [])]);
     }
     if ($post && $a === 'key' && ($u['role'] ?? '') === 'chi') {
         $k = strtolower(trim((string) ($b['key'] ?? '')));
