@@ -295,7 +295,7 @@ function ob_what(array $a): string
 {
     $act = (string) ($a['action'] ?? '');
     $names = ['addTask' => 'Thêm việc', 'task' => 'Sửa việc', 'leave' => 'Đơn nghỉ', 'leaveDecide' => 'Duyệt đơn nghỉ', 'lead' => 'Thêm khách', 'saleSet' => 'Sửa khách', 'checkin' => 'Check-in khách lẻ', 'custLog' => 'Lịch sử tư vấn', 'saleEdit' => 'Sửa thông tin khách',
-        'care' => 'Chăm khách', 'quickEntry' => 'Thu chi', 'request' => 'Đề nghị chi', 'reqDecide' => 'Duyệt chi', 'incident' => 'Sự cố', 'incUpdate' => 'Cập nhật sự cố',
+        'care' => 'Chăm khách', 'quickEntry' => 'Thu chi', 'request' => 'Đề nghị chi', 'quickProof' => 'Ảnh chứng từ thu chi', 'reqProof' => 'Ảnh chứng từ phiếu', 'reqDecide' => 'Duyệt chi', 'incident' => 'Sự cố', 'incUpdate' => 'Cập nhật sự cố',
         'feedback' => 'Góp ý', 'fbUpdate' => 'Xử lý góp ý', 'area' => 'Khu vườn', 'decide' => 'Duyệt chi', 'paid' => 'Báo đã trả',
         'finPlan' => 'Dự toán dự án', 'finTag' => 'Gắn dự án cho khoản thu chi', 'finAcc' => 'Quỹ, tài khoản', 'kiotCount' => 'Quầy đếm tiền', 'kiotSeen' => 'Tài chính xem sửa/xoá Kiot', 'nsSave' => 'Phòng Nhân sự', 'cdBook' => 'Chốt đoàn → Booking Calendar', 'hnvPlan' => 'Phân công hoạt náo viên → Operation OS', 'wfSync' => 'Quy trình các phòng → Operation OS'];
     $t = $names[$act] ?? $act;

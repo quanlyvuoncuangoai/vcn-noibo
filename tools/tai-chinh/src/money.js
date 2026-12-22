@@ -377,8 +377,8 @@ function qCard(o) {
     <div class="acts">${o.btns || ''}${o.noLater ? '' : `<button class="btn gh sm" data-later="${esc(o.key)}">Để sau</button>`}</div></div>`;
 }
 function reqQ(r) {
-  const isUrl = /^https?:\/\//.test(r.proof || '');
-  const note = [sxTag(r.code), r.ref ? 'Mã booking / mua hàng: ' + esc(r.ref) : '', isUrl ? `<a href="${esc(r.proof)}" target="_blank" rel="noopener">Xem chứng từ</a>` : r.proof ? 'Chứng từ: ' + esc(r.proof) : 'Chưa có chứng từ', r.check ? esc(r.check) : '', r.st === 'ok' && r.decD ? 'Chị duyệt ' + esc(r.decD) : ''].filter(Boolean).join(' · ');
+  const pf = proofLinks(r.proof);
+  const note = [sxTag(r.code), r.ref ? 'Mã booking / mua hàng: ' + esc(r.ref) : '', pf ? pf : r.proof ? 'Chứng từ: ' + esc(r.proof) : 'Chưa có chứng từ', r.check ? esc(r.check) : '', r.st === 'ok' && r.decD ? 'Chị duyệt ' + esc(r.decD) : ''].filter(Boolean).join(' · ');
   const btns = r.st === 'wait' ? (can('duyetchi') ? `<button class="btn sm" data-dec="${esc(r.code)}|Đồng ý">Đồng ý chi</button><button class="btn gh sm" data-dec="${esc(r.code)}|Từ chối">Không duyệt</button>` : '')
     : (can('thanhtoan') ? `<button class="btn sm" data-paid="${esc(r.code)}">Báo đã trả</button>` : '');
   return qCard({ key: 'r:' + r.code, kind: r.st === 'ok' ? 'Đã duyệt · chờ chuyển tiền' : r.type + (reqOver(r) ? ' · Chờ chi, vượt mức quản lý' : ' · chờ duyệt'), tagc: r.st === 'ok' ? 'b' : reqOver(r) ? 'r' : 'y', cls: r.st, title: r.title + (r.more ? ' · ' + r.more : ''), dept: deptOf(r.who), who: r.who, proj: r.proj, code: r.code, due: r.due, note, amt: r.v, btns, pend: r.code });

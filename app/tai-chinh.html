@@ -395,6 +395,8 @@ const catsOf = (k) => [...new Set((k === 'Thu' ? CAT_THU : CAT_CHI).concat(PLAN.
 /* 21/12: phiếu "Sửa phiếu" kiểu cũ (SUA_) không phải tiền ra: nằm ở mục Yêu cầu sửa, không ở danh sách đề nghị chi, tạm ứng */
 const isSua = (r) => /^SUA_/.test(r.code || r['Mã yêu cầu'] || '') || (r.type || r['Loại phiếu']) === 'Sửa phiếu';
 /* Nội dung Duy chuyển từ sổ cũ có đuôi "| Ngày ghi sổ gốc: … | Hình thức: …": tên ngắn ở trên, đuôi để dòng nhỏ */
+/** Chứng từ của phiếu: mỗi ảnh một link (ô Chứng từ có thể nhiều link, mỗi link một dòng); ảnh vừa thêm ghi "chờ gửi". */
+const proofLinks = (p) => [...(String(p || '').match(/https?:\/\/\S+/g) || []).map((l, i, a) => `<a href="${esc(l)}" target="_blank" rel="noopener">${a.length > 1 ? 'Chứng từ ' + (i + 1) : 'Chứng từ'}</a>`), /chờ gửi/.test(p || '') ? 'ảnh mới chờ gửi lên Drive' : ''].filter(Boolean).join(' · ');
 const cleanT = (t) => { const a = String(t || '').split(/\s*\|\s*/); return { t: a[0] || String(t || ''), more: a.slice(1).filter((x) => !/^Chứng từ:/.test(x)).join(' · ') }; };
 let PROJ = {}, REQ = [], ACT = [], PLAN = [], TASKS = [], ACC = [];
 const runningSt = (s) => !/hoàn thành|đã hủy|hủy|tạm dừng|đóng/i.test(s || '');
@@ -511,13 +513,13 @@ const rqKey = (r) => (reqOver(r) ? 'over' : r.st);
 const reqTag = (r) => reqOver(r) ? '<span class="tag r">Chờ chi · vượt mức quản lý, chờ chị</span>' : ({ wait: '<span class="tag y">Chờ duyệt</span>', ok: '<span class="tag b">Đã duyệt · chờ trả</span>', paid: '<span class="tag g">Đã trả</span>', no: '<span class="tag r">Không duyệt</span>' }[r.st]);
 const projLink = (id) => id ? `<a href="#duan/${encodeURIComponent(id)}">${esc(short(projName(id), 40))}</a>` : '<span class="muted">Chung</span>';
 function reqCard(r) {
-  const isUrl = /^https?:\/\//.test(r.proof || '');
+  const pf = proofLinks(r.proof);
   let acts = '';
   if (r.st === 'wait' && can('duyetchi')) acts = `<div class="acts"><button class="btn sm" data-dec="${esc(r.code)}|Đồng ý">Đồng ý chi</button><button class="btn gh sm" data-dec="${esc(r.code)}|Từ chối">Không duyệt</button></div>`;
   if (r.st === 'ok' && can('thanhtoan')) acts = `<div class="acts"><button class="btn sm" data-paid="${esc(r.code)}">Báo đã trả</button></div>`;
   if (canEditReq()) acts = acts ? acts.replace(/<\/div>$/, `<button class="btn gh sm" data-reqed="${esc(r.code)}">✏️ Sửa</button></div>`) : `<div class="acts"><button class="btn gh sm" data-reqed="${esc(r.code)}">✏️ Sửa</button></div>`;
   return `<div class="req ${r.st}" ${canEditReq() ? `data-reqed="${esc(r.code)}" style="cursor:pointer" title="Bấm xem chi tiết, sửa"` : ''}><div><b>${esc(r.title)}</b> ${pendTag(r.code)} ${sxTag(r.code)}<div class="meta">${esc(r.type)} · ${esc(r.who || '')} · ${dmy(r.d)}${r.due ? ' · cần trước ' + dm(r.due) : ''} · ${projLink(r.proj)}${r.ref ? ' · ' + esc(r.ref) : ''}${r.more ? ' · ' + esc(r.more) : ''}</div>
-      <div class="meta">${reqTag(r)}${r.decD ? ' ' + esc(r.decD) : ''}${r.payD ? ' · trả ' + esc(r.payD) : ''}${r.cf ? ' · ' + esc(r.cf) : ''}${isUrl ? ` · <a href="${esc(r.proof)}" target="_blank" rel="noopener">Chứng từ</a>` : r.proof ? ' · ' + esc(r.proof) : ''}</div></div>
+      <div class="meta">${reqTag(r)}${r.decD ? ' ' + esc(r.decD) : ''}${r.payD ? ' · trả ' + esc(r.payD) : ''}${r.cf ? ' · ' + esc(r.cf) : ''}${pf ? ' · ' + pf : r.proof ? ' · ' + esc(r.proof) : ''}</div></div>
     <div class="amt">${vnd(r.v)}</div>${acts}</div>`;
 }
 function actRow(a, showProj) {
@@ -1334,8 +1336,8 @@ function qCard(o) {
     <div class="acts">${o.btns || ''}${o.noLater ? '' : `<button class="btn gh sm" data-later="${esc(o.key)}">Để sau</button>`}</div></div>`;
 }
 function reqQ(r) {
-  const isUrl = /^https?:\/\//.test(r.proof || '');
-  const note = [sxTag(r.code), r.ref ? 'Mã booking / mua hàng: ' + esc(r.ref) : '', isUrl ? `<a href="${esc(r.proof)}" target="_blank" rel="noopener">Xem chứng từ</a>` : r.proof ? 'Chứng từ: ' + esc(r.proof) : 'Chưa có chứng từ', r.check ? esc(r.check) : '', r.st === 'ok' && r.decD ? 'Chị duyệt ' + esc(r.decD) : ''].filter(Boolean).join(' · ');
+  const pf = proofLinks(r.proof);
+  const note = [sxTag(r.code), r.ref ? 'Mã booking / mua hàng: ' + esc(r.ref) : '', pf ? pf : r.proof ? 'Chứng từ: ' + esc(r.proof) : 'Chưa có chứng từ', r.check ? esc(r.check) : '', r.st === 'ok' && r.decD ? 'Chị duyệt ' + esc(r.decD) : ''].filter(Boolean).join(' · ');
   const btns = r.st === 'wait' ? (can('duyetchi') ? `<button class="btn sm" data-dec="${esc(r.code)}|Đồng ý">Đồng ý chi</button><button class="btn gh sm" data-dec="${esc(r.code)}|Từ chối">Không duyệt</button>` : '')
     : (can('thanhtoan') ? `<button class="btn sm" data-paid="${esc(r.code)}">Báo đã trả</button>` : '');
   return qCard({ key: 'r:' + r.code, kind: r.st === 'ok' ? 'Đã duyệt · chờ chuyển tiền' : r.type + (reqOver(r) ? ' · Chờ chi, vượt mức quản lý' : ' · chờ duyệt'), tagc: r.st === 'ok' ? 'b' : reqOver(r) ? 'r' : 'y', cls: r.st, title: r.title + (r.more ? ' · ' + r.more : ''), dept: deptOf(r.who), who: r.who, proj: r.proj, code: r.code, due: r.due, note, amt: r.v, btns, pend: r.code });

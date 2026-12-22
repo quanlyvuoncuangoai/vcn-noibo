@@ -24,7 +24,7 @@ $action = $_GET['a'] ?? '';
 function clean_files($files, int $max = 10): array
 {
     if (!is_array($files)) return [];
-    $ok = '/^(image\/(jpeg|png|webp|gif|heic)|application\/pdf|application\/vnd\.openxmlformats-officedocument\.[a-z.]+|application\/msword|application\/vnd\.ms-excel)$/';
+    $ok = '/^(image\/(jpeg|png|webp|gif|heic|heif)|application\/pdf|application\/vnd\.openxmlformats-officedocument\.[a-z.]+|application\/msword|application\/vnd\.ms-excel)$/';
     $out = [];
     foreach (array_slice($files, 0, $max) as $f) {
         $mime = (string) ($f['mime'] ?? '');
@@ -731,6 +731,13 @@ try {
             if (!can($u, 'thuchi') && !can($u, 'taichinh')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
             try { out(['ok' => true, 'result' => qt_quick_proof(['code' => (string) ($body['code'] ?? ''), 'files' => clean_files($body['files'] ?? [])], (string) $u['name'], can($u, 'taichinh') || ($u['role'] ?? '') === 'chi')]); }
             catch (RuntimeException $e) { out(['ok' => false, 'error' => $e->getMessage()], 400); }
+
+        case 'reqProof':
+            try {
+                $rq = sx_row('req', (string) ($body['code'] ?? ''));
+                if ($rq && !sx_can_touch($u, 'req', $rq)) out(['ok' => false, 'error' => 'Chỉ người lập phiếu này hoặc Tài chính thêm chứng từ được'], 403);
+                out(['ok' => true, 'result' => qt_req_proof(['code' => (string) ($body['code'] ?? ''), 'files' => clean_files($body['files'] ?? [])], (string) $u['name'])]);
+            } catch (RuntimeException $e) { out(['ok' => false, 'error' => $e->getMessage()], 400); }
 
         // 21/12 chị dặn: chỉ chị sửa/xoá là đổi ngay; Tài chính, người tự nhập/tự lập phiếu sửa/xoá thì thành yêu cầu chờ chị duyệt
         case 'reqEdit':

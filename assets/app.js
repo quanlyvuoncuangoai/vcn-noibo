@@ -2941,7 +2941,9 @@
       } catch (e) { /* trình duyệt không đọc được ảnh: gửi nguyên file */ }
     }
     const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(new Error('Không đọc được ' + f.name)); r.readAsDataURL(f); });
-    return { name: f.name, mime: f.type || 'application/octet-stream', data };
+    // Máy tính Windows không báo loại file cho ảnh iPhone (.heic): lấy theo đuôi file
+    const ext = (f.name.match(/\.(\w+)$/) || [])[1], byExt = { heic: 'image/heic', heif: 'image/heif', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf' };
+    return { name: f.name, mime: f.type || byExt[String(ext || '').toLowerCase()] || 'application/octet-stream', data };
   }
 
   const INC_KINDS = [['Khách phàn nàn', '🙋'], ['An toàn', '🩹'], ['Cơ sở vật chất', '🔧'], ['Cây / khu vườn', '🌳'], ['Món / bếp', '🍲'], ['Booking / vé', '🎟️'], ['Nhân sự / phối hợp', '👥'], ['Khác', '•']];
@@ -3202,7 +3204,7 @@
   function openReq(code) {
     const r = D.requests().find((x) => x['Mã yêu cầu'] === code);
     if (!r) return;
-    const links = String(r['Chứng từ'] || '').split(/\s+/).filter((x) => /^https:\/\//.test(x));
+    const pf = qProof(r);
     const acts = [];
     if (can('duyetchi') && r._st === 'Chờ duyệt') acts.push(myOver(r) ? `<div class="msg" style="flex-basis:100%">Chờ chi: khoản này vượt mức quản lý được chi${S.user.limit != null && S.user.limit !== '' ? ' (' + money(S.user.limit) + ')' : ''}, để chị duyệt.</div><button class="btn ghost" data-act="Từ chối">Từ chối</button>` : '<button class="btn" data-act="Đồng ý">✓ Đồng ý</button><button class="btn ghost" data-act="Từ chối">Từ chối</button>');
     if (can('thanhtoan') && r._st === 'Chờ thanh toán') acts.push('<select id="pm2" style="border:1px solid var(--line);border-radius:12px;padding:10px"><option>Chuyển khoản</option><option>Tiền mặt</option></select><button class="btn sun" data-act="paid">💸 Đã thanh toán</button>');
@@ -3218,10 +3220,24 @@
       ${kv([['Mã phiếu', esc(r['Mã yêu cầu'])], ['Người đề nghị', esc(r['Người yêu cầu'])], ['Ngày', esc(r['Ngày yêu cầu'])], ['Hạn chi', esc(r['Hạn chi'])],
         ['Booking / đơn', esc(r['Mã booking / mua hàng'])], ['Dự án', esc(r['Mã dự án'])], ['Phiếu gốc', esc(r['Phiếu gốc'])],
         ['Quyết định', esc([r['Quyết định'], r['Ngày quyết định']].filter(Boolean).join(' · '))], ['Thanh toán', esc([r['Thanh toán'], r['Ngày thanh toán']].filter(Boolean).join(' · '))],
-        ['Sổ dòng tiền', esc([r['Mã dòng tiền đã chi'], r['Kiểm tra']].filter(Boolean).join(' · '))],
-        ['Chứng từ', links.map((l, i) => `<a href="${esc(l)}" target="_blank" rel="noopener">file ${i + 1}</a>`).join(' · ')]])}
+        ['Sổ dòng tiền', esc([r['Mã dòng tiền đã chi'], r['Kiểm tra']].filter(Boolean).join(' · '))]])}
+      <div style="margin-top:10px"><b>Chứng từ</b><div>${proofView(pf.links)}${pf.wait ? '<div class="small muted">Ảnh mới đang chờ gửi lên Drive.</div>' : ''}${pf.has ? '' : '<div class="small muted">Chưa có ảnh chứng từ.</div>'}</div></div>
+      ${canTouchReq(r) ? '<div class="form" style="margin-top:10px"><label class="drop">📷 Thêm ảnh chứng từ (hoá đơn, ảnh chuyển khoản)<input type="file" id="rpf" multiple accept="image/*,application/pdf"></label><div id="rpmsg"></div><button class="btn" id="rpok">Lưu ảnh chứng từ</button></div>' : ''}
       ${reqBudget(r)}
       <div id="amsg" style="margin-top:10px"></div><div class="row" style="margin-top:12px">${acts.join('')}</div>`);
+    // 22/12 Vận hành: phiếu đã lập cũng thêm ảnh được; chỉ thêm ảnh nên không cần chị duyệt
+    const rpok = el.querySelector('#rpok');
+    if (rpok) rpok.onclick = async () => {
+      const inp = el.querySelector('#rpf'), msg = (t) => { el.querySelector('#rpmsg').innerHTML = `<div class="msg err">${esc(t)}</div>`; };
+      if (!inp.files.length) return msg('Chọn ảnh trước.');
+      rpok.disabled = true;
+      try {
+        const files = await packAll(inp, rpok);
+        const j = await api('reqProof', { code, files });
+        const o = (S.data.requests || []).find((x) => x['Mã yêu cầu'] === code); if (o && j.result) o['Chứng từ'] = j.result.proof;
+        el.remove(); S.toast = 'Đã thêm chứng từ cho ' + code; render(); toast(); load();
+      } catch (err) { msg(err.message); rpok.disabled = false; rpok.textContent = 'Lưu ảnh chứng từ'; }
+    };
     el.querySelectorAll('a[href^="#taichinh"]').forEach((x) => (x.onclick = () => el.remove()));
     el.querySelectorAll('[data-act]').forEach((b) => (b.onclick = async () => {
       const act = b.dataset.act;
