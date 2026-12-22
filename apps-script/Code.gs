@@ -488,10 +488,18 @@ function editTask_(b) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const sh = SpreadsheetApp.openById(IDS.TASK).getSheetByName(TASK_TAB);
-    const idx = headerIndex_(sh, 1);
-    const row = rowByCode_(sh, idx, b.row, b.code);
-    if (!row) throw new Error('Không tìm thấy việc ' + b.code + '. Tải lại trang rồi thử lại.');
+    // Việc hằng ngày, định kỳ (REC-…) nằm ở tab Định kỳ, việc giao ở tab Bảng việc
+    const ss = SpreadsheetApp.openById(IDS.TASK);
+    let row = 0, sh = null, idx = null;
+    [TASK_TAB, REC_TAB].some((tab) => {
+      const s = ss.getSheetByName(tab);
+      if (!s) return false;
+      const ix = headerIndex_(s, 1);
+      const r = rowByCode_(s, ix, b.row, b.code);
+      if (!r) return false;
+      sh = s; idx = ix; row = r; return true;
+    });
+    if (!sh) throw new Error('Không tìm thấy việc ' + b.code + '. Tải lại trang rồi thử lại.');
     const owner = idx['Người giao'] ? sh.getRange(row, idx['Người giao']).getDisplayValue() : '';
     if (!b.all && owner !== b.by) throw new Error('Việc này do ' + (owner || 'chị') + ' giao, bạn không sửa được');
     Object.keys(f).forEach((k) => { if (idx[k]) sh.getRange(row, idx[k]).setValue(k === 'Hạn' && f[k] ? "'" + f[k] : f[k]); });

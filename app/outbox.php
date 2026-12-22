@@ -156,8 +156,36 @@ function ob_transient(string $m): bool
     return (bool) preg_match('/Không kết nối được Google|dữ liệu lạ|Sai khoá|Chưa nối|lock|Lock|bận|timed out|Service|quota|Too many/u', $m);
 }
 
+/** Mã mà một dòng chờ đụng tới (mã phiếu, mã khách, mã nhân sự…), để biết dòng nào phải đợi dòng nào. */
+function ob_keys(array $args): array
+{
+    $k = [];
+    foreach (['code', 'id', 'op', 'cid', 'original', 'booking', 'ref'] as $f) if (isset($args[$f]) && is_scalar($args[$f]) && (string) $args[$f] !== '') $k[] = (string) $args[$f];
+    return $k;
+}
+
+/**
+ * Dòng kế tiếp được gửi trong đợt này: bỏ qua dòng vừa lỗi ($skip: mã dòng => mã nó đụng tới) và mọi dòng sau có nhắc tới cùng mã.
+ * Dòng lỗi không có mã nào thì các dòng sau cùng loại lệnh phải đợi. 22/12: trước đây một dòng lỗi chặn cả hàng chờ.
+ */
+function ob_next(array $queue, array $skip): ?array
+{
+    $codes = []; $acts = [];
+    foreach ($queue as $it) {
+        $args = $it['args'] ?? []; $act = (string) ($args['action'] ?? '');
+        $keys = ob_keys($args);
+        $wait = isset($skip[$it['id']]) || isset($acts[$act]);
+        if (!$wait && $codes) { $all = $args; array_walk_recursive($all, function ($v) use (&$wait, $codes) { if (is_scalar($v) && isset($codes[(string) $v])) $wait = true; }); }
+        if (!$wait) return $it;
+        foreach ($keys as $c) $codes[$c] = 1;
+        if (!$keys) $acts[$act] = 1;
+    }
+    return null;
+}
+
 /**
  * Gửi hàng chờ về Sheets theo thứ tự. Một lúc chỉ một đợt chạy. Gửi được dòng nào xoá dòng đó.
+ * Dòng lỗi do dữ liệu thì để lại, gửi tiếp các dòng không dính tới nó, đợt sau thử lại.
  * Xong thì lấy bản mới từ Sheets (các thay đổi còn chờ tự ghép lại).
  */
 function ob_sync(string $by, int $maxSeconds = 240): array
@@ -166,10 +194,10 @@ function ob_sync(string $by, int $maxSeconds = 240): array
     $lk = fopen(DATA . '/outbox-sync.lock', 'c');
     if (!$lk || !flock($lk, LOCK_EX | LOCK_NB)) return ['busy' => true] + (ob_load()['last'] ?? []);
     @set_time_limit($maxSeconds + 120);
-    $start = time(); $sent = 0; $err = ''; $failedNow = [];
+    $start = time(); $sent = 0; $err = ''; $failedNow = []; $skip = [];
     try {
         while (time() - $start < $maxSeconds) {
-            $it = ob_load()['queue'][0] ?? null;
+            $it = ob_next(ob_load()['queue'], $skip);
             if (!$it) break;
             $args = $it['args'];
             if (!empty($it['files']) && is_file(ob_files_path($it['id']))) $args['files'] = json_decode((string) file_get_contents(ob_files_path($it['id'])), true) ?: [];
@@ -181,21 +209,25 @@ function ob_sync(string $by, int $maxSeconds = 240): array
                 // Lỗi do dữ liệu: thử lại đợt sau, quá 3 lần thì để riêng cho chị xem
                 $gaveUp = ob_locked(function () use ($it, $m) {
                     $d = ob_load();
-                    if (($d['queue'][0]['id'] ?? '') !== $it['id']) return false;
-                    $d['queue'][0]['tries'] = ($d['queue'][0]['tries'] ?? 0) + 1;
-                    $d['queue'][0]['err'] = $m;
-                    $out = $d['queue'][0]['tries'] >= OB_MAX_TRIES;
-                    if ($out) { $d['failed'][] = array_shift($d['queue']) + ['failedAt' => time()]; }
+                    $i = array_search($it['id'], array_column($d['queue'], 'id'), true);
+                    if ($i === false) return false;
+                    $d['queue'][$i]['tries'] = ($d['queue'][$i]['tries'] ?? 0) + 1;
+                    $d['queue'][$i]['err'] = $m;
+                    $out = $d['queue'][$i]['tries'] >= OB_MAX_TRIES;
+                    if ($out) { $d['failed'][] = array_splice($d['queue'], $i, 1)[0] + ['failedAt' => time()]; }
                     jsave('outbox', $d);
                     return $out;
                 });
                 ob_log_set($it['id'], ['st' => $gaveUp ? 'Chưa gửi được' : 'Lỗi, thử lại đợt sau', 'err' => $m]);
                 if ($gaveUp) { $failedNow[] = $m; continue; }
-                $err = $m; break; // giữ thứ tự: việc sau có thể dựa vào việc này
+                $err = $err ?: $m; $skip[$it['id']] = 1; continue; // dòng dính tới mã này đợi đợt sau, dòng khác gửi tiếp
             }
             ob_locked(function () use ($it, $r) {
                 $d = ob_load();
-                if (($d['queue'][0]['id'] ?? '') === $it['id']) array_shift($d['queue']);
+                $d['queue'] = array_values(array_filter($d['queue'], fn($q) => $q['id'] !== $it['id']));
+                // Dòng "chưa gửi được" cùng mã mà giờ có bản mới hơn đã ghi: đánh dấu, gửi lại sẽ đè bản mới
+                $k = ob_keys($it['args']);
+                foreach ($d['failed'] as $i => $f) if ($k && array_intersect($k, ob_keys($f['args'] ?? []))) $d['failed'][$i]['newer'] = 1;
                 // Thư mục Drive của trường: nhớ link để hồ sơ đoàn có nút mở
                 if (($it['args']['action'] ?? '') === 'cdFile' && !empty($r['folder'])) { $dv = jload('cd_drive', []); $dv[(string) $it['args']['cid']] = (string) $r['folder']; jsave('cd_drive', $dv); }
                 // Apps Script cấp mã khác mã web đã cấp (mã trùng): đổi theo ở các dòng còn chờ và trên web
@@ -232,8 +264,9 @@ function ob_status(bool $isChi): array
     $d = ob_load();
     $s = ['pending' => count($d['queue']), 'last' => $d['last'], 'oldest' => $d['queue'][0]['t'] ?? null, 'rooms' => OB_ROOMS, 'every' => OB_EVERY];
     if ($isChi) {
-        $s['failed'] = array_map(fn($f) => ['id' => $f['id'], 'by' => $f['by'], 't' => $f['t'], 'action' => $f['args']['action'] ?? '', 'code' => $f['args']['code'] ?? '', 'err' => $f['err'] ?? ''], $d['failed']);
-        $s['stuck'] = $d['queue'] && !empty($d['queue'][0]['err']) ? $d['queue'][0]['err'] : '';
+        $s['failed'] = array_map(fn($f) => ['id' => $f['id'], 'by' => $f['by'], 't' => $f['t'], 'action' => $f['args']['action'] ?? '', 'code' => $f['args']['code'] ?? '', 'err' => $f['err'] ?? '', 'newer' => !empty($f['newer'])], $d['failed']);
+        $s['stuck'] = '';
+        foreach ($d['queue'] as $q) if (!empty($q['err'])) { $s['stuck'] = $q['err']; break; }
     }
     // Hàng chờ Phòng Chiến lược (data/chienluoc.json): chị dặn 18/12 trạng thái lưu/gửi chỉ hiện ở Quản trị
     if (is_file(__DIR__ . '/chienluoc.php')) {
@@ -244,6 +277,26 @@ function ob_status(bool $isChi): array
         if ($isChi) foreach ($cq as $q) if (!empty($q['err'])) $s['failed'][] = ['id' => 'cl:' . $q['id'], 'by' => $q['by'] ?? '', 't' => $q['t'] ?? 0, 'action' => 'Phòng Chiến lược · ' . ($q['type'] ?? ''), 'code' => (string) ($q['body']['code'] ?? $q['id']), 'err' => (string) $q['err']];
     }
     return $s;
+}
+
+/** Chị bấm Gửi lại: đưa dòng chưa gửi được về hàng chờ, đúng chỗ theo thứ tự bấm lưu, đếm lại từ đầu. Trả số dòng đã đưa về. */
+function ob_retry_failed(string $id): int
+{
+    return ob_locked(function () use ($id) {
+        $d = ob_load(); $n = 0; $keep = [];
+        $seq = fn($x) => (int) substr((string) strrchr((string) $x['id'], '-'), 1); // số thứ tự lúc bấm lưu
+        foreach ($d['failed'] as $f) {
+            if ($id !== '*' ? $f['id'] !== $id : !empty($f['newer'])) { $keep[] = $f; continue; }
+            unset($f['failedAt'], $f['newer'], $f['err']); $f['tries'] = 0;
+            $at = count($d['queue']);
+            foreach ($d['queue'] as $i => $q) if ($seq($q) > $seq($f)) { $at = $i; break; }
+            array_splice($d['queue'], $at, 0, [$f]);
+            ob_log_set($f['id'], ['st' => 'Chờ gửi', 'err' => '']); $n++;
+        }
+        $d['failed'] = $keep;
+        jsave('outbox', $d);
+        return $n;
+    });
 }
 
 /** Chị bỏ một dòng chưa gửi được (đã xem, không cần nữa). */
