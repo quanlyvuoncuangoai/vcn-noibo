@@ -294,6 +294,7 @@ function TODO() {
       }
     });
     (D.trainLog || []).filter((x) => /chờ xác nhận/i.test(x['Kết quả'] || '')).forEach((x) => add('daotao', { t: `${x['Họ và tên']}: đã học chặng ${x['Chặng']} (${x['Năng lực']}), chờ xác nhận`, go: 'daotao', id: x['Mã nhân sự'] }));
+    active().forEach((s) => { const c = baiCnt(s); if (c && c.wait) add('daotao', { t: `${s['Họ và tên']}: ${c.wait} bài test chờ chấm`, go: 'daotao', id: s['Mã nhân sự'] }); });
     (D.leaves || []).filter((l) => l['Trạng thái'] === 'Chờ duyệt').forEach((l) => add('nghiphep', { t: `${l['Người nghỉ']} xin nghỉ ${l['Từ ngày']}${l['Đến ngày'] && l['Đến ngày'] !== l['Từ ngày'] ? ' – ' + l['Đến ngày'] : ''}`, go: 'tongquan' }));
     (D.quit || []).filter((l) => l['Trạng thái'] === 'Chờ duyệt').forEach((l) => add('nghiviec', { t: `${l['Họ và tên']} xin nghỉ việc, làm tới ${l['Ngày làm cuối']}`, go: 'nghiviec' }));
     // Tuyển dụng, thử việc (chị dặn 21/12)
@@ -640,27 +641,44 @@ function extraForm(x) {
 }
 
 /* ---------- Đào tạo ---------- */
-// 22/12 chị dặn: 7 phần đào tạo Sale (clip, bài test) nằm ngay trong Đào tạo. Nội dung ở dao-tao-sale.php, mở trong khung.
-const S7 = ['Hiểu Vườn', 'Gói và bảng giá', 'Tư vấn từng loại khách', 'Báo giá, giảm giá, hoa hồng cô', 'Dùng web nội bộ', 'Làm việc cùng AI', 'Chăm khách và gọi trường'];
-let s7 = null, s7At = 0;
-function s7Load() {
-  if (Date.now() - s7At < 60000) return; s7At = Date.now();
-  fetch('dao-tao-sale-api.php?a=get', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => { s7 = j; const e = $('#s7'); if (e && !S.d7) { e.innerHTML = s7In(); s7Bind(); } }).catch(() => { s7At = 0; });
+// 22/12 chị dặn: bài học có clip, bài test nằm trong Đào tạo, theo bộ phận; mỗi người thấy đúng bài của vị trí mình.
+// Bộ phận nào có bộ bài mới thì thêm một dòng vào BAI (khoá là mã vị trí). Hiện có Sale: nội dung ở dao-tao-sale.php, mở trong khung.
+const BAI = { VT03: { ten: 'Bài học Sale', url: 'dao-tao-sale.php', phan: ['Hiểu Vườn', 'Gói và bảng giá', 'Tư vấn từng loại khách', 'Báo giá, giảm giá, hoa hồng cô', 'Dùng web nội bộ', 'Làm việc cùng AI', 'Chăm khách và gọi trường'] } };
+const BST = { dat: ['Đạt', 'g', '✓'], cho: ['Đã nộp, chờ chấm', 'a', 'chờ'], lai: ['Cần làm lại', 'r', 'lại'] };
+const H7 = () => D.hoc7 || { ns: {} };
+const baiOf = (id) => H7().ns[id];
+const baiSt = (id, i) => ((baiOf(id) || {}).muc || {})[i] || '';
+const baiCnt = (s) => { const vs = pathsOf(s).filter((v) => BAI[v]); if (!vs.length) return null; const st = vs.flatMap((v) => BAI[v].phan.map((_, i) => baiSt(s['Mã nhân sự'], i + 1))); return { n: st.length, ok: st.filter((x) => x === 'dat').length, wait: st.filter((x) => x === 'cho').length }; };
+// ppl: danh sách người (bảng ai học tới đâu); id: bài của một người
+function baiIn(vt, id, ppl) {
+  const c = BAI[vt], h = H7(), n = c.phan.length;
+  if (S.d7) return `<div class="s7h"><button class="btn sm gh" data-s7="0">‹ Các phần</button>${S.d7 > 1 ? `<button class="btn sm gh" data-s7="${S.d7 - 1}">Phần trước</button>` : ''}${S.d7 < n ? `<button class="btn sm gh" data-s7="${S.d7 + 1}">Phần sau</button>` : ''}<a class="sm" href="${c.url}#muc-${S.d7}" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="s7f" src="${c.url}?p=${S.d7}#muc-${S.d7}" title="Phần ${S.d7}: ${esc(c.phan[S.d7 - 1])}" allow="fullscreen; clipboard-write" allowfullscreen></iframe>`;
+  const me = D.me && D.me['Mã nhân sự'] === id, r = id && baiOf(id);
+  const note = !h.mo ? 'Phần này chưa mở khoá. Chị mở một lần là mọi người học được.'
+    : id && !me && !r ? 'Chưa thấy tài khoản noibo khớp tên hoặc số điện thoại của người này, nên chưa biết học tới đâu.'
+    : id && !me && !r.quyen ? 'Tài khoản của người này chưa có quyền Phòng Sale nên chưa mở được bài. Chị mở quyền trong Quản trị.'
+    : !h.hoc && (!id || me) ? 'Tài khoản của bạn chưa có quyền mở bài. Nhắn quản lý mở quyền Phòng Sale.' : '';
+  const cnt = (i, k) => (ppl || []).filter((s) => baiSt(s['Mã nhân sự'], i) === k).length;
+  const st = (i) => { if (id) return (BST[baiSt(id, i)] || ['Chưa nộp bài'])[0]; if (ppl) return `${cnt(i, 'dat')}/${ppl.length} người đạt${cnt(i, 'cho') ? ` · ${cnt(i, 'cho')} chờ chấm` : ''}`; return 'Clip và bài test'; };
+  return `${note ? `<div class="note">${note}</div>` : ''}<div class="s7g">${c.phan.map((t, i) => `<button class="s7b" data-s7="${i + 1}"><i>${id && baiSt(id, i + 1) === 'dat' ? '✓' : i + 1}</i><span><b>${esc(t)}</b><small>${st(i + 1)}</small></span></button>`).join('')}</div>
+    ${ppl && ppl.length ? `<div class="tbl" style="margin-top:12px"><table class="mx"><thead><tr><th class="nm">Người học</th>${c.phan.map((t, i) => `<th title="${esc(t)}">${i + 1}</th>`).join('')}<th>Đạt</th></tr></thead><tbody>${ppl.map((s) => { const x = s['Mã nhân sự']; return `<tr><td class="nm"><a href="javascript:void 0" data-pw="${esc(x)}"><b>${esc(s['Họ và tên'])}</b></a></td>${c.phan.map((_, i) => { const b = BST[baiSt(x, i + 1)]; return `<td>${b ? `<span class="pill ${b[1]}">${b[2]}</span>` : '<span class="muted">·</span>'}</td>`; }).join('')}<td>${c.phan.filter((_, i) => baiSt(x, i + 1) === 'dat').length}/${n}</td></tr>`; }).join('')}</tbody></table></div>` : ''}
+    <p class="muted sm">Bấm vào phần nào thì xem clip và làm bài test của phần đó. <a href="${c.url}#phong-tap" target="_blank" rel="noopener">Tập báo giá</a> · <a href="${c.url}#tra" target="_blank" rel="noopener">Tra câu trả lời khách</a>${h.cham ? ` · <a href="${c.url}#cham" target="_blank" rel="noopener">Chấm bài</a>` : ''}</p>`;
 }
-function s7In() {
-  if (s7 && !s7.ok) return '<div class="note">Bạn chưa có quyền xem phần này. Nhắn quản lý mở quyền Phòng Sale.</div>';
-  const J = s7 || {}, nop = (i) => Object.values(J.bai || {}).filter((b) => (b.muc || {})[i]).length, dat = (i) => Object.values(J.duyet || {}).filter((d) => ((d.muc || {})[i] || {}).ok).length;
-  const st = (i) => !s7 ? 'Clip và bài test' : J.adm ? `${nop(i)} bạn nộp bài · ${dat(i)} bạn đạt` : dat(i) ? 'Đã đạt' : nop(i) ? 'Đã nộp, chờ chấm' : 'Chưa nộp bài';
-  if (S.d7) return `<div class="s7h"><button class="btn sm gh" data-s7="0">‹ Các phần</button>${S.d7 > 1 ? `<button class="btn sm gh" data-s7="${S.d7 - 1}">Phần trước</button>` : ''}${S.d7 < 7 ? `<button class="btn sm gh" data-s7="${S.d7 + 1}">Phần sau</button>` : ''}<a class="sm" href="dao-tao-sale.php#muc-${S.d7}" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="s7f" src="dao-tao-sale.php?p=${S.d7}#muc-${S.d7}" title="Phần ${S.d7}: ${esc(S7[S.d7 - 1])}" allow="fullscreen; clipboard-write" allowfullscreen></iframe>`;
-  return `${J.ok && !J.mo ? '<div class="note">Phần này chưa mở khoá. Chị mở một lần là mọi người học được.</div>' : ''}<div class="s7g">${S7.map((t, i) => `<button class="s7b" data-s7="${i + 1}"><i>${i + 1}</i><span><b>${esc(t)}</b><small>${st(i + 1)}</small></span></button>`).join('')}</div>
-    <p class="muted sm">Bấm vào phần nào thì xem clip và làm bài test của phần đó. <a href="dao-tao-sale.php#phong-tap" target="_blank" rel="noopener">Tập báo giá</a> · <a href="dao-tao-sale.php#tra" target="_blank" rel="noopener">Tra câu trả lời khách</a>${J.adm ? ' · <a href="dao-tao-sale.php#cham" target="_blank" rel="noopener">Chấm bài</a>' : ''}</p>`;
+const baiBox = (vt, id, ppl) => { S.b7 = [vt, id || '', ppl || null]; return `<div class="box" style="margin-bottom:12px"><div class="sec" style="margin-top:0">🎬 ${esc(BAI[vt].ten)} · ${BAI[vt].phan.length} phần, có clip và bài test</div><div id="s7">${baiIn(vt, id, ppl)}</div></div>`; };
+function baiBind() {
+  const draw = () => { const e = $('#s7'); if (!e || !S.b7) return; e.innerHTML = baiIn(...S.b7); baiBind(); };
+  $$('[data-s7]').forEach((b) => (b.onclick = () => {
+    const back = S.d7 && b.dataset.s7 === '0'; S.d7 = +b.dataset.s7; draw();
+    if (back) call('hoc7').then((j) => { D.hoc7 = j.hoc7; if (!S.d7) draw(); }).catch(() => {}); // vừa học hoặc chấm xong: đọc lại kết quả
+  }));
+  $$('#s7 [data-pw]').forEach((c) => (c.onclick = () => { S.tv = 'nguoi'; S.who = c.dataset.pw; S.d7 = 0; render(); }));
 }
-const s7Box = () => { setTimeout(s7Load, 0); return `<div class="box"><div class="sec" style="margin-top:0">🎬 Đào tạo Sale · 7 phần, có clip và bài test</div><div id="s7">${s7In()}</div></div>`; };
-function s7Bind() { $$('[data-s7]').forEach((b) => (b.onclick = () => { S.d7 = +b.dataset.s7; const e = $('#s7'); e.innerHTML = s7In(); s7Bind(); })); }
 function trainList(s, log, opts) {
   const ps = pathsOf(s);
   if (!ps.length) return '<div class="note">Chưa có vị trí, chưa có lộ trình đào tạo.</div>';
-  return ps.map((vt) => `${ps.length > 1 ? `<div class="sec">${esc(vt)} · ${esc(posName(vt))}${vt === posOf(s) ? '' : ' (gán thêm)'}</div>` : ''}${trainPath(s, vt, log, opts)}`).join('');
+  // Vận hành chỉ xác nhận chặng của hoạt náo viên; vị trí khác chỉ thấy phần bài học
+  const step = (vt) => opts.self || CAN.full || vt === 'VT05';
+  return ps.filter((vt) => step(vt) || BAI[vt]).map((vt) => `${ps.length > 1 ? `<div class="sec">${esc(vt)} · ${esc(posName(vt))}${vt === posOf(s) ? '' : ' (gán thêm)'}</div>` : ''}${BAI[vt] && !opts.nobai ? baiBox(vt, s['Mã nhân sự']) + (step(vt) ? '<div class="sec">✅ Thực hành, người kèm xác nhận</div>' : '') : ''}${step(vt) ? trainPath(s, vt, log, opts) : ''}`).join('');
 }
 function trainPath(s, vt, log, opts) {
   const st = trainSteps(vt), id = s['Mã nhân sự'];
@@ -677,7 +695,7 @@ function trainPath(s, vt, log, opts) {
   }).join('');
 }
 function bindTrain() {
-  s7Bind();
+  baiBind();
   $$('[data-tr]').forEach((b) => (b.onclick = async () => {
     const [ns, vt, step, result] = b.dataset.tr.split('|');
     b.disabled = true;
@@ -976,24 +994,24 @@ B.thuviec = () => {
 };
 const stepRes = (id, t) => ((D.trainLog || []).find((x) => x['Mã'] === `${id}|${t.vt}-${t.step}`) || {})['Kết quả'] || '';
 V.daotao = () => {
-  const ppl = (CAN.full ? active() : active().filter(isHnv)).filter((s) => s['Mã nhân sự'] !== 'NS-004');
+  const ppl = active().filter((s) => CAN.full || isHnv(s) || (H7().cham && pathsOf(s).some((v) => BAI[v]))).filter((s) => s['Mã nhân sự'] !== 'NS-004');
   const sw = `<div style="display:flex;gap:6px;margin:4px 0 12px"><button class="btn sm ${S.tv === 'nguoi' ? 'gh' : ''}" data-tv="lotrinh">Theo lộ trình bộ phận</button><button class="btn sm ${S.tv === 'nguoi' ? '' : 'gh'}" data-tv="nguoi">Theo từng người</button></div>`;
   if (S.tv !== 'nguoi') {
-    const vts = [...new Set((D.train || []).map((t) => t.vt))].filter((v) => CAN.full || v === 'VT05');
+    const vts = [...new Set((D.train || []).map((t) => t.vt))].filter((v) => CAN.full || v === 'VT05' || (H7().cham && BAI[v]));
     if (S.path && !vts.includes(S.path)) S.path = '';
     if (!S.path) {
       const card = (vt) => { const st = trainSteps(vt), inP = ppl.filter((s) => pathsOf(s).includes(vt)), done = inP.filter((s) => st.every((t) => stepRes(s['Mã nhân sự'], t) === 'Đạt')).length;
-        return `<div class="pc" data-path="${esc(vt)}" style="cursor:pointer"><h3>${esc(vt)} · ${esc(posName(vt))}</h3><div class="sub">${st.length} chặng · ${inP.length} người đang học · ${done} người xong</div>
+        return `<div class="pc" data-path="${esc(vt)}" style="cursor:pointer"><h3>${esc(vt)} · ${esc(posName(vt))}</h3><div class="sub">${st.length} chặng · ${inP.length} người đang học · ${done} người xong</div>${BAI[vt] ? `<div class="sm" style="margin-top:4px">🎬 ${BAI[vt].phan.length} phần có clip và bài test</div>` : ''}
           <div style="margin-top:6px">${inP.map((s) => `<span class="pill">${esc(s['Họ và tên'])}</span>`).join(' ') || '<span class="muted sm">Chưa có ai</span>'}</div></div>`; };
       const groups = depts().filter((g) => vts.some((v) => deptOf(v) === g));
       const rest = vts.filter((v) => !groups.includes(deptOf(v)));
-      return sw + (CAN.full ? s7Box() : '') + groups.map((g) => `<div class="sec">${esc(g)}</div><div class="cards">${vts.filter((v) => deptOf(v) === g).map(card).join('')}</div>`).join('') + (rest.length ? `<div class="sec">📚 Chương trình đào tạo riêng</div><div class="cards">${rest.map(card).join('')}</div>` : '')
+      return sw + groups.map((g) => `<div class="sec">${esc(g)}</div><div class="cards">${vts.filter((v) => deptOf(v) === g).map(card).join('')}</div>`).join('') + (rest.length ? `<div class="sec">📚 Chương trình đào tạo riêng</div><div class="cards">${rest.map(card).join('')}</div>` : '')
         + (CAN.full ? `<div style="margin:12px 0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="ctNew">＋ Tạo chương trình đào tạo mới</button><button class="btn sm gh" id="pNew">＋ Tạo lộ trình cho vị trí khác</button></div>` : '')
         + `<p class="muted sm">Người mới tự vào lộ trình của vị trí chính. Muốn học thêm lộ trình bộ phận khác (vd. Trang học thêm Sale) thì bấm vào lộ trình → "＋ Thêm người", một lần là có đủ các chặng.</p>`;
     }
     const st = trainSteps(S.path), inP = ppl.filter((s) => pathsOf(s).includes(S.path));
     const cell = (r) => r === 'Đạt' ? '<span class="pill g">✓</span>' : /chờ xác nhận/i.test(r) ? '<span class="pill a">chờ</span>' : /Học lại|Chưa đạt/.test(r) ? '<span class="pill r">lại</span>' : '<span class="muted">·</span>';
-    return sw + `<button class="btn sm gh" id="pBack" style="margin-bottom:8px">‹ Các lộ trình</button>${S.path === 'VT03' ? s7Box() : ''}
+    return sw + `<button class="btn sm gh" id="pBack" style="margin-bottom:8px">‹ Các lộ trình</button>${BAI[S.path] ? baiBox(S.path, '', inP) : ''}${CAN.full || S.path === 'VT05' ? `
       <div class="box"><div class="sec" style="margin-top:0">🎓 Lộ trình ${esc(S.path)} · ${esc(posName(S.path))} · ${st.length} chặng<span class="sp"></span>${CAN.full || S.path === 'VT05' ? '<button class="btn sm" id="pAdd">＋ Thêm người vào lộ trình</button>' : ''}</div>
       <div class="tbl"><table class="mx"><thead><tr><th class="nm">Người</th>${st.map((t) => `<th title="${esc(t.skill)}">${esc(t.step)}</th>`).join('')}<th>Xong</th><th></th></tr></thead><tbody>
       ${inP.map((s) => { const id = s['Mã nhân sự'], ok = st.filter((t) => stepRes(id, t) === 'Đạt').length, extra = posOf(s) !== S.path;
@@ -1003,21 +1021,21 @@ V.daotao = () => {
       <div class="dtl">${st.map((t) => `<div class="dtc"><div class="dtn">${esc(t.step)}</div><div class="dtb"><div class="dth"><b>${esc(t.skill)}</b>${CAN.full ? `<span class="sp"></span><button class="btn sm gh" data-sted="${esc(t.step)}">✏️ Sửa</button><button class="btn sm gh" data-stdel="${esc(t.step)}">🗑 Xoá</button>` : ''}</div>
         ${t.learn ? `<div class="dtr"><span>Cần nắm</span><p>${esc(t.learn)}</p></div>` : ''}${t.practice ? `<div class="dtr"><span>Thực hành</span><p>${esc(t.practice)}</p></div>` : ''}${t.pass ? `<div class="dtr"><span>Điều kiện đạt</span><p>${esc(t.pass)}</p></div>` : ''}
         <div class="dtm">${t.coach ? `👤 Người kèm: <b>${esc(t.coach)}</b>` : ''}${t.files ? ` · 📎 ${esc(t.files)}` : ''}</div>${imgRow(t)}${linkBtn(t)}</div></div>`).join('') || '<div class="box empty">Lộ trình chưa có chặng nào. Bấm “＋ Thêm chặng”.</div>'}</div>
-      <p class="muted sm">Bấm tên một người để tích từng chặng (Đạt / Học lại).</p>`;
+      <p class="muted sm">Bấm tên một người để tích từng chặng (Đạt / Học lại).</p>` : ''}`;
   }
   if (!S.who || !ppl.some((s) => s['Mã nhân sự'] === S.who)) S.who = (ppl[0] || {})['Mã nhân sự'] || '';
   const s = byId(S.who);
-  return sw + `<div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${ppl.map((p) => { const tp = trainPct(p); return `<div class="pc" data-who="${esc(p['Mã nhân sự'])}" style="cursor:pointer;${p['Mã nhân sự'] === S.who ? 'border-color:var(--brand);border-width:2px' : ''}"><b>${esc(p['Họ và tên'])}</b><div class="sub">${esc(posOf(p))} ${esc(posName(posOf(p)))}</div>
-    ${tp ? `<div class="sm" style="margin-top:4px">${tp.ok}/${tp.n} chặng đạt${tp.wait ? ` · <span class="red">${tp.wait} chờ xác nhận</span>` : ''}</div><div class="bar"><i style="width:${tp.ok / tp.n * 100}%"></i></div>` : '<div class="sm muted">Chưa có lộ trình</div>'}</div>`; }).join('')}</div>
+  return sw + `<div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${ppl.map((p) => { const tp = CAN.full || isHnv(p) ? trainPct(p) : null, bc = baiCnt(p); return `<div class="pc" data-who="${esc(p['Mã nhân sự'])}" style="cursor:pointer;${p['Mã nhân sự'] === S.who ? 'border-color:var(--brand);border-width:2px' : ''}"><b>${esc(p['Họ và tên'])}</b><div class="sub">${esc(posOf(p))} ${esc(posName(posOf(p)))}</div>
+    ${tp ? `<div class="sm" style="margin-top:4px">${tp.ok}/${tp.n} chặng đạt${tp.wait ? ` · <span class="red">${tp.wait} chờ xác nhận</span>` : ''}</div><div class="bar"><i style="width:${tp.ok / tp.n * 100}%"></i></div>` : bc ? '' : '<div class="sm muted">Chưa có lộ trình</div>'}${bc ? `<div class="sm" style="margin-top:4px">🎬 ${bc.ok}/${bc.n} phần đạt${bc.wait ? ` · <span class="red">${bc.wait} chờ chấm</span>` : ''}</div>` : ''}</div>`; }).join('')}</div>
     ${s ? `<div class="box" style="margin-top:12px"><div class="sec" style="margin-top:0">🎓 Lộ trình của ${esc(s['Họ và tên'])} · ${esc(posName(posOf(s)))}</div>${trainList(s, null, { self: CAN.full, coach: true })}</div>` : ''}
     <p class="muted sm">Nhân viên tự tích "Em đã học" ở Của tôi; người kèm hoặc Phòng Nhân sự bấm Đạt sau khi quan sát thực hành. Đạt đào tạo không tự cấp quyền. Lưu ở People OS · tab Tiến độ đào tạo.</p>`;
 };
 B.daotao = () => {
-  $$('[data-who]').forEach((c) => (c.onclick = () => { S.who = c.dataset.who; render(); }));
-  $$('[data-tv]').forEach((b) => (b.onclick = () => { S.tv = b.dataset.tv; render(); }));
-  $$('[data-path]').forEach((c) => (c.onclick = () => { S.path = c.dataset.path; render(); }));
+  $$('[data-who]').forEach((c) => (c.onclick = () => { S.who = c.dataset.who; S.d7 = 0; render(); }));
+  $$('[data-tv]').forEach((b) => (b.onclick = () => { S.tv = b.dataset.tv; S.d7 = 0; render(); }));
+  $$('[data-path]').forEach((c) => (c.onclick = () => { S.path = c.dataset.path; S.d7 = 0; render(); }));
   $$('[data-pw]').forEach((c) => (c.onclick = () => { S.tv = 'nguoi'; S.who = c.dataset.pw; render(); }));
-  if ($('#pBack')) $('#pBack').onclick = () => { S.path = ''; render(); };
+  if ($('#pBack')) $('#pBack').onclick = () => { S.path = ''; S.d7 = 0; render(); };
   if ($('#stAdd')) $('#stAdd').onclick = () => stepForm(S.path, null);
   if ($('#pNew')) $('#pNew').onclick = () => stepForm('', null);
   if ($('#ctNew')) $('#ctNew').onclick = () => stepForm('CT', null);
@@ -1147,7 +1165,7 @@ B.tongquan = () => {
     if (x.go === 'danhgia') S.ev = x.id || '';
     if (x.go === 'hoso' && x.id) S.open = x.id;
     if (x.go === 'luong' && x.pay) S.openPay = x.id;
-    if (x.go === 'daotao' && x.id) { S.tv = 'nguoi'; S.who = x.id; }
+    if (x.go === 'daotao' && x.id) { S.tv = 'nguoi'; S.who = x.id; S.d7 = 0; }
     if (x.pv) { const p = pvList().find((r) => r['Mã'] === x.pv); if (p) setTimeout(() => pvForm(p), 50); }
     location.hash = x.go;
   }));
@@ -1507,7 +1525,8 @@ V.toi = () => {
 /* ---------- Học & thưởng (chị dặn 19/12): mỗi người xem mình cần học gì tiếp, thưởng bộ phận mình, khoản trả thêm của mình ---------- */
 V.hoc = () => {
   const me = D.me, my = D.my || {};
-  if (!me) return V.toi();
+  const ngoai = !me || !pathsOf(me).includes('VT03') ? H7().hoc : false; // có quyền Phòng Sale mà hồ sơ không ghi vị trí Sale: vẫn học được
+  if (!me) return (ngoai ? baiBox('VT03', '') : '') + V.toi();
   const id = me['Mã nhân sự'], ps = pathsOf(me);
   const steps = ps.flatMap((vt) => trainSteps(vt));
   const res = (t) => (trainLogOf(id, my.trainLog).find((x) => x['Mã'] === `${id}|${t.vt}-${t.step}`) || {})['Kết quả'] || '';
@@ -1516,14 +1535,14 @@ V.hoc = () => {
   const next = todo.slice(0, 3);
   const ex = (my.extra || []).slice().reverse();
   const pays = (my.pay || []).filter((p) => nz(p['Bonus cao điểm (đ)']) + nz(p['Thưởng kết quả duyệt (đ)']) + nz(p['Phụ cấp / bổ sung duyệt (đ)'])).slice().reverse();
-  return `${ps.includes('VT03') ? s7Box() : ''}<div class="kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:4px 0 12px">
+  return `${ps.filter((v) => BAI[v]).map((v) => baiBox(v, id)).join('')}${ngoai ? baiBox('VT03', id) : ''}<div class="kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:4px 0 12px">
       <div class="pc"><div class="sub">Đào tạo</div><h3>${done.length}/${steps.length} chặng đạt · ${pct}%</h3></div>
       <div class="pc"><div class="sub">Chờ người kèm xác nhận</div><h3>${wait.length}</h3></div>
       <div class="pc"><div class="sub">Còn phải học</div><h3>${todo.length} chặng</h3></div>
       <div class="pc"><div class="sub">Thưởng bộ phận đang áp dụng</div><h3>${(my.bonus || []).length + (my.policy || []).length}</h3></div></div>
     <div class="sec">📌 Em cần học tiếp</div>
     <div class="box list">${next.length ? next.map((t) => `<div class="li"><div class="b"><b>${esc(t.vt)} · Chặng ${esc(t.step)} · ${esc(t.skill)}</b><small>Cần nắm: ${esc(t.learn)}${t.coach ? ' · Người kèm: ' + esc(t.coach) : ''}</small></div></div>`).join('') : steps.length ? '<div class="empty">🎉 Em đã học xong cả lộ trình.</div>' : '<div class="empty">Chưa có lộ trình đào tạo cho vị trí của em.</div>'}</div>
-    <div class="sec">🎓 Lộ trình của em · bấm "Em đã học" khi học xong một chặng</div><div class="box">${trainList(me, my.trainLog, { self: true, coach: false })}</div>
+    <div class="sec">🎓 Lộ trình của em · bấm "Em đã học" khi học xong một chặng</div><div class="box">${trainList(me, my.trainLog, { self: true, coach: false, nobai: true })}</div>
     <div class="sec">🎁 Thưởng của bộ phận ${esc(my.dept || '')} đang áp dụng</div>
     <div class="box list">${(my.bonus || []).length ? my.bonus.map((b) => `<div class="li"><div class="b"><b>${esc(b['Loại'] || 'Thưởng')} · ${esc(b['Nội dung'] || '')}</b><small>${[b['Mức'] && 'Mức: ' + b['Mức'], b['Cách tính'] && 'Cách tính: ' + b['Cách tính'], b['Điều kiện'] && 'Điều kiện: ' + b['Điều kiện']].filter(Boolean).map(esc).join(' · ')}</small></div></div>`).join('') : '<div class="empty">Bộ phận của em chưa có khoản thưởng nào đang áp dụng.</div>'}
       ${(my.policy || []).map((p) => `<div class="li"><div class="b"><b>${esc(p['Hạng mục'] || '')}${p['Vị trí'] ? ' · ' + esc(p['Vị trí']) : ''}</b><small>${esc([p['Mức / chỉ tiêu'], p['Điều kiện / phạm vi']].filter(Boolean).join(' · '))}</small></div></div>`).join('')}</div>
