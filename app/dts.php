@@ -25,6 +25,42 @@ function dts_admin(array $u): bool { return ($u['role'] ?? '') === 'chi' || can(
 /** Mã người học, không lộ số điện thoại ra trang. */
 function dts_uid(array $u): string { return substr(hash('sha256', 'dts|' . $u['phone']), 0, 16); }
 
+/**
+ * Tình trạng 7 phần theo mã nhân sự, để Phòng Nhân sự thấy từng người học tới đâu (chị dặn 22/12).
+ * Người chưa có tài khoản thì không có dòng. Trả {mã NS: {quyen: mở được bài, muc: {1..7: dat | lai | cho}}}.
+ * Ghép tài khoản với hồ sơ theo tên; tên không ghép được thì theo số điện thoại đăng nhập.
+ */
+function dts_by_ns(array $staff): array
+{
+    $tel = fn($p) => ltrim(norm_phone((string) $p), '0');
+    $d = jload('dts', []);
+    $o = [];
+    foreach (users() as $phone => $x) {
+        if (empty($x['active'])) continue;
+        $x['phone'] = (string) $phone;
+        $s = ns_me($x, $staff);
+        if (!$s && $tel($phone) !== '') {
+            $hit = array_values(array_filter($staff, fn($r) => $tel($r['Số điện thoại'] ?? '') === $tel($phone)));
+            if (count($hit) === 1) $s = $hit[0];
+        }
+        $id = (string) ($s['Mã nhân sự'] ?? '');
+        if ($id === '') continue;
+        $uid = dts_uid($x);
+        $r = $o[$id] ?? ['quyen' => false, 'muc' => []];
+        $r['quyen'] = $r['quyen'] || dts_learn($x);
+        for ($i = 1; $i <= 7; $i++) {
+            $n = $d['bai'][$uid]['muc'][$i] ?? null;
+            $g = ((array) ($d['duyet'][$uid]['muc'] ?? []))[$i] ?? null;
+            if (!$n && !$g) continue;
+            $at = is_array($n) && is_numeric($n['at'] ?? null) ? (int) $n['at'] : 0;
+            // Đã chấm chưa đạt mà nộp lại sau lúc chấm thì về chờ chấm
+            $r['muc'][$i] = !empty($g['ok']) ? 'dat' : ($g && !($at && $at > (int) ($g['at'] ?? 0)) ? 'lai' : 'cho');
+        }
+        $o[$id] = $r;
+    }
+    return array_map(fn($r) => ['quyen' => $r['quyen'], 'muc' => (object) $r['muc']], $o);
+}
+
 function dts_put(string $col, string $id, array $v, string $name = ''): void
 {
     if (!is_dir(DATA)) mkdir(DATA, 0750, true);

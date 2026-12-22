@@ -6,6 +6,7 @@ declare(strict_types=1);
 require __DIR__ . '/app/lib.php';
 require __DIR__ . '/app/nhansu.php';
 require __DIR__ . '/app/daotao.php';
+require __DIR__ . '/app/dts.php';
 require_once __DIR__ . '/app/lichtv.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -28,6 +29,11 @@ $chi = ($u['role'] ?? '') === 'chi';
 $full = can($u, 'phong_nhansu');
 $luong = can($u, 'nhansu_luong');
 $hnv = can($u, 'nhansu_hnv') || $full;
+$cham = $full || dts_admin($u); // thấy tình trạng 7 phần Đào tạo Sale của mọi người học (Phòng Nhân sự, người chấm)
+$hoc7 = function (array $staff, string $myId) use ($cham, $u): array {
+    $m = dts_by_ns($staff);
+    return ['mo' => dts_open('index.html') !== null, 'hoc' => dts_learn($u), 'cham' => dts_admin($u), 'ns' => (object) ($cham ? $m : array_intersect_key($m, [$myId => 1]))];
+};
 $pick = fn(array $r, array $cols) => array_intersect_key($r, array_flip(array_merge($cols, ['_k', '_web'])));
 $need = function (bool $ok, string $msg) { if (!$ok) ns_out(['ok' => false, 'error' => $msg], 403); };
 
@@ -43,6 +49,7 @@ try {
             $mine = fn(array $rows) => array_values(array_filter($rows, fn($r) => $myId !== '' && ($r['Mã nhân sự'] ?? '') === $myId));
             $o = ['pos' => $d['pos'] ?? [], 'tc' => $d['tc'] ?? new stdClass(), 'train' => dt_merge($d['train'] ?? [])];
             $o['me'] = $me;
+            $o['hoc7'] = $hoc7($staff, $myId);
             $o['my'] = [
                 'evals' => array_values(array_filter($mine($d['evals'] ?? []), fn($r) => ($r['Phê duyệt'] ?? '') === 'Đã duyệt')),
                 'pay' => array_map(fn($r) => $pick($r, ['Tháng', 'Mức áp dụng (đ) · tự lấy', 'Công tính lương', 'Lương theo công (đ)', 'Bonus cao điểm (đ)', 'Thưởng kết quả duyệt (đ)',
@@ -86,6 +93,10 @@ try {
             $o['codes'] = ['NS' => ns_next_code('NS', $staff), 'HNV' => ns_next_code('HNV', $staff), 'TV' => ns_next_code('TV', $staff)];
             ns_out(['ok' => true, 'data' => $o, 'at' => $d['_at'], 'stale' => $d['_stale'] ?? '', 'pend' => $d['_pend'], 'csrf' => $_SESSION['csrf'] ?? '',
                 'name' => $u['name'], 'by' => $by, 'chi' => $chi, 'can' => ['full' => $full, 'luong' => $luong, 'hnv' => $hnv, 'chi' => $chi], 'live' => (bool) cfg('api_url')]);
+
+        case 'hoc7': // đọc lại tình trạng bài sau khi học hoặc chấm trong khung
+            $staff = ns_data(false)['staff'] ?? [];
+            ns_out(['ok' => true, 'hoc7' => $hoc7($staff, (string) (ns_me($u, $staff)['Mã nhân sự'] ?? ''))]);
 
         case 'save':
             if (!$post) break;

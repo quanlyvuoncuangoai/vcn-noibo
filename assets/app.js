@@ -39,7 +39,7 @@
     { id: 'thuchi', name: 'Thu chi', perm: ['thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan'] },
     { id: 'suco', name: 'Sự cố', perm: ['suco', 'suco_all'] },
     { id: 'gopy', name: 'Góp ý', perm: ['gopy', 'gopy_all'] },
-    { id: 'daotaosale', name: 'Đào tạo Sale', perm: ['phong_sale', 'phong_vanhanh'] }, // 22/12: clip, bài tập, tập báo giá, chấm bài (dao-tao-sale.php)
+    { id: 'daotaosale', name: 'Đào tạo Sale', perm: ['phong_sale', 'phong_vanhanh'], nav: false }, // 22/12 chị dặn: nằm trong Phòng Nhân sự › Đào tạo và Của tôi › Học & thưởng, không ở menu trái; giữ đường #daotaosale cho link cũ
     { id: 'toi', name: 'Của tôi' }, // hồ sơ, đánh giá, lương đã duyệt, đào tạo, xin nghỉ việc (Phòng Nhân sự, phần của mình)
     { id: 'phong', name: 'Các phòng', perm: ['phong_sale', 'phong_vanhanh', 'phongban', 'chienluoc', 'sanpham', 'marketing', 'taichinh', 'phong_nhansu', 'nhansu_hnv'] },
     { id: 'quantri', name: 'Quản trị', perm: 'quantri' },
