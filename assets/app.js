@@ -22,6 +22,7 @@
     phong: svg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
     kho: svg('<path d="M21 8 12 3 3 8v13h18z"/><path d="M7 21v-8h10v8M7 17h10"/>'),
     quet: svg('<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><path d="M13 7h4v4M7 13h4v4M13 13h4v4h-4z"/>'),
+    daotaosale: svg('<path d="m2 9 10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5M22 9v6"/>'),
     toi: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 14 0v1"/>'),
     quantri: svg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'),
   };
@@ -38,6 +39,7 @@
     { id: 'thuchi', name: 'Thu chi', perm: ['thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan'] },
     { id: 'suco', name: 'Sự cố', perm: ['suco', 'suco_all'] },
     { id: 'gopy', name: 'Góp ý', perm: ['gopy', 'gopy_all'] },
+    { id: 'daotaosale', name: 'Đào tạo Sale', perm: ['phong_sale', 'phong_vanhanh'] }, // 22/12: clip, bài tập, tập báo giá, chấm bài (dao-tao-sale.php)
     { id: 'toi', name: 'Của tôi' }, // hồ sơ, đánh giá, lương đã duyệt, đào tạo, xin nghỉ việc (Phòng Nhân sự, phần của mình)
     { id: 'phong', name: 'Các phòng', perm: ['phong_sale', 'phong_vanhanh', 'phongban', 'chienluoc', 'sanpham', 'marketing', 'taichinh', 'phong_nhansu', 'nhansu_hnv'] },
     { id: 'quantri', name: 'Quản trị', perm: 'quantri' },
@@ -1270,6 +1272,11 @@
     taichinh() {
       const x = location.hash.slice(1).split('-')[1];
       return `<div class="crumb csbar"><span class="muted small">Chờ quyết nhanh, tiền, lời lỗ, dự án, phiếu chi, sổ thu chi, công nợ</span><a href="taichinh.php${x ? '#' + esc(x) : ''}" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="taichinh.php${x ? '#' + esc(x) : ''}" data-hash="${esc(location.hash)}" title="Phòng Tài chính"></iframe>`;
+    },
+
+    // Đào tạo Sale (chị dặn 22/12). Link gửi nhân viên: noibo.vuoncuangoai.com/dao-tao-sale
+    daotaosale() {
+      return `<div class="crumb csbar"><span class="muted small">Xem clip, làm bài tập, tập báo giá. Quản lý vận hành chấm bài ở đây.</span><a href="dao-tao-sale.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="dao-tao-sale.php" data-hash="#daotaosale" allowfullscreen title="Đào tạo Sale"></iframe>`;
     },
 
     // Của tôi: phần của mình trong Phòng Nhân sự (hồ sơ, đánh giá, lương đã duyệt, chấm công, đào tạo, đơn nghỉ việc)
