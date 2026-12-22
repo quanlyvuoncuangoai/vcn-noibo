@@ -11,6 +11,7 @@ require __DIR__ . '/app/lib.php';
 require_once __DIR__ . '/app/outbox.php';
 require_once __DIR__ . '/app/chotdoan.php';
 require_once __DIR__ . '/app/lichtv.php';
+require_once __DIR__ . '/app/dangkyca.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: private, no-store');
@@ -30,6 +31,8 @@ function vb_orders(array $g): array
 {
     $from = date('Y-m-d', strtotime('-2 day'));
     $L = array_values(array_filter($g['orders'] ?? [], fn($o) => ($o['date'] ?? '') >= $from));
+    foreach ($L as &$o) foreach ($o['reg'] ?? [] as $i => $r) unset($o['reg'][$i]['t']); // mã máy của bạn đăng ký không ra ngoài
+    unset($o);
     usort($L, fn($a, $b) => strcmp(($a['date'] ?? '') . ($a['from'] ?? ''), ($b['date'] ?? '') . ($b['from'] ?? '')));
     return $L;
 }
@@ -82,7 +85,7 @@ $leaves = function (string $date) {
 $reply = function (array $d) use ($glob, $hnv, $staff, $leaves, $date) {
     $g = $glob();
     vb_out(['ok' => true, 'day' => vb_view($d), 'camps' => $g['camps'], 'reports' => array_slice(array_reverse($g['reports']), 0, 60),
-        'doneLog' => array_slice(array_reverse($g['doneLog'] ?? []), 0, 60), 'orders' => vb_orders($g), 'hnv' => $hnv(), 'staff' => $staff(), 'leaves' => $leaves($date)]);
+        'doneLog' => array_slice(array_reverse($g['doneLog'] ?? []), 0, 60), 'orders' => vb_orders($g), 'tpl' => ($g['tpl'] ?? []) ?: new stdClass(), 'hnv' => $hnv(), 'staff' => $staff(), 'leaves' => $leaves($date)]);
 };
 $supply = function () use ($chi) {
     require_once __DIR__ . '/app/pos.php';
@@ -202,14 +205,43 @@ try {
             case 'lord': // đặt order nhân công cho ngày đang xem
                 $role = vb_txt($b['role'] ?? '', 60); $qty = max(1, min(50, (int) ($b['qty'] ?? 0)));
                 if ($role === '') throw new RuntimeException('Chọn vai trò cần người');
+                $f = lns_form($b, $role);
+                if ($f['open'] && $date < ob_now()->format('Y-m-d')) throw new RuntimeException('Ngày này đã qua, chọn ngày từ hôm nay');
                 $g = $glob(); $g['orders'] = $g['orders'] ?? [];
                 $pre = 'LO-' . date('ymd', strtotime($date)) . '-'; $n = 0;
                 foreach ($g['orders'] as $o) if (str_starts_with((string) ($o['id'] ?? ''), $pre)) $n = max($n, (int) substr((string) $o['id'], strlen($pre)));
                 $g['orders'][] = ['id' => $pre . sprintf('%02d', $n + 1), 'date' => $date, 'role' => $role, 'qty' => $qty,
-                    'from' => vb_txt($b['from'] ?? '', 5), 'to' => vb_txt($b['to'] ?? '', 5), 'doan' => vb_txt($b['doan'] ?? '', 120), 'note' => vb_txt($b['note'] ?? '', 300),
-                    'by' => $by, 'at' => $now(), 'st' => 'Chờ người', 'names' => []];
+                    'doan' => vb_txt($b['doan'] ?? '', 120), 'note' => vb_txt($b['note'] ?? '', 300),
+                    'by' => $by, 'at' => $now(), 'st' => 'Chờ người', 'names' => [], 'reg' => []] + $f;
+                if ($f['open']) lns_tpl($g, $role, $f); // ca sau cùng loại tự điền sẵn
                 $g['orders'] = array_slice($g['orders'], -400); jsave('vhb_glob', $g);
                 return $d;
+            case 'lordEdit': // sửa ca: giờ, lương, quyền lợi, yêu cầu, link train, số người, mở hoặc khoá đăng ký
+            case 'lordLock':
+            case 'lordReg': // bạn đăng ký qua lichnhansu: nhận (bạn mới đã gọi xác nhận) hoặc bỏ
+                $g = $glob(); $at = null;
+                foreach ($g['orders'] ?? [] as $i => $o) if (($o['id'] ?? '') === (string) ($b['id'] ?? '')) $at = $i;
+                if ($at === null || ($g['orders'][$at]['st'] ?? '') === 'Huỷ') throw new RuntimeException('Không thấy ca này');
+                $o = $g['orders'][$at];
+                if ($o['date'] !== $date) throw new RuntimeException('Mở đúng ngày của ca rồi sửa');
+                if ($a === 'lordLock') { $o['lock'] = !empty($b['lock']); $g['orders'][$at] = $o; }
+                elseif ($a === 'lordEdit') {
+                    $f = lns_form($b, (string) $o['role']); $q = max(1, min(50, (int) ($b['qty'] ?? $o['qty'])));
+                    if ($q < lns_taken($o)) throw new RuntimeException('Ca đang có ' . lns_taken($o) . ' bạn, bỏ bớt người trước khi giảm số');
+                    $moved = $f['from'] !== ($o['from'] ?? '') || $f['to'] !== ($o['to'] ?? '');
+                    $o = $f + ['qty' => $q, 'doan' => vb_txt($b['doan'] ?? '', 120), 'note' => vb_txt($b['note'] ?? '', 300)] + $o;
+                    if ($moved) foreach ($o['names'] ?? [] as $x) ltv_later($o, (string) $x, 'Đã xếp', $by);
+                    lns_settle($o, $by, $d, $date);
+                    if ($f['open']) lns_tpl($g, (string) $o['role'], $f);
+                    $g['orders'][$at] = $o;
+                } else {
+                    $ph = norm_phone((string) ($b['p'] ?? ''));
+                    if (!in_array($ph, array_column($o['reg'] ?? [], 'p'), true)) throw new RuntimeException('Bạn này không còn trong ca');
+                    if (($b['do'] ?? '') === 'nhan') lns_confirm($g, $ph, $by, $d, $date);
+                    else { lns_drop($o, $ph, $by, $d, $date); $g['orders'][$at] = $o; }
+                }
+                jsave('vhb_glob', $g);
+                break;
             case 'lordSet': // xếp / bỏ tên trong order, huỷ order
                 $g = $glob(); $hit = false;
                 foreach ($g['orders'] ?? [] as $i => $o) {
@@ -223,14 +255,14 @@ try {
                         $o['names'] = array_values(array_filter($o['names'] ?? [], fn($x) => $x !== $nm));
                         foreach ($d['slot'] as $zz => $L) if ($zz === $o['role']) $d['slot'][$zz] = array_values(array_filter($L, fn($x) => $x !== $nm));
                         if (!empty($b['add'])) {
-                            if (count($o['names']) >= (int) $o['qty']) throw new RuntimeException('Order đã đủ người');
+                            if (lns_taken($o) >= (int) $o['qty']) throw new RuntimeException(lns_taken($o) > count($o['names']) ? 'Ca đã đủ, có bạn mới đang giữ chỗ. Bấm Nhận hoặc Bỏ bạn đó trước' : 'Order đã đủ người');
                             $o['names'][] = $nm;
                             foreach ($d['slot'] as $zz => $L) $d['slot'][$zz] = array_values(array_filter($L, fn($x) => $x !== $nm));
                             $d['slot'][$o['role']][] = $nm;
                         }
                         $d['slot'] = array_filter($d['slot']);
-                        $o['st'] = count($o['names']) >= (int) $o['qty'] ? 'Đủ người' : 'Chờ người';
                         ltv_later($o, $nm, !empty($b['add']) ? 'Đã xếp' : 'Đã bỏ', $by); // People OS › Lịch thời vụ
+                        lns_settle($o, $by, $d, $date); // gỡ tên thì gỡ luôn đăng ký, bạn chờ đầu tiên tự lên
                     }
                     $g['orders'][$i] = $o;
                 }
@@ -252,5 +284,6 @@ try {
         return $d;
     });
 } catch (RuntimeException $e) { vb_fail($e->getMessage(), 409); }
+lns_tpl_flush($by); // miêu tả, thưởng, hỗ trợ từng vị trí → People OS › Mô tả ca theo vị trí
 ltv_flush(); // ca vừa xếp/bỏ/huỷ → People OS › Lịch thời vụ
 $reply($res);

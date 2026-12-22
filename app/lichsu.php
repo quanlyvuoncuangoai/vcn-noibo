@@ -63,7 +63,7 @@ const LS_API = [
 const LS_SCRIPT = [
     'chienluoc-api.php' => 'chienluoc', 'marketing-api.php' => 'marketing', 'sanpham-api.php' => 'sanpham', 'taichinh-api.php' => 'taichinh',
     'nhansu-api.php' => 'nhansu', 'vanhanh-bang-api.php' => 'vanhanh', 'vanhanh-api.php' => 'vanhanh', 'chotdoan-api.php' => 'chotdoan',
-    'pos-api.php' => 'quay', 'ky.php' => 'chotdoan', 'coc.php' => 'sale',
+    'pos-api.php' => 'quay', 'ky.php' => 'chotdoan', 'coc.php' => 'sale', 'lichnhansu.php' => 'vanhanh',
 ];
 const LS_NAMES = [
     'chienluoc-api.php' => ['addTask' => 'Giao việc', 'idea' => 'Thêm ý tưởng', 'ideaUpdate' => 'Sửa ý tưởng', 'khoEnsure' => 'Tạo thư mục kho tư liệu', 'khoUp' => 'Tải lên kho tư liệu',
@@ -75,7 +75,8 @@ const LS_NAMES = [
         'posSeen' => 'Xem quầy', 'tag' => 'Gắn dự án cho khoản thu chi', 'tagMany' => 'Gắn hàng loạt', 'taxSave' => 'Cài đặt thuế', 'voucher' => 'Phiếu thu chi', 'voucherNew' => 'Lập phiếu mới'],
     'nhansu-api.php' => ['att' => 'Chấm công', 'bonus' => 'Thưởng', 'eval' => 'Đánh giá', 'evalNote' => 'Ghi chú đánh giá', 'extra' => 'Khoản trả thêm', 'pay' => 'Lương',
         'person' => 'Hồ sơ', 'quit' => 'Xin nghỉ việc', 'quitDecide' => 'Duyệt nghỉ việc', 'save' => 'Lưu', 'train' => 'Đào tạo'],
-    'vanhanh-bang-api.php' => ['camp' => 'Chiến dịch cần người', 'close' => 'Khoá ca', 'done' => 'Báo xong việc hằng ngày', 'hend' => 'HNV kết ca', 'item' => 'Sửa hàng kho', 'kho' => 'Phiếu kho',
+    'lichnhansu.php' => ['reg' => 'Đăng ký ca', 'out' => 'Tự bỏ ca', 'train' => 'Xem bài train'],
+    'vanhanh-bang-api.php' => ['lord' => 'Đặt người', 'lordSet' => 'Xếp người vào ca', 'lordEdit' => 'Sửa ca', 'lordLock' => 'Khoá đăng ký ca', 'lordReg' => 'Nhận / bỏ bạn đăng ký', 'camp' => 'Chiến dịch cần người', 'close' => 'Khoá ca', 'done' => 'Báo xong việc hằng ngày', 'hend' => 'HNV kết ca', 'item' => 'Sửa hàng kho', 'kho' => 'Phiếu kho',
         'khu' => 'Kiểm khu', 'khurep' => 'Báo cáo các khu', 'reopen' => 'Mở lại ca', 'slot' => 'Xếp người vào khu, trạm', 'supply' => 'Kho', 'tick' => 'Tích việc hằng ngày'],
     'vanhanh-api.php' => ['tick' => 'Tích việc', 'save' => 'Lưu checklist'],
     'chotdoan-api.php' => ['cancel' => 'Huỷ đoàn / phiếu cọc', 'done' => 'Tích xong bước', 'file' => 'Lưu file', 'finish' => 'Hoàn tất đơn', 'hnvAdd' => 'Thêm hoạt náo viên', 'hnvEdit' => 'Sửa hoạt náo viên', 'vhAck' => 'Vận hành nhận đoàn mới cọc',
@@ -115,7 +116,7 @@ function ls_clean($v, int $depth = 0)
     if (!is_array($v)) return $v;
     $o = []; $n = 0;
     foreach ($v as $k => $x) {
-        if (is_string($k) && preg_match('/^(pin\w*|new_?pin|pass\w*|api_?key|apikey|token|csrf|secret|files?|img\w*|photo|image|data64|b64|sig\w*)$/i', $k)) { if ($x !== '' && $x !== null) $o[$k] = '[ẩn]'; continue; }
+        if (is_string($k) && preg_match('/^(pin\w*|tok|new_?pin|pass\w*|api_?key|apikey|token|csrf|secret|files?|img\w*|photo|image|data64|b64|sig\w*)$/i', $k)) { if ($x !== '' && $x !== null) $o[$k] = '[ẩn]'; continue; }
         if (++$n > 30) { $o['…'] = 'còn nữa'; break; }
         $o[$k] = ls_clean($x, $depth + 1);
     }
@@ -202,6 +203,7 @@ function ls_after(string $script): void
         if ($by === '') {
             if ($script === 'ky.php') $by = 'Cô giáo (link ký)';
             elseif ($script === 'coc.php') $by = 'Khách (link cọc)';
+            elseif ($script === 'lichnhansu.php') $by = 'Trang lichnhansu';
             else return;
         }
         unset($b['a'], $b['op'], $b['action']);
