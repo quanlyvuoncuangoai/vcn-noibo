@@ -611,3 +611,9 @@ li.task.focus{box-shadow:inset 3px 0 0 var(--sun)}
 .ttable .rep.no{color:var(--red);font-weight:600;font-size:12.5px}
 .ttable .rep.na{color:var(--muted)}
 .ttable.tall td.rp{min-width:150px}
+/* Việc: lọc theo bộ phận, rồi người làm */
+.tfil{margin:0 0 14px}
+.tfil-r{display:flex;gap:10px;align-items:flex-start;margin-bottom:8px}
+.tfil-l{flex:0 0 76px;padding-top:10px;font-size:13.5px;font-weight:600;color:var(--muted)}
+.tfil .dtabs{margin:0;flex:1;min-width:0}
+@media(max-width:640px){.tfil-r{display:block}.tfil-l{display:block;padding:0 0 4px}.tfil .dtabs{flex-wrap:nowrap;overflow-x:auto}.tfil .dtabs button{white-space:nowrap;flex:none}}
