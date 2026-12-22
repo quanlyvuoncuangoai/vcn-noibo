@@ -378,7 +378,8 @@ function pos_bill_save(array $in, string $by): array
         $ship = ['name' => mb_substr(trim((string) ($sh['name'] ?? '')), 0, 80), 'phone' => $sp, 'addr' => $addr, 'via' => $via, 'note' => mb_substr(trim((string) ($sh['note'] ?? '')), 0, 200),
             'st' => POS_SHIP_ST[0], 'log' => [['st' => POS_SHIP_ST[0], 'at' => $now->format('d/m H:i'), 'by' => $by]]];
     }
-    $bill = ['day' => $day, 'at' => $now->format('H:i'), 'by' => $by, 'items' => $items, 'sub' => $sub, 'disc' => $disc, 'discWhy' => $discWhy, 'promo' => $promo !== '' ? $promo : '',
+    $sell = mb_substr(trim((string) ($in['sell'] ?? '')), 0, 60);
+    $bill = ['day' => $day, 'at' => $now->format('H:i'), 'by' => $by] + ($sell !== '' ? ['sell' => $sell] : []) + ['items' => $items, 'sub' => $sub, 'disc' => $disc, 'discWhy' => $discWhy, 'promo' => $promo !== '' ? $promo : '',
         'ptsUse' => $ptsUse, 'ptsV' => $ptsV, 'ptsEarn' => $phone !== '' && $cfg['earn'] > 0 ? intdiv($total, $cfg['earn']) : 0,
         'pre' => $pre, 'total' => $total, 'pay' => $pay, 'tmA' => $tmA, 'ckA' => $total - $tmA,
         'got' => $pay === 'TM' ? max($total + $coc, (int) preg_replace('/\D/', '', (string) ($in['got'] ?? '0'))) : ($pay === 'HH' ? max($tmA + $cocTm, (int) preg_replace('/\D/', '', (string) ($in['got'] ?? '0'))) : $total + $coc),
@@ -462,7 +463,39 @@ function pos_split(array $b): array
 }
 
 /** Cài đặt tích điểm (chị đặt): earn = bao nhiêu đồng được 1 điểm, ptVal = 1 điểm trừ bao nhiêu đồng. */
-function pos_cfg(): array { return jload('pos_cfg', []) + ['earn' => 20000, 'ptVal' => 500, 'rentDep' => []]; }
+function pos_cfg(): array { return jload('pos_cfg', []) + ['earn' => 20000, 'ptVal' => 500, 'rentDep' => [], 'nvPct' => 1, 'nvGoal' => 0, 'nvPct2' => 2]; }
+
+/** Người đứng quầy (chị dặn 22/12): gõ số điện thoại hoặc tên. Khớp tài khoản thì lấy đúng tên trong tài khoản để không tách làm hai người. */
+function pos_seller(string $q): string
+{
+    $q = mb_substr(trim((string) preg_replace('/\s+/u', ' ', $q)), 0, 60);
+    $ph = preg_replace('/[\s.\-]/', '', $q);
+    if (preg_match('/^\+?\d+$/', $ph)) {
+        $ph = preg_replace('/^\+?84/', '0', $ph);
+        $u = users()[$ph] ?? null;
+        if (!$u || empty($u['active'])) throw new RuntimeException('Chưa thấy số này trong danh sách nhân viên. Gõ họ tên giúp em.');
+        return giver_name($u);
+    }
+    if (mb_strlen($q) < 2) throw new RuntimeException('Gõ họ tên hoặc số điện thoại người đứng quầy');
+    foreach (users() as $u) if (!empty($u['active']) && mb_strtolower((string) $u['name']) === mb_strtolower($q)) return giver_name($u);
+    return $q;
+}
+
+/** Tiền quầy tự bán trong một hoá đơn: bỏ đơn vé web khách đã đặt trước (dòng "Đơn vé web …"), bỏ hàng trả, chia đều phần giảm giá và điểm. Cọc đồ không nằm trong đây. */
+function pos_own(array $b): int
+{
+    if (($b['st'] ?? '') === 'void') return 0;
+    $back = []; foreach (($b['ret'] ?? []) as $r) foreach ($r['items'] as $x) $back[$x['i']] = ($back[$x['i']] ?? 0) + $x['qty'];
+    $web = 0; $own = 0;
+    foreach ($b['items'] as $i => $x) {
+        $v = $x['price'] * max(0, $x['qty'] - ($back[$i] ?? 0));
+        if (($x['id'] ?? '') === 'X' && str_starts_with((string) $x['name'], 'Đơn vé web ')) $web += $v; else $own += $v;
+    }
+    $sub = (int) ($b['sub'] ?? 0); $cut = (int) ($b['disc'] ?? 0) + (int) ($b['ptsV'] ?? 0);
+    if ($sub > 0 && $cut > 0) { $own -= $own * $cut / $sub; $web -= $web * $cut / $sub; }
+    // khách trả trước mà không có dòng vé web: phần đó cũng là khách đặt từ trước
+    return (int) round(max(0, $own - max(0, (int) ($b['pre'] ?? 0) - $web)));
+}
 
 /** Ưu đãi đang chạy: tab Mã ưu đãi (Marketing OS) theo bản trên web của Phòng Marketing. */
 function pos_offers(): array
@@ -510,15 +543,15 @@ function pos_cust_find(string $q): array
 function pos_report(string $from, string $to): array
 {
     $items = []; $staff = []; $hours = []; $days = []; $tot = ['n' => 0, 'rev' => 0, 'tm' => 0, 'ck' => 0, 'disc' => 0, 'void' => 0, 'voidV' => 0, 'ret' => 0, 'pts' => 0];
-    $seen = [];
+    $seen = []; $cfg = pos_cfg(); $mon = [];
     for ($d = new DateTime($from); $d->format('Y-m-d') <= $to; $d->modify('+1 day')) {
         $k = pos_month_key($d->format('Y-m-d')); if (isset($seen[$k])) continue; $seen[$k] = 1;
         foreach (jload($k, [])['bills'] ?? [] as $b) {
             if (($b['day'] ?? '') < $from || ($b['day'] ?? '') > $to) continue;
-            $who = (string) ($b['by'] ?? ''); $s = &$staff[$who]; $s = ($s ?? []) + ['n' => 0, 'rev' => 0, 'void' => 0, 'voidV' => 0, 'disc' => 0, 'ret' => 0];
+            $who = (string) (($b['sell'] ?? '') !== '' ? $b['sell'] : ($b['by'] ?? '')); $s = &$staff[$who]; $s = ($s ?? []) + ['own' => 0, 'bonus' => 0, 'n' => 0, 'rev' => 0, 'void' => 0, 'voidV' => 0, 'disc' => 0, 'ret' => 0];
             if (($b['st'] ?? '') === 'void') { $s['void']++; $s['voidV'] += (int) $b['total']; $tot['void']++; $tot['voidV'] += (int) $b['total']; unset($s); continue; }
             $net = pos_net($b); $r = (int) $b['total'] - $net;
-            $s['n']++; $s['rev'] += $net; $s['disc'] += (int) $b['disc']; $s['ret'] += $r; unset($s);
+            $s['n']++; $s['rev'] += $net; $s['disc'] += (int) $b['disc']; $s['ret'] += $r; $o = pos_own($b); $s['own'] += $o; $ym = substr((string) $b['day'], 0, 7); $mon[$who][$ym] = ($mon[$who][$ym] ?? 0) + $o; unset($s);
             $tot['n']++; $tot['rev'] += $net; $tot['disc'] += (int) $b['disc']; $tot['ret'] += $r; $tot['pts'] += (int) ($b['ptsV'] ?? 0);
             [$tm, $ck] = pos_split($b); $tot['tm'] += $tm; $tot['ck'] += $ck;
             $h = substr((string) $b['at'], 0, 2); $hours[$h] = ($hours[$h] ?? 0) + $net; $days[$b['day']] = ($days[$b['day']] ?? 0) + $net;
@@ -529,6 +562,8 @@ function pos_report(string $from, string $to): array
             }
         }
     }
+    // thưởng quầy: tính theo từng tháng, đạt mốc doanh số thì cả tháng lên mức cao
+    foreach ($mon as $who => $ms) foreach ($ms as $v) $staff[$who]['bonus'] += (int) round($v * ($cfg['nvGoal'] > 0 && $v >= $cfg['nvGoal'] ? $cfg['nvPct2'] : $cfg['nvPct']) / 100);
     arsort($days); ksort($hours); uasort($items, fn($a, $b) => $b['v'] <=> $a['v']); uasort($staff, fn($a, $b) => $b['rev'] <=> $a['rev']);
     return ['from' => $from, 'to' => $to, 'tot' => $tot, 'items' => $items ?: new stdClass(), 'staff' => $staff ?: new stdClass(), 'hours' => $hours ?: new stdClass(), 'days' => $days ?: new stdClass()];
 }
@@ -605,7 +640,7 @@ function pos_open_drop(string $key): array
 function pos_as_kiot(array $b): array
 {
     return ['code' => $b['no'], 'purchaseDate' => $b['day'] . 'T' . $b['at'] . ':00+07:00', 'statusValue' => ($b['st'] ?? '') === 'void' ? 'Đã huỷ · ' . ($b['void']['why'] ?? '') : 'Hoàn thành',
-        'customerName' => $b['cust']['name'] ?? '', 'customerCode' => $b['cust']['code'] ?? '', 'tableName' => $b['table'] ?? '', 'soldByName' => $b['by'] ?? '', 'branchName' => 'Quầy noibo',
+        'customerName' => $b['cust']['name'] ?? '', 'customerCode' => $b['cust']['code'] ?? '', 'tableName' => $b['table'] ?? '', 'soldByName' => ($b['sell'] ?? '') !== '' ? $b['sell'] : ($b['by'] ?? ''), 'branchName' => 'Quầy noibo',
         'total' => pos_net($b), 'discount' => (int) $b['disc'] + (int) $b['pre'] + (int) ($b['ptsV'] ?? 0), 'totalPayment' => pos_net($b),
         'payments' => (function () use ($b) { [$tm, $ck] = pos_split($b); $p = [];
             if ($tm) $p[] = ['method' => 'Cash', 'amount' => $tm]; if ($ck) $p[] = ['method' => 'Transfer', 'amount' => $ck];
