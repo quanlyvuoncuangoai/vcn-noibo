@@ -602,7 +602,7 @@
       <h2 style="margin-top:8px" class="${x['Thu / Chi'] === 'Thu' ? 'in' : 'out'}">${x['Thu / Chi'] === 'Thu' ? '+' : '−'}${money(x['Số tiền'])}</h2><div>${esc(qText(x))}</div>
       ${kv([['Mã', esc(x['Mã nhập'])], ['Ngày giao dịch', esc(x['Ngày giao dịch'])], ['Người nhập', esc(x['Người nhập'])], ['Lúc nhập', esc(x['Thời điểm nhập'])], ['Hình thức', esc(x['Hình thức / tài khoản'])], ['Dự án', esc(x['Mã dự án'])]])}
       <div style="margin-top:10px"><b>Chứng từ</b><div>${pf.links.length ? proofView(pf.links) : ''}${pf.wait ? '<div class="small muted">Ảnh mới đang chờ gửi lên Drive (đợt gửi tới).</div>' : ''}${pf.has ? '' : '<div class="msg err" style="margin-top:6px">Chưa có ảnh chứng từ.</div>'}</div></div>
-      ${mine || fin ? `<div class="form" style="margin-top:10px"><label class="drop">📷 Thêm ảnh chứng từ<input type="file" id="qpf" multiple accept="image/*,application/pdf"></label><div id="qpmsg"></div><button class="btn" id="qpok">Lưu ảnh chứng từ</button></div>` : ''}
+      ${mine || fin ? `<div class="form" style="margin-top:10px"><label class="drop">📷 Thêm ảnh chứng từ<input type="file" data-max="20" id="qpf" multiple accept="image/*,application/pdf"></label><div id="qpmsg"></div><button class="btn" id="qpok">Lưu ảnh chứng từ</button></div>` : ''}
       ${sxWaitFor(code) ? `<div class="msg" style="margin-top:10px">⏳ Đang có yêu cầu ${sxWaitFor(code).op === 'delete' ? 'xoá' : 'sửa'} của ${esc(sxWaitFor(code).by)} chờ chị duyệt.</div>` : ''}
       ${(mine || fin) && !/^loại/i.test(x['Trạng thái'] || '') ? `<div class="row" style="margin-top:12px"><button class="btn ghost" id="qed">✏️ ${S.user.role === 'chi' ? 'Sửa' : 'Xin sửa'}</button><button class="btn ghost" id="qdel" style="color:var(--red)">🗑 ${S.user.role === 'chi' ? 'Xoá khoản' : 'Xin xoá'}</button></div><div id="qdmsg"></div>` : ''}`);
     const qed = el.querySelector('#qed'); if (qed) qed.onclick = () => { el.remove(); openQuickEdit(x); };
@@ -3000,22 +3000,23 @@
    * Ô chọn ảnh chứng từ, ảnh sự cố, góp ý (.drop): chọn hay chụp nhiều lần thì cộng dồn, không mất ảnh chọn trước (22/12).
    * Danh sách cộng dồn được gán ngược vào input.files nên các form đọc input.files như cũ.
    */
-  const DROP_MAX = 10;
+  const DROP_MAX = 10; // thu chi, phiếu: data-max="20" trên ô chọn
+  const dropMax = (inp) => +((inp && inp.dataset.max) || DROP_MAX);
   document.addEventListener('change', (e) => {
     const inp = e.target;
     if (!inp || inp.type !== 'file' || !inp.multiple || !inp.closest('.drop') || typeof DataTransfer !== 'function') return;
     const list = inp._list || (inp._list = []);
     const same = (a, b) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
     let over = false;
-    for (const f of [...inp.files]) { if (list.some((x) => same(x, f))) continue; if (list.length >= DROP_MAX) { over = true; break; } list.push(f); }
-    if (over) { S.toast = `Tối đa ${DROP_MAX} ảnh, file mỗi lần gửi`; toast(); }
+    for (const f of [...inp.files]) { if (list.some((x) => same(x, f))) continue; if (list.length >= dropMax(inp)) { over = true; break; } list.push(f); }
+    if (over) { S.toast = `Tối đa ${dropMax(inp)} ảnh, file mỗi lần gửi`; toast(); }
     const box = inp.closest('.drop');
     let g = box.nextElementSibling;
     if (!g || !g.classList.contains('drop-g')) { g = document.createElement('div'); g.className = 'drop-g'; box.after(g); }
     const draw = () => {
       const dt = new DataTransfer(); list.forEach((f) => dt.items.add(f)); inp.files = dt.files;
       g.querySelectorAll('img').forEach((im) => URL.revokeObjectURL(im.src));
-      g.innerHTML = list.length ? `<div class="small muted">Đã chọn ${list.length}/${DROP_MAX}. Bấm ô trên để thêm nữa.</div><div class="pick-g">${list.map((f, i) => `<div class="pk">${/^image\//.test(f.type) ? `<img src="${URL.createObjectURL(f)}" alt="">` : `<div class="pk-f">📄<span>${esc(f.name)}</span></div>`}<button type="button" data-rm="${i}" aria-label="Bỏ">×</button></div>`).join('')}</div>` : '';
+      g.innerHTML = list.length ? `<div class="small muted">Đã chọn ${list.length}/${dropMax(inp)}. Bấm ô trên để thêm nữa.</div><div class="pick-g">${list.map((f, i) => `<div class="pk">${/^image\//.test(f.type) ? `<img src="${URL.createObjectURL(f)}" alt="">` : `<div class="pk-f">📄<span>${esc(f.name)}</span></div>`}<button type="button" data-rm="${i}" aria-label="Bỏ">×</button></div>`).join('')}</div>` : '';
       g.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { list.splice(+b.dataset.rm, 1); draw(); }));
     };
     draw();
@@ -3023,7 +3024,7 @@
 
   async function packAll(input, btn) {
     const files = [];
-    for (const f of [...((input && input.files) || [])].slice(0, 10)) { btn.textContent = 'Đang gửi ' + f.name + '…'; files.push(await packFile(f)); }
+    for (const f of [...((input && input.files) || [])].slice(0, dropMax(input))) { btn.textContent = 'Đang gửi ' + f.name + '…'; files.push(await packFile(f)); }
     return files;
   }
 
@@ -3163,7 +3164,7 @@
       ${orig ? '' : `<label>Cần chi trước ngày<input name="due" type="date"></label>
       <label>Mã booking / đơn mua (nếu có)<input name="ref"></label>
       <label>Dự án (nếu có)<select name="project"><option value="">—</option>${pj.map((p) => `<option value="${esc(p['Project ID'])}">${esc(p['Project ID'])}${p['Tên dự án chiến lược'] ? ' · ' + esc(String(p['Tên dự án chiến lược']).slice(0, 60)) : ''}</option>`).join('')}</select></label>`}
-      <label class="drop">📎 Chứng từ, hoá đơn, báo giá (ảnh hoặc PDF)<input type="file" name="files" multiple accept="image/*,application/pdf"></label>
+      <label class="drop">📎 Chứng từ, hoá đơn, báo giá (ảnh hoặc PDF, tối đa 20)<input type="file" data-max="20" name="files" multiple accept="image/*,application/pdf"></label>
       <div id="rmsg"></div><button class="btn">Gửi chị duyệt</button></form>`);
     const f = el.querySelector('#rf2');
     let type = types[0];
@@ -3295,7 +3296,7 @@
         ['Quyết định', esc([r['Quyết định'], r['Ngày quyết định']].filter(Boolean).join(' · '))], ['Thanh toán', esc([r['Thanh toán'], r['Ngày thanh toán']].filter(Boolean).join(' · '))],
         ['Sổ dòng tiền', esc([r['Mã dòng tiền đã chi'], r['Kiểm tra']].filter(Boolean).join(' · '))]])}
       <div style="margin-top:10px"><b>Chứng từ</b><div>${proofView(pf.links)}${pf.wait ? '<div class="small muted">Ảnh mới đang chờ gửi lên Drive.</div>' : ''}${pf.has ? '' : '<div class="small muted">Chưa có ảnh chứng từ.</div>'}</div></div>
-      ${canTouchReq(r) ? '<div class="form" style="margin-top:10px"><label class="drop">📷 Thêm ảnh chứng từ (hoá đơn, ảnh chuyển khoản)<input type="file" id="rpf" multiple accept="image/*,application/pdf"></label><div id="rpmsg"></div><button class="btn" id="rpok">Lưu ảnh chứng từ</button></div>' : ''}
+      ${canTouchReq(r) ? '<div class="form" style="margin-top:10px"><label class="drop">📷 Thêm ảnh chứng từ: hoá đơn, ảnh chuyển khoản (chọn được nhiều ảnh, tối đa 20)<input type="file" data-max="20" id="rpf" multiple accept="image/*,application/pdf"></label><div id="rpmsg"></div><button class="btn" id="rpok">Lưu ảnh chứng từ</button></div>' : ''}
       ${reqBudget(r)}
       <div id="amsg" style="margin-top:10px"></div><div class="row" style="margin-top:12px">${acts.join('')}</div>`);
     // 22/12 Vận hành: phiếu đã lập cũng thêm ảnh được; chỉ thêm ảnh nên không cần chị duyệt
@@ -3354,7 +3355,7 @@
       <label>Ngày<input name="date" type="date" value="${iso}"></label>
       <label>Hình thức<select name="method"><option>Tiền mặt</option><option>Chuyển khoản</option><option>Khác</option></select></label>
       <label>Dự án (nếu có)<select name="project"><option value="">—</option>${pj.map((p) => `<option value="${esc(p['Project ID'])}">${esc(p['Project ID'])}${p['Tên dự án chiến lược'] ? ' · ' + esc(String(p['Tên dự án chiến lược']).slice(0, 60)) : ''}</option>`).join('')}</select></label>
-      <label class="drop">📷 Ảnh chứng từ: hoá đơn, biên lai, ảnh chuyển khoản (bắt buộc)<input type="file" name="files" multiple accept="image/*,application/pdf"></label>
+      <label class="drop">📷 Ảnh chứng từ: hoá đơn, biên lai, ảnh chuyển khoản (bắt buộc)<input type="file" data-max="20" name="files" multiple accept="image/*,application/pdf"></label>
       <div id="qmsg"></div><button class="btn">Gửi</button></form>`);
     const f = el.querySelector('#qf');
     let type = 'Chi', force = false, noProofOk = false;

@@ -9,6 +9,18 @@ declare(strict_types=1);
 
 const QT_REQ_TYPES = ['Đề nghị chi' => 'YC', 'Tạm ứng' => 'TU', 'Sửa phiếu' => 'SUA'];
 
+/** Mỗi khoản, phiếu nhận tối đa 20 ảnh một lần gửi (22/12). Apps Script lưu tối đa 10 file một lệnh, nên phần dư chia thành lệnh thêm ảnh gửi tiếp theo. */
+const QT_FILES = 20;
+const QT_FILES_CALL = 10;
+
+/** Gửi ảnh chứng từ theo từng lệnh 10 file. $list: quick | requests; $proof: chữ hiện ở cột Chứng từ tới khi gửi xong. */
+function qt_push_proof(string $list, string $code, array $files, string $proof, string $by): void
+{
+    [$act, $key] = $list === 'quick' ? ['quickProof', 'Mã nhập'] : ['reqProof', 'Mã yêu cầu'];
+    foreach (array_chunk($files, QT_FILES_CALL) as $part)
+        ob_push('thuchi', ['action' => $act, 'code' => $code, 'by' => $by, 'files' => $part], [['op' => 'set', 'list' => $list, 'key' => $key, 'id' => $code, 'cols' => ['Chứng từ' => $proof]]], $by);
+}
+
 function qt_amount($v): int { return (int) preg_replace('/\D/', '', (string) $v); }
 
 function qt_quick(array $a, string $by): array
@@ -35,7 +47,10 @@ function qt_quick(array $a, string $by): array
         'Thu / Chi' => $a['type'], 'Số tiền' => number_format($amount, 0, ',', '.'), 'Nội dung' => mb_substr((string) $a['content'], 0, 500),
         'Mã dự án' => $a['project'] ?? '', 'Hình thức / tài khoản' => $a['method'] ?? '', 'Người nhập' => $by, 'Trạng thái' => 'Chờ đối soát',
         'Chứng từ' => ($nf = count($a['files'] ?? [])) ? $nf . ' ảnh chờ gửi lên Drive' : ''];
+    $more = array_slice($a['files'] ?? [], QT_FILES_CALL);
+    $a['files'] = array_slice($a['files'] ?? [], 0, QT_FILES_CALL);
     ob_push('thuchi', $a + ['code' => $code], [['op' => 'add', 'list' => 'quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => $row, 'end' => 1]], $by);
+    qt_push_proof('quick', $code, $more, $row['Chứng từ'], $by);
     return ['code' => $code, 'queued' => true];
 }
 
@@ -49,8 +64,7 @@ function qt_quick_proof(array $a, string $by, bool $fin): array
     $nf = count($a['files'] ?? []);
     if (!$nf) throw new RuntimeException('Chọn ảnh chứng từ');
     $cur = trim((string) ($q['Chứng từ'] ?? ''));
-    $args = ['action' => 'quickProof', 'code' => $code, 'by' => $by, 'files' => $a['files']];
-    ob_push('thuchi', $args, [['op' => 'set', 'list' => 'quick', 'key' => 'Mã nhập', 'id' => $code, 'cols' => ['Chứng từ' => trim($cur . "\n" . $nf . ' ảnh chờ gửi lên Drive')]]], $by);
+    qt_push_proof('quick', $code, $a['files'], trim($cur . "\n" . $nf . ' ảnh chờ gửi lên Drive'), $by);
     return ['code' => $code, 'queued' => true];
 }
 
@@ -74,7 +88,10 @@ function qt_request(array $a, string $by): array
         'Số tiền đề nghị' => number_format($amount, 0, ',', '.'), 'Hạn chi' => $a['due'] ?? '', 'Mã booking / mua hàng' => $a['ref'] ?? '',
         'Chứng từ' => $nf ? $nf . ' file chờ gửi lên Drive' : '', 'Quyết định' => empty($a['hold']) ? 'Chờ duyệt' : 'Chờ chi', 'Ngày quyết định' => '', 'Mã dòng tiền đã chi' => '',
         'Kiểm tra' => '', 'Mã dự án' => $a['project'] ?? '', 'Loại phiếu' => $a['type'], 'Thanh toán' => '', 'Ngày thanh toán' => '', 'Phiếu gốc' => $a['original'] ?? ''];
+    $more = array_slice($a['files'] ?? [], QT_FILES_CALL);
+    $a['files'] = array_slice($a['files'] ?? [], 0, QT_FILES_CALL);
     ob_push('thuchi', $a + ['code' => $code], [['op' => 'add', 'list' => 'requests', 'key' => 'Mã yêu cầu', 'id' => $code, 'row' => $row, 'end' => 1]], $by);
+    qt_push_proof('requests', $code, $more, $row['Chứng từ'], $by);
     return ['code' => $code, 'queued' => true];
 }
 
@@ -91,8 +108,7 @@ function qt_req_proof(array $a, string $by): array
     $nf = count($a['files'] ?? []);
     if (!$nf) throw new RuntimeException('Chọn ảnh chứng từ');
     $proof = trim(trim((string) ($q['Chứng từ'] ?? '')) . "\n" . $nf . ' ảnh chờ gửi lên Drive');
-    ob_push('thuchi', ['action' => 'reqProof', 'code' => $code, 'by' => $by, 'files' => $a['files']],
-        [['op' => 'set', 'list' => 'requests', 'key' => 'Mã yêu cầu', 'id' => $code, 'cols' => ['Chứng từ' => $proof]]], $by);
+    qt_push_proof('requests', $code, $a['files'], $proof, $by);
     return ['code' => $code, 'queued' => true, 'proof' => $proof];
 }
 

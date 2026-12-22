@@ -699,7 +699,7 @@ try {
             if (!can($u, 'thuchi')) out(['ok' => false, 'error' => 'Bạn chưa có quyền nhập thu chi'], 403);
             $args = ['action' => 'quickEntry', 'type' => (string) $body['type'], 'amount' => (string) $body['amount'],
                     'content' => (string) $body['content'], 'project' => (string) ($body['project'] ?? ''),
-                    'method' => (string) ($body['method'] ?? ''), 'date' => (string) ($body['date'] ?? ''), 'by' => $u['name'], 'files' => clean_files($body['files'] ?? [])];
+                    'method' => (string) ($body['method'] ?? ''), 'date' => (string) ($body['date'] ?? ''), 'by' => $u['name'], 'files' => clean_files($body['files'] ?? [], QT_FILES)];
             if (ob_on('thuchi')) out(['ok' => true, 'result' => qt_quick($args + ['force' => !empty($body['force'])], (string) $u['name'])]);
             $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => 'NN-DEMO', 'demo' => true];
             cache_stale();
@@ -732,7 +732,7 @@ try {
             $args = ['action' => 'request', 'type' => (string) ($body['type'] ?? ''), 'amount' => (string) ($body['amount'] ?? ''),
                     'content' => (string) ($body['content'] ?? ''), 'due' => (string) ($body['due'] ?? ''), 'ref' => (string) ($body['ref'] ?? ''),
                     'project' => (string) ($body['project'] ?? ''), 'original' => (string) ($body['original'] ?? ''), 'by' => $u['name'],
-                    'files' => clean_files($body['files'] ?? [])];
+                    'files' => clean_files($body['files'] ?? [], QT_FILES)];
             if (ob_on('thuchi')) out(['ok' => true, 'result' => qt_request($args, (string) $u['name'])]);
             $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => 'YC-DEMO', 'demo' => true];
             cache_stale();
@@ -740,14 +740,14 @@ try {
 
         case 'quickProof':
             if (!can($u, 'thuchi') && !can($u, 'taichinh')) out(['ok' => false, 'error' => 'Bạn chưa có quyền'], 403);
-            try { out(['ok' => true, 'result' => qt_quick_proof(['code' => (string) ($body['code'] ?? ''), 'files' => clean_files($body['files'] ?? [])], (string) $u['name'], can($u, 'taichinh') || ($u['role'] ?? '') === 'chi')]); }
+            try { out(['ok' => true, 'result' => qt_quick_proof(['code' => (string) ($body['code'] ?? ''), 'files' => clean_files($body['files'] ?? [], QT_FILES)], (string) $u['name'], can($u, 'taichinh') || ($u['role'] ?? '') === 'chi')]); }
             catch (RuntimeException $e) { out(['ok' => false, 'error' => $e->getMessage()], 400); }
 
         case 'reqProof':
             try {
                 $rq = sx_row('req', (string) ($body['code'] ?? ''));
                 if ($rq && !sx_can_touch($u, 'req', $rq)) out(['ok' => false, 'error' => 'Chỉ người lập phiếu này hoặc Tài chính thêm chứng từ được'], 403);
-                out(['ok' => true, 'result' => qt_req_proof(['code' => (string) ($body['code'] ?? ''), 'files' => clean_files($body['files'] ?? [])], (string) $u['name'])]);
+                out(['ok' => true, 'result' => qt_req_proof(['code' => (string) ($body['code'] ?? ''), 'files' => clean_files($body['files'] ?? [], QT_FILES)], (string) $u['name'])]);
             } catch (RuntimeException $e) { out(['ok' => false, 'error' => $e->getMessage()], 400); }
 
         // 21/12 chị dặn: chỉ chị sửa/xoá là đổi ngay; Tài chính, người tự nhập/tự lập phiếu sửa/xoá thì thành yêu cầu chờ chị duyệt
