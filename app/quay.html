@@ -552,11 +552,16 @@ function vTien(r) {
 }
 /** Khách đặt hôm nay (vé web + đoàn): xem đủ, bấm để gắn vào đơn bán. */
 function vKhach() {
-  const W = D.walkins || [], G = D.groups || [];
+  // 22/12 Duy góp ý: có ô gõ tìm tên khách (tên, SĐT, mã vé, tên đoàn)
+  const f = fold(UI.khq || '').trim(), hit = (...xs) => !f || fold(xs.join(' ')).includes(f);
+  const W0 = D.walkins || [], G0 = D.groups || [];
+  const W = W0.filter((w) => hit(w.name, w.phone, w.code)), G = G0.filter((g) => hit(g.name, g.code, g.pkg));
   const nIn = W.filter((w) => w.in).length, left = W.reduce((t, w) => t + wkLeft(w), 0);
   return `<div class="box"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;font-size:18px;flex:1">Khách đặt ngày ${dmy(D.day)}</h2><button class="btn gh sm" data-kload>Tải lại</button></div>
+    <div class="srch" style="margin:8px 0"><input id="khq" placeholder="Gõ tìm tên khách, số điện thoại, mã vé, tên đoàn…" value="${esc(UI.khq || '')}" autocomplete="off"></div>
+    ${f && !W.length && !G.length ? `<div class="empty">Không thấy khách nào khớp “${esc(UI.khq)}” trong ${W0.length + G0.length} khách hôm nay.</div>` : ''}
     <div class="kpi"><div class="kc"><div class="n">Khách lẻ đặt vé web</div><div class="v">${W.length}</div><div class="sm muted">${W.reduce((t, w) => t + (w.n || 0), 0)} người</div></div><div class="kc"><div class="n">Đã check-in</div><div class="v g">${nIn}</div><div class="sm muted">còn ${W.length - nIn} khách chưa tới</div></div><div class="kc"><div class="n">Còn phải thu</div><div class="v ${left ? 'r' : 'g'}">${vnd(left)}</div></div><div class="kc"><div class="n">Đoàn</div><div class="v">${G.length}</div><div class="sm muted">${G.reduce((t, g) => t + (g.n || 0), 0)} khách</div></div></div>
-    ${W.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Khách</th><th>Người</th><th>Gói, món đặt trước</th><th>Tiền</th><th></th></tr></thead><tbody>${W.map((w) => `<tr class="${w.in ? '' : ''}"><td><b>${esc(w.name)}</b><div class="sm muted">${esc(w.phone || '')} · ${esc(w.code)}</div>${w.in ? `<div class="sm green">✓ check-in ${esc(w.in)}</div>` : ''}</td><td>${w.n}${w.kid || w.baby ? `<div class="sm muted">${w.kid ? w.kid + ' bé' : ''}${w.kid && w.baby ? ', ' : ''}${w.baby ? w.baby + ' bé dưới 3t' : ''}</div>` : ''}</td><td class="sm">${esc(w.pkg || '')}${w.items ? `<div class="muted">${esc(w.items)}</div>` : ''}</td><td class="sm">${wkMoney(w)} ${cocChip(w)}</td><td class="r"><button class="btn sm" data-wkgo="${esc(w.code)}" data-go="1">${w.in ? 'Bán thêm' : 'Check-in, thu tiền'}</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Hôm nay chưa có khách lẻ đặt vé web.</div>'}
+    ${W.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Khách</th><th>Người</th><th>Gói, món đặt trước</th><th>Tiền</th><th></th></tr></thead><tbody>${W.map((w) => `<tr class="${w.in ? '' : ''}"><td><b>${esc(w.name)}</b><div class="sm muted">${esc(w.phone || '')} · ${esc(w.code)}</div>${w.in ? `<div class="sm green">✓ check-in ${esc(w.in)}</div>` : ''}</td><td>${w.n}${w.kid || w.baby ? `<div class="sm muted">${w.kid ? w.kid + ' bé' : ''}${w.kid && w.baby ? ', ' : ''}${w.baby ? w.baby + ' bé dưới 3t' : ''}</div>` : ''}</td><td class="sm">${esc(w.pkg || '')}${w.items ? `<div class="muted">${esc(w.items)}</div>` : ''}</td><td class="sm">${wkMoney(w)} ${cocChip(w)}</td><td class="r"><button class="btn sm" data-wkgo="${esc(w.code)}" data-go="1">${w.in ? 'Bán thêm' : 'Check-in, thu tiền'}</button></td></tr>`).join('')}</tbody></table></div>` : (f ? '' : '<div class="empty">Hôm nay chưa có khách lẻ đặt vé web.</div>')}
     ${G.length ? `<h3 style="font-size:15px;margin:14px 0 6px">Đoàn hôm nay</h3><table><tbody>${G.map((g) => `<tr><td>🚌 <b>${esc(g.name)}</b><div class="sm muted">${esc(g.code)}${g.time ? ' · ' + esc(g.time) : ''}${g.pkg ? ' · ' + esc(g.pkg) : ''}</div></td><td>${g.n} khách</td><td class="r"><button class="btn gh sm" data-gk="${esc(g.code)}" data-go="1">Bán cho đoàn</button></td></tr>`).join('')}</tbody></table>` : ''}
     <p class="muted sm" style="margin-top:10px">Lấy từ Sales OS (Đặt vé Web, Booking Calendar), cập nhật vài phút một lần. Bấm nút để mở đơn bán cho khách đó ở tab Bán hàng.</p></div>`;
 }
@@ -920,6 +925,7 @@ function confirmBox() { return ask('Xoá đơn đang bán này?', 'Xoá đơn');
 document.addEventListener('input', (e) => {
   const id = e.target.id, c = D && cart();
   if (id === 'kq') { UI.kq = e.target.value; render(); const k = $('#kq'); k.focus(); k.setSelectionRange(k.value.length, k.value.length); return; }
+  if (id === 'khq') { UI.khq = e.target.value; render(); const k = $('#khq'); k.focus(); k.setSelectionRange(k.value.length, k.value.length); return; }
   if (id === 'mq') { UI.mq = e.target.value; render(); const k = $('#mq'); k.focus(); k.setSelectionRange(k.value.length, k.value.length); return; }
   if (id === 'q') { UI.q = e.target.value; UI.focus = true; render(); UI.focus = false; return; }
   if (id === 'lbl') { c.label = e.target.value.trim() ? (c.cust && c.cust.name && !e.target.value.includes(c.cust.name) ? e.target.value + ' · ' + c.cust.name : e.target.value) : (c.cust && c.cust.name) || ''; keep(); return; }

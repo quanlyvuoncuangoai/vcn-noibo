@@ -131,13 +131,15 @@ pg.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='fqt10')return
 /* --- Công việc (thay tab Cần xử lý): Công việc nội bộ, Cần xử lý, Chờ bên ngoài. Việc bên ngoài là task có dòng "Bên ngoài: ai" ở Ghi chú --- */
 const EXT_RE=/(^|\n)Bên ngoài:\s*([^\n]*)/;
 const isExt=t=>EXT_RE.test(t['Ghi chú']||'');
-const cvTabs=cur=>{const T=(LNK?.tasks||[]).filter(t=>!/Hoàn thành|Đã hủy/.test(t['Trạng thái']||'')),n1=T.filter(t=>!isExt(t)).length,n3=T.filter(isExt).length,n2=XL().filter(a=>!a.decision).length;
+// 19/12 chị dặn: tab Công việc chỉ việc của Sản phẩm (bộ phận Sản phẩm hoặc gắn SP:), không lẫn việc Marketing của cùng dự án
+const spTask=t=>(t['Bộ phận']||'')==='Sản phẩm'||/(^|\n)SP: /.test(t['Ghi chú']||'');
+const cvTabs=cur=>{const T=(LNK?.tasks||[]).filter(spTask).filter(t=>!/Hoàn thành|Đã hủy/.test(t['Trạng thái']||'')),n1=T.filter(t=>!isExt(t)).length,n3=T.filter(isExt).length,n2=XL().filter(a=>!a.decision).length;
  return head('Công việc','Việc của Phòng Sản phẩm trong Task OS, việc cần xử lý, và việc đang chờ bên ngoài (nhà cung cấp, đối tác, bên in ấn…).')+
  `<div class="chips" role="group" aria-label="Loại việc" style="margin-bottom:14px">${[['viec','Công việc',n1],['xuly','Cần xử lý',n2],['ngoai','Chờ bên ngoài',n3]].map(([k,l,n])=>`<a href="#${k==='xuly'?'xuly':'cv/'+k}" aria-pressed="${cur===k}">${l} · ${n}</a>`).join('')}</div>`};
 st.cvOpen=false;
 const vCongViec=sub=>{sub=sub==='ngoai'?'ngoai':'viec';if(!window.SPLIVE)return cvTabs(sub)+'<div class="empty">Cần mở trên noibo để đọc Task OS.</div>';
  if(!LNK){loadLinks();return cvTabs(sub)+'<div class="empty">Đang đọc Task OS…</div>'}
- const all=(LNK.tasks||[]),open=t=>!/Hoàn thành|Đã hủy/.test(t['Trạng thái']||''),L0=all.filter(t=>sub==='ngoai'?isExt(t):!isExt(t)),dps=[...new Set(L0.map(t=>t['Bộ phận']||'Chưa ghi'))].sort(),L=L0.filter(t=>!st.cvDp||(t['Bộ phận']||'Chưa ghi')===st.cvDp);
+ const all=(LNK.tasks||[]).filter(spTask),open=t=>!/Hoàn thành|Đã hủy/.test(t['Trạng thái']||''),L0=all.filter(t=>sub==='ngoai'?isExt(t):!isExt(t)),dps=[...new Set(L0.map(t=>t['Bộ phận']||'Chưa ghi'))].sort(),L=L0.filter(t=>!st.cvDp||(t['Bộ phận']||'Chưa ghi')===st.cvDp);
  const on=L.filter(open),done=L.filter(t=>!open(t)),dp=LNK.depts||[],ppl=(dp.find(x=>x.d==='Sản phẩm')?.ns||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
  const row=t=>{const m=(t['Ghi chú']||'').match(EXT_RE),sp=(t['Ghi chú']||'').match(/SP: (\S+)/);return tkRow(t).replace('</div></div>',`${m?' · chờ <b>'+esc(m[2])+'</b>':''}${sp&&byAll[sp[1]]?` · <a href="#sp/${enc(sp[1])}">${esc(byAll[sp[1]].name)}</a>`:''}</div></div>`)};
  return cvTabs(sub)+`${LNK.err?`<p class="warn">${esc(LNK.err)}</p>`:''}${dps.length>1?`<div class="chips" role="group" aria-label="Phòng ban" style="margin-bottom:12px"><button data-cvdp="" aria-pressed="${!st.cvDp}">Mọi phòng ban · ${L0.filter(open).length}</button>${dps.map(d=>`<button data-cvdp="${esc(d)}" aria-pressed="${st.cvDp===d}">${esc(d)} · ${L0.filter(t=>open(t)&&(t['Bộ phận']||'Chưa ghi')===d).length}</button>`).join('')}</div>`:''}<div class="card"><div class="sech"><h3>${sub==='ngoai'?'Đang chờ bên ngoài':'Việc nội bộ'} · ${on.length}</h3>${LNK.canAdd?`<button class="btn sm" data-cvopen>${st.cvOpen?'Đóng':sub==='ngoai'?'＋ Việc chờ bên ngoài':'＋ Thêm việc'}</button>`:''}</div>
