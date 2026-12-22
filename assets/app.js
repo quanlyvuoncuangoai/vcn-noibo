@@ -380,7 +380,7 @@
   }, true);
   async function taskQuickStatus(code, status) {
     const t = D.tasks().find((x) => x['Mã'] === code); if (!t) throw new Error('Không thấy việc ' + code + ' trên web, tải lại trang');
-    await api('task', { row: t._row, code, status, report: '' });
+    await api('task', { row: t._row, code, status });
     const raw = (S.data.tasks || []).find((x) => x['Mã'] === code); if (raw) raw['Trạng thái'] = status;
     S.wroteAt = Date.now();
   }
@@ -436,6 +436,42 @@
     const nf = f ? (f.match(/https?:\/\//g) || []).length || (+(f.match(/(\d+) file/) || [])[1] || 1) : 0;
     return { r, nf, has: !!(r.length || nf) };
   };
+  /* ---------- Việc đã làm (chị duyệt 22/12): ảnh báo cáo, ai làm, lúc nào, coi lại Đạt / Làm lại ---------- */
+  const vxCho = (x) => !x.minh && !x.qua && (x.moi || !(x.xem || []).length);
+  const vxAnh = (u, i) => { const m = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?.*?id=)([\w-]{15,})/.exec(u), src = m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w500` : /\.(jpe?g|png|webp|gif)(\?|$)/i.test(u) ? u : '';
+    return `<a class="vx-a" href="${esc(u)}" target="_blank" rel="noopener">${src ? `<img src="${esc(src)}" alt="Ảnh ${i + 1}" loading="lazy" data-vximg>` : ''}<span${src ? ' hidden' : ''}>📎 file ${i + 1}</span></a>`; };
+  const vxLi = (x) => { const r = (x.xem || [])[(x.xem || []).length - 1], cho = vxCho(x), n = (x.xem || []).filter((k) => !k.ok).length;
+    return `<li class="vx"><div class="vx-h"><div><b>${esc(x.ten)}</b><div class="small muted">${esc([x.by || x.lam || 'chưa rõ ai', x.at.slice(11) !== '00:00' ? x.at.slice(11) : '', x.bp, x.loai].filter(Boolean).join(' · '))}</div></div>${chip(cho ? 'Chờ coi lại' : !r ? (x.minh && !x.qua ? 'Chờ người khác coi' : 'Đã xong') : x.moi ? 'Chờ người khác coi' : r.ok ? 'Đạt' : 'Cần làm lại')}</div>
+      ${x.can ? `<div class="small">🎯 ${esc(x.can.slice(0, 160))}</div>` : ''}<div class="vx-r">${x.rep ? esc(x.rep).replace(/\n/g, '<br>') : '<span class="muted">Không ghi báo cáo</span>'}</div>
+      ${x.anh.length ? `<div class="vx-g">${x.anh.slice(0, 12).map(vxAnh).join('')}</div>` : x.cho ? `<div class="small muted">${x.cho} ảnh, file đang gửi lên Drive, vài phút nữa sẽ hiện</div>` : '<div class="small" style="color:var(--red)">Chưa có ảnh</div>'}
+      ${r ? `<div class="small muted">${r.ok ? '✓' : '↩'} ${esc(r.by)} coi lúc ${esc(r.at.slice(8, 10) + '/' + r.at.slice(5, 7) + ' ' + r.at.slice(11))}${r.why ? ': ' + esc(r.why) : ''}${r.viec ? ' · đã tạo ' + esc(r.viec) : ''}${n > 1 ? ' · trả lại ' + n + ' lần' : ''}</div>` : ''}
+      ${cho && can('viec_kiem') ? `<div class="vx-b"><button class="btn" data-vxok="${esc(x.id)}">✓ Đạt</button><input data-vxw aria-label="Chỗ cần làm lại" placeholder="Chưa đạt thì ghi chỗ cần làm lại"><button class="btn ghost" data-vxno="${esc(x.id)}">↩ Làm lại</button></div>` : ''}</li>`; };
+  function vxView() {
+    if (!S.vx) return `<div class="card"><p class="muted">${S.vxErr ? esc(S.vxErr) : 'Đang lấy việc đã làm…'}</p></div>`;
+    const F = S.vxF || 'cho', G = { cho: ['Chờ coi lại', vxCho], dat: ['Đạt', (x) => !vxCho(x) && !x.moi && (x.xem.slice(-1)[0] || {}).ok], lai: ['Làm lại', (x) => !x.moi && x.xem.length && !x.xem.slice(-1)[0].ok], het: ['Tất cả', () => true] };
+    const who = [...new Set(S.vx.map((x) => x.by || x.lam).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi')), L = S.vx.filter((x) => G[F][1](x) && (!S.vxW || (x.by || x.lam) === S.vxW)).slice(0, 150);
+    const days = [...new Set(L.map((x) => x.at.slice(0, 10)))], thu = (d) => d === isoOf(today()) ? 'Hôm nay' : new Date(d + 'T00:00').toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric' });
+    return `<div class="row" style="gap:8px;margin-bottom:10px;align-items:center"><div class="seg">${Object.entries(G).map(([k, [n, f]]) => `<button data-vxf="${k}" class="${F === k ? 'on' : ''}">${n} <b class="cnt">${S.vx.filter(f).length}</b></button>`).join('')}</div>
+      <select id="vxw" style="width:auto" aria-label="Người làm"><option value="">Mọi người</option>${who.map((w) => `<option ${S.vxW === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select></div>
+      ${days.map((d) => `<div class="card" style="margin-bottom:12px"><h2>${esc(thu(d))}</h2><ul class="vxl">${L.filter((x) => x.at.slice(0, 10) === d).map(vxLi).join('')}</ul></div>`).join('') || `<div class="card"><div class="empty">${F === 'cho' ? 'Không còn việc nào chờ coi lại. 👏' : 'Chưa có việc nào.'}</div></div>`}`;
+  }
+  const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  async function vxLoad() { if (S.vxBusy) return; S.vxBusy = 1; try { S.vx = (await api('viecXong')).list; S.vxErr = ''; } catch (e) { S.vxErr = e.message; } S.vxAt = Date.now(); S.vxBusy = 0; if (location.hash.slice(1) === 'viec') render(); }
+  function vxBind() {
+    if (!can('viec_kiem') && !can('viec_all')) return;
+    if (!S.vxAt || Date.now() - S.vxAt > 60000 || (S.wroteAt || 0) > S.vxAt) { S.vxAt = Date.now(); vxLoad(); }
+    document.querySelectorAll('[data-vxf]').forEach((b) => (b.onclick = () => { S.vxF = b.dataset.vxf; render(); }));
+    const w = document.getElementById('vxw'); if (w) w.onchange = () => { S.vxW = w.value; render(); };
+    document.querySelectorAll('[data-vximg]').forEach((i) => (i.onerror = () => { i.nextElementSibling.hidden = false; i.remove(); }));
+    document.querySelectorAll('[data-vxok],[data-vxno]').forEach((b) => (b.onclick = async () => {
+      const good = b.dataset.vxok !== undefined, box = b.closest('.vx-b'), inp = box.querySelector('[data-vxw]'), why = inp.value.trim();
+      if (!good && !why) { inp.focus(); inp.placeholder = 'Ghi chỗ cần làm lại rồi bấm Làm lại'; return; }
+      box.querySelectorAll('button').forEach((x) => (x.disabled = true));
+      try { const j = await api('viecXem', { id: b.dataset.vxok || b.dataset.vxno, good, why: good ? '' : why }); S.vx = j.list; S.vxAt = Date.now() + 1; S.toast = good ? 'Đã ghi Đạt' : 'Đã trả về làm lại'; toast(); render(); load(); }
+      catch (e) { box.querySelectorAll('button').forEach((x) => (x.disabled = false)); alertMsg(e.message); }
+    }));
+  }
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-vxmo]')) S.taskKind = 'xong'; }, true);
   function taskAllList(giao) {
     const F = S.taskAllF || 'all';
     const grp = { all: () => true, xong: (t) => /Hoàn thành/.test(t['Trạng thái']), thieu: (t) => /Hoàn thành|Chờ kiểm tra/.test(t['Trạng thái']) && !repOf(t).has,
@@ -968,7 +1004,7 @@
       ${shortcuts()}
       ${boss && self ? sosCard() : ''}${self && can('phong_vanhanh') ? vhNewCard() + vbBonusMini(1) : ''}
       ${ap ? apCard(ap) : ''}
-      ${!boss && self && can('viec_kiem') ? (() => { const L = D.openTasks().filter((t) => /Chờ kiểm tra/.test(t['Trạng thái'])); return `<div class="card"><h2>🔎 Việc chờ kiểm tra (${L.length})<a class="more" href="#viec">Mở trang Việc</a></h2><p class="small muted" style="margin:0 0 6px">Nhân viên nộp việc thì vào đây. Xem báo cáo, ảnh rồi duyệt Hoàn thành hoặc trả Làm lại.</p>${list(L, checkLi, 'Không có việc nào đang chờ kiểm tra.')}</div>`; })() : ''}
+      ${!boss && self && can('viec_kiem') ? (() => { const L = D.openTasks().filter((t) => /Chờ kiểm tra/.test(t['Trạng thái'])); return `<div class="card"><h2>🔎 Việc chờ kiểm tra (${L.length})<a class="more" href="#viec" data-vxmo>Mở Việc đã làm</a></h2><p class="small muted" style="margin:0 0 6px">Nhân viên nộp việc thì vào đây. Xem báo cáo, ảnh rồi duyệt Hoàn thành hoặc trả Làm lại.</p>${list(L, checkLi, 'Không có việc nào đang chờ kiểm tra.')}</div>`; })() : ''}
       ${cocMay() ? (cocLoad(), (S.cocList || []).filter((x) => x.st === 'cho').length ? `<a class="banner" style="display:block;margin-bottom:14px" href="#quet">📸 <b>${(S.cocList || []).filter((x) => x.st === 'cho').length} ảnh cọc vé web</b> khách đã gửi, chờ xác nhận. Bấm để xem.</a>` : '') : ''}
       <div class="grid g2">
         ${can('lich_doan') ? `<div class="card"><h2>🚌 Đoàn<a class="more" href="#lich">Mở lịch</a></h2>
@@ -1066,12 +1102,13 @@
       const open = giao.filter((t) => !/Hoàn thành|Đã hủy|Tạm cất/.test(t['Trạng thái'])).sort((a, b) => (a._d || 9e15) - (b._d || 9e15));
       const done = giao.filter((t) => /Hoàn thành/.test(t['Trạng thái']));
       const left = (a) => a.filter((t) => !t._done && period(t['Chu kỳ'])).length;
-      const tabs = [['giao', 'Việc giao', open.length], ['ngay', 'Hằng ngày', left(daily)], ['dinhky', 'Định kỳ', left(rec)], ['tatca', '📋 Danh sách', 0]];
+      const tabs = [['giao', 'Việc giao', open.length], ['ngay', 'Hằng ngày', left(daily)], ['dinhky', 'Định kỳ', left(rec)], ['tatca', '📋 Danh sách', 0]].concat(can('viec_kiem') || boss ? [['xong', '📸 Việc đã làm', S.vx ? S.vx.filter(vxCho).length : 0]] : []);
       const view = kind === 'giao' ? (S.taskLayout || 'lich') : 'bang';
       const rank = (t) => { const p = period(t['Chu kỳ']); return ({ w: 7, m: 30, q: 91 })[p] || p || 9999; };
       const sortRec = (a) => a.slice().sort((x, y) => (x._done - y._done) || (rank(x) - rank(y)) || String(x['Chu kỳ']).localeCompare(String(y['Chu kỳ'])));
       let body, doneN;
-      if (kind === 'giao') { doneN = done.length; body = view === 'lich' ? taskCal(open) : taskTable(open, 'Không còn việc giao nào chưa làm. 👏'); }
+      if (kind === 'xong') { doneN = 0; body = vxView(); }
+      else if (kind === 'giao') { doneN = done.length; body = view === 'lich' ? taskCal(open) : taskTable(open, 'Không còn việc giao nào chưa làm. 👏'); }
       else if (kind === 'tatca') { doneN = 0; body = taskAllList(giao); }
       else if (kind === 'dinhky') {
         // Chị dặn 19/12 13:59: Định kỳ tách theo tuần, tháng, quý; tick việc đã xong rồi bấm Báo cáo tổng
@@ -1116,11 +1153,11 @@
       const layout = kind === 'giao' ? `<div class="seg"><button data-tl="lich" class="${view === 'lich' ? 'on' : ''}">📅 Lịch</button><button data-tl="bang" class="${view === 'bang' ? 'on' : ''}">☰ Bảng</button></div>` : '';
       return `<div class="filters"><div class="seg">${tabs.map(([k, n, c]) => `<button data-tk="${k}" class="${kind === k ? 'on' : ''}">${n}${c ? ` <b class="cnt">${c}</b>` : ''}</button>`).join('')}</div>
         ${layout}
-        <input id="q" placeholder="Tìm việc…" value="${esc(S.q)}">${can('giao_viec') ? '<button class="btn sun" id="addt">＋ Thêm việc</button>' : ''}</div>
-        ${filters}
-        ${boss ? '' : '<p class="small muted" style="margin:-6px 0 10px">Đây là việc của bạn, của bộ phận bạn và việc bạn giao.</p>'}
+        <input id="q" ${kind === 'xong' ? 'hidden' : ''} placeholder="Tìm việc…" value="${esc(S.q)}">${can('giao_viec') ? '<button class="btn sun" id="addt">＋ Thêm việc</button>' : ''}</div>
+        ${kind === 'xong' ? '' : filters}
+        ${boss || kind === 'xong' ? '' : '<p class="small muted" style="margin:-6px 0 10px">Đây là việc của bạn, của bộ phận bạn và việc bạn giao.</p>'}
         ${doneLine}${body}
-        <p class="small muted">${kind === 'tatca' ? 'Mọi việc giao, kể cả đã xong và đã hủy. Cột Báo cáo cho biết người làm đã ghi kết quả hoặc gửi ảnh, file chưa; bấm một việc để xem.' : kind === 'giao' ? 'Lịch xếp việc theo hạn chót, mỗi hàng một bộ phận. Bấm một việc để đổi trạng thái và báo cáo.' : 'Hạn chót là cuối kỳ của việc. Bấm một việc rồi bấm “Xong lượt này”; hết kỳ việc tự hiện lại “Chưa làm”.'} Mọi thay đổi lưu trên web ngay, tự gửi về Task OS mỗi 10 phút.</p>`;
+        <p class="small muted">${kind === 'xong' ? 'Giữ 60 ngày. Trả làm lại việc hằng ngày, định kỳ thì web tạo một việc làm lại cho người đó.' : kind === 'tatca' ? 'Mọi việc giao, kể cả đã xong và đã hủy. Cột Báo cáo cho biết người làm đã ghi kết quả hoặc gửi ảnh, file chưa; bấm một việc để xem.' : kind === 'giao' ? 'Lịch xếp việc theo hạn chót, mỗi hàng một bộ phận. Bấm một việc để đổi trạng thái và báo cáo.' : 'Hạn chót là cuối kỳ của việc. Bấm một việc rồi bấm “Xong lượt này”; hết kỳ việc tự hiện lại “Chưa làm”.'} Mọi thay đổi lưu trên web ngay, tự gửi về Task OS mỗi 10 phút.</p>`;
     },
 
     nghi() {
@@ -3413,7 +3450,7 @@
       document.querySelectorAll('[data-day]').forEach((c) => (c.onclick = () => openDay(c.dataset.day, S.calView)));
     },
     viec() {
-      bindSearch();
+      bindSearch(); vxBind();
       document.querySelectorAll('[data-tk]').forEach((b) => (b.onclick = () => { S.taskKind = b.dataset.tk; render(); }));
       document.querySelectorAll('[data-tl]').forEach((b) => (b.onclick = () => { S.taskLayout = b.dataset.tl; render(); }));
       document.querySelectorAll('[data-taf]').forEach((b) => (b.onclick = () => { S.taskAllF = b.dataset.taf; render(); }));

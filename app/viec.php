@@ -92,13 +92,119 @@ function qv_update(array $u, array $t, array $b, array $files, array $depts): ar
             }, explode("\n", (string) ($t['Ghi chú'] ?? ''))));
         }
     }
+    $why = mb_substr(trim((string) ($b['why'] ?? '')), 0, 300);
+    if ($why !== '' && $status === 'Cần làm lại') $cols['Báo cáo kết quả'] = $b['report'] = $report = mb_substr(trim(($report ?? (string) ($t['Báo cáo kết quả'] ?? '')) . "\n↩ " . $by . ' trả làm lại: ' . $why), -1000);
     if ($files) $cols['Bằng chứng'] = trim(((string) ($t['Bằng chứng'] ?? '')) . "\n" . count($files) . ' file chờ gửi lên Drive');
     $patch = [['op' => 'set', 'list' => 'tasks', 'key' => 'Mã', 'id' => $code, 'cols' => $cols]];
     if (in_array($status, ['Đã hủy', 'Tạm cất'], true)) $patch = [['op' => 'del', 'list' => 'tasks', 'key' => 'Mã', 'id' => $code]];
     ob_push('viec', ['action' => 'updateTask', 'row' => (int) ($t['_row'] ?? 0), 'code' => $code, 'status' => $status, 'report' => $b['report'] ?? null,
         'by' => $by, 'files' => $files, 'checks' => is_array($b['checks'] ?? null) ? array_map(fn($x) => !empty($x), array_slice($b['checks'], 0, 40)) : null,
         'depts' => $depts], $patch, $by);
+    // người khác bấm duyệt ở thẻ Việc chờ kiểm tra: ghi là một lần coi lại, không phải người làm báo xong
+    if (empty($b['xem']) && in_array($status, ['Hoàn thành', 'Cần làm lại'], true) && preg_match('/Chờ kiểm tra/u', (string) ($t['Trạng thái'] ?? '')) && !vx_cua($t, $by)) vx_coi($t, $status === 'Hoàn thành', giver_name($u), $why);
+    elseif (in_array($status, ['Chờ kiểm tra', 'Hoàn thành', 'Xong lượt này'], true) && empty($b['xem'])) vx_ghi($t, $status, $by, (string) $report, count($files));
     return ['code' => $code, 'status' => $status, 'files' => [], 'queued' => true];
+}
+
+/* ---------- Việc đã làm (chị duyệt 22/12) ----------
+ * Sheet chỉ giữ việc xong 3 ngày, nên web giữ sổ riêng 60 ngày ở data/viec_xong.json: ai làm, lúc nào, báo cáo, ảnh, ai coi lại, đạt hay làm lại. */
+const VX_NGAY = 60;
+
+function vx_id(array $t, string $day): string { return ($t['Loại'] ?? '') === 'Việc giao' ? (string) $t['Mã'] : $t['Mã'] . '|' . $day; }
+function vx_links(array $t): array { preg_match_all('~https://\S+~', (string) ($t['Bằng chứng'] ?? ''), $m); return array_values(array_unique($m[0])); }
+function vx_dong(array $t, string $st, string $at, string $by, string $rep): array
+{
+    return ['code' => (string) $t['Mã'], 'loai' => (string) ($t['Loại'] ?? ''), 'bp' => (string) ($t['Bộ phận'] ?? ''), 'ten' => (string) ($t['Công việc'] ?? ''), 'can' => (string) ($t['Kết quả cần đạt'] ?? ''),
+        'lam' => (string) ($t['Người làm'] ?? ''), 'st' => $st, 'at' => $at, 'by' => $by, 'rep' => $rep, 'cu' => vx_links($t), 'anh' => [], 'cho' => 0, 'xem' => []];
+}
+/** Việc này do người đó làm (có tên trong Người làm; chưa ghi ai thì người cập nhật gần nhất). */
+function vx_cua(array $t, string $by): bool
+{
+    $who = trim((string) ($t['Người làm'] ?? '')); if ($who === '') $who = trim((string) preg_replace('/^[^·]*·/u', '', (string) ($t['Cập nhật lúc'] ?? '')));
+    foreach (preg_split('/[,;\/+&]|\bvà\b/u', $who) as $w) if (trim($w) !== '' && person_key($w) === person_key($by)) return true;
+    return false;
+}
+function vx_coi(array $t, bool $ok, string $by, string $why): void
+{
+    ob_locked(function () use ($t, $ok, $by, $why) {
+        $d = jload('viec_xong', []); $id = (string) $t['Mã'];
+        if (!isset($d[$id])) { $d[$id] = vx_dong($t, '', ob_now()->format('Y-m-d H:i'), '', (string) ($t['Báo cáo kết quả'] ?? '')); $d[$id]['anh'] = $d[$id]['cu']; $d[$id]['cu'] = []; }
+        $d[$id]['xem'][] = ['by' => $by, 'at' => ob_now()->format('Y-m-d H:i'), 'ok' => $ok ? 1 : 0] + ($why !== '' ? ['why' => $why] : []);
+        $d[$id]['moi'] = 0; $d[$id]['st'] = $ok ? 'Hoàn thành' : 'Cần làm lại'; jsave('viec_xong', $d);
+    });
+}
+/** Ghi một lần báo xong. */
+function vx_ghi(array $t, string $status, string $by, string $rep, int $n): void
+{
+    ob_locked(function () use ($t, $status, $by, $rep, $n) {
+        $now = ob_now(); $d = jload('viec_xong', []); $id = vx_id($t, $now->format('Y-m-d')); $old = $d[$id] ?? null;
+        $x = vx_dong($t, $status, $now->format('Y-m-d H:i'), $by, $rep);
+        // nộp lại sau khi bị trả: giữ lần coi cũ để thấy đã sửa mấy lần
+        if ($old) { $x['cu'] = $old['cu']; $x['anh'] = $old['anh']; $x['xem'] = $old['xem']; }
+        $x['cho'] = $n; $x['moi'] = 1; unset($x['qua']); $d[$id] = $x;
+        $min = $now->modify('-' . VX_NGAY . ' days')->format('Y-m-d');
+        jsave('viec_xong', array_filter($d, fn($r) => substr((string) $r['at'], 0, 10) >= $min));
+    });
+}
+/** Danh sách cho tab Việc đã làm: sổ trên web, ghép việc đã xong đang có ở Task OS và link ảnh Drive. */
+function vx_list(array $u): array
+{
+    $tasks = sheet_data(false)['tasks'] ?? []; $chi = ($u['role'] ?? '') === 'chi';
+    $d = ob_locked(function () use ($tasks) {
+        $d = jload('viec_xong', []); $doi = false; $min = ob_now()->modify('-14 days')->format('Y-m-d');
+        foreach ($tasks as $t) {
+            $giao = ($t['Loại'] ?? '') === 'Việc giao';
+            if ($giao && !preg_match('/Chờ kiểm tra|Hoàn thành/u', (string) ($t['Trạng thái'] ?? ''))) continue;
+            if (!$giao && !in_array($t['Loại'] ?? '', ['Hằng ngày', 'Định kỳ'], true)) continue;
+            if (!preg_match('/^(\d{2})\/(\d{2})\/(\d{4})(?: (\d{2}:\d{2}))?(?: · (.+))?/u', (string) ($t['Cập nhật lúc'] ?? ''), $m)) continue;
+            $day = "$m[3]-$m[2]-$m[1]"; $id = vx_id($t, $day); $L = vx_links($t);
+            if (!isset($d[$id])) {
+                if ($day < $min) continue;
+                $rep = (string) ($t['Báo cáo kết quả'] ?? ''); if (!$giao) $rep = trim((string) preg_replace('/^[^:]*\d{2}:\d{2}[^:]*:\s*/u', '', explode("\n", $rep)[0]));
+                $x = vx_dong($t, $giao ? (string) $t['Trạng thái'] : 'Xong lượt này', $day . ' ' . ($m[4] ?? '00:00'), trim((string) preg_replace('/ (giao|sửa) việc$/u', '', $m[5] ?? '')), $rep);
+                $x['cu'] = $giao ? [] : $L; $x['anh'] = $giao ? $L : [];
+                // việc xong từ trước khi có sổ này: để xem lại, không bắt coi lại từ đầu
+                if ($giao ? ($t['Trạng thái'] ?? '') === 'Hoàn thành' : $day !== ob_now()->format('Y-m-d')) $x['qua'] = 1;
+                $d[$id] = $x; $doi = true; continue;
+            }
+            // ảnh gửi Drive xong thì có link mới: chỉ lấy link chưa có trước lần báo cáo này
+            $moi = array_values(array_diff($L, $d[$id]['cu']));
+            if ($moi && $moi !== $d[$id]['anh']) { $d[$id]['anh'] = $moi; $d[$id]['cho'] = 0; $doi = true; }
+        }
+        if ($doi) jsave('viec_xong', $d);
+        return $d;
+    });
+    $me = person_key((string) $u['name']); $out = [];
+    foreach ($d as $id => $x) {
+        $ten = trim($x['lam']) !== '' ? $x['lam'] : $x['by'];
+        if (!$chi && person_key($ten) === 'thuong') continue;   // việc riêng của chị chỉ chị thấy
+        unset($x['cu']); $x['id'] = (string) $id;
+        $x['minh'] = !$chi && ($x['by'] !== '' ? person_key($x['by']) : person_key($ten)) === $me;
+        $out[] = $x;
+    }
+    usort($out, fn($a, $b) => strcmp($b['at'], $a['at']));
+    return $out;
+}
+/** Coi lại một việc: đạt, hoặc trả làm lại kèm lý do. Việc giao đổi trạng thái luôn; việc lặp lại thì tạo một việc làm lại cho đúng người. */
+function vx_xem(array $u, string $id, bool $ok, string $why): array
+{
+    $x = jload('viec_xong', [])[$id] ?? null; if (!$x) throw new RuntimeException('Không thấy việc này, tải lại trang');
+    $by = giver_name($u); $why = mb_substr(trim($why), 0, 300); $chi = ($u['role'] ?? '') === 'chi';
+    if (!$ok && $why === '') throw new RuntimeException('Ghi chỗ cần làm lại để người làm biết');
+    if (!$chi && person_key($x['by'] !== '' ? $x['by'] : $x['lam']) === person_key((string) $u['name'])) throw new RuntimeException('Việc của mình làm thì nhờ người khác coi lại');
+    $last = end($x['xem']); if ($last && empty($x['moi'])) throw new RuntimeException('Việc này ' . $last['by'] . ' đã coi rồi');
+    $t = qv_task($x['code']); $new = '';
+    if ($x['loai'] === 'Việc giao') {
+        if ($t && ($ok ? 'Hoàn thành' : 'Cần làm lại') !== ($t['Trạng thái'] ?? '')) qv_update($u, $t, ['status' => $ok ? 'Hoàn thành' : 'Cần làm lại', 'why' => $ok ? '' : $why, 'xem' => 1], [], []);
+    } elseif (!$ok) {
+        $new = qv_add(['Bộ phận' => $x['bp'] ?: 'Điều hành', 'Công việc' => 'Làm lại: ' . $x['ten'], 'Kết quả cần đạt' => $why, 'Người làm' => $x['by'] ?: $x['lam'], 'Hạn' => ob_now()->format('d/m/Y')], $by)['code'];
+    }
+    ob_locked(function () use ($id, $ok, $why, $by, $new) {
+        $d = jload('viec_xong', []); if (!isset($d[$id])) return;
+        $d[$id]['xem'][] = ['by' => $by, 'at' => ob_now()->format('Y-m-d H:i'), 'ok' => $ok ? 1 : 0] + ($why !== '' ? ['why' => $why] : []) + ($new !== '' ? ['viec' => $new] : []);
+        $d[$id]['moi'] = 0; $d[$id]['st'] = $ok ? 'Hoàn thành' : 'Cần làm lại'; jsave('viec_xong', $d);
+    });
+    return ['new' => $new];
 }
 
 /** Chị duyệt việc "Chờ duyệt" (giống decideTask_). */

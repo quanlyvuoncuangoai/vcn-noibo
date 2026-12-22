@@ -106,6 +106,8 @@ function perms_of(array $u): array
     if (person_key((string) ($u['name'] ?? '')) === 'duy') $p[] = 'vuon_sua';
     // Chị dặn 19/12: kiểm tra việc nhân viên nộp là việc của Duy (chị bỏ tick được trong Quản trị sau lần lưu quyền đầu)
     if ((int) ($u['permsVer'] ?? 0) < 10 && person_key((string) ($u['name'] ?? '')) === 'duy') $p[] = 'viec_kiem';
+    // Chị duyệt 22/12: quản lý ca (Điều hành có Phòng Vận hành) coi lại việc cả nhà đã làm. Chị bỏ tick được trong Quản trị.
+    if ((int) ($u['permsVer'] ?? 0) < 11 && ($u['role'] ?? '') === 'dieuhanh' && ((int) ($u['permsVer'] ?? 0) < 8 || in_array('phong_vanhanh', $p, true))) $p[] = 'viec_kiem';
     // Bản 6 (16/12): Sale thêm khách mới vào pipeline
     if ((int) ($u['permsVer'] ?? 0) < 6 && ($u['role'] ?? '') === 'sale') $p[] = 'them_khach';
     // Bản 7 (17/12): quản lý, quầy, sale đều quét được QR vé để xem đơn của khách
@@ -317,7 +319,7 @@ function save_user(string $phone, string $name, string $role, ?string $pin, bool
     $u['name'] = trim($name) ?: $phone;
     $u['role'] = $role;
     $u['active'] = $active;
-    if ($perms !== null) { $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms)); $u['permsVer'] = 10; }
+    if ($perms !== null) { $u['perms'] = array_values(array_intersect(array_keys(PERMS), $perms)); $u['permsVer'] = 11; }
     if ($depts !== null) $u['depts'] = array_values(array_unique(array_filter(array_map(fn($x) => mb_substr(trim((string) $x), 0, 40), array_slice($depts, 0, 20)), 'strlen')));
     $all[$phone] = $u;
     jsave('users', $all);
