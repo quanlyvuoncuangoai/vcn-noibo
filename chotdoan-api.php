@@ -77,7 +77,8 @@ if ($op === 'vhnew' && !$post) {
             'coc' => cd_done($r, 'coc'), 'at' => (string) ($r['vhAlert']['at'] ?? $r['hd']['at'] ?? ''), 'ack' => $r['vhAck'] ?? null];
     }
     usort($L, fn($a, $b) => strcmp($a['date'] ?: '9999', $b['date'] ?: '9999'));
-    cd_out(['ok' => true, 'rows' => $L]);
+    require_once __DIR__ . '/app/dangkyca.php';
+    cd_out(['ok' => true, 'rows' => $L, 'holds' => lns_holds()]);
 }
 // Thưởng Vận hành: đoàn đã xong (đã chốt thưởng), đoàn sắp tới (tạm tính), khoản thưởng / bonus trong People OS
 if ($op === 'vhbonus' && !$post) {

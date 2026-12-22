@@ -3519,10 +3519,11 @@ const zcBornKey = (c) => (zcBorn(c) || '') + '|' + String(c.id || '');
 { const _k = V.khach; V.khach = () => { let h = _k(); const seg = (c) => !S.seg || segOf(c) === S.seg;
   const since = iso(new Date(T0.getTime() - 7 * 864e5));
   const fresh = S.data.customers.filter((c) => seg(c) && !HIDE_ST.includes(c.stage) && zcBorn(c) >= since).sort((a, b) => zcBornKey(b).localeCompare(zcBornKey(a)));
-  const aiNeed = S.data.customers.filter((c) => seg(c) && !HIDE_ST.includes(c.stage) && ((c.fromAI && c.fromAI >= since) || (isAI(c) && S.data.tasks.some((t) => t.cid === c.id && !t.done && t.due && t.due <= iso(T0)))));
+  const zcBot = (c) => isAI(c) && /bé My|Javis/i.test(c.srcRaw || '') && zcBorn(c) >= since; // khách bé My (Javis) báo từ Zalo/TikTok: Sale gọi lại ngay
+  const aiNeed = S.data.customers.filter((c) => seg(c) && !HIDE_ST.includes(c.stage) && ((c.fromAI && c.fromAI >= since) || zcBot(c) || (isAI(c) && S.data.tasks.some((t) => t.cid === c.id && !t.done && t.due && t.due <= iso(T0)))));
   const li = (c, extra) => `<li><div class="body"><div class="t">${SEGICON[segOf(c)] || ''} <a href="#" data-c="${esc(c.id)}"><b>${esc(c.name)}</b></a></div><div class="s">${esc(c.stage)} · ${esc(c.owner === AIO ? 'AI chăm sóc' : c.owner)}${extra ? ' · ' + extra : ''}</div></div><button class="btn sm ghost" data-c="${esc(c.id)}">Mở ›</button></li>`;
   const box = `<div class="grid g2" style="margin-bottom:14px"><div class="card"><h2>🆕 Khách mới tạo · 7 ngày · ${fresh.length}<span class="r sm muted">mới nhất ở trên</span></h2>${fresh.length ? `<ul class="list">${fresh.slice(0, 15).map((c) => li(c, zcBorn(c) ? 'tạo ' + dd(zcBorn(c)) : '')).join('')}</ul>` : '<p class="sm muted">Chưa có khách mới trong 7 ngày.</p>'}</div>
-    <div class="card"><h2>🤖 Khách AI cần Sale hỗ trợ · ${aiNeed.length}</h2>${aiNeed.length ? `<ul class="list">${aiNeed.slice(0, 12).map((c) => li(c, c.fromAI ? 'AI chuyển ' + dd(c.fromAI) : 'có việc tới hạn')).join('')}</ul>` : '<p class="sm muted">AI chưa chuyển khách nào cần Sale.</p>'}</div></div>`;
+    <div class="card"><h2>🤖 Khách AI cần Sale hỗ trợ · ${aiNeed.length}</h2>${aiNeed.length ? `<ul class="list">${aiNeed.slice(0, 12).map((c) => li(c, c.fromAI ? 'AI chuyển ' + dd(c.fromAI) : zcBot(c) ? '🔔 bé My chuyển · ' + esc((c.srcRaw || '').replace(/\s*·.*$/, '')) + (c.need ? ' · ' + esc(c.need) : '') : 'có việc tới hạn')).join('')}</ul>` : '<p class="sm muted">AI chưa chuyển khách nào cần Sale.</p>'}</div></div>`;
   return h.replace(/<details class="card airules">[^]*?<\/details>/, box); }; }
 
 // ---- Chỗ 5–11: thẻ chương trình hiện đúng hoạt động trong Product OS (Gói & Combo, cấu phần từng gói) ----

@@ -77,6 +77,13 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 - Sự cố: luôn ghi vào file "VCN Nội bộ · Góp ý hệ thống" tab Sổ sự cố. Khách phàn nàn ghi thêm 1 dòng sang Sales OS · Khiếu nại & phản hồi; An toàn, Cơ sở vật chất, Cây / khu vườn ghi thêm sang Operation OS · Hạng mục & sự cố (cột N–R, ISS mới).
 - Ghi vào Sheets chỉ qua các thao tác: cập nhật trạng thái/báo cáo task (Task OS · Giao việc) và thêm dòng Nhập nhanh (Financial OS, trạng thái Chờ đối soát).
 
+## Đăng ký ca làm (lichnhansu.php, chị dặn 22/12)
+- `noibo.vuoncuangoai.com/lichnhansu`: các bạn xem lịch tháng ca cần người, lương, thưởng, hỗ trợ, yêu cầu rồi đăng ký. Không đăng nhập, không gắn lên website, noindex. Không hiện SĐT, tên đoàn, ghi chú nội bộ.
+- Đặt người ở Phòng Vận hành › Điều phối việc (vẫn là order nhân công `data/vhb_glob.json › orders`, thêm open, lock, title, amt, unit, bonus, perks, req, train, job, `reg[]`). Logic ở `app/dangkyca.php`.
+- Ai trước được trước. SĐT đã có trong People OS hoặc tài khoản noibo thì nhận ca ngay (vào `names`, ô vai trò, Lịch thời vụ). SĐT mới: tự tạo hồ sơ HNV-/TV- trong People OS và giữ chỗ (`hold`) tới khi Vận hành bấm Nhận (`data/lns_new.json`). Đủ người thì chờ (`wait`), có người bỏ thì tự lên.
+- Nhận ca rồi mới thấy link train. Tự bỏ ca trước 24 giờ, chỉ trên máy đã đăng ký (mã máy, máy chủ chỉ lưu bản băm).
+- Mẫu từng vị trí (miêu tả, yêu cầu, lương, thưởng, hỗ trợ, link train) lưu về People OS tab `Mô tả ca theo vị trí` (`nsSave` kind `mota`). Apps Script phải có `mota` trước khi lên web.
+
 ## Phòng Vận hành (vanhanh-bang-api.php)
 - Chị chốt 18/12: trưởng Vận hành điều phối mọi nhân sự vườn (xem lịch, khu, lịch nghỉ). Hồ sơ đoàn dùng chung với Sale (meta khung chốt đoàn: món bé, suất cô, ăn riêng, phụ huynh, HNV). Supply dùng chung kho quầy (phiếu nhập, xuất, kiểm kho qua `a=kho`). 7 tab: Hôm nay, Lịch & chốt đoàn, Điều phối nhân sự, Supply, Khu & sự cố, Thu chi, Kết ca.
 - Bấm một đoàn (Hôm nay hoặc Lịch) mở trang đoàn: thông tin, Sale bàn giao, hoạt động, định lượng bếp, nguyên vật liệu tự tính (công thức Product OS × sĩ số, so kho quầy), khung chốt đoàn 8 bước, việc Task OS, sự cố.

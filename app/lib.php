@@ -159,10 +159,12 @@ function person_key(string $s): string
 function task_is_mine(array $u, array $t): bool
 {
     $me = person_key((string) $u['name']);
-    foreach (preg_split('/[,;\/+&]|\bvà\b/u', (string) ($t['Người làm'] ?? '')) as $who)
+    foreach (preg_split('/[,;\/+&]|\bvà\b| [-–] /u', (string) ($t['Người làm'] ?? '')) as $who)
         if (trim($who) !== '' && person_key($who) === $me) return true;
     $g = trim((string) ($t['Người giao'] ?? ''));
     if ($g !== '' && ($g === giver_name($u) || person_key($g) === $me)) return true;
+    // 22/12 chị dặn: việc hằng ngày, định kỳ thì cả bộ phận đó thấy (Làm vườn, Sale…), không cần có tên trong Người làm
+    if (in_array($t['Loại'] ?? '', ['Hằng ngày', 'Định kỳ'], true) && in_array(trim((string) ($t['Bộ phận'] ?? '')), depts_of($u), true)) return true;
     // 20/12 Duy góp ý: Vận hành phải thấy việc đã giao cho bên làm vườn, kho (các bộ phận Vận hành quản lý)
     return can($u, 'phong_vanhanh') && in_array(trim((string) ($t['Bộ phận'] ?? '')), VH_TASK_DEPTS, true);
 }

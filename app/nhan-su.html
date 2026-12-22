@@ -1189,7 +1189,7 @@ function calView() {
     ${!S.lt ? '<div class="muted sm">Đang đọc ca từ Phòng Vận hành…</div>' : S.lt.err ? `<div class="warn sm">Chưa đọc được ca thời vụ: ${esc(S.lt.err)}</div>` : ''}
     <div class="box tbl"><table class="lt cal ${wk ? '' : 'mon'}"><thead><tr><th class="nm">Người</th>${head}</tr></thead>
       <tbody>${rows.map((r) => `<tr>${nm(r)}${days.map((d) => cell(r, d)).join('')}</tr>`).join('') || `<tr><td colspan="${days.length + 1}" class="empty">Không có ai trong nhóm này.</td></tr>`}</tbody></table></div>
-    <p class="muted sm"><span class="lgd lv"></span> nghỉ đã duyệt · <span class="lgd lvp"></span> xin nghỉ chờ duyệt · ${wk ? 'ô ca' : '●'} ca thời vụ / HNV từ Order nhân công của Vận hành · ${wk ? 'nghỉ cố định' : '·'} ngày nghỉ cố định. Ô trống của nhân sự cố định là đi làm bình thường.</p>`;
+    <p class="muted sm"><span class="lgd lv"></span> nghỉ đã duyệt · <span class="lgd lvp"></span> xin nghỉ chờ duyệt · ${wk ? 'ô ca' : '●'} ca thời vụ / HNV từ phần Đặt người của Vận hành · ${wk ? 'nghỉ cố định' : '·'} ngày nghỉ cố định. Ô trống của nhân sự cố định là đi làm bình thường.</p>`;
 }
 function bindCal() {
   const C = S.cal; if (!C) return;
@@ -1232,10 +1232,10 @@ V.hoso = () => {
     const noP = mrows.filter((r) => !r.p);
     const miss = S.lt.filter((o) => o.st !== 'Huỷ' && o.date >= isoDay(today0()) && (o.names || []).length < o.qty);
     more = `${noP.length ? `<div class="sec">Người có ca tháng này nhưng chưa có hồ sơ · ${noP.length}</div><div class="box list">${noP.map((r) => `<div class="li"><div class="b"><b>${esc(r.n)}</b><small>${r.L.length} buổi · ${ltH(r.L.reduce((a, o) => a + ltHours(o), 0))} giờ</small></div><button class="btn sm gh" data-ltnew="${esc(r.n)}">＋ Tạo hồ sơ thời vụ</button></div>`).join('')}</div>` : ''}
-      ${miss.length ? `<div class="sec">🔴 Order nhân công còn thiếu người · ${miss.length}<span class="sp"></span><span class="muted sm">Xếp người ở Phòng Vận hành › Điều phối việc</span></div><div class="box list">${miss.slice(0, 12).map((o) => `<div class="li"><div class="b"><b>${esc(o.date.slice(8, 10) + '/' + o.date.slice(5, 7))}</b> · ${esc(o.role)} cần ${o.qty}, mới có ${(o.names || []).length}${o.from ? ' · ' + esc(o.from) + (o.to ? '–' + esc(o.to) : '') : ''}${o.doan ? ' · ' + esc(o.doan) : ''}</div><span class="pill r">thiếu ${o.qty - (o.names || []).length}</span></div>`).join('')}</div>` : ''}
+      ${miss.length ? `<div class="sec">🔴 Ca đặt người còn thiếu · ${miss.length}<span class="sp"></span><span class="muted sm">Xếp người ở Phòng Vận hành › Điều phối việc</span></div><div class="box list">${miss.slice(0, 12).map((o) => `<div class="li"><div class="b"><b>${esc(o.date.slice(8, 10) + '/' + o.date.slice(5, 7))}</b> · ${esc(o.role)} cần ${o.qty}, mới có ${(o.names || []).length}${o.from ? ' · ' + esc(o.from) + (o.to ? '–' + esc(o.to) : '') : ''}${o.doan ? ' · ' + esc(o.doan) : ''}</div><span class="pill r">thiếu ${o.qty - (o.names || []).length}</span></div>`).join('')}</div>` : ''}
       ${CAN.full ? `<div style="margin-top:8px"><button class="btn sm gh" id="ltSync">Gửi lại công tháng này về People OS › Lịch thời vụ</button></div>` : ''}`;
   }
-  const note = { co: 'Nhân sự cố định và người đang thử việc. Mã NS- không đổi khi chuyển vị trí.', tv: 'Thời vụ, tăng cường (mã TV-). Buổi và giờ đếm từ Order nhân công của Phòng Vận hành.', nghi: 'Người đã nghỉ việc. Xử lý đơn nghỉ việc ở tab 🚪 Nghỉ việc.' }[S.hv];
+  const note = { co: 'Nhân sự cố định và người đang thử việc. Mã NS- không đổi khi chuyển vị trí.', tv: 'Thời vụ, tăng cường (mã TV-). Buổi và giờ đếm từ phần Đặt người của Phòng Vận hành.', nghi: 'Người đã nghỉ việc. Xử lý đơn nghỉ việc ở tab 🚪 Nghỉ việc.' }[S.hv];
   return chips + head + table + more + `<p class="muted sm">${note} Lưu trên web ngay, People OS nhận theo đợt.</p>`;
 };
 B.hoso = () => {

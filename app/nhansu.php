@@ -38,11 +38,11 @@ const NS_COLS = [
 ];
 const NS_NUM = ['Điểm TC1', 'Điểm TC2', 'Điểm TC3', 'Điểm TC4', 'Điểm TC5', 'Lương tháng / đơn giá (đ)', 'Công chuẩn tháng', 'Điều chỉnh công trả lương',
     'Tiền / đơn giá bonus (đ)', 'Đơn vị bonus được duyệt', 'Thưởng kết quả duyệt (đ)', 'Phụ cấp / bổ sung duyệt (đ)', 'Tạm ứng (đ)', 'BH NLĐ đã xác minh (đ)',
-    'TNCN đã xác minh (đ)', 'Khoản trừ khác hợp lệ (đ)', 'Số tiền (đ)', 'Số người cần', 'Lương thử việc (đ)', 'Lương chính thức (đ)'];
+    'TNCN đã xác minh (đ)', 'Khoản trừ khác hợp lệ (đ)', 'Số tiền (đ)', 'Số người cần', 'Lương thử việc (đ)', 'Lương chính thức (đ)', 'Lương (đ)'];
 /** Danh sách trong bản đọc ứng với từng loại, và cột khoá. */
-const NS_LIST = ['person' => 'staff', 'hnv' => 'staff', 'eval' => 'evals', 'att' => 'att', 'pay' => 'pay', 'extra' => 'extra', 'quit' => 'quit', 'train' => 'trainLog', 'bonus' => 'bonus', 'tuyen' => 'tuyen', 'pv' => 'pv', 'chedo' => 'chedo'];
+const NS_LIST = ['person' => 'staff', 'hnv' => 'staff', 'eval' => 'evals', 'att' => 'att', 'pay' => 'pay', 'extra' => 'extra', 'quit' => 'quit', 'train' => 'trainLog', 'bonus' => 'bonus', 'tuyen' => 'tuyen', 'pv' => 'pv', 'chedo' => 'chedo', 'mota' => 'mota'];
 const NS_KEYS = ['person' => ['Mã nhân sự'], 'hnv' => ['Mã nhân sự'], 'eval' => ['Tháng', 'Mã nhân sự'], 'att' => ['Tháng', 'Mã nhân sự'], 'pay' => ['Tháng', 'Mã nhân sự'],
-    'extra' => ['Mã khoản'], 'quit' => ['Mã'], 'train' => ['Mã'], 'bonus' => ['Mã'], 'tuyen' => ['Mã đợt'], 'pv' => ['Mã'], 'chedo' => ['Bộ phận']];
+    'extra' => ['Mã khoản'], 'quit' => ['Mã'], 'train' => ['Mã'], 'bonus' => ['Mã'], 'tuyen' => ['Mã đợt'], 'pv' => ['Mã'], 'chedo' => ['Bộ phận'], 'mota' => ['Vị trí']];
 
 /** Hoạt náo viên (HNV-) lưu ở tab riêng "Hoạt náo viên" trong People OS; còn lại ở tab Nhân sự. */
 function ns_pkind(string $sid): string { return str_starts_with($sid, 'HNV-') ? 'hnv' : 'person'; }
