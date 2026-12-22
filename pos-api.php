@@ -157,7 +157,7 @@ try {
 
         case 'cfg':
             if (!$post || !$chi) pos_out(['ok' => false, 'error' => 'Chỉ chị đổi cách tích điểm'], 403);
-            $c = ['earn' => max(0, min(10000000, (int) ($b['earn'] ?? 0))), 'ptVal' => max(0, min(1000000, (int) ($b['ptVal'] ?? 0))), 'rentDep' => pos_cfg()['rentDep']];
+            $c = ['earn' => max(0, min(10000000, (int) ($b['earn'] ?? 0))), 'ptVal' => max(0, min(1000000, (int) ($b['ptVal'] ?? 0))), 'rentDep' => pos_cfg()['rentDep']] + jload('pos_cfg', []);
             jsave('pos_cfg', $c);
             pos_out(['ok' => true, 'cfg' => pos_cfg()]);
 
@@ -232,6 +232,17 @@ try {
 
         case 'rent':
             pos_out(['ok' => true, 'list' => pos_rent_list(), 'items' => POS_RENT_ITEMS, 'cash' => pos_rent_cash(pos_now()->format('Y-m-d'))]);
+
+        case 'nv':
+            // ai đang đứng quầy: máy này ghi tên người đó vào từng hoá đơn
+            if (!$post || !$may['ban']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền bán hàng ở quầy'], 403);
+            pos_out(['ok' => true, 'name' => pos_seller((string) ($b['q'] ?? ''))]);
+
+        case 'nvCfg':
+            if (!$post || !$chi) pos_out(['ok' => false, 'error' => 'Chỉ chị đặt mức thưởng quầy'], 403);
+            $c = jload('pos_cfg', []); $pc = fn($v) => max(0, min(20, round((float) str_replace(',', '.', (string) $v), 2)));
+            $c['nvPct'] = $pc($b['pct'] ?? 0); $c['nvPct2'] = $pc($b['pct2'] ?? 0); $c['nvGoal'] = min(10000000000, (int) preg_replace('/\D/', '', (string) ($b['goal'] ?? '0')));
+            jsave('pos_cfg', $c); pos_out(['ok' => true, 'cfg' => pos_cfg()]);
 
         case 'rentCfg':
             // mức cọc mỗi bộ đồ cho thuê: chỉ chị đặt
