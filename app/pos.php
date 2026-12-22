@@ -463,7 +463,7 @@ function pos_split(array $b): array
 }
 
 /** Cài đặt tích điểm (chị đặt): earn = bao nhiêu đồng được 1 điểm, ptVal = 1 điểm trừ bao nhiêu đồng. */
-function pos_cfg(): array { return jload('pos_cfg', []) + ['earn' => 20000, 'ptVal' => 500, 'rentDep' => [], 'nvPct' => 1, 'nvGoal' => 0, 'nvPct2' => 2]; }
+function pos_cfg(): array { return jload('pos_cfg', []) + ['earn' => 20000, 'ptVal' => 500, 'rentDep' => [], 'nvPct' => 1, 'nvGoal' => 40000000, 'nvPct2' => 2]; }
 
 /** Người đứng quầy (chị dặn 22/12): gõ số điện thoại hoặc tên. Khớp tài khoản thì lấy đúng tên trong tài khoản để không tách làm hai người. */
 function pos_seller(string $q): string

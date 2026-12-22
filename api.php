@@ -151,6 +151,17 @@ try {
             cache_stale();
             out(['ok' => true, 'result' => $r]);
 
+        case 'viecXong':
+        case 'viecXem':
+            if (!can($u, 'viec_kiem') && !can($u, 'viec_all')) out(['ok' => false, 'error' => 'Bạn chưa có quyền coi lại việc cả nhà'], 403);
+            if (!ob_on('viec')) out(['ok' => true, 'list' => []]);
+            if ($action === 'viecXem') {
+                if (!can($u, 'viec_kiem')) out(['ok' => false, 'error' => 'Bạn chỉ xem được, chưa có quyền duyệt'], 403);
+                $r = vx_xem($u, (string) ($body['id'] ?? ''), !empty($body['good']), (string) ($body['why'] ?? ''));
+                out(['ok' => true, 'result' => $r, 'list' => vx_list($u)]);
+            }
+            out(['ok' => true, 'list' => vx_list($u)]);
+
         case 'taskDecide':
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị duyệt việc này'], 403);
             if (ob_on('viec')) {

@@ -407,9 +407,13 @@ function render() {
       ${may.chi ? '<a href="#" data-vuon onclick="return false">🏦 Thông tin vườn (số tài khoản)</a>' : ''}
       <div class="sm muted" style="padding:6px 10px">Phím tắt: F2 tìm món · F3 quét đơn · F9 thanh toán · Esc đóng</div></div></details></div></div>
     ${r === 'kho' ? (fullKho() ? vKho() : vHangQuay()) : r === 'giao' ? vShip() : r === 'bep' ? vPrep() : r === 'khach' ? vKhach() : r === 'coc' || r === 'chot' ? vTien(r) : r === 'bc' ? vReport() : r === 'hd' ? vBills() : r === 'menu' ? vMenu() : vSell()}`;
+  fitCart();
   if (r === 'ban') { const s = $('#q'); if (s && UI.focus) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }
 }
 setInterval(() => { if (D && (route() === 'hd' || route() === 'bep') && D.day === D.today && !document.querySelector('.ov') && !document.hidden) load(D.day).catch(() => {}); }, 60000);
+/** Giỏ hàng vừa phần màn hình còn lại dưới các dòng nhắc, để nút Thanh toán luôn nằm trong màn hình. */
+function fitCart() { const el = document.querySelector('.sell .cart'); if (!el || PHONE()) return; el.style.height = Math.max(440, innerHeight - (el.closest('.sell').getBoundingClientRect().top + scrollY) - 10) + 'px'; el.style.minHeight = '0'; }
+window.addEventListener('resize', fitCart);
 let WASPHONE = null; window.addEventListener('resize', () => { const p = PHONE(); if (WASPHONE !== null && p !== WASPHONE && D && route() === 'ban') render(); WASPHONE = p; });
 window.addEventListener('hashchange', () => { MDRAFT = null; if (!D) return; if (route() === 'ban') refreshOpen(); else if (route() === 'bc' && !UI.rep) reportPreset('today'); else if (route() === 'kho') khoLoad(); else if (route() === 'giao') shipLoad(); else if (route() === 'bep') prepLoad(); else if (route() === 'coc') rentLoad(); else render(); });
 
