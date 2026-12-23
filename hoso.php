@@ -8,8 +8,16 @@ header('X-Content-Type-Options: nosniff');
 header('Cache-Control: private, no-store');
 $u = current_user();
 if (!$u) { header('Location: ./'); exit; }
-if (!can($u, 'khach')) { http_response_code(403); echo 'Bạn chưa có quyền xem hồ sơ khách.'; exit; }
 $k = (string) ($_GET['k'] ?? '');
+// Vận hành, Tài chính không có quyền xem khách vẫn mở được ảnh ngày đón, biên bản cô ký trong khung chốt đoàn và file do chính mình lưu
+$cdFile = function () use ($u, $k): bool {
+    require_once __DIR__ . '/app/chotdoan.php';
+    if (!array_intersect(cd_roles($u), ['vh', 'tc'])) return false;
+    foreach (jload('doclinks', [])['rows'] ?? [] as $d)
+        if (($d['k'] ?? '') === $k) return in_array($d['type'] ?? '', ['Ảnh đoàn', 'Biên bản nhận đoàn'], true) || ($d['by'] ?? '') === (string) $u['name'];
+    return false;
+};
+if (!can($u, 'khach') && !$cdFile()) { http_response_code(403); echo 'Bạn chưa có quyền xem hồ sơ khách.'; exit; }
 if (!preg_match('/^\d{8}-[a-f0-9]{16}$/', $k)) { http_response_code(404); echo 'Không thấy file.'; exit; }
 $dir = DATA . '/docs';
 if (is_file("$dir/$k.png")) {

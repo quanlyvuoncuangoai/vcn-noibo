@@ -1319,7 +1319,8 @@ function dupOf(name, phone) {
   const p = phone.replace(/\D/g, '');
   // Khách lấy từ Booking Calendar (BKC-…) có thể không có SĐT: coi như rỗng, không để lỗi chặn nút Tạo
   return S.data.customers.filter((c) => { const cp = String(c.phone || '').replace(/\D/g, '');
-    return (p.length >= 3 && cp.length >= 3 && cp.slice(-3) === p.slice(-3) && cp.slice(0, 3) === p.slice(0, 3)) || (fold(name).length > 3 && fold(c.name).includes(fold(name))); });
+    // Đủ số thì so đủ 9 số cuối; 3 số đầu + 3 số cuối chỉ dùng cho số bị che (chạy thử 23/12)
+    return (p.length >= 9 && cp.length >= 9 ? cp.slice(-9) === p.slice(-9) : p.length >= 3 && cp.length >= 3 && cp.slice(-3) === p.slice(-3) && cp.slice(0, 3) === p.slice(0, 3)) || (fold(name).length > 3 && fold(c.name).includes(fold(name))); });
 }
 /* ---------- Bổ sung vòng 2 ---------- */
 const ymd = () => iso(T0).replace(/-/g, '');
@@ -1774,7 +1775,7 @@ function costTable(q, k) {
   const cost = rows.reduce((s, r) => s + (r.sum || 0), 0), profit = k.pre - cost, m = k.pre ? profit / k.pre : 0;
   return `<div class="costbox"><h3>Giá vốn và biên lời <span class="sm muted">· chỉ chị và Tài chính thấy</span><a class="r sm" href="${PRODUCT_OS_URL}" target="_blank" rel="noopener">Mở Product OS ↗</a></h3>
     <div class="scroll"><table class="stack"><thead><tr><th>Khoản</th><th>Vốn đơn vị</th><th>Số lượng</th><th>Thành tiền</th></tr></thead><tbody>${rows.map((r) => `<tr class="${r.miss ? 'missrow' : ''}"><td>${esc(r.name)}${r.miss ? `<div class="sm" style="color:var(--red)">${esc(r.miss)}</div>` : ''}</td><td>${r.unitTxt || '—'}</td><td>${esc(r.qty || '')}</td><td><b>${r.miss ? '?' : vnd(r.sum)}</b></td></tr>`).join('')}</tbody></table></div>
-    <div class="cgrid"><div><span>Tổng giá vốn</span><b>${vnd(cost)}</b></div><div><span>Doanh thu trước VAT</span><b>${vnd(k.pre)}</b></div><div><span>Lời gộp</span><b style="color:${profit < 0 ? 'var(--red)' : 'var(--green)'}">${vnd(profit)}</b></div><div class="${m < 1 - R('target') ? 'warn' : 'ok'}"><span>Biên lời</span><b>${Math.round(m * 100)}%</b></div></div>
+    <div class="cgrid"><div><span>Tổng giá vốn</span><b>${vnd(cost)}</b></div><div><span>Doanh thu trước VAT</span><b>${vnd(k.pre)}</b></div><div><span>Lời gộp</span><b style="color:${profit < 0 ? 'var(--red)' : 'var(--green)'}">${vnd(profit)}</b></div><div class="${Math.round(m * 100) < Math.round((1 - R('target')) * 100) ? 'warn' : 'ok'}"><span>Biên lời</span><b>${Math.round(m * 100)}%</b></div></div>
     <p class="sm muted" style="margin:6px 0 0">Vốn đọc từ Product OS · Master Bảng giá (giá vốn kế hoạch, cập nhật 17/12). Hoạt náo viên tính ${R('perGroup')} bé/người. Doanh thu đã trừ VAT ${R('vat')}% (còn chờ chị chốt giá có gồm VAT không).</p></div>`;
 }
 { const _qv = quoteView; quoteView = () => { let h = _qv(); const q = S.q;
@@ -1907,7 +1908,7 @@ const allowedViews = () => { const a = ACC(); return a && a.views.trim() !== 'al
   let sw = $('#viewas'); if (!sw) { $('#editbtn').insertAdjacentHTML('beforebegin', `<label class="viewas"><span>Xem như</span><select id="viewas" aria-label="Xem như"></select></label>`); sw = $('#viewas'); sw.addEventListener('change', () => { S.as = sw.value === 'founder' ? '' : sw.value; S.tile = ''; render(); toast('Đang xem như: ' + sw.selectedOptions[0].text); }); }
   sw.innerHTML = (S.cfg.access || []).map((a) => `<option value="${esc(a.k)}" ${(S.as || 'founder') === a.k ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
   $('#editbtn').hidden = !isBoss(); document.body.classList.toggle('shallow', !deep());
-  if (ACC() && ACC().k !== 'founder') $('#app').insertAdjacentHTML('afterbegin', `<div class="asbar">👁 Đang xem như <b>${esc(ACC().name)}</b>${ACC().who ? ' · chỉ thấy khách và việc của ' + esc(ACC().who) : ''}${!deep() ? ' · chỉ xem danh sách và vé, không mở hồ sơ, không thấy giá' : ''}<button class="btn sm ghost" data-asback="1">Về xem như chị</button></div>`); }; }
+  if (ACC() && ACC().k !== 'founder' && ACC().k !== 'live') $('#app').insertAdjacentHTML('afterbegin', `<div class="asbar">👁 Đang xem như <b>${esc(ACC().name)}</b>${ACC().who ? ' · chỉ thấy khách và việc của ' + esc(ACC().who) : ''}${!deep() ? ' · chỉ xem danh sách và vé, không mở hồ sơ, không thấy giá' : ''}<button class="btn sm ghost" data-asback="1">Về xem như chị</button></div>`); }; }
 { const _c = c360; c360 = function (id) { if (!deep()) { const b = S.data.bookings.filter((x) => x.cid === id && x.st !== 'huy').sort((p, q) => p.date < q.date ? -1 : 1)[0]; if (b) return ticketModal(b.id); return toast('Bộ phận này chỉ xem danh sách khách'); } return _c(id); }; }
 { const _tm = ticketModal; ticketModal = (bid) => { _tm(bid); if (!deep()) { $$('.ticket .tk-g div').forEach((x) => { if (/Cọc/.test(x.textContent)) x.remove(); }); $$('.mbox [data-bked]').forEach((x) => x.remove()); }
   if (ACC() && !/có/i.test(ACC().phone || '')) { const n = $('.ticket .tk-h .sm:nth-child(3)'); if (n) n.remove(); } }; }
@@ -3350,7 +3351,7 @@ function zMeta(cid) { const c = cust(cid) || {}, lq = zLastQ(cid), q = lq && lq.
     special: [...new Set([q?.special, b?.special].map((x) => String(x || '').trim()).filter(Boolean))].join(' · '),
     kidMeal: q?.kidMeal || '', adultMeal: aQty && q?.adultMeal ? q.adultMeal : '', parents: q ? +q.parents || 0 : 0, diet: q?.diet || '',
     menu: q && typeof qItems === 'function' ? qItems(q).filter((x) => +x.qty > 0).slice(0, 30).map((x) => x.name + ' × ' + x.qty + (x.unit ? ' ' + x.unit : '')) : [], src: typeof zdSrc === 'function' ? zdSrc(c) : '', money: q && typeof zdMoneyTxt === 'function' ? zdMoneyTxt(q) : null }; }
-function zLoadKit() { if (window.ChotDoan || document.getElementById('cdjs')) return; const s = document.createElement('script'); s.id = 'cdjs'; s.src = 'assets/chotdoan.js?v=20261219i'; document.head.appendChild(s); }
+function zLoadKit() { if (window.ChotDoan || document.getElementById('cdjs')) return; const s = document.createElement('script'); s.id = 'cdjs'; s.src = 'assets/chotdoan.js?v=20261223a'; document.head.appendChild(s); }
 function zCard(cid) { const c = cust(cid); if (!c || c.ws !== 'doan') return '';
   const r = zRow(cid);
   const started = /Đồng ý đặt đoàn|Đã đến/.test(c.stage) || Object.keys(r).length || c.dep || S.data.tasks.some((t) => t.key === 'close:' + cid);
@@ -4090,7 +4091,7 @@ function render(keepLayer) {
   $('#tabs').innerHTML = VIEWS.map(([k, l]) => `<a href="#${k}" class="${S.view === k ? 'on' : ''}">${esc(l)}</a>`).join('');
   let h = '';
   try { h = (V[S.view] || V.homnay)(); } catch (e) { console.error('Lỗi vẽ', S.view, e); h = `<div class="card">Lỗi vẽ: ${esc(e.message)}<details class="sm muted"><summary>Chi tiết cho thợ sửa</summary><pre style="white-space:pre-wrap">${esc(S.view + '\n' + (e.stack || ''))}</pre></details></div>`; }
-  $('#app').innerHTML = h + `<p class="sm muted" style="margin-top:24px">Khách, lịch, việc lấy từ Sales OS và Task OS. Tình trạng, người phụ trách, cụm việc lưu trên web ngay, tự gửi về Sheets mỗi 30 phút. Báo giá, hoa hồng lưu trên web; đơn sản phẩm còn là bản thử, chỉ lưu trên máy này.</p>`;
+  $('#app').innerHTML = h + `<p class="sm muted" style="margin-top:24px">Khách, lịch, việc lấy từ Sales OS và Task OS. Tình trạng, người phụ trách, cụm việc lưu trên web ngay, tự gửi về Sheets mỗi 10 phút. Báo giá, hoa hồng lưu trên web; đơn sản phẩm còn là bản thử, chỉ lưu trên máy này.</p>`;
   if (!keepLayer) {} save();
 }
 
@@ -4126,7 +4127,7 @@ document.addEventListener('click', (e) => {
   if (d.bgg !== undefined) { S.bgG = d.bgg; render(); return; }
   if (d.kst !== undefined) { S.kst = d.kst; render(); return; }
   if (d.hhp) { S.hhP = d.hhp; render(); return; }
-  if (d.asback) { S.as = ''; render(); toast('Đã về xem như chị'); return; }
+  if (d.asback) { if (typeof LIVE !== 'undefined' && LIVE.user && LIVE.user.role !== 'chi') return; S.as = ''; render(); toast('Đã về xem như chị'); return; }
   if (d.kall !== undefined) { document.querySelectorAll('details[data-kopen]').forEach((x) => { if (!x.dataset.kopen.startsWith('up|')) { x.open = d.kall === '1'; S.kOpen[x.dataset.kopen] = x.open; } }); return; }
   if (d.och !== undefined) { S.ochF = d.och; render(); return; }
   if (d.qeditc) { const v = $('#qcust')?.value; if (!v) { toast('Chọn khách trước'); return; } editCust(v); return; }

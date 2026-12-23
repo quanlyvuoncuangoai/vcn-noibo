@@ -76,7 +76,7 @@ main>section,main>.segcards,main>.tiles9{margin-bottom:14px}
 '''
 h=h.replace('</style>',css+'</style>',1)
 js=''.join(open(f,encoding='utf-8').read() for f in order)
-js=js.replace('Bản thử: tên khách, số điện thoại, việc là dữ liệu mẫu. Giá gói, giá vốn, quy tắc lấy từ các file thật ngày ${dd(iso(T0))}. Chưa ghi gì vào hệ thống.','Khách, lịch, việc lấy từ Sales OS và Task OS. Tình trạng, người phụ trách, cụm việc lưu trên web ngay, tự gửi về Sheets mỗi 30 phút. Báo giá, hoa hồng lưu trên web; đơn sản phẩm còn là bản thử, chỉ lưu trên máy này.')
+js=js.replace('Bản thử: tên khách, số điện thoại, việc là dữ liệu mẫu. Giá gói, giá vốn, quy tắc lấy từ các file thật ngày ${dd(iso(T0))}. Chưa ghi gì vào hệ thống.','Khách, lịch, việc lấy từ Sales OS và Task OS. Tình trạng, người phụ trách, cụm việc lưu trên web ngay, tự gửi về Sheets mỗi 10 phút. Báo giá, hoa hồng lưu trên web; đơn sản phẩm còn là bản thử, chỉ lưu trên máy này.')
 out=h+'<script>\nconst WS = "doan";\n'+js+'</script></body></html>'
 import os
 open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','app','customer-sale.html'),'w',encoding='utf-8').write(out)

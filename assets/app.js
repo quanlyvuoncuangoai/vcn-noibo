@@ -169,7 +169,7 @@
       <nav class="tabbar">${nav}</nav></div>`;
   }
 
-  /* Hàng chờ chung: lưu trên web trước, tự gửi về Google Sheets mỗi 30 phút. Dòng nhỏ báo còn bao nhiêu thay đổi chờ gửi. */
+  /* Hàng chờ chung: lưu trên web trước, tự gửi về Google Sheets mỗi 10 phút. Dòng nhỏ báo còn bao nhiêu thay đổi chờ gửi. */
   function obLine() {
     const o = S.outbox; if (!o || !(o.rooms || []).length) return '';
     const hm = (t) => t ? new Date(t * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -792,7 +792,9 @@
   function shortcuts() {
     const pend = can('duyetchi') ? D.requests().filter((r) => r._st === 'Chờ duyệt' && !myOver(r)).length : 0;
     const a = SHORTCUTS.filter(([k, , , p]) => !p || can(p));
-    return `<div class="shortcuts">${a.map(([k, ic, n]) => `<button class="sc" data-sc="${k}"><span>${ic}</span>${n}${k === 'duyetchi' && pend ? ` <b class="cnt">${pend}</b>` : ''}</button>`).join('')}</div>`;
+    // 23/12: người chỉ làm một hai phòng, đứng quầy thì có nút vào thẳng phòng (điện thoại khỏi kéo menu dưới tới Các phòng)
+    const my = S.user.role === 'chi' ? [] : ROOMS.filter((r) => ['sale', 'vanhanh', 'lamvuon'].includes(r.key) && can(r.perm));
+    return `<div class="shortcuts">${S.user.role !== 'chi' && can('quay_ban') ? '<a class="sc" href="#quay" style="text-decoration:none;color:inherit"><span>🛒</span>Mở Quầy</a>' : ''}${my.map((r) => `<a class="sc" href="#phong-${r.key}" style="text-decoration:none;color:inherit"><span>${r.ic}</span>${esc(r.name)}</a>`).join('')}${a.map(([k, ic, n]) => `<button class="sc" data-sc="${k}"><span>${ic}</span>${n}${k === 'duyetchi' && pend ? ` <b class="cnt">${pend}</b>` : ''}</button>`).join('')}</div>`;
   }
   function runShortcut(k) {
     if (k === 'quet') { S.calView = 'quay'; S.focusScan = true; if (location.hash === '#lich') render(); else location.hash = '#lich'; return; }
@@ -1126,9 +1128,9 @@
       const ap = boss && self ? approvals() : null;
       return `<div class="hero"><div style="position:relative;z-index:1"><h2>${self ? 'Chào ' + esc(S.user.role === 'chi' ? 'chị Thương' : S.user.name) : 'Hôm nay của ' + esc(hnName())} ${hi < 11 ? '☀️' : hi < 17 ? '🌿' : '🌙'}</h2><p>${fdate(today())}</p>${hnPick()}</div>
         <div class="stats">
-          <a class="st" href="#lich"><b>${doanToday.length}</b><span>đoàn hôm nay</span></a>
-          <a class="st" href="#lich"><b>${leToday.length}</b><span>khách lẻ hôm nay</span></a>
-          <a class="st" href="#lich"><b>${guestsToday}</b><span>người đến hôm nay</span></a>
+          ${can('lich_doan') ? `<a class="st" href="#lich"><b>${doanToday.length}</b><span>đoàn hôm nay</span></a>` : ''}
+          ${can('lich_le') ? `<a class="st" href="#lich"><b>${leToday.length}</b><span>khách lẻ hôm nay</span></a>` : ''}
+          ${can('lich_doan') && can('lich_le') ? `<a class="st" href="#lich"><b>${guestsToday}</b><span>người đến hôm nay</span></a>` : ''}
           <a class="st" href="#viec"><b>${mine.length}</b><span>việc ${esc(who)}${late ? ` · ${late} trễ` : ''}</span></a>
         </div></div>
       ${shortcuts()}
@@ -2935,9 +2937,13 @@
       <label>Nguồn<input name="source" maxlength="80" placeholder="Zalo, Facebook, người quen giới thiệu…"></label>
       <label>Ghi chú<textarea name="note"></textarea></label>
       <div id="kmsg"></div><button class="btn">Thêm vào Sales Pipeline</button></form>`);
-    const f = el.querySelector('#kf');
+    const f = el.querySelector('#kf'); let dupOk = '';
     f.onsubmit = async (e) => {
       e.preventDefault();
+      // 23/12: số điện thoại đã có trong Sales Pipeline hoặc khách cũ thì hỏi lại, tránh hai Sale chăm một trường
+      const d9 = (x) => String(x || '').split('|').map((y) => y.replace(/\D/g, '').slice(-9)).filter((y) => y.length === 9), ph = d9(f.phone ? f.phone.value : '')[0];
+      const old = ph && ph !== dupOk && ((S.data.pipeline || []).map((x) => ({ n: x['Khách hàng'], p: x['SĐT liên hệ'], w: x['Phụ trách'] })).concat((S.data.care || []).map((x) => ({ n: x['Tên đơn vị'], p: x['SĐT ưu tiên'], w: '' })))).find((x) => d9(x.p).includes(ph));
+      if (old) { dupOk = ph; el.querySelector('#kmsg').innerHTML = `<div class="msg err">Số này đã có: <b>${esc(old.n)}</b>${old.w ? ', ' + esc(old.w) + ' phụ trách' : ''}. Đúng là khách khác thì bấm Thêm lần nữa.</div>`; return; }
       const btn = f.querySelector('.btn'); if (btn.disabled) return; btn.disabled = true; btn.textContent = 'Đang thêm…';
       const body = Object.fromEntries(new FormData(f)); body.owner = S.user.role === 'chi' ? '' : S.user.name;
       try { const r = await api('lead', body); el.remove(); S.toast = 'Đã thêm khách ' + ((r.result && r.result.code) || ''); toast(); load(); }
@@ -3019,7 +3025,7 @@
     // 19/12 chị dặn: việc có loại nội bộ và bên ngoài; bên ngoài ghi dòng "Bên ngoài: ai" ở Ghi chú Task OS
     const xm = String(t ? t['Ghi chú'] || '' : '').match(/(^|\n)Bên ngoài:\s*([^\n]*)/), xw0 = xm ? xm[2].trim() : '';
     const cl0 = checksOf(t ? String(t['Ghi chú'] || '').replace(/(^|\n)Bên ngoài:[^\n]*/, '') : '');
-    let combo = cl0.items.length > 0;
+    let combo = cl0.items.length > 0, whoOk = '';
     const el = sheet(`<form class="form" id="nf"><h2>${t ? 'Sửa việc ' + esc(t['Mã']) : 'Thêm việc mới'}</h2>
       <div class="status-pick" id="kind"><button type="button" data-k="0" class="${combo ? '' : 'on'}">Việc đơn</button><button type="button" data-k="1" class="${combo ? 'on' : ''}">Tổ hợp việc (có danh sách)</button></div>
       ${t ? '' : `<label>Theo quy trình (các bước vào thẳng danh sách việc)<select name="wf" id="nfwf"><option value="">Không theo quy trình</option></select></label>`}
@@ -3040,6 +3046,9 @@
       ${t && canCancel() ? '<button type="button" class="btn ghost" id="ncancel" style="margin-top:8px">Hủy việc này</button>' : ''}</form>`);
     const send = async (cancel) => {
       const f = el.querySelector('#nf'), btn = f.querySelector('.btn'); btn.disabled = true;
+      // 23/12: gõ sai tên thì việc không tới ai, nên hỏi lại một lần
+      const la = cancel ? [] : f.who.value.split(/[,;]/).map((x) => x.trim()).filter((x) => x && !names.some((n) => fold(n).split(' ').pop() === fold(x).split(' ').pop()) && fold(x) !== fold(t ? t['Người làm'] : ''));
+      if (la.length && whoOk !== f.who.value) { whoOk = f.who.value; el.querySelector('#nmsg').innerHTML = `<div class="msg err">Chưa có ai tên <b>${esc(la.join(', '))}</b> trong danh sách nhân sự, việc có thể không tới ai. Chọn lại tên, hoặc bấm Giao lần nữa nếu đúng.</div>`; btn.disabled = false; return; }
       let note = f.note.value.trim();
       if (combo) { const items = f.items.value.split('\n').map((x) => x.trim()).filter(Boolean);
         if (!items.length) { el.querySelector('#nmsg').innerHTML = '<div class="msg err">Ghi ít nhất một việc trong danh sách</div>'; btn.disabled = false; return; }
@@ -3200,6 +3209,8 @@
     let kind = INC_KINDS[0][0], level = 'Thường';
     const ck = f.querySelector('#ck');
     f.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { kind = b.dataset.k; ck.style.display = kind === 'Khách phàn nàn' ? '' : 'none'; f.querySelectorAll('[data-k]').forEach((x) => x.classList.toggle('on', x === b)); }));
+    // 23/12: người không tiếp khách (làm vườn…) mở form thì chọn sẵn Cây / khu vườn, khỏi lẫn vào sổ khách phàn nàn
+    if (!canAny(['lich_doan', 'lich_le', 'khach', 'quay_ban'])) f.querySelector('[data-k="Cây / khu vườn"]').click();
     f.querySelectorAll('[data-l]').forEach((b) => (b.onclick = () => { level = b.dataset.l; f.querySelectorAll('[data-l]').forEach((x) => x.classList.toggle('on', x === b)); }));
     f.onsubmit = async (e) => {
       e.preventDefault();
@@ -3332,7 +3343,7 @@
         btn.textContent = 'Đang gửi…';
         const due = f.due && f.due.value ? f.due.value.split('-').reverse().join('/') : '';
         await api('request', { type, amount: f.amount.value, content: f.content.value, due, ref: f.ref ? f.ref.value : '', project: f.project ? f.project.value : '', original: orig ? orig['Mã yêu cầu'] : '', files });
-        el.remove(); S.tcView = 'phieu'; render(); load();
+        el.remove(); S.tcView = 'phieu'; render(); S.toast = 'Đã gửi chị duyệt · ' + type + ' ' + f.amount.value + ' đ'; toast(); load();
       } catch (err) { el.querySelector('#rmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
     };
   }
@@ -3970,7 +3981,7 @@
   // Lưu web trước ở vanhanh-bang-api.php. Đoàn và khách lẻ lấy từ lịch (Sales OS, Đặt vé web), khung 8 bước từ chotdoan.js.
   const PEOPLE_URL='https://docs.google.com/spreadsheets/d/19M3mFaq-9XAl7w0pP-NCs2-8eGt3DwMtXeCrxiyKX5g/edit';
   const VB_TABS=['Hôm nay','Lịch & chốt đoàn','Khu & sự cố','Điều phối nhân sự','Supply','Thu chi','Kết ca','Thưởng'];
-  // Tên hiện cho người dùng (chị chốt 18/12: Vận hành = báo cáo khu, điều phối việc, kiểm kho, việc chị Hương giao, lên kế hoạch tổ chức)
+  // Tên hiện cho người dùng (chị chốt 18/12: Vận hành = báo cáo khu, điều phối việc, kiểm kho, việc chị Thương giao, lên kế hoạch tổ chức)
   const VB_LABEL={'Khu & sự cố':'Khu vườn','Điều phối nhân sự':'Điều phối việc','Supply':'Kho'};
   // Việc Task OS của Vận hành: bộ phận Điều hành, Vận hành, Chăm vườn, Hoạt náo, hoặc người trong đội; chưa xong
   function vbTeamTasks(){const team=new Set((vb.data?.staff||[]).map(p=>fold(p.name)));
@@ -4136,7 +4147,8 @@
     // Chị dặn 19/12: Hôm nay đi theo thứ tự công việc của Vận hành
     const zones=vbVuon(),kd=day.khu||{},kn=zones.filter(z=>kd[z]).length,kbad=zones.filter(z=>kd[z]&&kd[z].st!=='Ổn').length;
     const st=vb.data?.staff||[],work=st.filter(p=>!vbOff(p.name,iso));
-    const TT=vbTeamTasks().sort((a,b)=>vbHuong(b)-vbHuong(a)),hg=TT.filter(vbHuong).length;
+    // 23/12: chỉ việc phải làm hôm nay (hằng ngày, định kỳ hẹn hôm nay, việc giao tới hạn hoặc trễ), không liệt kê việc tháng, quý, năm
+    const TA=vbTeamTasks(),TT=TA.filter(t=>t['Loại']==='Việc giao'?t._d&&days(t._d)<=0:forToday(t)&&!t._done).sort((a,b)=>vbHuong(b)-vbHuong(a)||(a._d||9e15)-(b._d||9e15)),hg=TT.filter(vbHuong).length;
     const SK=['B1 Kiểm khu','B2 Bàn giao việc','B3 Công việc hôm nay','B4 Báo cáo','B5 Kết ca'],sDone=SK.slice(0,4).filter(k=>day.daily[k]).length;
     const stepBox=(n,t,sub,btns,body)=>{const k=SK[n-1],ok=!!day.daily[k];return '<div class="card vb-sbox'+(ok?' ok':'')+'"><div class="vb-step" style="margin:0 0 8px"><span>'+(ok?'✓':n)+'</span><div><b>'+esc(t)+'</b><small>'+sub+'</small></div>'+
       '<label class="vb-sdone"><input type="checkbox" data-vbtick="'+esc(k)+'" '+(ok?'checked ':'')+(day.closed?'disabled':'')+'> Xong bước'+(ok?'<small>'+esc(vbStamp(day.daily[k]).replace(/^ · /,''))+'</small>':'')+'</label></div>'+(btns?'<p class="vh-row" style="margin:0">'+btns+'</p>':'')+(body?'<div style="margin-top:10px">'+body+'</div>':'')+'</div>';};
@@ -4149,8 +4161,8 @@
         '<button type="button" class="btn" data-vbtab="Khu &amp; sự cố">Vào kiểm khu</button>')+
       stepBox(2,'Bàn giao việc cho nhân sự',work.length+' người đi làm'+(off.length?' · '+off.length+' người nghỉ':'')+(()=>{const O=(vb.data?.orders||[]).filter(o=>o.date===iso&&o.st!=='Huỷ'),miss=O.reduce((a,o)=>a+Math.max(0,o.qty-(o.names||[]).length),0);return O.length?' · '+O.length+' order nhân công'+(miss?' · <b style="color:var(--red)">thiếu '+miss+' người</b>':' đủ người'):'';})(),
         '<button type="button" class="btn" data-vbgiao="1">＋ Giao việc</button><button type="button" class="btn ghost" data-vbtab="Điều phối nhân sự">Đặt người, xếp ca</button>')+
-      stepBox(3,'Công việc hôm nay',TT.length+' việc đang mở'+(hg?' · '+hg+' việc chị Hương giao':''),
-        '',list(TT.slice(0,8),taskLi,'Không còn việc nào đang mở.')+(TT.length>8?'<p class="small muted">Còn '+(TT.length-8)+' việc, xem ở trang Việc.</p>':''))+
+      stepBox(3,'Công việc hôm nay',TT.length+' việc cần làm hôm nay'+(hg?' · '+hg+' việc chị Thương giao':''),
+        '',list(TT.slice(0,8),taskLi,'Hôm nay không còn việc nào phải làm.')+(TT.length>8?'<p class="small muted">Còn '+(TT.length-8)+' việc, xem ở trang Việc.</p>':''))+
       (vh.doc&&!vh.doc.boss&&vh.doc.mine?.length?'<div class="card"><h2>Bước được giao cho bạn</h2>'+vh.doc.mine.map(x=>'<div class="vh-line">'+vhTick(x,x.i,x.plan,false)+'</div>').join('')+'</div>':'')+
       stepBox(4,'Báo cáo','Kiểm kê kho, tiếp nhận đoàn và khách lẻ, báo cáo khu '+(day.khuRep?'đã gửi':'chưa gửi'),
         '<button type="button" class="btn" data-vbgo="Supply|check">Kiểm kê kho</button><button type="button" class="btn ghost" data-vbkhurep="1" '+(kn?'':'disabled')+'>Gửi báo cáo khu</button>',
@@ -4188,8 +4200,8 @@
     const week=vhDay(vbDate(),-((vbDate().getDay()+6)%7)),days=Array.from({length:7},(_,i)=>vhDay(week,i));
     const offW=pool.filter(p=>days.some(x=>vbOff(p.name,vhIso(x))));
     const TA=vbTeamTasks().filter(t=>t['Loại']==='Việc giao'),TT=TA.filter(t=>taskGroup(t)!=='Làm vườn'),byP={};TT.forEach(t=>{const k=t['Người làm']||'Chưa có người';(byP[k]=byP[k]||[]).push(t);});
-    const taskCard='<div class="card"><div class="vh-row" style="justify-content:space-between"><h2 style="margin:0">Điều phối việc · '+TT.length+' việc đang mở</h2><button type="button" class="btn" data-vbgiao="1">＋ Giao việc</button></div><p class="small muted">Việc Task OS của đội theo từng người. Việc chị Hương giao có dấu vàng.</p><p style="margin:0 0 8px"><a class="btn ghost" href="#phong-lamvuon">🌱 Mở Phòng Làm vườn · '+(TA.length-TT.length)+' việc giao</a></p>'+
-      (TT.length?Object.entries(byP).sort((a,b)=>b[1].length-a[1].length).map(([n,L])=>'<details class="vb-slip"><summary class="click"><b>'+esc(n)+'</b> · '+L.length+' việc'+(L.some(vbHuong)?' <span class="chip sun">chị Hương giao</span>':'')+(vbOff(n,iso)?' <span class="chip red">nghỉ hôm nay</span>':'')+'</summary>'+list(L,taskLi,'')+'</details>').join(''):'<div class="empty">Đội không còn việc đang mở.</div>')+'</div>';
+    const taskCard='<div class="card"><div class="vh-row" style="justify-content:space-between"><h2 style="margin:0">Điều phối việc · '+TT.length+' việc đang mở</h2><button type="button" class="btn" data-vbgiao="1">＋ Giao việc</button></div><p class="small muted">Việc Task OS của đội theo từng người. Việc chị Thương giao có dấu vàng.</p><p style="margin:0 0 8px"><a class="btn ghost" href="#phong-lamvuon">🌱 Mở Phòng Làm vườn · '+(TA.length-TT.length)+' việc giao</a></p>'+
+      (TT.length?Object.entries(byP).sort((a,b)=>b[1].length-a[1].length).map(([n,L])=>'<details class="vb-slip"><summary class="click"><b>'+esc(n)+'</b> · '+L.length+' việc'+(L.some(vbHuong)?' <span class="chip sun">chị Thương giao</span>':'')+(vbOff(n,iso)?' <span class="chip red">nghỉ hôm nay</span>':'')+'</summary>'+list(L,taskLi,'')+'</details>').join(''):'<div class="empty">Đội không còn việc đang mở.</div>')+'</div>';
     return taskCard+'<div class="vh-row">'+['Tất cả','Hoạt náo viên',...teams].map(x=>'<button type="button" class="btn '+(x===vb.team?'':'ghost')+'" data-vbteam="'+esc(x)+'">'+esc(x)+'</button>').join('')+'<a class="btn ghost" href="'+PEOPLE_URL+'" target="_blank" rel="noopener">Mở People OS</a><a class="btn ghost" href="#nghi">Lịch nghỉ</a></div>'+
       vbOrderCard()+
       '<div class="card"><h2>Xếp người theo vai trò · '+esc(fdate(vbDate()))+'</h2><div class="vb-map">'+zones.map(z=>'<div class="vb-zone '+((day.slot[z]||[]).length?'ok':'')+'"><b>'+esc(z)+' <button type="button" class="btn ghost" style="padding:0 8px;min-height:0;font-size:12px" aria-label="Xếp người làm '+esc(z)+'" data-vbzone="'+esc(z)+'">＋</button></b><div>'+((day.slot[z]||[]).map(n=>'<span class="vb-person">'+esc(n)+'<button type="button" aria-label="Bỏ '+esc(n)+'" data-vbun="'+esc(z)+'|'+esc(n)+'">×</button></span>').join('')||'<small class="muted">Chưa có ai</small>')+'</div></div>').join('')+'</div>'+
@@ -4338,7 +4350,7 @@
     return '<div class="card"><div class="vh-row" style="justify-content:space-between"><h2 style="margin:0">Tồn kho · '+L.length+' mã</h2><button type="button" class="btn" data-vbinew="1">＋ Thêm hàng mới</button></div>'+
       (vb.inew?'<div class="vb-box"><b>Hàng mới</b>'+vbItemForm(vb.inew===1?{}:vb.inew)+'</div>':'')+vbFilters()+
       '<p class="small muted">'+nN+' nguyên vật liệu · '+(L.length-nN)+' hàng hoá · giá trị tồn ước tính <b>'+vbVnd(val)+'</b>. Kho dùng chung với Quầy và Phòng Sản phẩm.</p>'+
-      (L.length?'<div class="scroll"><table class="vbt"><thead><tr><th>Mã</th><th>Tên</th><th>Loại</th><th>Nhóm</th><th>Tồn</th><th>Giá nhập</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty">Không có hàng khớp bộ lọc.</div>')+'</div>';}
+      (L.length?'<div class="scroll"><table class="vbt vb-ton"><thead><tr><th>Mã</th><th>Tên</th><th>Loại</th><th>Nhóm</th><th>Tồn</th><th>Giá nhập</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty">Không có hàng khớp bộ lọc.</div>')+'</div>';}
   function vbSlip(k){const s=vb.sup,f=vbF(k),M=s.mats;
     const opts=Object.entries(M).map(([m,x])=>'<option value="'+esc(x.name+' · '+m)+'">').join('');
     let tot=0;
@@ -4505,6 +4517,8 @@
 #vh .vb-signed{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:#e6f2e7;color:#2d5e37}#vh .vb-ks{margin:0 0 12px}#vh .vb-box{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;background:#fffaf2}#vh tr.vb-low td{background:#fdf0ee}#vh .vb-slip{border-bottom:1px solid var(--line);padding:8px 0}#vh .vb-slip summary{list-style:none}#vh .vb-alert{border-left:5px solid var(--red)}#vh .vb-ck2{flex-direction:row!important;align-items:center;gap:8px}#vh .vb-ck2 input{width:auto!important;min-height:0!important}#vh .vb-bulk{flex:1 1 100%}#vh .vb-bulk textarea{width:100%;font:inherit;font-size:15px;padding:8px;border:1px solid var(--line);border-radius:10px}#vh .vbt td.num{white-space:nowrap}#vh .vbt input{min-width:90px}#vh .vb-form{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:10px 0}#vh .vb-form label,#vh .vb-lb{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);flex:1 1 140px;margin:6px 0}
 #vh .vb-form select,#vh .vb-form input,#vh .vb-lb input,#vh .vb-lb textarea,#vh .vbt input{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink);width:100%}
 #vh .vbt{width:100%;border-collapse:collapse;font-size:14px}#vh .vbt th,#vh .vbt td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:middle}#vh .vbt th{font-size:13px;color:var(--muted)}#vh .scroll{overflow-x:auto}
+#vh .vb-pick>span:first-child{min-width:0;flex:1 1 auto}#vh .vb-pick>.chip{flex:none}
+@media(max-width:640px){#vh .vb-ton,#vh .vb-ton tbody{display:block}#vh .vb-ton thead{display:none}#vh .vb-ton tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}#vh .vb-ton td{display:block;border:0;padding:0}#vh .vb-ton td:nth-child(1){grid-column:1;grid-row:2}#vh .vb-ton td:nth-child(2){grid-column:1;grid-row:1}#vh .vb-ton td:nth-child(3){display:none}#vh .vb-ton td:nth-child(4){grid-column:1;grid-row:3;font-size:13px;color:var(--muted)}#vh .vb-ton td:nth-child(5){grid-column:2;grid-row:1}#vh .vb-ton td:nth-child(6){grid-column:2;grid-row:2}#vh .vb-ton td:nth-child(7){grid-column:2;grid-row:3}#vh .vb-ton td[colspan]{grid-column:1/-1;grid-row:1}#vh .vb-sbox .vb-step{flex-wrap:wrap}#vh .vb-sbox .vb-step>div{flex:1 1 0;min-width:0}#vh .vb-sdone{flex:1 0 100%;margin-left:0;justify-content:center;box-sizing:border-box}}
 #vh{overflow-wrap:anywhere}#vh .vh-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0;font-size:13px}
 #vh .lo-cal{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:10px 0}#vh .lo-h{display:flex;align-items:center;justify-content:space-between;background:var(--sun);color:#2b1d1a;padding:6px 8px}#vh .lo-h b{font-size:17px}#vh .lo-h button{width:44px;height:40px;border:0;border-radius:10px;background:rgba(43,29,26,.12);color:#2b1d1a;font-size:20px;cursor:pointer}
 #vh .lo-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}#vh .lo-w{text-align:center;font-size:13px;font-weight:700;color:var(--muted);padding:6px 0}#vh .lo-c{border:0;border-top:1px solid var(--line);border-left:1px solid var(--line);background:white;color:var(--ink);font:inherit;text-align:left;min-height:78px;padding:5px;display:flex;flex-direction:column;gap:3px;cursor:pointer}#vh .lo-c:nth-child(7n+1){border-left:0}#vh .lo-c b{font-size:14px}#vh .lo-c.old,#vh .lo-c.out{min-height:40px;color:var(--muted);cursor:default}#vh .lo-c.old{cursor:pointer}#vh .lo-c.now b{background:var(--brand);color:white;border-radius:99px;width:26px;height:26px;display:grid;place-items:center}#vh .lo-c.sel{background:#fff2d3;box-shadow:inset 0 0 0 3px var(--sun)}
