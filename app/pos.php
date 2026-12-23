@@ -9,6 +9,8 @@ declare(strict_types=1);
  * so với lần trước, ghi nhật ký huỷ), tiền đếm → 13_ChotNgay, và MỘT dòng tổng thu mỗi hình thức → Nhập nhanh (chị dặn 18/12 11:50).
  */
 
+require_once __DIR__ . '/kho.php';
+
 const POS_SHIP_VIA = ['Nhân viên vườn giao', 'Grab, Be', 'Ahamove', 'Giao hàng nhanh', 'Viettel Post', 'Khách tự lấy'];
 const POS_SHIP_ST = ['Chờ chuẩn bị', 'Đã đóng gói', 'Đang giao', 'Đã giao', 'Giao không được'];
 const POS_CATS = ['Vé & combo', 'Món ăn', 'Nước uống', 'Kem, ăn vặt', 'Nông sản', 'Workshop', 'Bộ kit, quà', 'Dịch vụ thêm', 'Khác'];
@@ -781,6 +783,9 @@ function pos_stock_move(array $lines, int $sign, string $ref, string $by): void
     $flat = []; foreach ($lines as $ln) { [$pc, $q] = $ln; $parts = $ln[2] ?? [];
         if (($pc === '' || empty($bom[$pc])) && $parts) { foreach ($parts as $pt) if (!empty($pt['pc'])) $flat[] = [$pt['pc'], $q * (float) ($pt['q'] ?? 1)]; } else $flat[] = [$pc, $q]; }
     $d = []; foreach ($flat as [$pc, $q]) { if ($pc === '' || $q <= 0 || empty($bom[$pc])) continue; foreach ($bom[$pc] as $l) $d[$l['m']] = ($d[$l['m']] ?? 0) + $l['q'] * $q; }
+    // Nguyên vật liệu không trừ lẻ theo bán. Huỷ hoá đơn cũ (lúc còn trừ lẻ) thì trả lại đúng thứ đã trừ.
+    $was = []; if ($sign > 0 && preg_match('/\S+$/', $ref, $g)) foreach (pos_stock()['log'] as $l) if (($l['k'] ?? '') === 'ban' && ($l['ref'] ?? '') === 'Bán ' . $g[0]) $was += (array) $l['d'];
+    $items = pos_items(); $d = array_filter($d, fn($m) => isset($was[$m]) || ($sign < 0 || !$was) && isset($items[$m]) && kho_ban_tru($items[$m]), ARRAY_FILTER_USE_KEY);
     if (!$d) return;
     $s = pos_stock(); $at = pos_now()->format('d/m/Y H:i');
     foreach ($d as $m => $q) { $s['qty'][$m] = round(($s['qty'][$m] ?? 0) + $sign * $q, 3); }
@@ -790,7 +795,7 @@ function pos_stock_move(array $lines, int $sign, string $ref, string $by): void
 }
 /** Nhóm hàng trong kho (chị dặn 18/12: tách rõ nguyên vật liệu với hàng hoá). */
 const KHO_TYPES = ['nvl' => 'Nguyên vật liệu', 'hh' => 'Hàng hoá'];
-const KHO_CATS = ['Vật tư workshop', 'Nước uống', 'Bánh kẹo', 'NVL món ăn', 'Dụng cụ, vật dụng', 'Khác'];
+const KHO_CATS = ['Vật tư workshop', 'Nước uống', 'Bánh kẹo', 'NVL món ăn', 'Bao bì', 'Kẹo bông gòn', 'Pha chế', 'Dụng cụ, vật dụng', 'Decor', 'Máy móc', 'Quần áo', 'Khác'];
 
 /** Danh mục kho = nguyên vật liệu Product OS + hàng Vận hành tự thêm (data/kho_items.json). Mỗi mã: name, type, cat, u, price, src. */
 function pos_items(): array
@@ -799,17 +804,20 @@ function pos_items(): array
     $o = [];
     try { $mats = pos_bom()['mats'] ?? []; } catch (Throwable $e) { $mats = jload('pos_bom', [])['mats'] ?? []; }
     foreach ($mats as $id => $m) {
+        if (kho_skip((string) $id, $m)) continue; // không phải hàng tồn (chị duyệt 23/12)
         $v = $over[$id] ?? [];
         // Dòng chi phí (nhân sự, phí đối tác, thuê…) của công thức Product OS không phải hàng trong kho (chạy thử 19/12)
         if (!isset($v['cat']) && (preg_match('/chi phí|phí đối tác|nhân sự|nhân công|thuê|dịch vụ|vận chuyển|khấu hao/iu', (string) ($m['cat'] ?? '')) || preg_match('/^(chi phí|phí )/iu', (string) ($m['name'] ?? '')))) continue;
         $o[$id] = ['name' => (string) $m['name'], 'type' => $v['type'] ?? 'nvl', 'cat' => $v['cat'] ?? ((string) ($m['cat'] ?? '') ?: 'NVL món ăn'), 'u' => (string) ($m['u'] ?? ''),
             'price' => (float) ($v['price'] ?? ($m['cost'] ?? 0)), 'sup' => (string) ($v['sup'] ?? ''), 'src' => 'pos'];
     }
+    foreach (KHO_THEM as $id => $n) $o[$id] = ['name' => $n, 'type' => $over[$id]['type'] ?? 'nvl', 'cat' => $over[$id]['cat'] ?? 'Bao bì', 'u' => 'kg', 'price' => (float) ($over[$id]['price'] ?? 0), 'sup' => (string) ($over[$id]['sup'] ?? ''), 'src' => 'pos'];
     foreach ($k['items'] ?? [] as $id => $m) $o[$id] = $m + ['src' => 'vh', 'price' => 0, 'sup' => ''];
     foreach (array_keys($k['hide'] ?? []) as $id) unset($o[$id]);
     // 23/12: nước đóng chai, lon có bán ở quầy mà kho chưa có mã thì tự có mặt trong kho (mã = mã món), để đếm được
     foreach (pos_drink_menu() as $pc => $name) if (!isset($o[$pc]) && !isset($k['hide'][$pc]) && !pos_drink_item($name, $o))
         $o[$pc] = ['name' => $name, 'type' => 'hh', 'cat' => 'Nước uống', 'u' => 'Chai/lon', 'price' => 0, 'sup' => '', 'src' => 'menu'];
+    foreach ($o as $id => $m) { [$su, $f] = kho_unit((string) $m['u']); $o[$id] += ['khu' => kho_khu((string) $id, $m), 'su' => $su, 'f' => $f]; }
     return $o;
 }
 /* ---------- Nước đóng chai, lon: nối món ở quầy với mã hàng trong kho (23/12: bán Coca mà kho Coca không trừ vì hai mã khác nhau) ---------- */
@@ -847,26 +855,17 @@ function pos_drink_links(): array
 
 /* ---------- Kiểm quầy đầu ngày. Chị dặn 23/12: bạn đứng quầy chỉ kiểm nước uống và bánh kẹo tuổi thơ; người pha chế đếm ly, cân nguyên liệu;
    nguyên liệu bếp, bao bì, vật tư workshop là việc của Quản lý vận hành (Duy), Duy giao người khác đếm được: trang kiemkho.php. Món đặt ngoài không kiểm. ---------- */
-const POS_KIEM_PARTS = ['quay' => 'Quầy', 'pha' => 'Pha chế', 'bep' => 'Nguyên liệu bếp', 'baobi' => 'Bao bì', 'ws' => 'Vật tư workshop'];
-function pos_kiem_part(string $id, array $m, array $drinks): array
-{
-    $c = (string) $m['cat'];
-    if ($c === 'Nước uống' || isset($drinks[$id])) return ['quay', 'Nước uống'];
-    if ($c === 'Bánh kẹo' || $c === 'Hàng mua bán lại') return ['quay', 'Bánh kẹo tuổi thơ'];
-    if (preg_match('/^pha chế/iu', $c)) return preg_match('/^nước uống/iu', (string) $m['name']) ? ['', ''] : ['pha', preg_match('/^ly\s?\d/iu', (string) $m['name']) ? 'Ly' : 'Nguyên liệu pha nước'];
-    if (preg_match('/^nguyên liệu f&b|^nvl món ăn/iu', $c)) return preg_match('/^(nước nấu|đá sơ chế)/iu', (string) $m['name']) ? ['', ''] : ['bep', 'Nguyên liệu bếp'];
-    if (preg_match('/^bao bì/iu', $c)) return ['baobi', 'Bao bì'];
-    if (preg_match('/^(vật tư|dụng cụ)/iu', $c)) return preg_match('/^(suất|nước uống chung)/iu', (string) $m['name']) ? ['', ''] : ['ws', $c];
-    return ['', ''];
-}
+/** Quầy kiểm hai phần: quay (nước uống, bánh kẹo), pha (pha chế). Các khu còn lại kiểm bằng phiếu ở kiemkho.php. */
+const POS_KIEM_QUAY = ['nuoc' => 'quay', 'keo' => 'quay', 'pha' => 'pha'];
 function pos_kiem_items(): array
 {
-    $out = []; $ord = ['Nước uống', 'Bánh kẹo tuổi thơ', 'Ly']; $drinks = pos_drink_menu();
+    $out = [];
     foreach (pos_items() as $id => $m) {
-        [$p, $g] = pos_kiem_part((string) $id, $m, $drinks); if ($p === '') continue;
+        $p = POS_KIEM_QUAY[$m['khu']] ?? ''; if ($p === '') continue;
+        $g = $p === 'quay' ? KHO_KHU[$m['khu']][0] : (preg_match('/^ly\s?\d/iu', (string) $m['name']) ? 'Ly' : 'Nguyên liệu pha nước');
         $out[] = ['m' => (string) $id, 'name' => $m['name'], 'cat' => $g, 'u' => trim(preg_replace('/\s*\(giả định\)/u', '', (string) $m['u'])), 'p' => $p];
     }
-    $n = fn($x) => ($i = array_search($x['cat'], $ord, true)) === false ? 9 : $i;
+    $ord = ['Nước uống', 'Bánh kẹo tuổi thơ', 'Ly']; $n = fn($x) => ($i = array_search($x['cat'], $ord, true)) === false ? 9 : $i;
     usort($out, fn($a, $b) => [$n($a), pos_key($a['name'])] <=> [$n($b), pos_key($b['name'])]);
     return $out;
 }
@@ -876,12 +875,12 @@ function pos_kiem_parts_today(): array { return jload('pos_kiem_phan', [])[pos_n
 /** Lưu lần kiểm: ghi phiếu kiểm kho (PK-, về Supply OS) và tóm tắt trong ngày (lệch, sắp hết). */
 function pos_kiem_save(array $in, string $by): array
 {
-    $part = isset(POS_KIEM_PARTS[$in['part'] ?? '']) ? $in['part'] : 'quay';
+    $part = isset(KHO_KHU[$in['part'] ?? '']) ? $in['part'] : 'quay';
     $lines = []; foreach (array_slice((array) ($in['lines'] ?? []), 0, 300) as $l) if (isset($l['m'], $l['qty']) && $l['qty'] !== '' && is_numeric(str_replace(',', '.', (string) $l['qty']))) $lines[] = ['m' => (string) $l['m'], 'qty' => str_replace(',', '.', (string) $l['qty'])];
     if (!$lines) throw new RuntimeException('Chưa đếm món nào');
-    $now = pos_now(); $note = trim(($part === 'quay' ? 'Kiểm quầy đầu ngày ' : 'Kiểm ' . mb_strtolower(POS_KIEM_PARTS[$part]) . ' ') . $now->format('d/m') . '. ' . mb_substr(trim((string) ($in['note'] ?? '')), 0, 150));
+    $now = pos_now(); $note = trim(($part === 'quay' ? 'Kiểm quầy đầu ngày ' : 'Kiểm ' . mb_strtolower(KHO_KHU[$part][0]) . ' ') . $now->format('d/m') . '. ' . mb_substr(trim((string) ($in['note'] ?? '')), 0, 150));
     $st0 = pos_stock(); $mats = pos_items();
-    pos_stock_act('check', ['lines' => $lines, 'note' => $note], 'Quầy · ' . $by, 'quay');
+    pos_stock_act('check', ['lines' => $lines, 'note' => $note], (($in['src'] ?? '') === 'vh' ? 'Vận hành · ' : 'Quầy · ') . $by, ($in['src'] ?? '') === 'vh' ? 'vh' : 'quay');
     $st = pos_stock(); $lech = []; $low = [];
     foreach ($lines as $l) { $m = $l['m']; $was = (float) ($st0['qty'][$m] ?? 0); $q = (float) $l['qty']; $nm = $mats[$m]['name'] ?? $m;
         if (abs($q - $was) > 0.001) $lech[] = ['n' => $nm, 'was' => $was, 'q' => $q, 'u' => $mats[$m]['u'] ?? ''];
@@ -916,22 +915,26 @@ function pos_item_save(array $in, string $by): array
     $price = max(0, (float) str_replace(',', '.', (string) ($in['price'] ?? 0)));
     $sup = mb_substr(trim((string) ($in['sup'] ?? '')), 0, 80);
     $id = (string) ($in['id'] ?? '');
+    $sizes = $cat === 'Quần áo' ? array_values(array_unique(array_filter(array_map(fn($z) => mb_substr(trim($z), 0, 12), preg_split('/[,;\/]+/', (string) ($in['size'] ?? '')))))) : [];
     $all = pos_items();
-    return pos_lock(function () use ($id, $name, $type, $cat, $u, $price, $sup, $by, $all) {
+    return pos_lock(function () use ($id, $name, $type, $cat, $u, $price, $sup, $by, $all, $sizes) {
         $k = jload('kho_items', []); $k['items'] = $k['items'] ?? []; $k['over'] = $k['over'] ?? [];
         $at = pos_now()->format('d/m/Y H:i'); $alert = null;
         if ($id === '') {
             if (mb_strlen($name) < 2) throw new RuntimeException('Ghi tên hàng');
             foreach ($all as $x) if (mb_strtolower($x['name']) === mb_strtolower($name)) throw new RuntimeException('Đã có hàng tên này trong kho');
             if ($u === '') throw new RuntimeException('Ghi đơn vị tính (kg, chai, gói…)');
-            $k['seq'] = (int) ($k['seq'] ?? 0) + 1; $id = 'K' . str_pad((string) $k['seq'], 4, '0', STR_PAD_LEFT);
-            $k['items'][$id] = ['name' => $name, 'type' => $type, 'cat' => $cat, 'u' => $u, 'price' => $price, 'sup' => $sup, 'by' => $by, 'at' => $at];
+            // Mã theo kho: DC0001 decor, MM0001 máy móc, QA0001 quần áo…; quần áo mỗi size một mã
+            $pre = KHO_KHU[kho_khu('', ['cat' => $cat])][3]; $names = $sizes ? array_map(fn($z) => $name . ' · size ' . $z, $sizes) : [$name];
+            foreach ($names as $n) foreach ($all as $x) if (mb_strtolower($x['name']) === mb_strtolower($n)) throw new RuntimeException('Đã có ' . $n . ' trong kho');
+            foreach ($names as $name) { $k['seqs'][$pre] = (int) ($k['seqs'][$pre] ?? 0) + 1; $id = $pre . str_pad((string) $k['seqs'][$pre], 4, '0', STR_PAD_LEFT);
+            $k['items'][$id] = ['name' => $name, 'type' => $type, 'cat' => $cat, 'u' => $u, 'price' => $price, 'sup' => $sup, 'by' => $by, 'at' => $at]; }
         } else {
             if (!isset($all[$id])) throw new RuntimeException('Không thấy mã hàng');
             $old = (float) $all[$id]['price'];
             if (isset($k['items'][$id])) $k['items'][$id] = array_merge($k['items'][$id], ['type' => $type, 'cat' => $cat, 'price' => $price, 'sup' => $sup] + ($name !== '' ? ['name' => $name] : []) + ($u !== '' ? ['u' => $u] : []));
             else $k['over'][$id] = ['type' => $type, 'cat' => $cat, 'price' => $price, 'sup' => $sup];
-            if ($old > 0 && abs($price - $old) >= 0.5) $alert = ['m' => $id, 'name' => $all[$id]['name'], 'old' => $old, 'new' => $price, 'u' => $all[$id]['u'], 'by' => $by, 'at' => $at, 'ref' => 'Sửa giá'];
+            if ($old > 0 && abs($price - $old) * $all[$id]['f'] >= 0.5) $alert = ['m' => $id, 'name' => $all[$id]['name'], 'old' => $old * $all[$id]['f'], 'new' => $price * $all[$id]['f'], 'u' => $all[$id]['su'], 'by' => $by, 'at' => $at, 'ref' => 'Sửa giá'];
         }
         if ($alert) { $k['alerts'][] = $alert; $k['alerts'] = array_slice($k['alerts'], -300); }
         jsave('kho_items', $k);
@@ -987,7 +990,7 @@ function pos_stock_act(string $kind, array $in, string $by, string $src = 'quay'
             $k = jload('kho_items', []); $at = pos_now()->format('d/m/Y H:i');
             foreach ($pr as $m => $p) {
                 $old = (float) ($mats[$m]['price'] ?? 0);
-                if ($old > 0 && abs($p - $old) >= 0.5) $alerts[] = ['m' => $m, 'name' => $mats[$m]['name'], 'old' => $old, 'new' => $p, 'u' => $mats[$m]['u'], 'by' => $by, 'at' => $at, 'ref' => 'Phiếu nhập ' . ($s['last'] ?? '')];
+                if ($old > 0 && abs($p - $old) * $mats[$m]['f'] >= 0.5) $alerts[] = ['m' => $m, 'name' => $mats[$m]['name'], 'old' => $old * $mats[$m]['f'], 'new' => $p * $mats[$m]['f'], 'u' => $mats[$m]['su'], 'by' => $by, 'at' => $at, 'ref' => 'Phiếu nhập ' . ($s['last'] ?? '')];
                 if (isset($k['items'][$m])) $k['items'][$m]['price'] = $p; else $k['over'][$m] = array_merge($k['over'][$m] ?? ['type' => $mats[$m]['type'], 'cat' => $mats[$m]['cat']], ['price' => $p]);
                 if (!empty($in['sup'])) { if (isset($k['items'][$m])) $k['items'][$m]['sup'] = mb_substr((string) $in['sup'], 0, 80); else $k['over'][$m]['sup'] = mb_substr((string) $in['sup'], 0, 80); }
             }

@@ -166,18 +166,17 @@ function vDebts() {
     ncc: ['Vườn nợ nhà cung cấp', s(ncc), live(ncc).length + ' khoản', 'r', () => debtBlock('dncc', 'Vườn nợ nhà cung cấp, người khác', ncc, ['Trả', 'PC', 'trả'], 'Không nợ nhà cung cấp nào.'), lateN(ncc)],
     chi: ['Sắp phải chi · 30 ngày', fout.reduce((t, x) => t + x.v, 0), fout.length + ' khoản', 'r', () => `<div class="box" style="margin-top:14px"><div class="sech"><h2>Sắp phải chi · 30 ngày</h2><a class="lnk" href="#tien">Xem dòng tiền</a></div>${flowList(fout, 'neg')}</div>`, 0],
     khach: ['Khách, đoàn nợ vườn', s(ar) + bkS, live(ar).length + bk.length + wk.length + ' khoản', 'g', () => debtBlock('dar', 'Phải thu (AR)', ar, ['Thu', 'PT', 'thu'], 'Chưa có khoản phải thu nào ghi trong sổ AR.') + `<div class="box" style="margin-top:14px"><div class="sech"><h2>Đoàn, khách lẻ còn phải thu</h2></div>${bkList || '<div class="empty">Không có đoàn, vé nào còn phải thu.</div>'}</div>`, lateN(ar)],
-    tu: ['Tạm ứng chưa quyết toán', s(tu), live(tu).length + ' khoản', '', () => debtBlock('dtu', 'Tạm ứng · ai đang giữ tiền vườn', tu, ['Thu hoàn ứng', 'PT', 'thu'], 'Không có khoản tạm ứng.'), lateN(tu)],
     thu: ['Sắp thu · 30 ngày', fin.reduce((t, x) => t + x.v, 0), fin.length + ' khoản', 'g', () => `<div class="box" style="margin-top:14px"><div class="sech"><h2>Sắp thu · 30 ngày</h2><a class="lnk" href="#tien">Xem dòng tiền</a></div>${flowList(fin, 'pos')}</div>`, 0],
   };
   const sel = UI.dk || '';
   const tile = (k) => { const [n, v, u, c, , late] = T[k]; return `<div class="kc click ${sel === k ? 'sel' : ''}" data-dk="${k}"><div class="n">${n}</div><div class="v ${c} money">${money(v)}</div><div class="u">${u}${late ? ` · <b class="red">${late} quá hạn</b>` : ''} ${sel === k ? '▴' : '▾'}</div></div>`; };
-  const apT = s(owner) + s(ncc), arT = s(ar) + bkS + s(tu);
+  const apT = s(owner) + s(ncc), arT = s(ar) + bkS;
   return `<div class="sech" style="margin:2px 0 8px"><h2>Phải trả (AP) <small>vườn nợ người khác · ${vnd(apT)}</small></h2></div>
     <div class="g3">${['owe', 'ncc', 'chi'].map(tile).join('')}</div>
     ${['owe', 'ncc', 'chi'].includes(sel) ? T[sel][4]() : ''}
-    <div class="sech" style="margin:18px 0 8px"><h2>Phải thu (AR) <small>người khác nợ vườn, tạm ứng · ${vnd(arT)}</small></h2></div>
-    <div class="g3">${['khach', 'tu', 'thu'].map(tile).join('')}</div>
-    ${['khach', 'tu', 'thu'].includes(sel) ? T[sel][4]() : ''}
+    <div class="sech" style="margin:18px 0 8px"><h2>Phải thu (AR) <small>người khác nợ vườn · ${vnd(arT)}</small></h2></div>
+    <div class="g3">${['khach', 'thu'].map(tile).join('')}</div>
+    ${['khach', 'thu'].includes(sel) ? T[sel][4]() : ''}
     <p class="muted sm" style="margin:14px 0 0">Bấm một ô để xem chi tiết, bấm lại để thu gọn. Trả / Thu: lập phiếu chi hoặc phiếu thu gắn mã khoản nợ; Tài chính đối soát sang sổ 06 (cột Mã khoản nợ) thì số "Còn" tự giảm. Tiền đoàn tạm tính bằng giá gói × số bé, trừ phần đã thu trong sổ.</p>`;
 }
 function debtAct(id, code) {

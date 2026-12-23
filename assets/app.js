@@ -796,8 +796,8 @@
     const qdel = el.querySelector('#qdel');
     if (qdel) qdel.onclick = async () => {
       let why = '';
-      if (S.user.role === 'chi') { if (!confirm('Xoá khoản ' + code + ' (' + money(x['Số tiền']) + ')? Khoản ẩn khỏi sổ, dòng Sheets ghi "Loại · xoá".')) return; }
-      else { why = prompt('Xin chị xoá khoản ' + code + '. Vì sao xoá?'); if (why === null) return; }
+      if (S.user.role === 'chi') { if (!await askOk('Xoá khoản ' + code + ' (' + money(x['Số tiền']) + ')?\nKhoản ẩn khỏi sổ, dòng Sheets ghi "Loại · xoá".', 'Xoá')) return; }
+      else { why = await askText('Xin chị xoá khoản ' + code + '. Vì sao xoá?', 'Gửi chị duyệt'); if (why === null) return; }
       qdel.disabled = true;
       try { const j = await api('quickEdit', { code, delete: 1, why }); el.remove(); sxAfter(j, code, () => { x['Trạng thái'] = 'Loại · xoá'; }); render(); toast(); load(); }
       catch (err) { qdel.disabled = false; el.querySelector('#qdmsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
@@ -818,15 +818,17 @@
   /* Nội dung phiếu Duy chuyển từ sổ cũ có đuôi "| Ngày ghi sổ gốc: … | Hình thức: …": tên ngắn ở trên, phần đuôi để dòng nhỏ */
   const isSua = (r) => /^SUA_/.test(r['Mã yêu cầu'] || '') || r['Loại phiếu'] === 'Sửa phiếu';
   const cleanT = (t) => { const a = String(t || '').split(/\s*\|\s*/); return { t: a[0] || String(t || ''), more: a.slice(1).filter((x) => !/^Chứng từ:/.test(x)).join(' · ') }; };
+  /* 23/12 chị dặn: phiếu TU_ là vườn trả lại tiền nhân viên đã bỏ ra, không gọi là tạm ứng (trên sổ vẫn giữ loại cũ) */
+  const typeN = (t) => t === 'Tạm ứng' ? 'Trả lại tiền đã chi' : t;
   const reqType = (r) => r['Loại phiếu'] || (/^TU_/.test(r['Mã yêu cầu']) ? 'Tạm ứng' : /^SUA_/.test(r['Mã yêu cầu']) ? 'Sửa phiếu' : 'Đề nghị chi');
   const sxWaitFor = (code) => (S.data.sx || []).find((x) => x.st === 'wait' && x.code === code);
   const reqLi = (r) => { const c = cleanT(r['Nội dung']), sw = sxWaitFor(r['Mã yêu cầu']); return `<li class="click" data-req="${esc(r['Mã yêu cầu'])}"><div class="when">${esc(String(r['Ngày yêu cầu'] || '').slice(0, 5))}</div><div class="body">
       <div class="t">${esc(c.t)} ${sw ? '<span class="chip red">⏳ chờ chị duyệt ' + (sw.op === 'delete' ? 'xoá' : 'sửa') + '</span>' : ''}</div>
-      <div class="s">${esc([reqType(r), r['Người yêu cầu'], r['Hạn chi'] ? 'cần trước ' + r['Hạn chi'] : '', c.more].filter(Boolean).join(' · '))}</div></div>
+      <div class="s">${esc([typeN(reqType(r)), r['Người yêu cầu'], r['Hạn chi'] ? 'cần trước ' + r['Hạn chi'] : '', c.more].filter(Boolean).join(' · '))}</div></div>
       <div style="text-align:right"><div class="num out">${money(r['Số tiền đề nghị'])}</div>${reqOver(r) ? '<span class="chip red" title="Vượt mức quản lý được chi, chờ chị duyệt">Chờ chi</span>' : chip(r._st === 'Chờ thanh toán' ? 'Đã duyệt · chờ chuyển tiền' : r._st)}</div></li>`; };
   /** Yêu cầu sửa, xoá thu chi (21/12): người khác sửa → chờ chị duyệt. Chị bấm Đồng ý là web đổi khoản đó. */
   const SXL = { type: 'Loại', amount: 'Số tiền', content: 'Nội dung', due: 'Hạn chi', project: 'Dự án', ref: 'Mã booking', decision: 'Trạng thái', date: 'Ngày', method: 'Hình thức' };
-  const sxLi = (x) => `<li><div class="body"><div class="row"><span class="chip ${x.op === 'delete' ? 'red' : 'sun'}">${x.op === 'delete' ? '🗑 Xin xoá' : '✏️ Xin sửa'}</span><span class="small muted">${esc(x.kind === 'req' ? x.tk || 'Phiếu' : (x.tk || '') + ' đã ghi')} · ${esc(x.code)} · ${esc(x.by)} · ${esc(x.at)}</span></div>
+  const sxLi = (x) => `<li><div class="body"><div class="row"><span class="chip ${x.op === 'delete' ? 'red' : 'sun'}">${x.op === 'delete' ? '🗑 Xin xoá' : '✏️ Xin sửa'}</span><span class="small muted">${esc(x.kind === 'req' ? typeN(x.tk || 'Phiếu') : (x.tk || '') + ' đã ghi')} · ${esc(x.code)} · ${esc(x.by)} · ${esc(x.at)}</span></div>
       <div class="t" style="margin-top:3px">${esc(cleanT(x.title).t)} · <b>${money(x.amt)}</b></div>
       ${x.op === 'delete' ? '' : Object.entries(x.diff || {}).map(([k, [o, n]]) => `<div class="s">${esc(SXL[k] || k)}: <s>${esc(String(o || '(trống)').slice(0, 80))}</s> → <b>${esc(String(n || '(trống)').slice(0, 80))}</b></div>`).join('')}
       ${x.why ? `<div class="s">💬 ${esc(x.why)}</div>` : ''}</div>
@@ -1487,7 +1489,7 @@
           <ul class="list">${sxW.map(sxLi).join('')}${suaOlds.map(suaOld).join('')}</ul>
           <p class="small muted" style="margin:6px 0 0">${boss ? 'Chị bấm Đồng ý thì khoản đó đổi ngay, Sheets nhận ở đợt gửi tới. Không thì khoản giữ nguyên.' : 'Chỉ chị sửa, xoá là đổi ngay. Yêu cầu của bạn chờ chị duyệt.'}</p></div>` : '';
       const add = can('thuchi') || can('denghi') ? '<button class="btn sun" id="addtc">＋ Ghi khoản tiền</button>' : '';
-      return `<div class="filters"><span class="small muted">Thu, chi, xin tạm ứng, đề nghị chi: ghi ở một chỗ</span><div class="row" style="margin-left:auto">${add}</div></div>
+      return `<div class="filters"><span class="small muted">Thu, chi, đề nghị chi: ghi ở một chỗ</span><div class="row" style="margin-left:auto">${add}</div></div>
         ${sxBox}
         <div class="vp-tiles">${canPhieu ? tile('wait', 'vc4', '⏳', wait.length, 'Chờ duyệt', sumv(wait, 'Số tiền đề nghị')) + tile('over', 'vc9', '⚠️', over.length, 'Chờ chi · chị duyệt', sumv(over, 'Số tiền đề nghị')) + tile('pay', 'vc5', '💸', topay.length, 'Duyệt rồi, chờ chuyển tiền', sumv(topay, 'Số tiền đề nghị')) : ''}
           ${canNhanh ? tile('nopf', 'vc2', '📷', noPf.length, 'Thiếu ảnh chứng từ', 'bấm khoản để thêm ảnh') : ''}</div>
@@ -1555,7 +1557,7 @@
     // Kho chung (Supply): cùng trang kho trong Phòng Vận hành. Người Quầy có quyền kho cũng nhập, xuất, huỷ, kiểm như nhau (chị dặn 19/12)
     kho() {
       vb.src = can('phong_vanhanh') ? '' : 'quay';
-      return vhStyle + `<div id="vh"><div class="crumb csbar"><span class="muted small">Kho chung của Quầy và Vận hành. Mỗi phiếu nhập, xuất, huỷ, kiểm tự ghi về Supply OS · Nhật ký kho noibo.</span>${can('quay_ban') ? '<a href="#quay">‹ Về quầy</a>' : ''}${S.user.role === 'chi' || can('phong_vanhanh') || can('quay_kho') ? '<a href="kiemkho.php">✅ Kiểm bếp, bao bì, workshop</a>' : ''}</div>` + vbSupplyView() + '</div>';
+      return vhStyle + `<div id="vh"><div class="crumb csbar"><span class="muted small">Kho chung của Quầy và Vận hành. Mỗi phiếu nhập, xuất, huỷ, kiểm tự ghi về Supply OS · Nhật ký kho noibo.</span>${can('quay_ban') ? '<a href="#quay">‹ Về quầy</a>' : ''}</div>` + vbSupplyView() + '</div>';
     },
 
     // Quầy bán hàng (thay KiotViet, chị chốt 18/12): bán món, QR chuyển khoản, in bill 80mm, chốt quầy
@@ -2755,6 +2757,16 @@
       new MutationObserver((_, mo) => { if (!el.isConnected) { mo.disconnect(); fin(false); } }).observe(document.body, { childList: true });
     });
   }
+  /** Hỏi một câu có ô ghi, ngay trên trang. App Claude trên máy tính không mở được khung prompt() nên nút bấm như bị đơ (chị báo 23/12). Đóng = null. */
+  function askText(msg, ok = 'Gửi', ph = '') {
+    return new Promise((res) => {
+      const el = sheet(`<h2 style="margin-top:0">${esc(msg).replace(/\n/g, '<br>')}</h2><div class="form"><textarea rows="3" data-asktx placeholder="${esc(ph)}"></textarea><button type="button" class="btn sun" data-askok>${esc(ok)}</button></div>`);
+      let done = false; const fin = (v) => { if (done) return; done = true; el.remove(); res(v); };
+      el.querySelector('[data-askok]').onclick = () => fin(el.querySelector('[data-asktx]').value.trim());
+      new MutationObserver((_, mo) => { if (!el.isConnected) { mo.disconnect(); fin(null); } }).observe(document.body, { childList: true });
+      setTimeout(() => el.querySelector('[data-asktx]').focus(), 30);
+    });
+  }
   function sheet(html) {
     const el = document.createElement('div');
     el.className = 'sheet';
@@ -2818,7 +2830,7 @@
   }
 
   /** Việc đếm kho Quản lý vận hành giao (kiemkho.php ghi link này ở Ghi chú). */
-  const kiemLink = (t) => (String(t['Ghi chú'] || '').match(/kiemkho\.php\?p=(?:bep|baobi|ws)\b/) || [''])[0];
+  const kiemLink = (t) => (String(t['Ghi chú'] || '').match(/kiemkho\.php\?p=\w+(?:&k=[\w-]+)?/) || [''])[0];
   function openTask(code) {
     const t = D.tasks().find((x) => x['Mã'] === code);
     if (!t) return;
@@ -3492,9 +3504,9 @@
   function openRequest(orig) {
     const pj = D.projects();
     const types = orig ? ['Sửa phiếu'] : ['Đề nghị chi', 'Tạm ứng', 'Chờ chi'];
-    const el = sheet(`<form class="form" id="rf2"><h2>${orig ? 'Đề nghị sửa phiếu ' + esc(orig['Mã yêu cầu']) : 'Đề nghị chi / tạm ứng'}</h2>
+    const el = sheet(`<form class="form" id="rf2"><h2>${orig ? 'Đề nghị sửa phiếu ' + esc(orig['Mã yêu cầu']) : 'Đề nghị chi'}</h2>
       ${orig ? `<div class="banner" style="margin:0">Phiếu gốc: ${esc(orig['Nội dung'])} · <b>${money(orig['Số tiền đề nghị'])}</b>. Phiếu gốc giữ nguyên, phiếu sửa này chờ chị duyệt.</div>` : ''}
-      <div class="tt" ${types.length > 2 ? 'style="grid-template-columns:repeat(3,1fr)"' : ''}>${types.map((t, i) => `<button type="button" data-y="${t}" class="thu ${i === 0 ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <div class="tt" ${types.length > 2 ? 'style="grid-template-columns:repeat(3,1fr)"' : ''}>${types.map((t, i) => `<button type="button" data-y="${t}" class="thu ${i === 0 ? 'on' : ''}">${typeN(t)}</button>`).join('')}</div>
       ${orig ? '' : '<div class="small muted" id="rtip" style="display:none">Chờ chi: khoản vượt mức quản lý được chi, chỉ chị duyệt.</div>'}
       <label>${orig ? 'Số tiền đúng (sau khi sửa)' : 'Số tiền'}<input name="amount" inputmode="numeric" placeholder="Ví dụ 1.500.000" required></label>
       <label>${orig ? 'Sửa gì, vì sao' : 'Nội dung, chi cho việc gì'}<textarea name="content" required placeholder="${orig ? 'Ví dụ: ghi nhầm 1.500.000, đúng là 1.050.000 theo hoá đơn' : 'Ví dụ: mua 20 bao phân bón cho vườn rau'}"></textarea></label>
@@ -3533,15 +3545,17 @@
       e.stopPropagation(); if (b.disabled) return;
       const id = b.dataset.sxok || b.dataset.sxno, ok = !!b.dataset.sxok;
       let note = '';
-      if (!ok) { note = prompt('Không duyệt yêu cầu này. Ghi lý do (không bắt buộc):', ''); if (note === null) return; }
+      if (!ok) { note = await askText('Không duyệt yêu cầu này. Ghi lý do (không bắt buộc)', 'Không duyệt'); if (note === null) return; }
       root.querySelectorAll('[data-sxok],[data-sxno]').forEach((x) => (x.disabled = true)); b.textContent = '⏳';
-      try { await api('sxDecide', { id, ok: ok ? 1 : 0, note }); S.toast = ok ? 'Đã đồng ý, khoản đã đổi' : 'Đã không duyệt, khoản giữ nguyên'; render(); toast(); load(); }
-      catch (err) { alert(err.message); render(); }
+      // Đổi ngay trên màn hình: trước đây vẽ lại bằng danh sách cũ, nút Đồng ý hiện lại y như chưa bấm
+      const mark = (st) => { const x = (S.data.sx || []).find((o) => o.id === id); if (x) x.st = st; };
+      try { await api('sxDecide', { id, ok: ok ? 1 : 0, note }); mark(ok ? 'ok' : 'no'); S.toast = ok ? 'Đã đồng ý, khoản đã đổi' : 'Đã không duyệt, khoản giữ nguyên'; render(); toast(); load(); }
+      catch (err) { if (/đã xử lý rồi/.test(err.message)) mark('ok'); render(); alertMsg(err.message); load(); }
     }));
     root.querySelectorAll('[data-suadone]').forEach((b) => (b.onclick = async (e) => {
       e.stopPropagation(); if (b.disabled) return; b.disabled = true;
       try { await api('reqEdit', { code: b.dataset.suadone, decision: 'Đã xoá' }); const o = (S.data.requests || []).find((x) => x['Mã yêu cầu'] === b.dataset.suadone); if (o) o['Quyết định'] = 'Đã xoá'; S.toast = 'Đã ẩn yêu cầu sửa cũ'; render(); toast(); }
-      catch (err) { b.disabled = false; alert(err.message); }
+      catch (err) { b.disabled = false; alertMsg(err.message); }
     }));
   }
   /** Nút "＋ Ghi khoản tiền": hỏi một câu rồi mở đúng mẫu. */
@@ -3551,7 +3565,7 @@
     if (r && !q) return openRequest();
     const el = sheet(`<h2>Ghi khoản tiền gì?</h2><div class="form">
       <button class="btn" data-am="q" style="justify-content:flex-start;text-align:left;min-height:64px;background:#e3efd9;color:var(--ink)"><span style="font-size:22px;margin-right:10px">🧾</span><span><b>Đã chi, đã thu rồi</b><br><span class="small">Có hoá đơn, chụp ảnh chứng từ luôn. Vào sổ, chờ Tài chính đối soát.</span></span></button>
-      <button class="btn" data-am="r" style="justify-content:flex-start;text-align:left;min-height:64px;background:#fbecc4;color:var(--ink)"><span style="font-size:22px;margin-right:10px">🙋</span><span><b>Xin tiền để đi chi</b><br><span class="small">Tạm ứng hoặc đề nghị chi. Chờ duyệt rồi mới chuyển tiền.</span></span></button></div>`);
+      <button class="btn" data-am="r" style="justify-content:flex-start;text-align:left;min-height:64px;background:#fbecc4;color:var(--ink)"><span style="font-size:22px;margin-right:10px">🙋</span><span><b>Xin vườn chuyển tiền</b><br><span class="small">Xin tiền để đi chi, hoặc xin trả lại tiền mình đã chi. Chờ duyệt rồi mới chuyển.</span></span></button></div>`);
     el.querySelectorAll('[data-am]').forEach((b) => (b.onclick = () => { el.remove(); if (b.dataset.am === 'q') openQuick(); else openRequest(); }));
   }
   const projSel = (cur) => { const pj = D.projects(); return `<option value="">—</option>${pj.map((p) => `<option value="${esc(p['Project ID'])}" ${p['Project ID'] === cur ? 'selected' : ''}>${esc(p['Project ID'])}${p['Tên dự án chiến lược'] ? ' · ' + esc(String(p['Tên dự án chiến lược']).slice(0, 60)) : ''}</option>`).join('')}${cur && !pj.some((p) => p['Project ID'] === cur) ? `<option selected>${esc(cur)}</option>` : ''}`; };
@@ -3563,7 +3577,7 @@
     const el = sheet(`<form class="form" id="ref"><h2>${boss ? 'Sửa' : 'Xin sửa'} phiếu ${esc(code)}</h2>
       ${boss ? '' : '<div class="banner" style="margin:0">Sửa xong bấm gửi: chị duyệt thì phiếu mới đổi.</div>'}
       ${paid ? '<div class="msg">Phiếu đã trả: không đổi số tiền được. Lệch tiền thì ghi khoản thu/chi bù.</div>' : ''}
-      <div class="tt">${['Đề nghị chi', 'Tạm ứng'].map((t) => `<button type="button" data-y="${t}" class="thu ${(reqType(r) === t) ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <div class="tt">${['Đề nghị chi', 'Tạm ứng'].map((t) => `<button type="button" data-y="${t}" class="thu ${(reqType(r) === t) ? 'on' : ''}">${typeN(t)}</button>`).join('')}</div>
       <label>Số tiền<input name="amount" inputmode="numeric" value="${num(r['Số tiền đề nghị']).toLocaleString('vi-VN')}" ${paid ? 'disabled' : ''}></label>
       <label>Nội dung, chi cho việc gì<textarea name="content">${esc(r['Nội dung'])}</textarea></label>
       <label>Cần chi trước ngày<input name="due" type="date" value="${isoOfVN(r['Hạn chi'])}"></label>
@@ -3626,7 +3640,7 @@
       acts.push(`<button class="btn ghost" data-act="sua">✏️ ${S.user.role === 'chi' ? 'Sửa' : 'Xin sửa'}</button>`);
       if (r._st !== 'Đã thanh toán') acts.push(`<button class="btn ghost" data-act="xoa" style="color:var(--red)">🗑 ${S.user.role === 'chi' ? 'Xoá phiếu' : 'Xin xoá'}</button>`);
     }
-    const el = sheet(`<div class="row"><span class="chip sun">${esc(reqType(r))}</span>${reqOver(r) ? '<span class="chip red">Chờ chi · vượt mức quản lý, chờ chị</span>' : chip(r._st === 'Chờ thanh toán' ? 'Đã duyệt · chờ thanh toán' : r._st)}</div>
+    const el = sheet(`<div class="row"><span class="chip sun">${esc(typeN(reqType(r)))}</span>${reqOver(r) ? '<span class="chip red">Chờ chi · vượt mức quản lý, chờ chị</span>' : chip(r._st === 'Chờ thanh toán' ? 'Đã duyệt · chờ thanh toán' : r._st)}</div>
       <h2 style="margin-top:8px">${money(r['Số tiền đề nghị'])}</h2><div>${esc(r['Nội dung'])}</div>
       ${kv([['Mã phiếu', esc(r['Mã yêu cầu'])], ['Người đề nghị', esc(r['Người yêu cầu'])], ['Ngày', esc(r['Ngày yêu cầu'])], ['Hạn chi', esc(r['Hạn chi'])],
         ['Booking / đơn', esc(r['Mã booking / mua hàng'])], ['Dự án', esc(r['Mã dự án'])], ['Phiếu gốc', esc(r['Phiếu gốc'])],
@@ -3655,8 +3669,8 @@
       if (act === 'sua') { el.remove(); openReqEdit(r); return; }
       let why = '';
       if (act === 'xoa') {
-        if (S.user.role === 'chi') { if (!confirm('Xoá phiếu ' + code + ' (' + money(r['Số tiền đề nghị']) + ')? Phiếu ẩn khỏi web, dòng trên Sheets ghi "Đã xoá".')) return; }
-        else { why = prompt('Xin chị xoá phiếu ' + code + '. Vì sao xoá?'); if (why === null) return; }
+        if (S.user.role === 'chi') { if (!await askOk('Xoá phiếu ' + code + ' (' + money(r['Số tiền đề nghị']) + ')?\nPhiếu ẩn khỏi web, dòng trên Sheets ghi "Đã xoá".', 'Xoá')) return; }
+        else { why = await askText('Xin chị xoá phiếu ' + code + '. Vì sao xoá?', 'Gửi chị duyệt'); if (why === null) return; }
       }
       // Bấm xong có dấu đang xử lý, khoá cả hàng nút (chạy thử 19/12: chờ ~5 giây, dễ bấm 2 lần)
       el.querySelectorAll('[data-act]').forEach((x) => (x.disabled = true)); const t0 = b.textContent; b.textContent = '⏳ Đang lưu…';
@@ -4226,6 +4240,7 @@
     finally{vb.supLoading=false;if(document.getElementById('vh'))render();}
   }
   // Nguyên vật liệu cần cho các lượt khách: món (Phần ăn / Món đặt trước) và hoạt động × sĩ số, theo công thức Product OS
+  const vbU=x=>x.su||x.u||'',vbK=x=>x.f||1;
   function vbNeeds(evs,actOnly){
     const s=vb.sup;if(!s)return null;
     const names=Object.entries(s.names||{}).map(([c,n])=>[c,fold(n)]);
@@ -4236,13 +4251,14 @@
       if(!actOnly)dishes([e],e.kind==='le'?'Món đặt trước':'Phần ăn').forEach(([n,q])=>{const c=find(n);c?add(c,q):miss.add(n);});
       if(e.kind==='doan'){const kids=num(e.raw['Trẻ em'])||num(e.raw['Tổng khách']);String(e.raw['Hoạt động']||'').split('·').map(x=>x.trim()).filter(Boolean).forEach(a=>{const c=find(a);if(c)add(c,kids);});}
     });
-    return {rows:Object.entries(need).map(([m,q])=>{const mt=s.mats[m]||{name:m,u:''};const have=+(s.qty[m]||0);return {m,name:mt.name,u:mt.u,q,have,short:Math.max(0,q-have)};}).sort((a,b)=>b.short-a.short||a.name.localeCompare(b.name)),miss:[...miss]};
+    // Kho hiện theo kg, lít (sổ ghi g, ml). Món mua trong ngày, đặt ngoài: chỉ báo cần bao nhiêu, không so với kho
+    return {rows:Object.entries(need).map(([m,q])=>{const sk=(s.skip||{})[m],mt=s.mats[m]||sk||{name:m,u:''},f=vbK(mt);const have=+(s.qty[m]||0)/f;return {m,name:mt.name,u:vbU(mt),q:q/f,have,fresh:!!sk,short:sk?0:Math.max(0,q/f-have)};}).sort((a,b)=>b.short-a.short||a.name.localeCompare(b.name)),miss:[...miss]};
   }
-  const vbQ=n=>(Math.round(n*100)/100).toLocaleString('vi-VN');
+  const vbQ=n=>(Math.round(n*1000)/1000).toLocaleString('vi-VN',{maximumFractionDigits:3});
   function vbNeedTable(evs,actOnly){
     if(!vb.sup){vbSupply();return '<p class="muted small">'+esc(vb.supErr||'Đang đọc công thức Product OS và kho…')+'</p>';}
     const r=vbNeeds(evs,actOnly);
-    return (r.rows.length?'<div class="scroll"><table class="vbt"><thead><tr><th>Nguyên vật liệu</th><th>Cần</th><th>Kho còn</th><th></th></tr></thead><tbody>'+r.rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+vbQ(x.q)+' '+esc(x.u)+'</td><td>'+vbQ(x.have)+' '+esc(x.u)+'</td><td>'+(x.short>0?'<span class="chip red">Thiếu '+vbQ(x.short)+'</span>':'<span class="chip green">Đủ</span>')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted small">Chưa tính được nguyên vật liệu: món, hoạt động chưa có công thức trong Product OS.</p>')+
+    return (r.rows.length?'<div class="scroll"><table class="vbt"><thead><tr><th>Nguyên vật liệu</th><th>Cần</th><th>Kho còn</th><th></th></tr></thead><tbody>'+r.rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+vbQ(x.q)+' '+esc(x.u)+'</td><td>'+(x.fresh?'':vbQ(x.have)+' '+esc(x.u))+'</td><td>'+(x.fresh?'<span class="chip">Mua, đặt trong ngày</span>':x.short>0?'<span class="chip red">Thiếu '+vbQ(x.short)+'</span>':'<span class="chip green">Đủ</span>')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted small">Chưa tính được nguyên vật liệu: món, hoạt động chưa có công thức trong Product OS.</p>')+
       (r.miss.length?'<p class="small muted">Chưa khớp công thức: '+esc(r.miss.join(' · '))+'. Phòng Sản phẩm thêm công thức hoặc Sale ghi đúng tên món.</p>':'');
   }
   function vbCid(e){
@@ -4505,48 +4521,52 @@
   const vbF=k=>{vb.forms=vb.forms||{};return vb.forms[k]||(vb.forms[k]={lines:[]});};
   const vbType=x=>x.type==='hh'?'<span class="chip blue">Hàng hoá</span>':'<span class="chip green">NVL</span>';
   function vbItems(){const s=vb.sup;if(!s)return [];const f=vb.kf||{};const q=fold(f.q||'');
-    return Object.entries(s.mats).filter(([m,x])=>(!f.type||x.type===f.type)&&(!f.cat||x.cat===f.cat)&&(!q||fold(x.name+' '+m).includes(q))).sort((a,b)=>(a[1].type+a[1].cat+a[1].name).localeCompare(b[1].type+b[1].cat+b[1].name));}
+    return Object.entries(s.mats).filter(([m,x])=>(!f.type||x.type===f.type)&&(f.khu?x.khu===f.khu||((s.chung||{})[f.khu]||[]).includes(m):!((s.khu||{})[x.khu]||[])[4])&&(!q||fold(x.name+' '+m).includes(q))).sort((a,b)=>(a[1].type+a[1].cat+a[1].name).localeCompare(b[1].type+b[1].cat+b[1].name));}
+  const vbKho=k=>((vb.sup?.khu||{})[k]||[k])[0];
+  const vbKhoN=k=>Object.entries(vb.sup.mats).filter(([m,x])=>x.khu===k||((vb.sup.chung||{})[k]||[]).includes(m)).length;
+  /** Chọn kho: kho chính trước, kho riêng (decor, máy móc, quần áo) sau. */
+  function vbKhoChips(on,attr,all){const K=Object.entries(vb.sup.khu||{}).filter(([k,x])=>x[4]||k!=='khac'||vbKhoN(k)),b=([k,x])=>'<button type="button" class="btn '+(on===k?'':'ghost')+'" '+attr+'="'+k+'">'+esc(x[0])+' ('+vbKhoN(k)+')</button>';
+    return '<div class="vb-grp">'+(all?'<button type="button" class="btn '+(on?'ghost':'')+'" '+attr+'="">Kho chính</button>':'')+K.filter(([,x])=>!x[4]).map(b).join('')+'</div><div class="vb-grp" style="margin-top:6px"><span class="small muted" style="align-self:center">Kho riêng</span>'+K.filter(([,x])=>x[4]).map(b).join('')+'</div>';}
   function vbFilters(){const s=vb.sup,f=vb.kf||{};
-    return '<div class="vb-form"><label>Tìm hàng<input id="vbKq" value="'+esc(f.q||'')+'" placeholder="Tên hoặc mã"></label><label>Loại<select id="vbKt"><option value="">Tất cả</option>'+Object.entries(s.types||{nvl:'Nguyên vật liệu',hh:'Hàng hoá'}).map(([k,t])=>'<option value="'+k+'" '+(f.type===k?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label><label>Nhóm<select id="vbKc"><option value="">Tất cả nhóm</option>'+vbCats().map(c=>'<option '+(f.cat===c?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label></div>';}
-  function vbCats(){const s=vb.sup;return [...new Set((s.cats||[]).concat(Object.values(s.mats).map(x=>x.cat).filter(Boolean)))];}
+    return '<div class="vb-form"><label>Tìm hàng<input id="vbKq" value="'+esc(f.q||'')+'" placeholder="Tên hoặc mã"></label><label>Loại<select id="vbKt"><option value="">Tất cả</option>'+Object.entries(s.types||{nvl:'Nguyên vật liệu',hh:'Hàng hoá'}).map(([k,t])=>'<option value="'+k+'" '+(f.type===k?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label></div>'+vbKhoChips(f.khu||'','data-vbkk',1);}
   function vbItemForm(it,id){const s=vb.sup;it=it||{};
     return '<div class="vb-form vb-item" data-vbitemf="'+esc(id||'')+'">'+(id&&it.src==='pos'?'<label>Tên<input value="'+esc(it.name)+'" disabled></label>':'<label>Tên hàng<input data-vbi="name" value="'+esc(it.name||'')+'" placeholder="Nước suối 500ml"></label>')+
       '<label>Loại<select data-vbi="type">'+Object.entries(s.types||{}).map(([k,t])=>'<option value="'+k+'" '+((it.type||'nvl')===k?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>'+
-      '<label>Nhóm<select data-vbi="cat">'+(s.cats||[]).map(c=>'<option '+(it.cat===c?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>'+
-      (id&&it.src==='pos'?'<label>Đơn vị<input value="'+esc(it.u)+'" disabled></label>':'<label>Đơn vị tính<input data-vbi="u" value="'+esc(it.u||'')+'" placeholder="chai, kg, gói"></label>')+
-      '<label>Giá nhập / đơn vị<input data-vbi="price" type="number" min="0" step="any" inputmode="decimal" value="'+esc(it.price||'')+'"></label>'+
-      '<label>Nhà cung cấp<input data-vbi="sup" value="'+esc(it.sup||'')+'"></label>'+(id?'<label>Tồn tối thiểu<input data-vbi="min" type="number" min="0" step="any" value="'+esc(s.min[id]??'')+'"></label>':'')+
+      '<label>Để ở kho<select data-vbi="cat">'+Object.entries(s.khu||{}).map(([k,x])=>'<option value="'+esc(x[2])+'" '+((it.khu||(vb.kf||{}).khu||'ws')===k?'selected':'')+'>'+esc(x[0])+'</option>').join('')+'</select></label>'+
+      (id?'':'<label data-vbsize '+((vb.kf||{}).khu==='ao'?'':'hidden')+'>Size (mỗi size một mã)<input data-vbi="size" placeholder="S, M, L, XL"></label>')+
+      (id&&it.src==='pos'?'<label>Đơn vị<input value="'+esc(vbU(it))+'" disabled></label>':'<label>Đơn vị tính<input data-vbi="u" value="'+esc(it.u||'')+'" placeholder="chai, kg, gói"></label>')+
+      '<label>Giá nhập / đơn vị<input data-vbi="price" type="number" min="0" step="any" inputmode="decimal" value="'+esc(it.price?Math.round(it.price*vbK(it)*100)/100:'')+'"></label>'+
+      '<label>Nhà cung cấp<input data-vbi="sup" value="'+esc(it.sup||'')+'"></label>'+(id?'<label>Tồn tối thiểu<input data-vbi="min" type="number" min="0" step="any" value="'+esc(s.min[id]===undefined?'':s.min[id]/vbK(it))+'"></label>':'')+
       '<button type="button" class="btn" data-vbisave="'+esc(id||'')+'">'+(id?'Lưu':'＋ Thêm vào kho')+'</button>'+(id?'<button type="button" class="btn ghost" data-vbiedit="">Đóng</button>':'')+'</div>'+
       (id&&it.src==='pos'?'<p class="small muted">Tên, đơn vị của nguyên vật liệu này lấy từ Product OS (Phòng Sản phẩm sửa).</p>':'');}
   function vbTon(){const s=vb.sup,L=vbItems();let val=0;
     const rows=L.map(([m,x])=>{const q=+(s.qty[m]||0),mn=s.min[m],low=mn!==undefined&&q<+mn;val+=Math.max(0,q)*(+x.price||0);
-      return '<tr class="'+(low?'vb-low':'')+'"><td><small class="muted">'+esc(m)+'</small></td><td><b>'+esc(x.name)+'</b>'+(x.sup?'<div class="small muted">'+esc(x.sup)+'</div>':'')+'</td><td>'+vbType(x)+'</td><td>'+esc(x.cat||'')+'</td><td class="num"><b>'+vbQ(q)+'</b> '+esc(x.u)+(low?'<div class="small" style="color:var(--red)">dưới mức '+vbQ(+mn)+'</div>':'')+'</td><td class="num">'+(x.price?vbVnd(x.price):'')+'</td><td style="white-space:nowrap"><button type="button" class="btn ghost sm" data-vbiedit="'+esc(m)+'" title="Sửa" aria-label="Sửa '+esc(x.name)+'">✏️</button> <button type="button" class="btn ghost sm" data-vbidel="'+esc(m)+'" title="Xoá" aria-label="Xoá '+esc(x.name)+'">🗑</button></td></tr>'+
+      const fk=vbK(x);return '<tr class="'+(low?'vb-low':'')+'"><td><small class="muted">'+esc(m)+'</small></td><td><b>'+esc(x.name)+'</b>'+(x.sup?'<div class="small muted">'+esc(x.sup)+'</div>':'')+'</td><td>'+vbType(x)+'</td><td>'+esc(vbKho(x.khu))+'</td><td class="num"><b>'+vbQ(q/fk)+'</b> '+esc(vbU(x))+(low?'<div class="small" style="color:var(--red)">dưới mức '+vbQ(+mn/fk)+'</div>':'')+'</td><td class="num">'+(x.price?vbVnd(x.price*fk):'')+'</td><td style="white-space:nowrap"><button type="button" class="btn ghost sm" data-vbiedit="'+esc(m)+'" title="Sửa" aria-label="Sửa '+esc(x.name)+'">✏️</button> <button type="button" class="btn ghost sm" data-vbidel="'+esc(m)+'" title="Xoá" aria-label="Xoá '+esc(x.name)+'">🗑</button></td></tr>'+
         (vb.iedit===m?'<tr><td colspan="7">'+vbItemForm(x,m)+'</td></tr>':'');}).join('');
     const nN=L.filter(([,x])=>x.type!=='hh').length;
-    return '<div class="card"><div class="vh-row" style="justify-content:space-between"><h2 style="margin:0">Tồn kho · '+L.length+' mã</h2><button type="button" class="btn" data-vbinew="1">＋ Thêm hàng mới</button></div>'+
+    return '<div class="card"><div class="vh-row" style="justify-content:space-between"><h2 style="margin:0">'+(vb.kf?.khu?esc(vbKho(vb.kf.khu)):'Tồn kho')+' · '+L.length+' mã</h2><button type="button" class="btn" data-vbinew="1">＋ Thêm hàng mới</button></div>'+
       (vb.inew?'<div class="vb-box"><b>Hàng mới</b>'+vbItemForm(vb.inew===1?{}:vb.inew)+'</div>':'')+vbFilters()+
-      '<p class="small muted">'+nN+' nguyên vật liệu · '+(L.length-nN)+' hàng hoá · giá trị tồn ước tính <b>'+vbVnd(val)+'</b>. Kho dùng chung với Quầy và Phòng Sản phẩm.</p>'+
-      (L.length?'<div class="scroll"><table class="vbt vb-ton"><thead><tr><th>Mã</th><th>Tên</th><th>Loại</th><th>Nhóm</th><th>Tồn</th><th>Giá nhập</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty">Không có hàng khớp bộ lọc.</div>')+'</div>';}
+      '<p class="small muted">'+nN+' nguyên vật liệu · '+(L.length-nN)+' hàng hoá · giá trị tồn ước tính <b>'+vbVnd(val)+'</b>. Nước và bánh kẹo bán ở quầy là tự trừ. Nguyên vật liệu chỉ trừ khi xuất kho.</p>'+
+      (L.length?'<div class="scroll"><table class="vbt vb-ton"><thead><tr><th>Mã</th><th>Tên</th><th>Loại</th><th>Kho</th><th>Tồn</th><th>Giá nhập</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty">'+(vb.kf?.khu&&!vb.kf.q?'Kho này chưa có mã nào. Bấm ＋ Thêm hàng mới.':'Không có hàng khớp bộ lọc.')+'</div>')+'</div>';}
   function vbSlip(k){const s=vb.sup,f=vbF(k),M=s.mats;
     const opts=Object.entries(M).map(([m,x])=>'<option value="'+esc(x.name+' · '+m)+'">').join('');
     let tot=0;
-    const rows=f.lines.map((l,i)=>{const x=M[l.m]||{name:l.m,u:''},have=+(s.qty[l.m]||0),q=l.qty===''?NaN:+l.qty;const pr=+l.price||0;if(k==='in'&&q>0)tot+=q*pr;
-      const pw=k==='in'&&pr&&x.price&&Math.abs(pr-x.price)>=0.5?'<div class="small" style="color:var(--red)">Giá cũ '+vbVnd(x.price)+' · lưu là báo chị</div>':'';
-      return '<tr><td><b>'+esc(x.name)+'</b> '+vbType(x)+'<div class="small muted">'+esc(l.m)+' · '+esc(x.cat||'')+'</div></td><td class="num">'+vbQ(have)+' '+esc(x.u)+'</td>'+
-        '<td><input data-vbl="'+i+'|qty" type="number" min="0" step="any" inputmode="decimal" value="'+esc(l.qty)+'" placeholder="'+(k==='check'?'Đếm được':'Số lượng')+'"></td>'+
-        (k==='in'?'<td><input data-vbl="'+i+'|price" type="number" min="0" step="any" inputmode="decimal" value="'+esc(l.price??'')+'" placeholder="'+esc(x.price||'Đơn giá')+'">'+pw+'</td><td class="num">'+(q>0&&pr?vbVnd(q*pr):'')+'</td>':'')+
+    const rows=f.lines.map((l,i)=>{const x=M[l.m]||{name:l.m,u:''},have=+(s.qty[l.m]||0)/vbK(x),old=(x.price||0)*vbK(x),q=l.qty===''?NaN:+l.qty;const pr=+l.price||0;if(k==='in'&&q>0)tot+=q*pr;
+      const pw=k==='in'&&pr&&old&&Math.abs(pr-old)>=0.5?'<div class="small" style="color:var(--red)">Giá cũ '+vbVnd(old)+' · lưu là báo chị</div>':'';
+      return '<tr><td><b>'+esc(x.name)+'</b> '+vbType(x)+'<div class="small muted">'+esc(l.m)+' · '+esc(vbKho(x.khu))+'</div></td><td class="num">'+vbQ(have)+' '+esc(vbU(x))+'</td>'+
+        '<td><input data-vbl="'+i+'|qty" type="number" min="0" step="any" inputmode="decimal" value="'+esc(l.qty)+'" placeholder="'+(k==='check'?'Đếm được':'Số lượng')+' '+esc(vbU(x))+'"></td>'+
+        (k==='in'?'<td><input data-vbl="'+i+'|price" type="number" min="0" step="any" inputmode="decimal" value="'+esc(l.price??'')+'" placeholder="'+esc(old?Math.round(old):'Đơn giá')+'">'+pw+'</td><td class="num">'+(q>0&&pr?vbVnd(q*pr):'')+'</td>':'')+
         (k==='check'?'<td class="num">'+(isNaN(q)?'':'<b style="color:var(--'+(q-have<0?'red':q-have>0?'green':'muted')+')">'+(q-have>0?'+':'')+vbQ(q-have)+'</b>')+'</td>':'')+
         (k==='out'||k==='huy'?'<td class="num">'+(q>have?'<span style="color:var(--red)">Kho chỉ còn '+vbQ(have)+'</span>':'còn '+vbQ(have-(q||0)))+'</td>':'')+
         '<td><button type="button" class="btn ghost" data-vblx="'+i+'" aria-label="Bỏ dòng">×</button></td></tr>';}).join('');
     const head='<tr><th>Hàng</th><th>Tồn máy</th><th>'+(k==='check'?'Đếm thực tế':'Số lượng')+'</th>'+(k==='in'?'<th>Đơn giá</th><th>Thành tiền</th>':'')+(k==='check'?'<th>Lệch</th>':'')+(k==='out'||k==='huy'?'<th>Sau xuất</th>':'')+'<th></th></tr>';
-    const hint={in:'Mua gì cũng nhập kho ở đây. Nhập lẻ: gõ tên hoặc quét mã. Nhập hàng loạt: dán danh sách. Giá khác lần trước thì máy báo chị.',out:'Xuất cho đoàn, chuyển quầy, workshop. Ghi lý do để Tài chính đối chiếu.',huy:'Hàng hư, hết hạn, đổ vỡ, mất. Ghi rõ lý do, phiếu tự ghi về Supply OS.',check:'Chọn nhóm cần kiểm (vật tư workshop, nước uống, bánh kẹo, NVL món), đếm thực tế, máy tính phần lệch và chỉnh tồn.'}[k];
+    const hint={in:'Mua gì cũng nhập kho ở đây. Đường, bột, đồ cân thì nhập theo kg, nước theo lít. Giá khác lần trước thì máy báo chị.',out:'Lấy bao nhiêu ra khỏi kho thì xuất bấy nhiêu, coi như dùng hết. Bán lẻ ở quầy không trừ nguyên vật liệu nữa.',huy:'Hàng hư, hết hạn, đổ vỡ, mất. Ghi rõ lý do, phiếu tự ghi về Supply OS.',check:'Chọn kho cần kiểm, đếm hoặc cân thực tế, máy tính phần lệch và chỉnh tồn.'}[k];
     // Chị dặn 19/12: kiểm kho chỉ cần chọn nhóm → xổ danh sách với tồn → đếm
-    const grp=k==='check'?'<div class="sec">Bước 1: bấm nhóm cần kiểm hôm nay</div><div class="vb-grp">'+vbCats().map(c=>'<button type="button" class="btn ghost" data-vbgrpb="'+esc(c)+'">'+esc(c)+' ('+Object.values(M).filter(x=>x.cat===c).length+')</button>').join('')+'</div><div class="sec">Bước 2: đếm thực tế từng món, máy tính lệch</div>':'';
-    return '<div class="card"><h2>'+VB_KN[k]+'</h2><p class="small muted">'+hint+'</p>'+grp+
+    const grp=k==='check'?'<div class="sec">Bấm kho cần kiểm</div>'+vbKhoChips('','data-vbgrpb')+'<div class="sec">Đếm thực tế từng món, máy tính lệch</div>':'';
+    return (k==='check'?vbKK():'')+(k==='check'?'<details class="vb-slip"'+(f.lines.length||vb.ckOpen||vb.saved==='check'?' open':'')+' data-vbck><summary class="click"><b>▸ Kiểm lẻ vài món, không cần phiếu</b></summary>':'')+'<div class="card"><h2>'+(k==='check'?'Kiểm lẻ':VB_KN[k])+'</h2><p class="small muted">'+hint+'</p>'+grp+
       '<div class="vb-form"><label>Thêm hàng (gõ tên hoặc mã)<input id="vbAdd" list="vbDl" autocomplete="off" placeholder="Gõ để tìm…"><datalist id="vbDl">'+opts+'</datalist></label>'+
       '<label>Quét mã (máy quét rồi Enter)<input id="vbScan" autocomplete="off" placeholder="NVL:…"></label><button type="button" class="btn ghost" data-vbcam="1">'+(vb.cam?'■ Tắt camera':'📷 Camera')+'</button></div>'+(vb.cam?'<div class="vb-vid"><video id="vbVid" playsinline muted></video></div>':'')+
-      '<div class="vb-form">'+(k==='check'?'<label>Thêm cả nhóm để kiểm<select id="vbGrp"><option value="">Chọn nhóm…</option>'+vbCats().map(c=>'<option>'+esc(c)+'</option>').join('')+'<option value="*nvl">Tất cả nguyên vật liệu</option><option value="*hh">Tất cả hàng hoá</option></select></label>':'')+
-      '<details class="vb-bulk"'+(vb.bulkOpen?' open':'')+'><summary class="click">Nhập hàng loạt (dán từ Excel, Zalo)</summary><p class="small muted">Mỗi dòng: <b>tên hoặc mã ; số lượng'+(k==='in'?' ; đơn giá':'')+'</b>. Dán từ Excel thì các cột cách nhau bằng tab, vẫn được.</p><textarea id="vbBulk" rows="5" placeholder="'+(k==='in'?'Nước suối 500ml; 48; 4000\nĐất sét; 10; 25000':'Nước suối 500ml; 48\nĐất sét; 10')+'"></textarea><p><button type="button" class="btn ghost" data-vbbulk="1">Đưa vào phiếu</button></p>'+
+      '<div class="vb-form">'+'<details class="vb-bulk"'+(vb.bulkOpen?' open':'')+'><summary class="click">Nhập hàng loạt (dán từ Excel, Zalo)</summary><p class="small muted">Mỗi dòng: <b>tên hoặc mã ; số lượng'+(k==='in'?' ; đơn giá':'')+'</b>. Dán từ Excel thì các cột cách nhau bằng tab, vẫn được.</p><textarea id="vbBulk" rows="5" placeholder="'+(k==='in'?'Nước suối 500ml; 48; 4000\nĐất sét; 10; 25000':'Nước suối 500ml; 48\nĐất sét; 10')+'"></textarea><p><button type="button" class="btn ghost" data-vbbulk="1">Đưa vào phiếu</button></p>'+
         ((vb.bulkMiss||[]).length?'<div class="vb-box"><b>Chưa có trong kho · '+vb.bulkMiss.length+'</b><p class="small muted">Thêm vào kho (chọn nguyên vật liệu hay hàng hoá) rồi máy đưa vào phiếu.</p>'+vb.bulkMiss.map((x,i)=>'<div class="vh-line">'+esc(x.name)+' · '+esc(x.qty)+(x.price?' · '+vbVnd(x.price):'')+' <button type="button" class="btn ghost" data-vbmiss="'+i+'">＋ Thêm hàng này</button></div>').join('')+'</div>':'')+'</details></div>'+
       (vb.inew&&vb.inewFor===k?'<div class="vb-box"><b>Hàng mới</b>'+vbItemForm(vb.inew)+'</div>':'<p><button type="button" class="btn ghost" data-vbinew="'+k+'">＋ Hàng chưa có mã? Thêm hàng mới</button></p>')+
       (f.lines.length?'<div class="scroll"><table class="vbt"><thead>'+head+'</thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty">Chưa có dòng nào.</div>')+
@@ -4554,19 +4574,29 @@
       (k==='out'||k==='huy'?'<div class="vb-form"><label>Lý do<select id="vbWhy">'+(k==='huy'?['Hư hỏng','Hết hạn','Đổ vỡ','Mất, thiếu','Khác']:['Dùng cho đoàn','Chuyển ra quầy','Dùng cho workshop khách lẻ','Khác']).map(x=>'<option '+(f.why===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label></div>':'')+
       '<label class="vb-lb">'+(k==='out'||k==='huy'?'Ghi rõ (đoàn nào, hư gì…)':k==='check'?'Ai kiểm, kiểm khu nào':'Ghi chú (đơn mua, cho đoàn nào)')+'<input id="vbNote" value="'+esc(f.note||'')+'"></label>'+
       '<p class="vh-row"><button type="button" class="btn" data-vbkho="'+k+'" '+(f.lines.length?'':'disabled')+'>Lưu '+VB_KN[k].toLowerCase()+'</button>'+(k==='in'&&tot?'<span class="small muted">Tạm tính '+vbVnd(tot)+'</span>':'')+(f.lines.length?'<button type="button" class="btn ghost" data-vbclr="'+k+'">Xoá hết dòng</button>':'')+'</p>'+
-      (s.last&&vb.saved===k?'<p class="small" style="color:var(--green)">✓ Đã lưu '+esc(s.last)+'. Xem ở Lịch sử phiếu.</p>':'')+'</div>';}
+      (s.last&&vb.saved===k?'<p class="small" style="color:var(--green)">✓ Đã lưu '+esc(s.last)+'. Xem ở Lịch sử phiếu.</p>':'')+'</div>'+(k==='check'?'</details>':'');}
+  /** Phiếu kiểm kho (chị dặn 23/12): chọn khu, người kiểm; mỗi tuần một khu, xoay vòng. */
+  function vbKK(){const kk=vb.sup.kk||{},W=kk.wait||[],D0=kk.done||[],R=kk.rot||{},boss=kk.boss,today=vhIso(new Date()),dm=d=>d.split('-').reverse().slice(0,2).join('/');
+    const khuOpt=v=>Object.entries(vb.sup.khu||{}).filter(([k,x])=>k!=='khac'||vbKhoN(k)).map(([k,x])=>'<option value="'+k+'" '+(k===v?'selected':'')+'>'+esc(x[0])+' ('+vbKhoN(k)+' món)</option>').join(''),whoOpt=v=>(kk.people||[]).map(p=>'<option '+(p===v?'selected':'')+'>'+esc(p)+'</option>').join('');
+    const nx=kk.next||[],rot=R.on?'Mỗi tuần một kho, '+esc(R.who||'chưa có người')+' kiểm, thứ Hai máy tự tạo phiếu. '+(nx[0]?'Tuần này <b>'+esc(vbKho(nx[0].khu))+'</b>'+(nx.length>1?', tiếp theo '+nx.slice(1).map(x=>esc(vbKho(x.khu))+' ('+dm(x.from)+')').join(', '):'')+'.':''):'Lịch kiểm mỗi tuần đang tắt.';
+    return '<div class="card"><div class="vh-row" style="justify-content:space-between"><h2 style="margin:0">Phiếu kiểm kho</h2>'+(boss?'<button type="button" class="btn" data-vbkknew="1">＋ Tạo phiếu kiểm kho</button>':'')+'</div>'+
+      (vb.kkNew&&boss?'<div class="vb-box"><b>Phiếu mới</b><div class="vb-form"><label>Kiểm kho nào<select id="kkKhu">'+khuOpt(nx[0]?.khu)+'</select></label><label>Người kiểm<select id="kkWho">'+whoOpt(R.who)+'</select></label><label>Kiểm xong trước<input type="date" id="kkDue" min="'+today+'" value="'+today+'"></label><button type="button" class="btn" data-vbkkadd="1">Tạo và giao</button><button type="button" class="btn ghost" data-vbkknew="">Đóng</button></div></div>':'')+
+      (W.length?'<div class="scroll"><table class="vbt"><thead><tr><th>Phiếu</th><th>Kho</th><th>Người kiểm</th><th>Hạn</th><th></th></tr></thead><tbody>'+W.map(x=>'<tr class="'+(x.due<today?'vb-low':'')+'"><td><b>'+esc(x.id)+'</b><div class="small muted">'+esc(x.by)+'</div></td><td>'+esc(vbKho(x.khu))+'</td><td>'+esc(x.who)+'</td><td>'+dm(x.due)+(x.due<today?' <span class="chip red">Trễ</span>':'')+'</td><td style="white-space:nowrap"><a class="btn sm" style="text-decoration:none" href="kiemkho.php?p='+x.khu+'&k='+esc(x.id)+'">🔢 Đếm</a>'+(boss?' <button type="button" class="btn ghost sm" data-vbkkdel="'+esc(x.id)+'">Huỷ</button>':'')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Không có phiếu nào đang chờ kiểm.</div>')+
+      '<p class="small muted" style="margin:10px 0 0">'+rot+(boss?' <button type="button" class="btn ghost sm" data-vbkkrot="1">Đổi lịch</button>':'')+'</p>'+
+      (vb.kkRot&&boss?'<div class="vb-box"><b>Lịch kiểm mỗi tuần</b><label class="vb-ck2"><input type="checkbox" id="kkOn" '+(R.on?'checked':'')+'><span>Tự tạo phiếu mỗi tuần</span></label><div class="vb-form"><label>Người kiểm<select id="kkRw">'+whoOpt(R.who)+'</select></label></div>'+'<div class="vb-kkr">'+Object.entries(vb.sup.khu||{}).filter(([k])=>k!=='khac').map(([k,x])=>'<label class="vb-ck2"><input type="checkbox" data-kkr="'+k+'" '+((R.khu||[]).includes(k)?'checked':'')+'><span>'+esc(x[0])+'</span></label>').join('')+'</div><p><button type="button" class="btn" data-vbkkrots="1">Lưu lịch</button> <button type="button" class="btn ghost" data-vbkkrot="">Đóng</button></p></div>':'')+
+      (D0.length?'<details class="vb-slip" style="margin-top:10px"><summary class="click"><b>Đã kiểm · '+D0.length+'</b></summary><div class="scroll"><table class="vbt"><thead><tr><th>Phiếu</th><th>Kho</th><th>Ai kiểm, lúc nào</th><th>Kết quả</th></tr></thead><tbody>'+D0.map(x=>'<tr><td><b>'+esc(x.id)+'</b><div class="small muted">'+esc(x.code)+'</div></td><td>'+esc(vbKho(x.khu))+'</td><td>'+esc(x.done)+'</td><td>'+x.n+'/'+x.all+' món'+((x.lech||[]).length?' · <span style="color:var(--red)">'+x.lech.length+' lệch</span>':' · khớp')+'</td></tr>').join('')+'</tbody></table></div></details>':'')+'</div>';}
   function vbLog(){const s=vb.sup,M=s.mats,f=vb.lf||'';const q=fold(vb.lq||'');
     const L=(s.log||[]).filter(x=>(!f||x.k===f||(f==='quay'&&(x.k==='ban'||x.k==='hoan')))&&(!q||fold([x.code,x.by,x.ref,x.sup,...Object.keys(x.d||{}).map(m=>(M[m]||{}).name||m)].join(' ')).includes(q)));
     const sy=s.sync||{};
-    return '<div class="card"><h2>Lịch sử nhập, xuất, huỷ, kiểm kho</h2><p class="small muted">Mỗi phiếu tự ghi về Supply OS · tab <b>Nhật ký kho noibo</b> (mỗi hàng một dòng: ai làm, ở Quầy hay Vận hành, lúc nào, lý do). '+(sy.err?'<span style="color:var(--red)">Chưa ghi được: '+esc(sy.err)+'</span>':sy.ok?'Lần ghi gần nhất '+new Date(sy.ok*1000).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})+'.':'')+(sy.left?' Còn '+sy.left+' phiếu chờ ghi (10 phút một đợt).':'')+'</p><div class="vb-form"><label>Loại phiếu<select id="vbLf">'+[['','Tất cả'],['in','Nhập'],['out','Xuất'],['huy','Huỷ'],['check','Kiểm kho'],['quay','Quầy bán, hoàn']].map(([k,t])=>'<option value="'+k+'" '+(f===k?'selected':'')+'>'+t+'</option>').join('')+'</select></label><label>Tìm (số phiếu, hàng, người)<input id="vbLq" value="'+esc(vb.lq||'')+'"></label></div>'+
+    return '<div class="card"><h2>Lịch sử nhập, xuất, huỷ, kiểm kho</h2><p class="small muted">Mỗi phiếu tự ghi về Supply OS · tab <b>Nhật ký kho noibo</b> (mỗi hàng một dòng: ai làm, ở Quầy hay Vận hành, lúc nào, lý do). '+(sy.err?'<span style="color:var(--red)">Chưa ghi được: '+esc(sy.err)+'</span>':sy.ok?'Lần ghi gần nhất '+new Date(sy.ok*1000).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})+'.':'')+(sy.left?' Còn '+sy.left+' phiếu chờ ghi (10 phút một đợt).':'')+'</p><div class="vb-grp">'+[['','Tất cả'],['in','Nhập hàng'],['out','Xuất kho'],['huy','Huỷ hàng'],['check','Kiểm kho'],['quay','Quầy bán, hoàn']].map(([k,t])=>'<button type="button" class="btn '+(f===k?'':'ghost')+'" data-vblf="'+k+'">'+t+' ('+(s.log||[]).filter(x=>!k||x.k===k||(k==='quay'&&(x.k==='ban'||x.k==='hoan'))).length+')</button>').join('')+'</div><div class="vb-form"><label>Tìm (số phiếu, hàng, người)<input id="vbLq" value="'+esc(vb.lq||'')+'"></label></div>'+
       (L.length?L.slice(0,150).map((x,i)=>{const d=Object.entries(x.d||{});return '<details class="vb-slip"><summary class="click"><b>'+esc(x.code||VB_KN[x.k]||x.k)+'</b> <span class="chip '+({in:'green',out:'red',huy:'red',check:'blue'}[x.k]||'')+'">'+esc(VB_KN[x.k]||x.k)+'</span> · '+esc(x.at)+' · '+esc(x.by)+' · '+d.length+' dòng'+(x.cost?' · '+vbVnd(x.cost):'')+'<div class="small muted">'+esc([x.sup,x.ref].filter(Boolean).join(' · '))+'</div></summary>'+
-        '<div class="scroll"><table class="vbt"><thead><tr><th>Hàng</th><th>'+(x.k==='check'?'Máy ghi':'')+'</th><th>'+(x.k==='check'?'Lệch':'Số lượng')+'</th>'+(x.p?'<th>Đơn giá</th>':'')+'</tr></thead><tbody>'+d.map(([m,v])=>{const it=M[m]||{name:m,u:''};return '<tr><td>'+esc(it.name)+'</td><td>'+(x.was&&x.was[m]!==undefined?vbQ(x.was[m]):'')+'</td><td class="num" style="color:var(--'+(v<0?'red':'green')+')">'+(v>0?'+':'')+vbQ(v)+' '+esc(it.u)+'</td>'+(x.p?'<td class="num">'+(x.p[m]?vbVnd(x.p[m]):'')+'</td>':'')+'</tr>';}).join('')+'</tbody></table></div><p><button type="button" class="btn ghost" data-vbprint="'+i+'">🖨 In phiếu</button></p></details>';}).join(''):'<div class="empty">Chưa có phiếu nào.</div>')+'</div>';}
+        '<div class="scroll"><table class="vbt"><thead><tr><th>Hàng</th><th>'+(x.k==='check'?'Máy ghi':'')+'</th><th>'+(x.k==='check'?'Lệch':'Số lượng')+'</th>'+(x.p?'<th>Đơn giá</th>':'')+'</tr></thead><tbody>'+d.map(([m,v])=>{const it=M[m]||{name:m,u:''};return '<tr><td>'+esc(it.name)+'</td><td>'+(x.was&&x.was[m]!==undefined?vbQ(x.was[m]/vbK(it)):'')+'</td><td class="num" style="color:var(--'+(v<0?'red':'green')+')">'+(v>0?'+':'')+vbQ(v/vbK(it))+' '+esc(vbU(it))+'</td>'+(x.p?'<td class="num">'+(x.p[m]?vbVnd(x.p[m]*vbK(it)):'')+'</td>':'')+'</tr>';}).join('')+'</tbody></table></div><p><button type="button" class="btn ghost" data-vbprint="'+i+'">🖨 In phiếu</button></p></details>';}).join(''):'<div class="empty">Chưa có phiếu nào.</div>')+'</div>';}
   function vbDoan(){const d=vbDate(),evs=vbDayEv(d),s=vb.sup,need=vbNeeds(evs,1),low=Object.entries(s.mats).filter(([m])=>s.min[m]!==undefined&&+(s.qty[m]||0)<+s.min[m]);
     return '<div class="sec">Chọn ngày đoàn đến</div>'+vbWeek('Supply')+'<div class="vb-g2"><div class="card"><h2>Nguyên vật liệu hoạt động ngày '+esc(ddmm(d))+'</h2><p class="small muted">'+evs.filter(e=>e.kind==='doan').length+' đoàn. Cấu phần hoạt động trong Product OS × sĩ số.</p>'+vbNeedTable(evs,1)+
       (need&&need.rows.length?'<p class="vh-row">'+(need.rows.some(x=>x.short>0)?'<button type="button" class="btn" data-vbfill="in">Tạo phiếu nhập phần thiếu</button>':'')+'<button type="button" class="btn ghost" data-vbfill="out">Tạo phiếu xuất cho đoàn</button></p>':'')+'</div>'+
-      '<div><div class="card"><h2>Bếp ngày '+esc(ddmm(d))+' · theo đơn</h2>'+vhMeals(evs)+'</div><div class="card"><h2>Dưới mức tối thiểu · '+low.length+'</h2>'+(low.length?'<ul class="tally">'+low.map(([m,x])=>'<li><span>'+esc(x.name)+'</span><b>'+vbQ(+(s.qty[m]||0))+' / '+vbQ(+s.min[m])+' '+esc(x.u)+'</b></li>').join('')+'</ul>':'<div class="empty">Không có hàng nào dưới mức tối thiểu.</div>')+'</div></div></div>';}
+      '<div><div class="card"><h2>Bếp ngày '+esc(ddmm(d))+' · theo đơn</h2>'+vhMeals(evs)+'</div><div class="card"><h2>Dưới mức tối thiểu · '+low.length+'</h2>'+(low.length?'<ul class="tally">'+low.map(([m,x])=>'<li><span>'+esc(x.name)+'</span><b>'+vbQ(+(s.qty[m]||0)/vbK(x))+' / '+vbQ(+s.min[m]/vbK(x))+' '+esc(vbU(x))+'</b></li>').join('')+'</ul>':'<div class="empty">Không có hàng nào dưới mức tối thiểu.</div>')+'</div></div></div>';}
   function vbTem(){const s=vb.sup,L=vbItems();
-    return '<div class="card"><h2>In tem mã</h2><p class="small muted">Mỗi mã có QR và mã vạch, dán lên kệ, thùng hàng. Quét bằng camera điện thoại hoặc máy quét khi nhập, xuất, kiểm kho.</p>'+vbFilters()+'<label class="vb-ck"><input type="checkbox" id="vbLbAll"><span>Chọn tất cả ('+L.length+')</span></label>'+L.map(([m,x])=>'<label class="vb-ck"><input type="checkbox" data-vblb="'+esc(m)+'"><span>'+esc(x.name)+'<small>NVL:'+esc(m)+' · '+esc(x.cat||'')+' · tồn '+vbQ(+(s.qty[m]||0))+' '+esc(x.u)+'</small></span></label>').join('')+'<p><button type="button" class="btn" data-vblabel="1">🖨 In tem đã chọn</button></p></div>';}
+    return '<div class="card"><h2>In tem mã</h2><p class="small muted">Mỗi mã có QR và mã vạch, dán lên kệ, thùng hàng. Quét bằng camera điện thoại hoặc máy quét khi nhập, xuất, kiểm kho.</p>'+vbFilters()+'<label class="vb-ck"><input type="checkbox" id="vbLbAll"><span>Chọn tất cả ('+L.length+')</span></label>'+L.map(([m,x])=>'<label class="vb-ck"><input type="checkbox" data-vblb="'+esc(m)+'"><span>'+esc(x.name)+'<small>NVL:'+esc(m)+' · '+esc(vbKho(x.khu))+' · tồn '+vbQ(+(s.qty[m]||0)/vbK(x))+' '+esc(vbU(x))+'</small></span></label>').join('')+'<p><button type="button" class="btn" data-vblabel="1">🖨 In tem đã chọn</button></p></div>';}
   function vbSupplyView(){
     if(!vb.sup){vbSupply();return '<div class="card">'+esc(vb.supErr||'Đang đọc kho…')+'</div>';}
     const s=vb.sup,ks=vb.ks||'ton',al=s.alerts||[];
@@ -4603,7 +4633,7 @@
     const team=new Set([...vbGardeners(),S.user.name,...deptPeople(deptInfo('Điều hành')).split(/\s*,\s*/)].map(fold));
     const q=(S.data.quick||[]).filter(x=>can('thuchi_all')?team.has(fold(x['Người nhập']||'')):true).slice().reverse().slice(0,40);
     const sum=t=>q.filter(x=>x['Thu / Chi']===t).reduce((a,x)=>a+num(x['Số tiền']),0);
-    return '<div class="vh-row">'+(can('thuchi')?'<button type="button" class="btn" data-vbquick="1">＋ Ghi thu chi</button>':'')+(can('denghi')?'<button type="button" class="btn sun" data-vbreq="1">＋ Đề nghị chi, tạm ứng</button>':'')+'</div>'+
+    return '<div class="vh-row">'+(can('thuchi')?'<button type="button" class="btn" data-vbquick="1">＋ Ghi thu chi</button>':'')+(can('denghi')?'<button type="button" class="btn sun" data-vbreq="1">＋ Đề nghị chi</button>':'')+'</div>'+
       statCards([[money(sum('Chi')),'đã chi (40 khoản gần nhất)'],[money(sum('Thu')),'đã thu','green'],[q.filter(x=>/Chờ/.test(x['Trạng thái']||'')).length,'khoản chờ Tài chính đối soát','amber']])+
       '<div class="card"><h2>Thu chi của Vận hành</h2>'+(q.length?'<ul class="list">'+q.map(x=>'<li><div class="when">'+esc(String(x['Ngày giao dịch']).slice(0,5))+'</div><div class="body"><div class="t">'+esc(x['Nội dung'])+'</div><div class="s">'+esc([x['Người nhập'],x['Hình thức / tài khoản'],x['Mã dự án']].filter(Boolean).join(' · '))+'</div></div><div style="text-align:right"><div class="num '+(x['Thu / Chi']==='Thu'?'in':'out')+'">'+(x['Thu / Chi']==='Thu'?'+':'−')+money(x['Số tiền'])+'</div>'+chip(x['Trạng thái'])+'</div></li>').join('')+'</ul>':'<div class="empty">Chưa có khoản nào.</div>')+
       '<p class="small muted">Khoản mới vào Phòng Tài chính ở trạng thái Chờ đối soát. Gắn mã dự án hoặc ghi tên đoàn trong nội dung để Tài chính tính đúng.</p></div>';
@@ -4690,7 +4720,7 @@
 #vh .vb-ck{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);cursor:pointer;font-size:15px}#vh .vb-ck input{width:22px;height:22px;flex:none;accent-color:var(--green);margin:1px 0 0}#vh .vb-ck small{display:block;color:var(--muted);font-size:12px}#vh .vb-ck input:checked+span{color:var(--green)}
 #vh .vb-map{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}#vh .vb-zone{border:2px solid var(--line);border-radius:14px;padding:12px;background:white;display:flex;flex-direction:column;gap:4px}#vh .vb-zone.ok{border-color:var(--green)}#vh .vb-zone.bad{border-color:var(--red)}#vh .vb-zone small{display:block;font-size:13px}
 #vh .vb-person{display:inline-flex;align-items:center;gap:2px;background:#fff2d3;border-radius:99px;padding:2px 2px 2px 10px;margin:2px;font-size:14px}#vh .vb-person button{border:0;background:none;cursor:pointer;min-width:30px;min-height:30px;font-size:16px}
-#vh .vb-signed{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:#e6f2e7;color:#2d5e37}#vh .vb-ks{margin:0 0 12px}#vh .vb-box{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;background:#fffaf2}#vh tr.vb-low td{background:#fdf0ee}#vh .vb-slip{border-bottom:1px solid var(--line);padding:8px 0}#vh .vb-slip summary{list-style:none}#vh .vb-alert{border-left:5px solid var(--red)}#vh .vb-ck2{flex-direction:row!important;align-items:center;gap:8px}#vh .vb-ck2 input{width:auto!important;min-height:0!important}#vh .vb-bulk{flex:1 1 100%}#vh .vb-bulk textarea{width:100%;font:inherit;font-size:15px;padding:8px;border:1px solid var(--line);border-radius:10px}#vh .vbt td.num{white-space:nowrap}#vh .vbt input{min-width:90px}#vh .vb-form{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:10px 0}#vh .vb-form label,#vh .vb-lb{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);flex:1 1 140px;margin:6px 0}
+#vh .vb-signed{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:#e6f2e7;color:#2d5e37}#vh .vb-ks{margin:0 0 12px}#vh .vb-box{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;background:#fffaf2}#vh tr.vb-low td{background:#fdf0ee}#vh .vb-slip{border-bottom:1px solid var(--line);padding:8px 0}#vh .vb-slip summary{list-style:none}#vh .vb-alert{border-left:5px solid var(--red)}#vh .vb-ck2{display:flex;flex-direction:row!important;align-items:center;gap:8px;padding:6px 0}#vh .vb-kkr{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 14px}#vh .vb-ck2 input{width:auto!important;min-height:0!important}#vh .vb-bulk{flex:1 1 100%}#vh .vb-bulk textarea{width:100%;font:inherit;font-size:15px;padding:8px;border:1px solid var(--line);border-radius:10px}#vh .vbt td.num{white-space:nowrap}#vh .vbt input{min-width:90px}#vh .vb-form{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:10px 0}#vh .vb-form label,#vh .vb-lb{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);flex:1 1 140px;margin:6px 0}
 #vh .vb-form select,#vh .vb-form input,#vh .vb-lb input,#vh .vb-lb textarea,#vh .vbt input{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink);width:100%}
 #vh .vbt{width:100%;border-collapse:collapse;font-size:14px}#vh .vbt th,#vh .vbt td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:middle}#vh .vbt th{font-size:13px;color:var(--muted)}#vh .scroll{overflow-x:auto}
 #vh .vb-pick>span:first-child{min-width:0;flex:1 1 auto}#vh .vb-pick>.chip{flex:none}
@@ -4773,7 +4803,7 @@
     on('[data-vbun]',el=>{const[z,n]=el.dataset.vbun.split('|');vbSend('slot',{z,n,add:0});});
     on('[data-vbkhucopy]',async()=>{const t=vbKhuText(vbVuon(),vb.data?.day||{khu:{}});try{await navigator.clipboard.writeText(t);S.toast='Đã chép, dán vào Zalo';}catch(e){S.toast='Máy chưa cho chép';}toast();});
     on('[data-vbkhurep]',()=>{const day=vb.data?.day||{khu:{}},z=vbVuon();vbSend('khurep',{text:vbKhuText(z,day),n:z.filter(x=>day.khu[x]).length+'/'+z.length}).then(ok=>{if(ok){S.toast='Đã báo cáo khu lên noibo';toast();}});});
-    on('[data-vbkhu]',el=>{const[z,st]=el.dataset.vbkhu.split('|');const note=prompt(st==='Ổn'?'Việc đã làm ở '+z+' (không bắt buộc)':'Ghi ngắn vấn đề ở '+z+' (không bắt buộc)');if(note===null)return;vbSend('khu',{z,st,note}).then(ok=>{if(ok&&st==='Cần xử lý'){openTaskForm();setTimeout(()=>{const t=document.querySelector('#nf input[name=title]');if(t)t.value='Xử lý '+z+(note?': '+note:'');},50);}});});
+    on('[data-vbkhu]',async el=>{const[z,st]=el.dataset.vbkhu.split('|');const note=await askText(st==='Ổn'?'Việc đã làm ở '+z+' (không bắt buộc)':'Ghi ngắn vấn đề ở '+z+' (không bắt buộc)','Lưu');if(note===null)return;vbSend('khu',{z,st,note}).then(ok=>{if(ok&&st==='Cần xử lý'){openTaskForm();setTimeout(()=>{const t=document.querySelector('#nf input[name=title]');if(t)t.value='Xử lý '+z+(note?': '+note:'');},50);}});});
     on('[data-vbinc]',()=>openIncident());
     on('[data-vbquick]',()=>openQuick());
     on('[data-area]',el=>openArea(el.dataset.area));
@@ -4799,9 +4829,12 @@
     const findItem=t=>{const M=vb.sup?.mats||{};t=String(t||'').trim();const id=t.replace(/^NVL:/i,'').split(' · ').pop();if(M[id])return id;const n=fold(t.split(' · ')[0]);return Object.keys(M).find(k=>fold(M[k].name)===n)||'';};
     on('[data-vbks]',el=>{keep();vb.ks=el.dataset.vbks;vb.saved='';vb.inew=null;vb.bulkOpen=0;vb.bulkMiss=[];render();});
     on('[data-vballal]',()=>{vb.allAl=1;render();});
-    const kf=()=>{vb.kf={q:root.querySelector('#vbKq')?.value||'',type:root.querySelector('#vbKt')?.value||'',cat:root.querySelector('#vbKc')?.value||''};render();};
-    on('#vbKt',kf,'onchange');on('#vbKc',kf,'onchange');on('#vbKq',kf,'onchange');
-    on('#vbLf',el=>{vb.lf=el.value;render();},'onchange');on('#vbLq',el=>{vb.lq=el.value;render();},'onchange');
+    const kf=()=>{vb.kf={q:root.querySelector('#vbKq')?.value||'',type:root.querySelector('#vbKt')?.value||'',khu:(vb.kf||{}).khu||''};render();};
+    on('[data-vbkk]',el=>{kf();vb.kf.khu=el.dataset.vbkk;vb.iedit='';render();});
+    on('#vbKt',kf,'onchange');on('#vbKq',kf,'onchange');
+    on('[data-vblf]',el=>{vb.lf=el.dataset.vblf;render();});
+    on('[data-vbi="cat"]',el=>{const z=el.closest('[data-vbitemf]').querySelector('[data-vbsize]');if(z)z.hidden=el.value!=='Quần áo';},'onchange');
+    on('#vbLq',el=>{vb.lq=el.value;render();},'onchange');
     on('[data-vbiedit]',el=>{vb.iedit=el.dataset.vbiedit;render();});
     on('[data-vbinew]',el=>{keep();vb.inew={};vb.inewFor=el.dataset.vbinew==='1'?'':el.dataset.vbinew;render();});
     on('[data-vbmiss]',el=>{keep();const x=vb.bulkMiss[+el.dataset.vbmiss];vb.bulkOpen=1;vb.inew={name:x.name,price:x.price,_q:x.qty,_i:+el.dataset.vbmiss};vb.inewFor=SK();render();});
@@ -4809,16 +4842,22 @@
     on('[data-vbidel]',async el=>{if(vb.busy)return;const id=el.dataset.vbidel,nm=(vb.sup.mats[id]||{}).name||id;if(!await askOk('Xoá '+nm+' khỏi kho? Phiếu nhập, xuất cũ vẫn giữ.','Xoá'))return;vb.busy=true;
       try{await post({a:'itemDel',id});S.toast='Đã xoá '+nm+' khỏi kho';toast();}catch(e){S.toast=(S.toastBad = 1, e.message);toast();}finally{vb.busy=false;render();}});
     on('[data-vbisave]',async el=>{if(vb.busy)return;keep();const id=el.dataset.vbisave,box=el.closest('[data-vbitemf]'),v=k=>box.querySelector('[data-vbi="'+k+'"]')?.value;
-      const item={id,name:v('name')||'',type:v('type'),cat:v('cat'),u:v('u')||'',price:v('price')||0,sup:v('sup')||''};vb.busy=true;
+      const item={id,name:v('name')||'',type:v('type'),cat:v('cat'),u:v('u')||'',price:(+v('price')||0)/vbK(vb.sup.mats[id]||{}),sup:v('sup')||'',size:v('size')||''};vb.busy=true;
       try{const before=new Set(Object.keys(vb.sup.mats));await post({a:'item',item});
-        if(id&&v('min')!==undefined&&v('min')!==''&&+v('min')!==+(vb.sup.min[id]??-1))await post({a:'kho',kind:'min',lines:[{m:id,qty:v('min')}]});
-        const nid=id||Object.keys(vb.sup.mats).find(k=>!before.has(k));
-        if(!id&&nid&&vb.inewFor){const x=vb.inew||{};addLine(nid,x._q??'',x.price||item.price);if(x._i!==undefined)vb.bulkMiss.splice(x._i,1);}
+        if(id&&v('min')!==undefined&&v('min')!==''&&+v('min')*vbK(vb.sup.mats[id])!==+(vb.sup.min[id]??-1))await post({a:'kho',kind:'min',lines:[{m:id,qty:+v('min')*vbK(vb.sup.mats[id])}]});
+        const nids=id?[]:Object.keys(vb.sup.mats).filter(k=>!before.has(k)),nid=nids[0];nids.slice(1).forEach(k=>vb.inewFor&&addLine(k,'',item.price));
+        if(nid&&vb.inewFor){const x=vb.inew||{};addLine(nid,x._q??'',x.price||item.price);if(x._i!==undefined)vb.bulkMiss.splice(x._i,1);}
         S.toast=id?'Đã lưu':'Đã thêm '+item.name+' vào kho';vb.inew=null;vb.iedit='';toast();}
       catch(e){S.toast=(S.toastBad = 1, e.message);toast();}finally{vb.busy=false;render();}});
     on('#vbAdd',el=>{const m=findItem(el.value);if(!m){S.toast='Chưa có hàng này, bấm Thêm hàng mới';toast();return;}keep();addLine(m,'');render();setTimeout(()=>root.querySelector('[data-vbl$="|qty"]:last-of-type')?.focus(),30);},'onchange');
-    on('[data-vbgrpb]',el=>{const g=el.dataset.vbgrpb;keep();const M=vb.sup.mats;Object.keys(M).filter(m=>M[m].cat===g).forEach(m=>{if(!F().lines.find(x=>x.m===m))F().lines.push({m,qty:''});});render();});
-    on('#vbGrp',el=>{const g=el.value;if(!g)return;keep();const M=vb.sup.mats;Object.keys(M).filter(m=>g==='*nvl'?M[m].type!=='hh':g==='*hh'?M[m].type==='hh':M[m].cat===g).forEach(m=>{if(!F().lines.find(x=>x.m===m))F().lines.push({m,qty:''});});render();},'onchange');
+    on('[data-vbgrpb]',el=>{const g=el.dataset.vbgrpb;keep();const M=vb.sup.mats,ch=(vb.sup.chung||{})[g]||[];Object.keys(M).filter(m=>M[m].khu===g||ch.includes(m)).forEach(m=>{if(!F().lines.find(x=>x.m===m))F().lines.push({m,qty:''});});vb.ckOpen=1;render();});
+    root.querySelectorAll('[data-vbck]').forEach(d=>d.ontoggle=()=>{vb.ckOpen=d.open;});
+    on('[data-vbkknew]',el=>{vb.kkNew=!!el.dataset.vbkknew;render();});
+    on('[data-vbkkrot]',el=>{vb.kkRot=!!el.dataset.vbkkrot;render();});
+    const kkSend=async(body,ok)=>{if(vb.busy)return;vb.busy=true;try{await post(body);vb.kkNew=vb.kkRot=false;S.toast=ok;toast();load(false,'nav');}catch(e){S.toast=(S.toastBad = 1, e.message);toast();}finally{vb.busy=false;render();}};
+    on('[data-vbkkadd]',()=>{const v=i=>root.querySelector(i).value;kkSend({a:'kkNew',khu:v('#kkKhu'),who:v('#kkWho'),due:v('#kkDue')},'Đã tạo phiếu và giao '+v('#kkWho'));});
+    on('[data-vbkkdel]',async el=>{if(await askOk('Huỷ phiếu '+el.dataset.vbkkdel+'? Việc giao kèm cũng huỷ.','Huỷ phiếu'))kkSend({a:'kkDel',id:el.dataset.vbkkdel},'Đã huỷ phiếu');});
+    on('[data-vbkkrots]',()=>kkSend({a:'kkRot',on:root.querySelector('#kkOn').checked?1:0,who:root.querySelector('#kkRw').value,khu:[...root.querySelectorAll('[data-kkr]:checked')].map(x=>x.dataset.kkr)},'Đã lưu lịch kiểm'));
     on('[data-vbbulk]',()=>{keep();const t=root.querySelector('#vbBulk')?.value||'';vb.bulkMiss=[];let n=0;
       t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).forEach(line=>{const p=line.includes('\t')||line.includes(';')||line.includes('|')?line.split(/\t|;|\|/).map(x=>x.trim()):(/^(.*?),\s*([\d.,]+)\s*(?:,\s*([\d.,]+))?\s*$/.exec(line)||[null,line]).slice(1);
         const name=p[0]||'',qty=String(p[1]||'').replace(',','.'),price=String(p[2]||'').replace(/\./g,'').replace(',','.');if(!name)return;const m=findItem(name);
@@ -4828,14 +4867,14 @@
     on('[data-vblx]',el=>{keep();F().lines.splice(+el.dataset.vblx,1);render();});
     on('[data-vbclr]',()=>{F().lines=[];render();});
     on('[data-vbfill]',el=>{const r=vbNeeds(vbDayEv(vbDate()),1);if(!r)return;const k=el.dataset.vbfill;vb.forms=vb.forms||{};
-      vb.forms[k]={lines:r.rows.filter(x=>k==='out'||x.short>0).map(x=>({m:x.m,qty:String(Math.ceil((k==='out'?x.q:x.short)*100)/100),price:''})),note:'Cho đoàn ngày '+ddmm(vbDate()),why:'Dùng cho đoàn'};vb.ks=k;render();scrollTo(0,0);});
+      vb.forms[k]={lines:r.rows.filter(x=>!x.fresh&&(k==='out'||x.short>0)).map(x=>({m:x.m,qty:String(Math.ceil((k==='out'?x.q:x.short)*1000)/1000),price:''})),note:'Cho đoàn ngày '+ddmm(vbDate()),why:'Dùng cho đoàn'};vb.ks=k;render();scrollTo(0,0);});
     on('[data-vbkho]',async el=>{keep();const k=el.dataset.vbkho,f=vbF(k);if(vb.busy)return;
       if(f.lines.some(l=>l.qty===''||isNaN(+l.qty))){S.toast=k==='check'?'Ghi số đếm thực tế cho mọi dòng (đếm 0 thì ghi 0)':'Ghi số lượng cho mọi dòng';toast();return;}
       vb.busy=true;
-      try{await post({a:'kho',kind:k,src:vb.src||'',lines:f.lines,note:k==='out'||k==='huy'?[f.why||(k==='huy'?'Hư hỏng':'Dùng cho đoàn'),f.note].filter(Boolean).join(' · '):f.note||'',sup:f.sup||'',cost:f.cost||'',paid:!!f.paid});vb.forms[k]={lines:[]};vb.saved=k;vb.bulkMiss=[];S.toast='Đã lưu '+(vb.sup.last||'phiếu');toast();}
+      try{await post({a:'kho',kind:k,src:vb.src||'',lines:f.lines.map(l=>{const n=vbK(vb.sup.mats[l.m]||{});return {m:l.m,qty:String(Math.round(+l.qty*n*1000)/1000),price:+l.price>0?String(+l.price/n):''};}),note:k==='out'||k==='huy'?[f.why||(k==='huy'?'Hư hỏng':'Dùng cho đoàn'),f.note].filter(Boolean).join(' · '):f.note||'',sup:f.sup||'',cost:f.cost||'',paid:!!f.paid});vb.forms[k]={lines:[]};vb.saved=k;vb.bulkMiss=[];S.toast='Đã lưu '+(vb.sup.last||'phiếu');toast();}
       catch(e){S.toast=(S.toastBad = 1, e.message);toast();}finally{vb.busy=false;render();}});
     on('[data-vbprint]',el=>{const s=vb.sup,M=s.mats,L=(s.log||[]).filter(x=>(!vb.lf||x.k===vb.lf||(vb.lf==='quay'&&(x.k==='ban'||x.k==='hoan')))&&(!vb.lq||fold([x.code,x.by,x.ref,x.sup,...Object.keys(x.d||{}).map(m=>(M[m]||{}).name||m)].join(' ')).includes(fold(vb.lq))));const x=L[+el.dataset.vbprint];if(!x)return;
-      const w=window.open('','_blank');if(!w)return;w.document.write('<!DOCTYPE html><meta charset="utf-8"><title>'+esc(x.code||'Phiếu kho')+'</title><style>body{font:13px Arial;margin:16mm}table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:4px 6px;text-align:left}</style><h2>'+esc(VB_KN[x.k]||x.k)+' '+esc(x.code||'')+'</h2><p>Vườn Của Ngoại · '+esc(x.at)+' · '+esc(x.by)+(x.sup?' · NCC: '+esc(x.sup):'')+'</p><p>'+esc(x.ref||'')+'</p><table><tr><th>Hàng</th><th>Số lượng</th><th>Đơn giá</th></tr>'+Object.entries(x.d||{}).map(([m,v])=>'<tr><td>'+esc((M[m]||{}).name||m)+'</td><td>'+vbQ(v)+' '+esc((M[m]||{}).u||'')+'</td><td>'+(x.p&&x.p[m]?vbVnd(x.p[m]):'')+'</td></tr>').join('')+'</table>'+(x.cost?'<p>Tổng: <b>'+vbVnd(x.cost)+'</b></p>':'')+'<p style="margin-top:40px">Người lập ký: ____________ &nbsp; Người nhận/giao ký: ____________</p><script>onload=()=>print()<\/script>');w.document.close();});
+      const w=window.open('','_blank');if(!w)return;w.document.write('<!DOCTYPE html><meta charset="utf-8"><title>'+esc(x.code||'Phiếu kho')+'</title><style>body{font:13px Arial;margin:16mm}table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:4px 6px;text-align:left}</style><h2>'+esc(VB_KN[x.k]||x.k)+' '+esc(x.code||'')+'</h2><p>Vườn Của Ngoại · '+esc(x.at)+' · '+esc(x.by)+(x.sup?' · NCC: '+esc(x.sup):'')+'</p><p>'+esc(x.ref||'')+'</p><table><tr><th>Hàng</th><th>Số lượng</th><th>Đơn giá</th></tr>'+Object.entries(x.d||{}).map(([m,v])=>'<tr><td>'+esc((M[m]||{}).name||m)+'</td><td>'+vbQ(v/vbK(M[m]||{}))+' '+esc(vbU(M[m]||{}))+'</td><td>'+(x.p&&x.p[m]?vbVnd(x.p[m]*vbK(M[m]||{})):'')+'</td></tr>').join('')+'</table>'+(x.cost?'<p>Tổng: <b>'+vbVnd(x.cost)+'</b></p>':'')+'<p style="margin-top:40px">Người lập ký: ____________ &nbsp; Người nhận/giao ký: ____________</p><script>onload=()=>print()<\/script>');w.document.close();});
     on('[data-vbtool]',el=>{const i=el.dataset.vbtool.indexOf('|'),t=el.dataset.vbtool.slice(0,i),cid=el.dataset.vbtool.slice(i+1);if(window.ChotDoan?.openTool)window.ChotDoan.openTool(cid,t);});
     const sc=root.querySelector('#vbScan');if(sc)sc.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const v=sc.value;sc.value='';keep();vbScanCode(v);}};
     on('[data-vbcam]',()=>{keep();vbCamToggle();});

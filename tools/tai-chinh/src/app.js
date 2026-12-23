@@ -60,6 +60,8 @@ const catsOf = (k) => [...new Set((k === 'Thu' ? CAT_THU : CAT_CHI).concat(PLAN.
 
 /* ---------- dữ liệu ---------- */
 /* 21/12: phiếu "Sửa phiếu" kiểu cũ (SUA_) không phải tiền ra: nằm ở mục Yêu cầu sửa, không ở danh sách đề nghị chi, tạm ứng */
+/* 23/12 chị dặn: phiếu mã TU_ không phải tạm ứng, là vườn trả lại tiền nhân viên đã bỏ ra. Trên sổ vẫn ghi loại "Tạm ứng", web chỉ đổi cách gọi */
+const typeN = (t) => t === 'Tạm ứng' ? 'Trả lại tiền đã chi' : t;
 const isSua = (r) => /^SUA_/.test(r.code || r['Mã yêu cầu'] || '') || (r.type || r['Loại phiếu']) === 'Sửa phiếu';
 /* Nội dung Duy chuyển từ sổ cũ có đuôi "| Ngày ghi sổ gốc: … | Hình thức: …": tên ngắn ở trên, đuôi để dòng nhỏ */
 /** Chứng từ của phiếu: mỗi ảnh một link (ô Chứng từ có thể nhiều link, mỗi link một dòng); ảnh vừa thêm ghi "chờ gửi". */
@@ -133,7 +135,7 @@ const inR = (d, r) => d && d >= r.a && d <= r.b;
 /* 21/12 chị thấy 10 tab "cực rối": gom còn 5 tab theo việc hằng ngày (kiểu sổ quỹ KiotViet, MISA). Tab nhiều phần có hàng nút nhỏ bên dưới.
    Địa chỉ cũ (#quy, #congno, #duyet, #kiot, #thue…) vẫn mở đúng phần. */
 const TABS = [['cho', 'Việc cần xử lý', ['cho']], ['tien', 'Tiền', ['tien', 'quy', 'congno']], ['so', 'Sổ thu chi', ['so', 'duyet']], ['duan', 'Dự án', ['duan']], ['loilo', 'Báo cáo', ['loilo', 'kiot', 'thue']]];
-const SUBN = { tien: 'Tiền đang có, dòng tiền', quy: 'Tài khoản, quỹ', congno: 'Công nợ', so: 'Sổ thu chi', duyet: 'Phiếu đề nghị chi, tạm ứng', loilo: 'Lời lỗ', kiot: 'Bán hàng, quầy', thue: 'Thuế' };
+const SUBN = { tien: 'Tiền đang có, dòng tiền', quy: 'Tài khoản, quỹ', congno: 'Công nợ', so: 'Sổ thu chi', duyet: 'Phiếu đề nghị chi', loilo: 'Lời lỗ', kiot: 'Bán hàng, quầy', thue: 'Thuế' };
 const VIEWS = TABS.flatMap((t) => t[2]);
 const tabOf = (v) => TABS.find((t) => t[2].includes(v)) || TABS[0];
 const route = () => { let [v, id] = (location.hash.slice(1) || 'cho').split('/'); if (v === 'phieu') v = 'so'; return { v: VIEWS.includes(v) ? v : 'cho', id: id ? decodeURIComponent(id) : '' }; };
@@ -185,7 +187,7 @@ function reqCard(r) {
   if (r.st === 'wait' && can('duyetchi')) acts = `<div class="acts"><button class="btn sm" data-dec="${esc(r.code)}|Đồng ý">Đồng ý chi</button><button class="btn gh sm" data-dec="${esc(r.code)}|Từ chối">Không duyệt</button></div>`;
   if (r.st === 'ok' && can('thanhtoan')) acts = `<div class="acts"><button class="btn sm" data-paid="${esc(r.code)}">Báo đã trả</button></div>`;
   if (canEditReq()) acts = acts ? acts.replace(/<\/div>$/, `<button class="btn gh sm" data-reqed="${esc(r.code)}">✏️ Sửa</button></div>`) : `<div class="acts"><button class="btn gh sm" data-reqed="${esc(r.code)}">✏️ Sửa</button></div>`;
-  return `<div class="req ${r.st}" ${canEditReq() ? `data-reqed="${esc(r.code)}" style="cursor:pointer" title="Bấm xem chi tiết, sửa"` : ''}><div><b>${esc(r.title)}</b> ${pendTag(r.code)} ${sxTag(r.code)}<div class="meta">${esc(r.type)} · ${esc(r.who || '')} · ${dmy(r.d)}${r.due ? ' · cần trước ' + dm(r.due) : ''} · ${projLink(r.proj)}${r.ref ? ' · ' + esc(r.ref) : ''}${r.more ? ' · ' + esc(r.more) : ''}</div>
+  return `<div class="req ${r.st}" ${canEditReq() ? `data-reqed="${esc(r.code)}" style="cursor:pointer" title="Bấm xem chi tiết, sửa"` : ''}><div><b>${esc(r.title)}</b> ${pendTag(r.code)} ${sxTag(r.code)}<div class="meta">${esc(typeN(r.type))} · ${esc(r.who || '')} · ${dmy(r.d)}${r.due ? ' · cần trước ' + dm(r.due) : ''} · ${projLink(r.proj)}${r.ref ? ' · ' + esc(r.ref) : ''}${r.more ? ' · ' + esc(r.more) : ''}</div>
       <div class="meta">${reqTag(r)}${r.decD ? ' ' + esc(r.decD) : ''}${r.payD ? ' · trả ' + esc(r.payD) : ''}${r.cf ? ' · ' + esc(r.cf) : ''}${pf ? ' · ' + pf : r.proof ? ' · ' + esc(r.proof) : ''}</div></div>
     <div class="amt">${vnd(r.v)}</div>${acts}</div>`;
 }
@@ -301,7 +303,7 @@ function vReqs() {
   const projOpts = [...new Set(REQ.map((r) => r.proj).filter(Boolean))];
   return `${budW.length ? `<div class="box"><div class="sech"><h2>Đề xuất ngân sách dự án <small>${budW.length} chờ duyệt</small></h2></div>
     ${budW.map((t) => { const p = PROJ[t.pj]; return `<div class="req wait"><div><b>${esc(t.title)}</b><div class="meta">${projLink(t.pj)}${p && p.budget ? ' · đang duyệt ' + vnd(p.budget) : ''}${t.due ? ' · cần trước ' + dm(t.due) : ''}</div><div class="meta">${esc(t.out)}</div></div><div class="amt">${vnd(budAmt(t))}</div>${ME.chi ? `<div class="acts"><button class="btn sm" data-bud="${esc(t.id)}|ok">Duyệt ngân sách</button><button class="btn gh sm" data-bud="${esc(t.id)}|no">Không duyệt</button></div>` : ''}</div>`; }).join('')}</div>` : ''}
-  <div class="box"><div class="sech"><h2>Đề nghị chi & tạm ứng</h2>${can('denghi') ? '<button class="btn sm" data-newreq="">＋ Đề nghị chi</button>' : ''}</div>
+  <div class="box"><div class="sech"><h2>Phiếu đề nghị chi</h2>${can('denghi') ? '<button class="btn sm" data-newreq="">＋ Đề nghị chi</button>' : ''}</div>
     <div class="filters"><div class="seg2">${[['all', 'Tất cả'], ['wait', 'Chờ duyệt'], ['over', 'Chờ chi'], ['ok', 'Đã duyệt · chờ trả'], ['paid', 'Đã trả'], ['no', 'Không duyệt']].map(([k, l]) => `<button data-rq="${k}" class="${f === k ? 'on' : ''}">${l}<span class="c">${cnt(k)}</span></button>`).join('')}</div>
       <select id="rqp"><option value="">Mọi dự án</option><option value="none" ${pf === 'none' ? 'selected' : ''}>Chưa gắn dự án</option>${projOpts.map((x) => `<option value="${esc(x)}" ${pf === x ? 'selected' : ''}>${esc(short(projName(x), 40))}</option>`).join('')}</select></div>
     ${f === 'over' ? `<p class="muted sm" style="margin:0 0 10px">${ME.lim != null ? 'Chờ chi: phiếu lớn hơn <b>' + vnd(ME.lim) + '</b>, mức cao nhất quản lý được tự duyệt chi. Các khoản này chờ chị duyệt.' : 'Chưa đặt hạn mức chi cho quản lý nào nên chưa có khoản Chờ chi. Chị đặt ở Phòng Nhân sự › Trao quyền.'}</p>` : ''}
@@ -406,7 +408,7 @@ function tagForm(src, code) {
 }
 
 function reqForm(proj) {
-  modal('Đề nghị chi / tạm ứng', `<div class="two"><label>Loại<select name="type"><option>Đề nghị chi</option><option>Tạm ứng</option><option value="Chờ chi">Chờ chi (vượt mức quản lý, chị duyệt)</option></select></label><label>Số tiền (đồng)<input name="amount" inputmode="numeric" placeholder="1.500.000"></label></div>
+  modal('Đề nghị chi', `<div class="two"><label>Loại<select name="type"><option>Đề nghị chi</option><option value="Tạm ứng">Trả lại tiền đã chi (nhân viên đã bỏ tiền túi)</option><option value="Chờ chi">Chờ chi (vượt mức quản lý, chị duyệt)</option></select></label><label>Số tiền (đồng)<input name="amount" inputmode="numeric" placeholder="1.500.000"></label></div>
     <label>Chi cho việc gì<textarea name="content" rows="3" placeholder="Nội dung, nhà cung cấp, số lượng"></textarea></label>
     <div class="two"><label>Dự án<select name="project">${projOptions(proj, true)}</select></label><label>Cần chi trước<input type="date" name="due"></label></div>
     <label>Mã booking / mua hàng (nếu có)<input name="ref"></label>
@@ -430,7 +432,7 @@ function reqEditForm(code) {
   const DEC = [['Chờ duyệt', 'Chờ duyệt'], ['Chờ chi', 'Chờ chi · vượt mức quản lý, chờ chị duyệt'], ['Đồng ý', 'Đã duyệt (chờ trả)'], ['Từ chối', 'Không duyệt'], ['Hủy', 'Huỷ phiếu']];
   const opt = (a, sel) => a.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
   modal((ME.chi ? 'Sửa phiếu ' : 'Xin sửa phiếu ') + esc(r.code), `${ME.chi ? '' : '<div class="note">Chỉ chị sửa là đổi ngay. Bạn sửa xong bấm gửi, <b>chị duyệt thì phiếu mới đổi</b>.</div>'}${paid ? '<div class="note">Phiếu đã trả: không đổi số tiền, trạng thái được. Lệch tiền thì lập phiếu thu/chi bù ở Thu chi · phiếu.</div>' : ''}
-    <div class="two"><label>Loại<select name="type" ${r.type === 'Sửa phiếu' ? 'disabled' : ''}>${opt([['Đề nghị chi', 'Đề nghị chi'], ['Tạm ứng', 'Tạm ứng']].concat(r.type === 'Sửa phiếu' ? [['Sửa phiếu', 'Sửa phiếu']] : []), r.type)}</select></label>
+    <div class="two"><label>Loại<select name="type" ${r.type === 'Sửa phiếu' ? 'disabled' : ''}>${opt([['Đề nghị chi', 'Đề nghị chi'], ['Tạm ứng', 'Trả lại tiền đã chi']].concat(r.type === 'Sửa phiếu' ? [['Sửa phiếu', 'Sửa phiếu']] : []), r.type)}</select></label>
       <label>Số tiền (đồng)<input name="amount" inputmode="numeric" value="${r.v.toLocaleString('vi-VN')}" ${paid ? 'disabled' : ''}></label></div>
     <label>Trạng thái<select name="decision" ${paid ? 'disabled' : ''}>${opt(DEC.some(([v]) => v === cur) ? DEC : DEC.concat([[cur, cur]]), cur)}</select></label>
     <label>Chi cho việc gì<textarea name="content" rows="3">${esc(r.text || '')}</textarea></label>

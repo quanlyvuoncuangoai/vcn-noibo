@@ -85,7 +85,7 @@ const LS_NAMES = [
     'pos-api.php' => ['bill' => 'Bán hàng (hoá đơn)', 'cfg' => 'Cài đặt quầy', 'checkin' => 'Check-in', 'close' => 'Chốt quầy', 'cust' => 'Sửa khách quầy', 'custNew' => 'Thêm khách quầy',
         'kho' => 'Phiếu kho', 'khoAct' => 'Kho', 'menuAdd' => 'Thêm món', 'menuSave' => 'Sửa thực đơn', 'open' => 'Mở quầy', 'openDrop' => 'Bỏ đơn mở', 'openSave' => 'Lưu đơn mở',
         'reopen' => 'Mở lại quầy', 'return' => 'Trả hàng', 'ship' => 'Đơn giao', 'shipSt' => 'Tình trạng đơn giao', 'void' => 'Huỷ hoá đơn', 'vuon' => 'Vé vườn'],
-    'kiemkho.php' => ['luu' => 'Kiểm bếp, bao bì, workshop', 'giao' => 'Giao người đếm kho'],
+    'kiemkho.php' => ['luu' => 'Kiểm kho theo khu'],
 ];
 
 function ls_dir(): string { return DATA . '/lichsu'; }

@@ -377,7 +377,9 @@ function focusTasks(f, ids) {
 }
 const tasksP = (pid) => TASKS.filter((t) => t.pj === pid);
 const tasksS = (sid) => { const ids = new Set(projsOf(sid).map((p) => p.id).concat(sid)); return TASKS.filter((t) => ids.has(t.pj)); };
-const running = (p) => !/hoàn thành|tạm dừng|hủy/i.test(p.status || '');
+const running = (p) => !/hoàn thành|dừng|hủy/i.test(p.status || '');
+/** 23/12 chị dặn: cái đã xong, tạm gác thì không để lẫn trong danh sách đang làm; gom xuống dưới, bấm mới mở. */
+const doneFold = (a, row) => a.length ? `<details class="sm" style="margin-top:12px"><summary style="cursor:pointer;padding:8px 0"><b>Đã hoàn thành, tạm dừng · ${a.length}</b></summary>${a.map(row).join('')}</details>` : '';
 const waitAp = (p) => /chờ/i.test(p.approve || '') || /dự thảo/i.test(p.status || '');
 function pstat(p) {
   const c = cnt(tasksP(p.id));
@@ -566,11 +568,12 @@ function vList(k) {
 /** Nút Sửa, Xoá ngay trên dòng (chị dặn 23/12), chỉ chị thấy. Dự án/chiến lược mới chưa có mã thì chỉ xoá được. */
 function racts(k, o) { return ME.chi ? `<span class="racts">${o.isNew ? '' : `<button class="btn gh sm" data-rowedit="${k}|${esc(o.id)}">Sửa</button>`}<button class="btn gh sm" data-${k}del="${esc(o.id)}" style="color:#b3261e">Xoá</button></span>` : ''; }
 function vStrats() {
-  const ys = [...new Set(STRATS.map((s) => String(s.year)))].sort().reverse();
-  return `<div class="box"><div class="sech"><h2>Chiến lược <small>${STRATS.length}</small></h2><div class="acts" style="margin:0"><button class="btn sm" data-newstrat>+ Tạo chiến lược</button><a class="lnk" href="${SHEET + GID.strat}" target="_blank" rel="noopener">Mở Strategy OS ↗</a></div></div>
+  const live = STRATS.filter(running), ys = [...new Set(live.map((s) => String(s.year)))].sort().reverse();
+  const row = (s) => { const ps = projsOf(s.id), c = cnt(tasksS(s.id)); const cv = cover(s.id);
+      return `<a class="row ${isFoc(s.id) ? 'foc' : ''}" href="#chienluoc/${esc(s.id)}">${star(s.id)}<div class="ic">${cv ? `<img src="${cv.src}" alt="">` : '🧭'}</div><div class="t"><b>${esc(s.name)} ${pendTag(s.pend.length, s.err)}</b><small>${esc(s.isNew ? 'Mã có khi gửi Sheets' : s.id)} · ${ps.length} dự án · ${esc(s.owner || 'chưa có người phụ trách')}</small>${nums(c)}</div><span class="tag ${/duyệt|chạy/i.test(s.status) ? 'g' : 'x'}">${esc(s.status || '—')}</span>${racts('st', s)}</a>`; };
+  return `<div class="box"><div class="sech"><h2>Chiến lược <small>${live.length}</small></h2><div class="acts" style="margin:0"><button class="btn sm" data-newstrat>+ Tạo chiến lược</button><a class="lnk" href="${SHEET + GID.strat}" target="_blank" rel="noopener">Mở Strategy OS ↗</a></div></div>
     ${ys.map((y) => `<div class="sech"><h2>Năm ${esc(y)}</h2></div>
-    ${byFoc(STRATS.filter((s) => String(s.year) === y)).map((s) => { const ps = projsOf(s.id), c = cnt(tasksS(s.id)); const cv = cover(s.id);
-      return `<a class="row ${isFoc(s.id) ? 'foc' : ''}" href="#chienluoc/${esc(s.id)}">${star(s.id)}<div class="ic">${cv ? `<img src="${cv.src}" alt="">` : '🧭'}</div><div class="t"><b>${esc(s.name)} ${pendTag(s.pend.length, s.err)}</b><small>${esc(s.isNew ? 'Mã có khi gửi Sheets' : s.id)} · ${ps.length} dự án · ${esc(s.owner || 'chưa có người phụ trách')}</small>${nums(c)}</div><span class="tag ${/duyệt|chạy/i.test(s.status) ? 'g' : 'x'}">${esc(s.status || '—')}</span>${racts('st', s)}</a>`; }).join('')}`).join('')}</div>`;
+    ${byFoc(live.filter((s) => String(s.year) === y)).map(row).join('')}`).join('')}${doneFold(STRATS.filter((s) => !running(s)), row)}</div>`;
 }
 const STAB = [['tt', 'Thông tin'], ['da', 'Dự án'], ['pb', 'Phòng ban · việc'], ['sp', 'Sản phẩm'], ['mk', 'Marketing'], ['sale', 'Sale'], ['tc', 'Tài chính'], ['tl', 'Timeline'], ['qt', 'Quy trình'], ['kho', 'Kho tư liệu']];
 function banner(id, k, name, tags) {
@@ -585,7 +588,7 @@ function vStrat(id) {
   let body = '';
   if (t === 'tt') body = infoStrat(s);
   if (t === 'da') body = `<div class="sech"><h2>Dự án <small>${ps.length}</small></h2><div class="acts" style="margin:0"><button class="btn sm" data-newproj="${esc(id)}">+ Tạo dự án</button><button class="btn gh sm" data-attach="${esc(id)}">Gắn dự án có sẵn</button></div></div>
-    ${ps.length ? byFoc(ps).map(pjRow).join('') : '<div class="empty">Chưa có dự án nào gắn chiến lược này.</div>'}
+    ${ps.some(running) ? byFoc(ps.filter(running)).map(pjRow).join('') : '<div class="empty">Chưa có dự án nào đang làm trong chiến lược này.</div>'}${doneFold(ps.filter((p) => !running(p)), pjRow)}
     <p class="muted sm">Dự án tạo ở đây ghi vào Strategy OS · <a href="${SHEET + GID.proj}" target="_blank" rel="noopener">tab Dự án chiến lược ↗</a>, trạng thái Dự thảo, chờ chị duyệt.</p>`;
   if (t === 'pb') body = phBox('s:' + id, ts, ps);
   if (t === 'sp') body = prodBox(s);
