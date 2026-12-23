@@ -131,7 +131,7 @@ function ve_view(array $u, bool $ai, bool $force): array
     $build = function () use ($src): array { $miss = []; $l = array_map(function ($t) use (&$miss) { return ve_task($t, $miss); }, $src); return [$l, array_keys($miss)]; };
     [$list, $miss] = $build();
     if ($ai && $miss && ve_translate($miss)) [$list, $miss] = $build();
-    return ['tasks' => $list, 'missing' => count($miss)];
+    return ['tasks' => $list, 'missing' => count($miss), 'guests' => guests_today($u, sheet_data(false))];
 }
 
 /** Điểm KPI của chính người này. */

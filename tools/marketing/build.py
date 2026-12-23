@@ -26,6 +26,7 @@ app = rep(app, "rows.forEach((x, i) => DB.tasks.unshift({ id: 'MỚI-' + String(
 app = rep(app, "Việc sẽ vào danh sách “Chờ đẩy Task OS” trong bản thử. Khi nối Apps Script, việc ghi thẳng vào Task OS · Bảng việc", "Bấm thêm là việc ghi thẳng vào Task OS · Bảng việc")
 app = rep(app, "\n  + sec('cfg-reset', 'Bản thử', `<p class=\"sm\" style=\"margin:0 0 10px\">Mọi thay đổi chị làm trên bản thử chỉ lưu trong trình duyệt này, chưa ghi vào Google Sheets.</p><button class=\"btn no\" data-reset>Khôi phục dữ liệu gốc</button>`);", ";")
 for a, b in [
+    ("'Đã lưu ưu đãi (trên bản thử).'", "'Đã lưu ưu đãi.'"),
     ("AI (bản thử: Claude qua tài khoản của chị)", "AI: Claude API qua Apps Script, khoá để ở Script properties"),
     ("'AI chưa bật ở trang này. Mở bản thử trong Claude để dùng AI.'", "'AI chưa bật: Apps Script chưa có khoá Claude API.'"),
     ("Bản thử không tạo kết quả giả.", "Em không tạo kết quả giả."),
@@ -36,7 +37,7 @@ for a, b in [
      "Nút AI đọc clip trên web chưa xem được video, chỉ đọc link, chỉ số và mô tả người ghi. Phòng Marketing của Claude đọc file clip theo Lịch AI ở Cài đặt. Kết quả lưu ở Marketing OS tab Trend tuần."),
     ("Bản thật: bảng này nằm ở Marketing OS tab Cài đặt AI (đề xuất).", "Bảng này lưu ở Marketing OS tab Cài đặt AI."),
     ("Bản thử chỉ lưu trên máy, chưa tự chạy theo giờ.", "Phân tích hằng ngày tự chạy lúc 7:00 (Apps Script); việc khác Phòng Marketing của Claude chạy theo bảng này."),
-    ("'Đã tạo nội dung mới (lưu trên bản thử).'", "'Đã tạo nội dung mới, lưu vào Marketing OS.'"),
+    ("'Đã tạo nội dung mới (lưu trên bản thử).'", "'Ghi tiêu đề hoặc nội dung là tự lưu vào Marketing OS.'"),
     ("'Đã lưu kế hoạch (trên bản thử).'", "'Đã lưu kế hoạch vào Marketing OS.'"),
 ]:
     app = rep(app, a, b)

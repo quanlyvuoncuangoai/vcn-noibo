@@ -146,10 +146,12 @@
     const body = S.tab === 'day' ? (left(job) ? `<div class="banner" style="margin:0 0 10px">You also have <b>${left(job)}</b> assigned ${left(job) === 1 ? 'task' : 'tasks'}. <a href="#" data-tab="job">Open</a></div>` : '') + repeatList(day, false, 'No tasks planned for today.')
       : S.tab === 'job' ? card('To do', jobs.filter((t) => !isDone(t))) + (left(job) ? '' : empty('No assigned tasks left. 👏')) + doneBox('Finished', jobs.filter(isDone))
       : S.tab === 'rec' ? weekView(S.tasks.filter((t) => t.kind !== 'job')) + (rec.length ? '<p class="w-lab" style="margin:18px 0 8px">All weekly and monthly tasks</p>' + repeatList(rec, true, '') : '') : kpiView();
+    const g = S.tab === 'day' && Array.isArray(S.guests) ? S.guests : null, sum = (a) => a.reduce((t, x) => t + (+x.n || 0), 0), walk = g ? g.filter((x) => x.k === 'le') : [];
+    const visit = !g ? '' : `<div class="card"><p class="w-lab">Visitors today</p>${g.length ? g.filter((x) => x.k === 'doan').map((x) => `<p style="margin:4px 0">Group: <b>${+x.n || '?'} people</b>${x.at ? `, arriving at <b>${esc(x.at)}</b>` : ', time not set'}</p>`).join('') + (walk.length ? `<p style="margin:4px 0">Families: <b>${sum(walk)} people</b> in ${walk.length} booking${walk.length === 1 ? '' : 's'}</p>` : '') : '<p style="margin:0">No visitors booked today.</p>'}</div>`;
     const n = picked().length, bar = S.tab === 'day' || (S.tab === 'rec' && rec.length);
     $app.innerHTML = `<main class="w"><div class="w-top"><img src="assets/logo.png" alt=""><h1>Hi ${esc(S.user.name)}<small>${fmt(today())}</small></h1><button class="btn ghost" id="wr">Refresh</button></div>
       <div class="w-tabs">${tabs.map(([k, t, c]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}" aria-pressed="${S.tab === k}">${t}<b>${c === null ? '' : c + ' left'}</b></button>`).join('')}</div>
-      ${bar ? '<p class="small muted" style="margin:0 0 10px">Tick what you have done, then press <b>Send report</b> before 9 pm. To add a photo, open the task.</p>' : ''}${body}
+      ${bar ? '<p class="small muted" style="margin:0 0 10px">Tick what you have done, then press <b>Send report</b> before 9 pm. To add a photo, open the task.</p>' : ''}${visit}${body}
       <div class="w-foot">${S.user.lang === 'en' ? '' : '<button id="wdef">Always open in English</button>'}<button id="wvi">Vietnamese version</button><button id="wout">Sign out</button></div></main>
       ${bar && n ? `<div class="w-bar"><button class="btn sun" id="wsend">Send report · ${n} ${n === 1 ? 'task' : 'tasks'}</button></div>` : ''}`;
     bind();
@@ -247,7 +249,7 @@
   /* ---------- tải ---------- */
   async function load(force) {
     try {
-      const d = await api('viecEn', null, force ? '&refresh=1' : ''); S.tasks = d.tasks; S.missing = d.missing; S.at = Date.now();
+      const d = await api('viecEn', null, force ? '&refresh=1' : ''); S.tasks = d.tasks; S.guests = d.guests; S.missing = d.missing; S.at = Date.now();
       if (!S.open) render();
       // Câu chưa có tiếng Anh: nhờ máy chủ dịch ở nền, xong thì hiện lại
       if (S.missing && !S.asked) { S.asked = 1; const e = await api('viecEn', null, '&ai=1'); if (e.missing < S.missing) { S.tasks = e.tasks; S.missing = e.missing; if (!S.open) render(); } }

@@ -37,3 +37,6 @@ html.vp-embed .vp-band:not(:has(.vp-keep)){display:none!important}
 @media(prefers-color-scheme:dark){.vp-tile,.vc1,.vc2,.vc3,.vc4,.vc5,.vc6,.vc7,.vc8,.vc9{filter:brightness(.92)}}
 @media(max-width:600px){.vp-tile b{font-size:24px}.vp-tiles{grid-template-columns:1fr 1fr}}
 .vp-tile.noic{grid-template-columns:1fr}.vp-tile.noic>*{grid-column:1}
+
+/* Dòng báo không che nút Lưu nằm phía dưới */
+.toast,.toasts{pointer-events:none}

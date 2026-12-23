@@ -137,11 +137,13 @@
   // Ghi: so từng bản ghi với lần đồng bộ trước, chỉ gửi bản ghi đổi
   function snapAll(DB) { Object.keys(LIST).forEach((n) => { SNAP[n] = {}; LIST[n](DB).forEach(([id, r]) => { SNAP[n][id] = strip(r); }); }); }
   let pending = {}, timer = null, busy = false, lastErr = '';
+  const blank = (n, r) => n === 'nd' ? !(r.title || r.body || r.hook || r.cd || r.img || r.link) : n === 'ads' ? !(r.cd || r.ct || r.obj || +r.total) : n === 'tclips' ? !(r.url || r.desc || r.acc) : false;
   function collect(DB) {
     Object.keys(LIST).forEach((n) => {
       const m = M[n]; SNAP[n] = SNAP[n] || {};
       LIST[n](DB).forEach(([id, r]) => {
         if (!id) return; const s = strip(r); if (SNAP[n][id] === s) return;
+        if (!SNAP[n][id] && blank(n, r)) return; // bấm + rồi đóng, chưa ghi gì thì không lưu dòng trống
         const prev = SNAP[n][id] ? JSON.parse(SNAP[n][id]) : {};
         const cols = Object.assign({}, m.fixed || {}); const all = {};
         Object.entries(m.cols).forEach(([f, [h, t]]) => { const w = CV[t].w(r[f]); all[h] = w; if (JSON.stringify(prev[f]) !== JSON.stringify(r[f])) cols[h] = w; });
