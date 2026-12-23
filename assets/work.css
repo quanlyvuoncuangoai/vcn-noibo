@@ -1,0 +1,44 @@
+/* Trang Việc tiếng Anh (work.php), dùng chung màu và nút với app.css */
+.w{max-width:720px;margin:0 auto;padding:14px 14px 110px}
+.w-top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.w-top img{width:44px;height:auto}
+.w-top h1{font-size:20px;margin:0;flex:1;color:var(--brand);line-height:1.25}
+.w-top h1 small{display:block;font-size:13px;font-weight:500;color:var(--muted)}
+.w-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.w-tabs button{hyphens:none;border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 4px;cursor:pointer;font-weight:600;font-size:14px;line-height:1.2;min-height:48px}
+.w-tabs button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.w-tabs b{display:block;font-size:12px;font-weight:600;opacity:.75}
+.w-list{list-style:none;margin:0;padding:0}
+.w-list li{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+.w-list li:first-child{border-top:0;padding-top:2px}
+.w-list input[type=checkbox]{width:26px;height:26px;flex-shrink:0;margin:0;accent-color:var(--green)}
+.w-ok{width:26px;flex-shrink:0;text-align:center;color:var(--green);font-weight:800}
+.w-t{flex:1;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+.w-t b{display:block;font-weight:600;line-height:1.35}
+.w-vi{display:block;font-size:13px;color:var(--muted);line-height:1.4}
+.w-det h2 b{font-weight:700}.w-det .w-vi{font-weight:400}.w-det h2 .w-vi{font-size:14px;margin-top:4px}a.w-vi{color:var(--brand-2)}
+.w-more{color:var(--brand-2);font-size:13px;white-space:nowrap;align-self:center;background:none;border:0;padding:8px 0;cursor:pointer;text-decoration:underline}
+.w-bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));z-index:5}
+.w-bar .btn{display:block;width:100%;max-width:692px;margin:0 auto}
+.w-foot{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:18px;font-size:13px}
+.w-foot button{background:none;border:0;padding:6px 0;color:var(--brand-2);text-decoration:underline;cursor:pointer}
+.w-back{background:none;border:0;padding:6px 0;margin-bottom:6px;color:var(--brand-2);cursor:pointer;font-weight:600}
+.w-det h2{font-size:20px;line-height:1.3;margin:0;display:block}
+.w-det .card{margin-bottom:12px}
+.w-lab{font-size:13px;font-weight:700;color:var(--muted);margin:0 0 4px}
+.w-ck{display:flex;gap:10px;padding:9px 0;align-items:flex-start;border-top:1px solid var(--line)}
+.w-ck input{width:24px;height:24px;flex-shrink:0;margin:0;accent-color:var(--green)}
+.w-st{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.w-st button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px;cursor:pointer;min-height:46px}
+.w-st button.on{background:var(--green);border-color:var(--green);color:#fff;font-weight:700}
+.w-ph{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.w-ph div{position:relative}
+.w-ph img{width:84px;height:84px;object-fit:cover;border-radius:10px;display:block}
+.w-ph button{position:absolute;top:-6px;right:-6px;width:26px;height:26px;border-radius:50%;border:0;background:var(--brand);color:#fff;cursor:pointer}
+.w-pick{display:flex;gap:8px;flex-wrap:wrap}
+.w-pick label{border:1px dashed var(--brand-2);border-radius:12px;padding:10px 14px;cursor:pointer;color:var(--brand-2);font-weight:600}
+.w textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff}
+.w-score{font-size:44px;font-weight:800;line-height:1}
+.w-toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:10px 16px;z-index:9;max-width:90vw}
+.w-late{color:var(--red);font-weight:700}
+.w :focus-visible{outline:3px solid var(--sun);outline-offset:2px}

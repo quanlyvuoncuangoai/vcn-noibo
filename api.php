@@ -6,6 +6,7 @@ require __DIR__ . '/app/sale.php';
 require __DIR__ . '/app/phong-khac.php';
 require __DIR__ . '/app/suathuchi.php';
 require __DIR__ . '/app/chienluoc.php';
+require __DIR__ . '/app/viec-en.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -78,7 +79,7 @@ try {
 
     switch ($action) {
         case 'me':
-            out(['ok' => true, 'user' => ['name' => $u['name'], 'role' => $u['role'], 'roleName' => ROLES[$u['role']], 'perms' => perms_of($u), 'nhansu' => (function () use ($u) { require_once __DIR__ . '/app/nhansu.php'; return ns_vao($u); })(), 'depts' => depts_of($u), 'limit' => ($u['role'] ?? '') === 'chi' ? null : qy_limit((string) $u['phone']), 'spendLimit' => qy_spend_limit()], 'csrf' => $_SESSION['csrf']]);
+            out(['ok' => true, 'user' => ['name' => $u['name'], 'role' => $u['role'], 'roleName' => ROLES[$u['role']], 'perms' => perms_of($u), 'nhansu' => (function () use ($u) { require_once __DIR__ . '/app/nhansu.php'; return ns_vao($u); })(), 'depts' => depts_of($u), 'limit' => ($u['role'] ?? '') === 'chi' ? null : qy_limit((string) $u['phone']), 'spendLimit' => qy_spend_limit(), 'lang' => empty($_SESSION['vi']) ? (string) ($u['lang'] ?? '') : ''], 'csrf' => $_SESSION['csrf']]);
 
         case 'data':
             $force = !empty($_GET['refresh']);
@@ -171,6 +172,18 @@ try {
             if ($action === 'kpiMien') kp_mien($u, (string) ($body['id'] ?? ''), (string) ($body['why'] ?? ''), !empty($body['undo']));
             if ($action === 'kpiThuong') kp_duyet($u, (string) ($body['p'] ?? ''));
             out(['ok' => true, 'kpi' => kp_view($u, (string) ($_GET['ky'] ?? $body['ky'] ?? 'm'))]);
+
+        // Trang Việc tiếng Anh (work.php) cho nhân sự nước ngoài
+        case 'viecEn':
+            if (!can($u, 'viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền xem việc'], 403);
+            session_write_close(); // nhờ AI dịch có thể lâu, đừng giữ phiên làm nút khác phải chờ
+            if (isset($_GET['kpi'])) out(['ok' => true, 'kpi' => ve_kpi($u, (string) $_GET['kpi'])]);
+            out(['ok' => true] + ve_view($u, !empty($_GET['ai']), !empty($_GET['refresh'])));
+
+        case 'lang':
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') break;
+            ve_set_lang((string) $u['phone'], (string) ($body['lang'] ?? ''));
+            out(['ok' => true]);
 
         case 'taskDecide':
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị duyệt việc này'], 403);
@@ -888,7 +901,7 @@ try {
         case 'users':
             if (!can($u, 'quantri')) out(['ok' => false, 'error' => 'Bạn chưa có quyền quản trị'], 403);
             $list = [];
-            foreach (users() as $p => $x) $list[] = ['phone' => $p, 'name' => $x['name'], 'role' => $x['role'], 'active' => !empty($x['active']), 'perms' => perms_of($x), 'depts' => depts_of($x)];
+            foreach (users() as $p => $x) $list[] = ['phone' => $p, 'name' => $x['name'], 'role' => $x['role'], 'active' => !empty($x['active']), 'perms' => perms_of($x), 'depts' => depts_of($x), 'lang' => (string) ($x['lang'] ?? '')];
             out(['ok' => true, 'users' => $list, 'roles' => ROLES, 'perms' => PERMS, 'rolePerms' => ROLE_PERMS, 'roleDepts' => ROLE_DEPTS]);
 
         case 'saveUser':
@@ -900,6 +913,7 @@ try {
             save_user((string) $body['phone'], (string) $body['name'], (string) $body['role'], $body['pin'] ?? null, !empty($body['active']),
                 isset($body['perms']) && is_array($body['perms']) ? array_map('strval', $body['perms']) : null,
                 isset($body['depts']) && is_array($body['depts']) ? array_map('strval', $body['depts']) : null);
+            if (isset($body['lang'])) ve_set_lang((string) $body['phone'], (string) $body['lang']);
             out(['ok' => true]);
 
         case 'deleteUser':

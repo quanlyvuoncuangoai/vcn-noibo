@@ -6,6 +6,13 @@ header('Referrer-Policy: same-origin');
 // Trang chính không lưu đệm, để máy nào cũng lấy đúng bản web mới nhất
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('X-LiteSpeed-Cache-Control: no-cache');
+// Tài khoản chọn tiếng Anh thì vào trang Việc tiếng Anh; ?vi=1 (nút "Vietnamese version") thì ở lại trang này tới khi mở lại work.php
+$u = current_user();
+if ($u && isset($_GET['vi'])) $_SESSION['vi'] = 1;
+if ($u && ($u['lang'] ?? '') === 'en' && empty($_SESSION['vi'])) {
+    header('Location: work.php' . (isset($_GET['task']) ? '?task=' . rawurlencode((string) $_GET['task']) : ''));
+    exit;
+}
 $v = @filemtime(__DIR__ . '/assets/app.js') ?: 1;
 ?><!doctype html>
 <html lang="vi">
