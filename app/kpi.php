@@ -7,12 +7,13 @@ declare(strict_types=1);
  *   đúng hẹn = 1 điểm · nộp trễ hoặc bị trả làm lại = nửa điểm · không báo cáo = 0 điểm.
  * Việc hằng ngày tính 1 phần; việc tuần, tháng, quý và việc giao tính 2 phần. Điểm KPI = điểm đạt / điểm tối đa × 100.
  * Không tính: việc chưa duyệt ("Chờ duyệt"), việc trước mỗi đoàn, ngày nghỉ đã duyệt, lượt được bỏ tính (có lý do).
- * Điểm chỉ để xem, chưa gắn với lương thưởng.
+ * Thưởng theo điểm cả tháng (chị dặn 23/12): mức nằm ở People OS › Thưởng theo bộ phận, Loại "Thưởng KPI", xem kp_bac(). Chị duyệt từng tháng rồi mới ghi vào lương.
  * Lưu ở data/kpi.json (đã chốt tới ngày nào, việc lặp lại chạy từ ngày nào) và data/kpi-YYYY-MM.json (các lượt của tháng).
  */
 
 const KP_START = '2026-12-24';
 const KP_BLK = '2026-12-21'; // thứ Hai, mốc đếm việc hai tuần một lần (làm ở tuần sau của mỗi cặp tuần)
+const KP_PAY = '2027-01'; // tháng đầu tiên tính thưởng theo điểm, trước đó chỉ xem
 const KP_EVERY = 300; // tối đa 5 phút mới dò lại một lần
 
 function kp_day(string $d): DateTimeImmutable { return new DateTimeImmutable($d . ' 00:00:00', new DateTimeZone('Asia/Ho_Chi_Minh')); }
@@ -214,6 +215,67 @@ function kp_visible(array $u): array
     return $out;
 }
 
+/** Người thuộc đội làm vườn: có tên ở tab Bộ phận, dòng Chăm vườn (người thời vụ không có mã vị trí VT04). */
+function kp_vuon(string $name): bool
+{
+    foreach (sheet_data(false)['depts'] ?? [] as $d) if (($d['Bộ phận'] ?? '') === 'Chăm vườn')
+        foreach (preg_split('/[,;\/+&]/u', (string) ($d['Nhân sự'] ?? '')) as $w) if (trim($w) !== '' && person_key($w) === person_key($name)) return true;
+    return false;
+}
+
+/**
+ * Mức thưởng KPI của một người: [mã nhân sự, [[từ điểm, số tiền], …] cao xuống thấp]. Chưa có mức thì mảng rỗng.
+ * Đọc ở cột Cách tính, dạng "Từ X điểm: Yđ. Từ Z điểm: Wđ" (số thật chỉ nằm ở People OS), nên chị sửa mức ngay ở Phòng Nhân sự › Thưởng.
+ */
+function kp_bac(string $name): array
+{
+    require_once __DIR__ . '/nhansu.php';
+    $d = ns_data(false); $me = ns_me(['name' => $name], $d['staff'] ?? []); $vt = (string) ($me['Mã vị trí chính'] ?? '');
+    $in = [];
+    foreach ($d['pos'] ?? [] as $p) if ($vt !== '' && ($p['code'] ?? '') === $vt) { $in = [(string) ($p['name'] ?? ''), (string) ($p['dept'] ?? '')]; break; }
+    if (kp_vuon($name)) $in[] = 'Chăm vườn';
+    foreach (array_filter($in) as $g) foreach ($d['bonus'] ?? [] as $r) {
+        if (($r['Bộ phận'] ?? '') !== $g || ($r['Loại'] ?? '') !== 'Thưởng KPI' || ($r['Trạng thái'] ?? '') !== 'Đang áp dụng') continue;
+        preg_match_all('/(\d{2,3})\s*điểm[^\d.]{0,12}([\d.]*\d)\s*đ/u', (string) ($r['Cách tính'] ?? ''), $m, PREG_SET_ORDER);
+        $b = array_map(fn($x) => [(int) $x[1], (int) str_replace('.', '', $x[2])], $m);
+        usort($b, fn($a, $c) => $c[0] <=> $a[0]);
+        if ($b) return [(string) ($me['Mã nhân sự'] ?? ''), $b];
+    }
+    return [(string) ($me['Mã nhân sự'] ?? ''), []];
+}
+
+/** Tiền thưởng theo điểm; chưa có điểm thì null. */
+function kp_tien(?int $score, array $bac): ?int
+{
+    if ($score === null) return null;
+    foreach ($bac as [$min, $amt]) if ($score >= $min) return $amt;
+    return 0;
+}
+
+/** Chị duyệt thưởng KPI tháng trước cho một người: ghi một dòng Đã duyệt vào People OS › Khoản trả thêm. */
+function kp_duyet(array $u, string $p): void
+{
+    if (($u['role'] ?? '') !== 'chi') throw new RuntimeException('Chỉ chị duyệt thưởng');
+    $r = null; foreach (kp_view($u, 't')['rows'] as $x) if ($x['p'] === $p) $r = $x;
+    $t = $r['th'] ?? null;
+    if (!$t || $t['thu'] || !$t['amt']) throw new RuntimeException('Tháng này không có thưởng KPI để duyệt');
+    [$ns] = kp_bac($p); if ($ns === '') throw new RuntimeException('Chưa thấy hồ sơ nhân sự của ' . $p);
+    $k = $t['ky'] . '|' . $p; $by = giver_name($u);
+    ob_locked(function () use ($k, $t, $by) {
+        $d = jload('kpi_thuong', []); if (isset($d[$k])) throw new RuntimeException('Đã duyệt rồi');
+        $d[$k] = ['amt' => $t['amt'], 'by' => $by, 'at' => ob_stamp()]; jsave('kpi_thuong', $d);
+    });
+    try {
+        require_once __DIR__ . '/chotdoan.php';
+        ns_save('extra', ['Mã khoản' => vhb_next_pt()], ['Kỳ lương' => $t['ky'], 'Mã nhân sự' => $ns, 'Loại khoản' => 'Thưởng', 'Mục lớn' => 'Thưởng KPI',
+            'Mục chi tiết' => 'KPI tháng ' . substr($t['ky'], 5) . '/' . substr($t['ky'], 0, 4) . ': ' . $r['score'] . ' điểm', 'Số tiền (đ)' => (string) $t['amt'],
+            'Booking ID / Task ID' => 'KPI-' . $t['ky'], 'Căn cứ / chứng từ' => 'Điểm KPI trên noibo', 'Trạng thái duyệt' => 'Đã duyệt'], $by);
+    } catch (Throwable $e) {
+        ob_locked(function () use ($k) { $d = jload('kpi_thuong', []); unset($d[$k]); jsave('kpi_thuong', $d); });
+        throw $e;
+    }
+}
+
 /** Bảng điểm cho tab KPI. $ky: w tuần này, m tháng này, q quý này, t tháng trước. */
 function kp_view(array $u, string $ky): array
 {
@@ -249,6 +311,15 @@ function kp_view(array $u, string $ky): array
         usort($r['miss'], fn($a, $b) => strcmp($b['d'], $a['d'])); $r['miss'] = array_slice($r['miss'], 0, 60); unset($r['pt'], $r['max']);
     }
     unset($r);
+    // Thưởng theo điểm cả tháng: chị thấy hết; ai vào được Phòng Nhân sự thì thấy của mình. Làm vườn chỉ thấy điểm (chị dặn 23/12)
+    if ($ky === 'm' || $ky === 't') {
+        $mo = substr($from, 0, 7); $paid = jload('kpi_thuong', []);
+        require_once __DIR__ . '/nhansu.php'; $own = ns_vao($u);
+        foreach ($rows as $p => $r) if (($own && $p === $u['name']) || ($u['role'] ?? '') === 'chi') try {
+            [, $bac] = kp_bac((string) $p); if (!$bac) continue;
+            $rows[$p]['th'] = ['ky' => $mo, 'thu' => $mo < KP_PAY, 'bac' => $bac, 'amt' => kp_tien($r['score'], $bac), 'duyet' => $paid["$mo|$p"] ?? null];
+        } catch (Throwable $e) { /* chưa đọc được People OS thì chỉ hiện điểm */ }
+    }
     $rows = array_values(array_filter($rows, fn($r) => $r['n'] || $r['mien'] || $r['today'][1] || $r['p'] === $u['name']));
     usort($rows, fn($a, $b) => ($a['score'] ?? 999) <=> ($b['score'] ?? 999));
     return ['ky' => $ky, 'from' => max($from, KP_START), 'to' => $to, 'start' => KP_START, 'boss' => kp_boss($u), 'me' => (string) $u['name'], 'rows' => $rows];

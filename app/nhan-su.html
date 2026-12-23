@@ -644,42 +644,57 @@ function extraForm(x) {
 /* ---------- Đào tạo ---------- */
 // 22/12 chị dặn: bài học có clip, bài test nằm trong Đào tạo, theo bộ phận; mỗi người thấy đúng bài của vị trí mình.
 // Bộ phận nào có bộ bài mới thì thêm một dòng vào BAI (khoá là mã vị trí). Hiện có Sale: nội dung ở dao-tao-sale.php, mở trong khung.
-const BAI = { VT03: { ten: 'Bài học Sale', url: 'dao-tao-sale.php', phan: ['Hiểu Vườn', 'Gói và bảng giá', 'Tư vấn từng loại khách', 'Báo giá, giảm giá, hoa hồng cô', 'Dùng web nội bộ', 'Làm việc cùng AI', 'Chăm khách và gọi trường'] } };
-const BST = { dat: ['Đạt', 'g', '✓'], cho: ['Đã nộp, chờ chấm', 'a', 'chờ'], lai: ['Cần làm lại', 'r', 'lại'] };
+const BAI_QLVH = ['Hiểu Vườn', 'Vai của mình và một ngày', 'An toàn', 'Sự cố và khách phàn nàn', 'Mở quầy và kiểm quầy', 'Bán thêm và đưa đồ bà ba', 'Nhận lại đồ và chốt quầy', 'Khách lẻ, từ lúc đặt tới lúc về', 'Bán hàng, nhận tiền, chốt quầy', 'Đi mua hàng và ghi thu chi', 'Khách đoàn, tới lúc thu đủ', 'Đặt thêm người', 'Điều phối việc hằng ngày', 'Lo cho cả Vườn', 'Kèm người mới, bàn giao khi nghỉ', 'Báo cáo ngày, tuần, tháng, quý', 'Tình huống hay gặp', 'Canva', 'ChatGPT'];
+// ids: mã bài ở dao-tao-vuon.php, theo đúng thứ tự phan
+const BAI = {
+  VT01: { ten: 'Bài học Quản lý vận hành', url: 'dao-tao-vuon.php', phan: BAI_QLVH, ids: ['hieu-vuon', 'vai', 'an-toan', 'su-co', 'q-mo', 'q-ban', 'q-chot', 'khach-le', 'tien-quay', 'thu-chi', 'khach-doan', 'dat-nguoi', 'dieu-phoi', 'ca-vuon', 'kem-nguoi', 'bao-cao', 'tinh-huong', 'canva', 'chatgpt'] },
+  VT02: { ten: 'Bài học Quầy', url: 'dao-tao-vuon.php', phan: ['Mở quầy và kiểm quầy', 'Bán thêm và đưa đồ bà ba', 'Nhận lại đồ và chốt quầy', 'An toàn'], ids: ['q-mo', 'q-ban', 'q-chot', 'an-toan'] },
+  VT04: { ten: 'Bài Làm vườn, quản lý dạy lại cho đội', day: 1, url: 'dao-tao-vuon.php', phan: ['An toàn', 'Xem việc và báo cáo trên web', 'Điểm KPI', 'Đi một vòng, tìm chỗ nguy hiểm', 'Rau, cây trái, thuốc Nam, nấm', 'Con vật, hồ cá, nhà ong', 'Dọn dẹp, nhà vệ sinh, phòng ngủ', 'Dụng cụ, máy và thuốc', 'Ngày có đoàn, việc trường nhờ thêm'], ids: ['an-toan', 'lv-viec', 'lv-diem', 'lv-nguy-hiem', 'lv-cay', 'lv-con-vat', 'lv-don-dep', 'lv-dung-cu', 'lv-doan'] },
+  VT03: { ten: 'Bài học Sale', url: 'dao-tao-sale.php', phan: ['Hiểu Vườn', 'Gói và bảng giá', 'Tư vấn từng loại khách', 'Báo giá, giảm giá, hoa hồng cô', 'Dùng web nội bộ', 'Làm việc cùng AI', 'Chăm khách và gọi trường'] },
+};
+const BST = { dat: ['Đạt', 'g', '✓'], cho: ['Đã nộp, chờ chấm', 'a', 'chờ'], lai: ['Cần làm lại', 'r', 'lại'], lam: ['Đang làm', 'a', '…'] };
 const H7 = () => D.hoc7 || { ns: {} };
 const baiOf = (id) => H7().ns[id];
+// Bài ở dao-tao-vuon.php tự chấm: làm đủ câu và đúng hết là xong, còn lại là đang làm
+const baiKq = (id, vt, i) => ((H7().vuon || {})[id] || {})[BAI[vt].ids[i - 1]];
+const vuonSt = (id, vt, i) => { const k = baiKq(id, vt, i); return !k || !k[0] ? '' : k[0] >= k[1] && k[2] >= k[1] ? 'dat' : 'lam'; };
+const baiOne = (id, vt, i) => (BAI[vt].ids ? vuonSt(id, vt, i) : baiSt(id, i));
 const baiSt = (id, i) => ((baiOf(id) || {}).muc || {})[i] || '';
-const baiCnt = (s) => { const vs = pathsOf(s).filter((v) => BAI[v]); if (!vs.length) return null; const st = vs.flatMap((v) => BAI[v].phan.map((_, i) => baiSt(s['Mã nhân sự'], i + 1))); return { n: st.length, ok: st.filter((x) => x === 'dat').length, wait: st.filter((x) => x === 'cho').length }; };
+const baiCnt = (s) => { const vs = pathsOf(s).filter((v) => BAI[v] && !BAI[v].day); if (!vs.length) return null; const st = vs.flatMap((v) => BAI[v].phan.map((_, i) => baiOne(s['Mã nhân sự'], v, i + 1))); return { n: st.length, ok: st.filter((x) => x === 'dat').length, wait: st.filter((x) => x === 'cho').length }; };
 // ppl: danh sách người (bảng ai học tới đâu); id: bài của một người
 function baiIn(vt, id, ppl) {
-  const c = BAI[vt], h = H7(), n = c.phan.length;
-  if (S.d7) return `<div class="s7h"><button class="btn sm gh" data-s7="0">‹ Các phần</button>${S.d7 > 1 ? `<button class="btn sm gh" data-s7="${S.d7 - 1}">Phần trước</button>` : ''}${S.d7 < n ? `<button class="btn sm gh" data-s7="${S.d7 + 1}">Phần sau</button>` : ''}<a class="sm" href="${c.url}#muc-${S.d7}" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="s7f" src="${c.url}?p=${S.d7}#muc-${S.d7}" title="Phần ${S.d7}: ${esc(c.phan[S.d7 - 1])}" allow="fullscreen; clipboard-write" allowfullscreen></iframe>`;
-  const me = D.me && D.me['Mã nhân sự'] === id, r = id && baiOf(id);
+  const c = BAI[vt], h = H7(), n = c.phan.length, at = (S.d7 || {})[vt] || 0, mo = (i) => c.ids ? '#' + c.ids[i - 1] : '#muc-' + i;
+  if (at) return `<div class="s7h"><button class="btn sm gh" data-s7="0">‹ Các phần</button>${at > 1 ? `<button class="btn sm gh" data-s7="${at - 1}">Phần trước</button>` : ''}${at < n ? `<button class="btn sm gh" data-s7="${at + 1}">Phần sau</button>` : ''}<a class="sm" href="${c.url}${mo(at)}" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="s7f" src="${c.url}?p=${at}${mo(at)}" title="Phần ${at}: ${esc(c.phan[at - 1])}" allow="fullscreen; clipboard-write" allowfullscreen></iframe>`;
+  const me = D.me && D.me['Mã nhân sự'] === id, r = id && (c.ids ? (h.vuon || {})[id] : baiOf(id));
   const note = !h.mo ? 'Phần này chưa mở khoá. Chị mở một lần là mọi người học được.'
     : id && !me && !r ? 'Chưa thấy tài khoản noibo khớp tên hoặc số điện thoại của người này, nên chưa biết học tới đâu.'
-    : id && !me && !r.quyen ? 'Tài khoản của người này chưa có quyền Phòng Sale nên chưa mở được bài. Chị mở quyền trong Quản trị.'
-    : !h.hoc && (!id || me) ? 'Tài khoản của bạn chưa có quyền mở bài. Nhắn quản lý mở quyền Phòng Sale.' : '';
-  const cnt = (i, k) => (ppl || []).filter((s) => baiSt(s['Mã nhân sự'], i) === k).length;
-  const st = (i) => { if (id) return (BST[baiSt(id, i)] || ['Chưa nộp bài'])[0]; if (ppl) return `${cnt(i, 'dat')}/${ppl.length} người đạt${cnt(i, 'cho') ? ` · ${cnt(i, 'cho')} chờ chấm` : ''}`; return 'Clip và bài test'; };
-  return `${note ? `<div class="note">${note}</div>` : ''}<div class="s7g">${c.phan.map((t, i) => `<button class="s7b" data-s7="${i + 1}"><i>${id && baiSt(id, i + 1) === 'dat' ? '✓' : i + 1}</i><span><b>${esc(t)}</b><small>${st(i + 1)}</small></span></button>`).join('')}</div>
-    ${ppl && ppl.length ? `<div class="tbl" style="margin-top:12px"><table class="mx"><thead><tr><th class="nm">Người học</th>${c.phan.map((t, i) => `<th title="${esc(t)}">${i + 1}</th>`).join('')}<th>Đạt</th></tr></thead><tbody>${ppl.map((s) => { const x = s['Mã nhân sự']; return `<tr><td class="nm"><a href="javascript:void 0" data-pw="${esc(x)}"><b>${esc(s['Họ và tên'])}</b></a></td>${c.phan.map((_, i) => { const b = BST[baiSt(x, i + 1)]; return `<td>${b ? `<span class="pill ${b[1]}">${b[2]}</span>` : '<span class="muted">·</span>'}</td>`; }).join('')}<td>${c.phan.filter((_, i) => baiSt(x, i + 1) === 'dat').length}/${n}</td></tr>`; }).join('')}</tbody></table></div>` : ''}
-    <p class="muted sm">Bấm vào phần nào thì xem clip và làm bài test của phần đó. <a href="${c.url}#phong-tap" target="_blank" rel="noopener">Tập báo giá</a> · <a href="${c.url}#tra" target="_blank" rel="noopener">Tra câu trả lời khách</a>${h.cham ? ` · <a href="${c.url}#cham" target="_blank" rel="noopener">Chấm bài</a>` : ''}</p>`;
+    : !c.ids && id && !me && !r.quyen ? 'Tài khoản của người này chưa có quyền Phòng Sale nên chưa mở được bài. Chị mở quyền trong Quản trị.'
+    : !c.ids && !h.hoc && (!id || me) ? 'Tài khoản của bạn chưa có quyền mở bài. Nhắn quản lý mở quyền Phòng Sale.' : '';
+  const cnt = (i, k) => (ppl || []).filter((s) => baiOne(s['Mã nhân sự'], vt, i) === k).length;
+  const st = (i) => { if (id) { const k = c.ids && baiKq(id, vt, i), z = baiOne(id, vt, i); return c.ids ? (z === 'dat' ? 'Đã làm đúng hết' : k && k[0] ? `Đã làm ${k[0]}/${k[1]} câu, đúng ${k[2]}` : 'Chưa làm bài') : (BST[z] || ['Chưa nộp bài'])[0]; } if (ppl) return `${cnt(i, 'dat')}/${ppl.length} người đạt${cnt(i, 'cho') ? ` · ${cnt(i, 'cho')} chờ chấm` : ''}`; return c.ids ? 'Bài học và câu hỏi' : 'Clip và bài test'; };
+  return `${note ? `<div class="note">${note}</div>` : ''}<div class="s7g">${c.phan.map((t, i) => `<button class="s7b" data-s7="${i + 1}"><i>${id && baiOne(id, vt, i + 1) === 'dat' ? '✓' : i + 1}</i><span><b>${esc(t)}</b><small>${st(i + 1)}</small></span></button>`).join('')}</div>
+    ${ppl && ppl.length ? `<div class="tbl" style="margin-top:12px"><table class="mx"><thead><tr><th class="nm">Người học</th>${c.phan.map((t, i) => `<th title="${esc(t)}">${i + 1}</th>`).join('')}<th>Đạt</th></tr></thead><tbody>${ppl.map((s) => { const x = s['Mã nhân sự']; return `<tr><td class="nm"><a href="javascript:void 0" data-pw="${esc(x)}"><b>${esc(s['Họ và tên'])}</b></a></td>${c.phan.map((_, i) => { const b = BST[baiOne(x, vt, i + 1)]; return `<td>${b ? `<span class="pill ${b[1]}">${b[2]}</span>` : '<span class="muted">·</span>'}</td>`; }).join('')}<td>${c.phan.filter((_, i) => baiOne(x, vt, i + 1) === 'dat').length}/${n}</td></tr>`; }).join('')}</tbody></table></div>` : ''}
+    <p class="muted sm">${c.ids ? 'Bấm vào bài nào thì học và làm câu hỏi của bài đó. Máy tự chấm và nhớ kết quả.' : `Bấm vào phần nào thì xem clip và làm bài test của phần đó. <a href="${c.url}#phong-tap" target="_blank" rel="noopener">Tập báo giá</a> · <a href="${c.url}#tra" target="_blank" rel="noopener">Tra câu trả lời khách</a>${h.cham ? ` · <a href="${c.url}#cham" target="_blank" rel="noopener">Chấm bài</a>` : ''}`}</p>`;
 }
-const baiBox = (vt, id, ppl) => { S.b7 = [vt, id || '', ppl || null]; return `<div class="box" style="margin-bottom:12px"><div class="sec" style="margin-top:0">🎬 ${esc(BAI[vt].ten)} · ${BAI[vt].phan.length} phần, có clip và bài test</div><div id="s7">${baiIn(vt, id, ppl)}</div></div>`; };
+const baiBox = (vt, id, ppl) => { S.b7 = { ...S.b7, [vt]: [vt, id || '', ppl || null] }; return `<div class="box" style="margin-bottom:12px"><div class="sec" style="margin-top:0">🎬 ${esc(BAI[vt].ten)} · ${BAI[vt].phan.length} phần</div><div data-bai="${vt}">${baiIn(vt, id, ppl)}</div></div>`; };
 function baiBind() {
-  const draw = () => { const e = $('#s7'); if (!e || !S.b7) return; e.innerHTML = baiIn(...S.b7); baiBind(); };
-  $$('[data-s7]').forEach((b) => (b.onclick = () => {
-    const back = S.d7 && b.dataset.s7 === '0'; S.d7 = +b.dataset.s7; draw();
-    if (back) call('hoc7').then((j) => { D.hoc7 = j.hoc7; if (!S.d7) draw(); }).catch(() => {}); // vừa học hoặc chấm xong: đọc lại kết quả
-  }));
-  $$('#s7 [data-pw]').forEach((c) => (c.onclick = () => { S.tv = 'nguoi'; S.who = c.dataset.pw; S.d7 = 0; render(); }));
+  $$('[data-bai]').forEach((e) => { const vt = e.dataset.bai; if (!(S.b7 || {})[vt]) return;
+    const draw = () => { e.innerHTML = baiIn(...S.b7[vt]); bind(); };
+    const bind = () => {
+      e.querySelectorAll('[data-s7]').forEach((b) => (b.onclick = () => {
+        const back = (S.d7 || {})[vt] && b.dataset.s7 === '0'; S.d7 = { ...S.d7, [vt]: +b.dataset.s7 }; draw();
+        if (back) call('hoc7').then((j) => { D.hoc7 = j.hoc7; if (!S.d7[vt]) draw(); }).catch(() => {}); // vừa học hoặc chấm xong: đọc lại kết quả
+      }));
+      e.querySelectorAll('[data-pw]').forEach((c) => (c.onclick = () => { S.tv = 'nguoi'; S.who = c.dataset.pw; S.d7 = {}; render(); }));
+    };
+    bind(); });
 }
 function trainList(s, log, opts) {
   const ps = pathsOf(s);
   if (!ps.length) return '<div class="note">Chưa có vị trí, chưa có lộ trình đào tạo.</div>';
   // Vận hành chỉ xác nhận chặng của hoạt náo viên; vị trí khác chỉ thấy phần bài học
   const step = (vt) => opts.self || CAN.full || vt === 'VT05';
-  return ps.filter((vt) => step(vt) || BAI[vt]).map((vt) => `${ps.length > 1 ? `<div class="sec">${esc(vt)} · ${esc(posName(vt))}${vt === posOf(s) ? '' : ' (gán thêm)'}</div>` : ''}${BAI[vt] && !opts.nobai ? baiBox(vt, s['Mã nhân sự']) + (step(vt) ? '<div class="sec">✅ Thực hành, người kèm xác nhận</div>' : '') : ''}${step(vt) ? trainPath(s, vt, log, opts) : ''}`).join('');
+  return ps.filter((vt) => step(vt) || BAI[vt]).map((vt) => `${ps.length > 1 ? `<div class="sec">${esc(vt)} · ${esc(posName(vt))}${vt === posOf(s) ? '' : ' (gán thêm)'}</div>` : ''}${BAI[vt] && !opts.nobai ? baiBox(vt, BAI[vt].day ? '' : s['Mã nhân sự']) + (step(vt) ? '<div class="sec">✅ Thực hành, người kèm xác nhận</div>' : '') : ''}${step(vt) ? trainPath(s, vt, log, opts) : ''}`).join('');
 }
 function trainPath(s, vt, log, opts) {
   const st = trainSteps(vt), id = s['Mã nhân sự'];
@@ -1012,7 +1027,7 @@ V.daotao = () => {
     }
     const st = trainSteps(S.path), inP = ppl.filter((s) => pathsOf(s).includes(S.path));
     const cell = (r) => r === 'Đạt' ? '<span class="pill g">✓</span>' : /chờ xác nhận/i.test(r) ? '<span class="pill a">chờ</span>' : /Học lại|Chưa đạt/.test(r) ? '<span class="pill r">lại</span>' : '<span class="muted">·</span>';
-    return sw + `<button class="btn sm gh" id="pBack" style="margin-bottom:8px">‹ Các lộ trình</button>${BAI[S.path] ? baiBox(S.path, '', inP) : ''}${CAN.full || S.path === 'VT05' ? `
+    return sw + `<button class="btn sm gh" id="pBack" style="margin-bottom:8px">‹ Các lộ trình</button>${BAI[S.path] ? baiBox(S.path, '', BAI[S.path].day ? null : inP) : ''}${CAN.full || S.path === 'VT05' ? `
       <div class="box"><div class="sec" style="margin-top:0">🎓 Lộ trình ${esc(S.path)} · ${esc(posName(S.path))} · ${st.length} chặng<span class="sp"></span>${CAN.full || S.path === 'VT05' ? '<button class="btn sm" id="pAdd">＋ Thêm người vào lộ trình</button>' : ''}</div>
       <div class="tbl"><table class="mx"><thead><tr><th class="nm">Người</th>${st.map((t) => `<th title="${esc(t.skill)}">${esc(t.step)}</th>`).join('')}<th>Xong</th><th></th></tr></thead><tbody>
       ${inP.map((s) => { const id = s['Mã nhân sự'], ok = st.filter((t) => stepRes(id, t) === 'Đạt').length, extra = posOf(s) !== S.path;
@@ -1032,11 +1047,11 @@ V.daotao = () => {
     <p class="muted sm">Nhân viên tự tích "Em đã học" ở Của tôi; người kèm hoặc Phòng Nhân sự bấm Đạt sau khi quan sát thực hành. Đạt đào tạo không tự cấp quyền. Lưu ở People OS · tab Tiến độ đào tạo.</p>`;
 };
 B.daotao = () => {
-  $$('[data-who]').forEach((c) => (c.onclick = () => { S.who = c.dataset.who; S.d7 = 0; render(); }));
-  $$('[data-tv]').forEach((b) => (b.onclick = () => { S.tv = b.dataset.tv; S.d7 = 0; render(); }));
-  $$('[data-path]').forEach((c) => (c.onclick = () => { S.path = c.dataset.path; S.d7 = 0; render(); }));
+  $$('[data-who]').forEach((c) => (c.onclick = () => { S.who = c.dataset.who; S.d7 = {}; render(); }));
+  $$('[data-tv]').forEach((b) => (b.onclick = () => { S.tv = b.dataset.tv; S.d7 = {}; render(); }));
+  $$('[data-path]').forEach((c) => (c.onclick = () => { S.path = c.dataset.path; S.d7 = {}; render(); }));
   $$('[data-pw]').forEach((c) => (c.onclick = () => { S.tv = 'nguoi'; S.who = c.dataset.pw; render(); }));
-  if ($('#pBack')) $('#pBack').onclick = () => { S.path = ''; S.d7 = 0; render(); };
+  if ($('#pBack')) $('#pBack').onclick = () => { S.path = ''; S.d7 = {}; render(); };
   if ($('#stAdd')) $('#stAdd').onclick = () => stepForm(S.path, null);
   if ($('#pNew')) $('#pNew').onclick = () => stepForm('', null);
   if ($('#ctNew')) $('#ctNew').onclick = () => stepForm('CT', null);
@@ -1166,7 +1181,7 @@ B.tongquan = () => {
     if (x.go === 'danhgia') S.ev = x.id || '';
     if (x.go === 'hoso' && x.id) S.open = x.id;
     if (x.go === 'luong' && x.pay) S.openPay = x.id;
-    if (x.go === 'daotao' && x.id) { S.tv = 'nguoi'; S.who = x.id; S.d7 = 0; }
+    if (x.go === 'daotao' && x.id) { S.tv = 'nguoi'; S.who = x.id; S.d7 = {}; }
     if (x.pv) { const p = pvList().find((r) => r['Mã'] === x.pv); if (p) setTimeout(() => pvForm(p), 50); }
     location.hash = x.go;
   }));
@@ -1524,6 +1539,13 @@ V.toi = () => {
     ${(my.quit || []).length ? `<div class="sec">🚪 Đơn nghỉ việc của em</div><div class="box list">${my.quit.map((x) => `<div class="li"><div class="b">Làm tới ${esc(x['Ngày làm cuối'])}<small>${esc(x['Lý do'])}</small></div>${pill(x['Trạng thái'])}${x['Trạng thái'] === 'Chờ duyệt' ? `<button class="btn sm gh" data-unq="${esc(x['Mã'])}">Rút đơn</button>` : ''}</div>`).join('')}</div>` : ''}`;
 };
 /* ---------- Học & thưởng (chị dặn 19/12): mỗi người xem mình cần học gì tiếp, thưởng bộ phận mình, khoản trả thêm của mình ---------- */
+// Điểm KPI và tiền thưởng của mình (chị dặn 23/12); điểm tính ở app/kpi.php, mức ở Thưởng theo bộ phận, Loại "Thưởng KPI"
+const kpiBox = (k) => { if (!k) return ''; const t = k.th, sc = k.score, up = t && sc !== null ? t.bac.filter(([m]) => m > sc).pop() : null;
+  return `<div class="box" style="margin-bottom:12px"><div class="sec" style="margin-top:0">📊 Điểm KPI tháng này<span class="sp"></span><a class="btn sm gh" href="./#viec" target="_top">Mở việc của em</a></div>
+    <div style="display:flex;flex-wrap:wrap;gap:12px 32px;align-items:flex-end"><div><div class="sub">Điểm</div><h3 style="font-size:32px;margin:0">${sc === null ? 'Chưa có' : sc + '/100'}</h3></div>
+      ${t ? `<div><div class="sub">${t.thu ? 'Tháng này chạy thử, thưởng tính từ tháng 1/2027' : 'Thưởng tạm tính, chị duyệt đầu tháng sau'}</div><h3 style="font-size:32px;margin:0">${t.thu || t.amt === null ? '–' : money(t.amt)}</h3></div>` : ''}</div>
+    <p class="sm" style="margin:10px 0 0">${k.n ? `${k.dat} đúng hẹn · ${k.tre} trễ · ${k.lai} làm lại · ${k.bo} không báo cáo` : 'Điểm đầu tiên hiện sau ngày làm đầu tiên.'}${up && !t.thu ? ` · Thêm ${up[0] - sc} điểm nữa là được ${money(up[1])}` : ''}</p>
+    ${t ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">${t.bac.map(([m, a], i) => `<span class="pill ${sc !== null && sc >= m && !(i && sc >= t.bac[i - 1][0]) ? 'g' : ''}">Từ ${m} điểm: ${money(a)}</span>`).join('')}</div>` : ''}</div>`; };
 V.hoc = () => {
   const me = D.me, my = D.my || {};
   const ngoai = !me || !pathsOf(me).includes('VT03') ? H7().hoc : false; // có quyền Phòng Sale mà hồ sơ không ghi vị trí Sale: vẫn học được
@@ -1536,7 +1558,7 @@ V.hoc = () => {
   const next = todo.slice(0, 3);
   const ex = (my.extra || []).slice().reverse();
   const pays = (my.pay || []).filter((p) => nz(p['Bonus cao điểm (đ)']) + nz(p['Thưởng kết quả duyệt (đ)']) + nz(p['Phụ cấp / bổ sung duyệt (đ)'])).slice().reverse();
-  return `${ps.filter((v) => BAI[v]).map((v) => baiBox(v, id)).join('')}${ngoai ? baiBox('VT03', id) : ''}<div class="kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:4px 0 12px">
+  return `${kpiBox(my.kpi)}${ps.filter((v) => BAI[v]).map((v) => baiBox(v, id)).join('')}${posOf(me) === 'VT01' ? baiBox('VT04', id) : ''}${ngoai ? baiBox('VT03', id) : ''}<div class="kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:4px 0 12px">
       <div class="pc"><div class="sub">Đào tạo</div><h3>${done.length}/${steps.length} chặng đạt · ${pct}%</h3></div>
       <div class="pc"><div class="sub">Chờ người kèm xác nhận</div><h3>${wait.length}</h3></div>
       <div class="pc"><div class="sub">Còn phải học</div><h3>${todo.length} chặng</h3></div>
