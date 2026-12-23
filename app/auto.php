@@ -72,6 +72,8 @@ function auto_run(string $by = 'Tự động'): array
             if (ob_due()) { $r = ob_sync($by); $log[] = 'hàng chờ gửi ' . ($r['n'] ?? 0) . ', còn ' . ($r['left'] ?? 0) . (!empty($r['err']) ? ' lỗi: ' . $r['err'] : ''); }
             ob_cleanup();
         } catch (Throwable $e) { $log[] = 'hàng chờ lỗi: ' . $e->getMessage(); }
+        // KPI: chốt điểm ngày hôm qua, dò lại việc nộp trễ, bị trả làm lại
+        try { kp_run(); } catch (Throwable $e) { $log[] = 'kpi lỗi: ' . $e->getMessage(); }
         // Lịch sử sửa → tab ẩn "Lịch sử" của từng OS
         try {
             if (ls_due()) { $r = ls_sync(); $log[] = 'lịch sử gửi ' . $r['n'] . ($r['err'] ? ' lỗi: ' . $r['err'] : ''); }

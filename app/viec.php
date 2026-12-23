@@ -141,6 +141,7 @@ function vx_ghi(array $t, string $status, string $by, string $rep, int $n): void
         $x = vx_dong($t, $status, $now->format('Y-m-d H:i'), $by, $rep);
         // nộp lại sau khi bị trả: giữ lần coi cũ để thấy đã sửa mấy lần
         if ($old) { $x['cu'] = $old['cu']; $x['anh'] = $old['anh']; $x['xem'] = $old['xem']; }
+        $x['dau'] = $old['dau'] ?? $old['at'] ?? $x['at']; // lần nộp đầu, để tính đúng hẹn
         $x['cho'] = $n; $x['moi'] = 1; unset($x['qua']); $d[$id] = $x;
         $min = $now->modify('-' . VX_NGAY . ' days')->format('Y-m-d');
         jsave('viec_xong', array_filter($d, fn($r) => substr((string) $r['at'], 0, 10) >= $min));
@@ -158,6 +159,8 @@ function vx_list(array $u): array
             if (!$giao && !in_array($t['Loại'] ?? '', ['Hằng ngày', 'Định kỳ'], true)) continue;
             if (!preg_match('/^(\d{2})\/(\d{2})\/(\d{4})(?: (\d{2}:\d{2}))?(?: · (.+))?/u', (string) ($t['Cập nhật lúc'] ?? ''), $m)) continue;
             $day = "$m[3]-$m[2]-$m[1]"; $id = vx_id($t, $day); $L = vx_links($t);
+            // Sửa tên, đổi người làm việc lặp lại không phải là báo xong
+            if (!$giao && preg_match('/(sửa|giao|tạo|chia lại)/u', $m[5] ?? '')) { if (isset($d[$id]) && !isset($d[$id]['moi']) && !$d[$id]['xem']) { unset($d[$id]); $doi = true; } continue; }
             if (!isset($d[$id])) {
                 if ($day < $min) continue;
                 $rep = (string) ($t['Báo cáo kết quả'] ?? ''); if (!$giao) $rep = trim((string) preg_replace('/^[^:]*\d{2}:\d{2}[^:]*:\s*/u', '', explode("\n", $rep)[0]));

@@ -126,10 +126,10 @@ try {
                 foreach ((sheet_data(false)['tasks'] ?? []) as $x) if (($x['Mã'] ?? '') === ($body['code'] ?? '')) { $t = $x; break; }
                 if (!$t) out(['ok' => false, 'error' => 'Không tìm thấy việc, tải lại trang'], 404);
                 if (!empty($body['cancel']) && !can_cancel_task($u)) out(['ok' => false, 'error' => 'Chỉ chị hoặc Vận hành mới hủy được việc'], 403);
-                if (!can_edit_task($u, $t)) out(['ok' => false, 'error' => 'Việc này do ' . (($t['Người giao'] ?? '') ?: 'chị') . ' giao, chỉ người giao mới sửa được'], 403);
+                if (!can_edit_task($u, $t)) out(['ok' => false, 'error' => ($t['Loại'] ?? '') !== 'Việc giao' ? 'Việc lặp lại của mình hoặc của bộ phận khác thì nhờ chị sửa' : 'Việc này do ' . (($t['Người giao'] ?? '') ?: 'chị') . ' giao, chỉ người giao mới sửa được'], 403);
             }
             if (ob_on('viec')) {
-                $r = $action === 'taskAdd' ? qv_add($fields, giver_name($u)) : qv_edit($t, $fields, !empty($body['cancel']), giver_name($u), $u['role'] === 'chi');
+                $r = $action === 'taskAdd' ? qv_add($fields, giver_name($u)) : qv_edit($t, $fields, !empty($body['cancel']), giver_name($u), $u['role'] === 'chi' || ($t['Loại'] ?? '') !== 'Việc giao');
                 out(['ok' => true, 'result' => $r]);
             }
             $r = cfg('api_url')
@@ -161,6 +161,13 @@ try {
                 out(['ok' => true, 'result' => $r, 'list' => vx_list($u)]);
             }
             out(['ok' => true, 'list' => vx_list($u)]);
+
+        case 'kpi':
+        case 'kpiMien':
+            if (!can($u, 'viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền xem việc'], 403);
+            if (!ob_on('viec')) out(['ok' => true, 'kpi' => null]);
+            if ($action === 'kpiMien') kp_mien($u, (string) ($body['id'] ?? ''), (string) ($body['why'] ?? ''), !empty($body['undo']));
+            out(['ok' => true, 'kpi' => kp_view($u, (string) ($_GET['ky'] ?? $body['ky'] ?? 'm'))]);
 
         case 'taskDecide':
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị duyệt việc này'], 403);

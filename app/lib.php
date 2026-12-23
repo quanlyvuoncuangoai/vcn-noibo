@@ -11,6 +11,7 @@ require_once __DIR__ . '/outbox.php';
 require_once __DIR__ . '/auto.php';
 require_once __DIR__ . '/lichsu.php';
 require_once __DIR__ . '/quyen.php';
+require_once __DIR__ . '/kpi.php';
 
 const ROLES = [
     'chi'      => 'Chị (quản trị)',
@@ -180,6 +181,8 @@ function giver_name(array $u): string { return ($u['role'] ?? '') === 'chi' ? 'C
 function can_edit_task(array $u, array $t): bool
 {
     if (($u['role'] ?? '') === 'chi') return true;
+    // 23/12: Quản lý vận hành chỉnh việc lặp lại của đội vườn (đổi người làm…), trừ việc của chính mình
+    if (($t['Loại'] ?? '') !== 'Việc giao') return kp_boss($u) && can($u, 'phong_vanhanh') && in_array($t['Bộ phận'] ?? '', VH_TASK_DEPTS, true) && !in_array($u['name'], kp_people((string) ($t['Người làm'] ?? ''), (string) ($t['Bộ phận'] ?? '')), true);
     return can($u, 'giao_viec') && ($t['Người giao'] ?? '') !== '' && ($t['Người giao'] ?? '') === giver_name($u);
 }
 
