@@ -492,6 +492,7 @@ function data_for(array $u, array $d): array
     unset($d['fin']); // sổ tài chính đầy đủ chỉ Phòng Tài chính đọc (taichinh-api.php)
     // Việc chờ chị duyệt: chỉ chị thấy
     if (($u['role'] ?? '') !== 'chi') $d['tasks'] = array_values(array_filter($d['tasks'] ?? [], fn($t) => ($t['Loại'] ?? '') !== 'Chờ duyệt'));
+    if (can($u, 'viec')) $d['doan'] = doan_days($d); else unset($d['doan']);
     if (!can($u, 'lich_doan')) unset($d['bookings']);
     if (!can($u, 'lich_le')) unset($d['walkins']);
     if (!can($u, 'khach')) unset($d['custlog'], $d['support']);
@@ -516,6 +517,20 @@ function data_for(array $u, array $d): array
     }
     if (!can($u, 'tien_khach') && isset($d['walkins'])) $d['walkins'] = $strip($d['walkins'], ['Tổng', 'Cọc', 'Đã trả', 'Còn lại']);
     return $d;
+}
+
+/** Ngày có đoàn đã nhận (bỏ đoàn huỷ, chưa cọc), từ 40 ngày trước tới 60 ngày tới. Chỉ có ngày, để việc "trước mỗi đoàn", "sau mỗi đoàn" tự hiện đúng ngày cho cả người không xem được lịch. */
+function doan_days(array $d): array
+{
+    $n = new DateTimeImmutable('now', new DateTimeZone('Asia/Ho_Chi_Minh')); $a = $n->modify('-40 days')->format('Y-m-d'); $z = $n->modify('+60 days')->format('Y-m-d'); $out = [];
+    foreach ($d['bookings'] ?? [] as $b) {
+        $s = (string) ($b['Ngày trải nghiệm'] ?? '');
+        $iso = preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})/', $s, $m) ? sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]) : substr($s, 0, 10);
+        if ($iso < $a || $iso > $z || preg_match('/huỷ|hủy|mất|(chưa|chờ) (cọc|chốt)/iu', ($b['Giai đoạn'] ?? '') . ' ' . ($b['Tình trạng cọc'] ?? ''))) continue;
+        $out[$iso] = 1;
+    }
+    ksort($out);
+    return array_keys($out);
 }
 
 /** Thử link Apps Script + khoá: gọi đọc nhẹ, đúng thì trả true. */

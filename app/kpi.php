@@ -6,7 +6,8 @@ declare(strict_types=1);
  * Mỗi việc tới hạn là một lượt chấm, máy chốt sau 0 giờ của ngày hạn:
  *   đúng hẹn = 1 điểm · nộp trễ hoặc bị trả làm lại = nửa điểm · không báo cáo = 0 điểm.
  * Việc hằng ngày tính 1 phần; việc tuần, tháng, quý và việc giao tính 2 phần. Điểm KPI = điểm đạt / điểm tối đa × 100.
- * Không tính: việc chưa duyệt ("Chờ duyệt"), việc trước mỗi đoàn, ngày nghỉ đã duyệt, lượt được bỏ tính (có lý do).
+ * Việc trước, sau mỗi đoàn chấm theo từng đoàn đã nhận.
+ * Không tính: việc chưa duyệt ("Chờ duyệt"), việc không hẹn ngày, ngày nghỉ đã duyệt, lượt được bỏ tính (có lý do).
  * Thưởng theo điểm cả tháng (chị dặn 23/12): mức nằm ở People OS › Thưởng theo bộ phận, Loại "Thưởng KPI", xem kp_bac(). Chị duyệt từng tháng rồi mới ghi vào lương.
  * Lưu ở data/kpi.json (đã chốt tới ngày nào, việc lặp lại chạy từ ngày nào) và data/kpi-YYYY-MM.json (các lượt của tháng).
  */
@@ -26,6 +27,7 @@ function kp_period(string $c): int|string
     $c = mb_strtolower($c);
     if (class_exists('Normalizer')) $c = (string) preg_replace('/\p{Mn}/u', '', Normalizer::normalize($c, Normalizer::FORM_D));
     $c = str_replace('đ', 'd', $c);
+    if (preg_match('/(truoc|sau) moi doan/', $c) && !str_contains($c, 'hang ')) return 0; // chỉ theo đoàn, xem kp_doan()
     if (str_contains($c, 'hang ngay')) return 1;
     if (preg_match('/(\d)\s*[–-]?\s*(\d)?\s*ngay/u', $c, $m)) return (int) (($m[2] ?? '') !== '' ? $m[2] : $m[1]);
     if (str_contains($c, 'hai tuan')) return 14;
@@ -58,9 +60,33 @@ function kp_dows(string $c): array
     return $out;
 }
 
+/** Ngày có đoàn (data gốc, chưa lọc theo người). */
+function kp_ngaydoan(string $day): bool
+{
+    static $l = null; $l ??= array_flip(doan_days(sheet_data(false)));
+    return isset($l[$day]);
+}
+
+/** Việc gắn với đoàn, giống cycDoan() ở assets/app.js: ['truoc', số ngày], ['sau', 0], null = không gắn. */
+function kp_doan(string $c): ?array
+{
+    $f = mb_strtolower($c);
+    if (class_exists('Normalizer')) $f = (string) preg_replace('/\p{Mn}/u', '', Normalizer::normalize($f, Normalizer::FORM_D));
+    $f = str_replace('đ', 'd', $f);
+    if (str_contains($f, 'truoc moi doan')) return ['truoc', preg_match('/truoc moi doan[^(,]*\((\d+) ngay/', $f, $m) ? (int) $m[1] : 1];
+    return str_contains($f, 'sau moi doan') ? ['sau', 0] : null;
+}
+/** Ngày $day phải làm vì có đoàn. */
+function kp_vidoan(string $c, string $day): bool
+{
+    $g = kp_doan($c);
+    return ($g || str_contains(kp_in($c), 'co doan')) && kp_ngaydoan(kp_add($day, $g ? $g[1] : 0));
+}
+
 /** Việc lặp lại có hẹn làm đúng ngày $day không, giống planned() ở assets/app.js. */
 function kp_plan(string $c, string $day): bool
 {
+    if (kp_vidoan($c, $day)) return true;
     $p = kp_period($c); $ds = kp_dows($c); $d = kp_day($day); $w = (int) $d->format('N');
     if (is_int($p) && $p >= 1 && $p <= 3) return !$ds || in_array($w, $ds, true);
     if (($p === 'm' || $p === 'q') && preg_match('/(?:^|, *)ngay (\d{1,2})/', kp_in($c), $m)) {
@@ -73,12 +99,13 @@ function kp_plan(string $c, string $day): bool
     if ($p === 14) return (((int) kp_day(KP_BLK)->diff($d)->format('%r%a') % 14) + 14) % 14 >= 7;
     $in = kp_in($c); if (!preg_match('/tuan (\d)/', $in, $m) || (int) ceil((int) $d->format('j') / 7) !== (int) $m[1]) return false;
     if ($p === 'm') return true;
+    if ($p === 182 || $p === 365) return preg_match('/thang ([\d, va]+)/', $in, $m) && in_array($d->format('n'), preg_split('/\D+/', $m[1]), true);
     $q = str_contains($in, 'dau quy') ? 0 : (str_contains($in, 'giua quy') ? 1 : (str_contains($in, 'cuoi quy') ? 2 : -1));
     return $p === 'q' && ((int) $d->format('n') - 1) % 3 === $q;
 }
 
 /** Kỳ của việc lặp lại kết thúc đúng ngày $day thì trả ngày đầu kỳ; chưa hết kỳ thì ''. */
-function kp_block(int|string $p, string $day, array $dow = []): string
+function kp_block(int|string $p, string $day, array $dow = [], bool $doan = false): string
 {
     $d = kp_day($day);
     if ($p === 'w') return $d->format('N') === '7' ? kp_add($day, -6) : '';
@@ -86,7 +113,7 @@ function kp_block(int|string $p, string $day, array $dow = []): string
     if ($p === 'q') return $d->format('j') === $d->format('t') && (int) $d->format('n') % 3 === 0 ? $d->modify('first day of -2 months')->format('Y-m-d') : '';
     if (!is_int($p) || $p < 1) return '';
     if ($p === 14 && $dow) return ((int) kp_day(KP_BLK)->diff($d)->format('%r%a') % 14 + 14) % 14 === 13 ? kp_add($day, -13) : '';
-    if ($p === 1 && $dow && !in_array((int) $d->format('N'), $dow, true)) return '';
+    if ($p === 1 && $dow && !$doan && !in_array((int) $d->format('N'), $dow, true)) return '';
     $i = (int) kp_day(KP_START)->diff($d)->format('%r%a');
     return $i >= 0 && $i % $p === $p - 1 ? kp_add($day, 1 - $p) : '';
 }
@@ -155,6 +182,8 @@ function kp_run(bool $force = false): void
         if (!$force && $m['closed'] >= $y && time() - (int) $m['ran'] < KP_EVERY) return;
         $vx = jload('viec_xong', []); $leaves = $data['leaves'] ?? []; $mon = []; $orig = [];
         $load = function (string $day) use (&$mon, &$orig): string { $f = kp_file($day); if (!isset($mon[$f])) $mon[$f] = $orig[$f] = jload($f, []); return $f; };
+        // Ngày có đoàn được biết từ hôm nào: đoàn đặt gấp thì không bắt lỗi việc phải làm từ trước đó
+        $doan = []; foreach (doan_days($data) as $x) $doan[$x] = $m['doan'][$x] ?? $today;
         $byCode = []; $seen = [];
         foreach ($tasks as $t) {
             $c = (string) ($t['Mã'] ?? ''); $byCode[$c] = $t;
@@ -172,7 +201,16 @@ function kp_run(bool $force = false): void
                 if ($giao && kp_iso((string) ($t['Hạn'] ?? '')) !== $day) continue;
                 $who = kp_people((string) ($t['Người làm'] ?? ''), (string) ($t['Bộ phận'] ?? '')); if (!$who) continue;
                 if ($giao) { $r = kp_giao($vx[$c] ?? null, $t, $day); foreach ($who as $p) $put($day, $p, $t, 'giao', $r); continue; }
-                $per = kp_period((string) ($t['Chu kỳ'] ?? '')); $dow = kp_dows((string) ($t['Chu kỳ'] ?? '')); $from = kp_block($per, $day, $dow);
+                $cyc = (string) ($t['Chu kỳ'] ?? '');
+                if (kp_period($cyc) === 0) { // việc trước đoàn chốt ở ngày trước đoàn; việc sau đoàn chốt hôm sau
+                    if (!($g = kp_doan($cyc))) continue;
+                    $e = kp_add($day, $g[0] === 'truoc' ? 1 : -1); if (!isset($doan[$e])) continue;
+                    $plan = kp_add($e, -$g[1]); if ($plan < KP_START || $seen[$c] > $plan || $doan[$e] > $plan) continue;
+                    $x = kp_done($vx, $c, $g[0] === 'truoc' ? kp_add($plan, -3) : $e, $day); $r = !$x ? 'bo' : (kp_redo($x) ? 'lai' : 'dat');
+                    foreach ($who as $p) if ($x || !kp_off($p, $plan, $leaves)) $put($day, $p, $t, 'ky', $r);
+                    continue;
+                }
+                $per = kp_period($cyc); $dow = kp_dows((string) ($t['Chu kỳ'] ?? '')); $from = kp_block($per, $day, $dow, kp_vidoan($cyc, $day));
                 if ($from === '' || $from < KP_START || $seen[$c] > $from) continue;
                 $x = kp_done($vx, $c, $from, $day); $r = !$x ? 'bo' : (kp_redo($x) ? 'lai' : 'dat');
                 // Việc tuần và hai tuần có hẹn thứ: làm sau thứ cuối đã hẹn là trễ
@@ -198,12 +236,12 @@ function kp_run(bool $force = false): void
                 }
                 if ($t || $x) $mon[$f][$id]['r'] = kp_giao($x, $t ?? [], $i['d']);
             } elseif ($i['r'] === 'dat') {
-                $from = kp_block(kp_period((string) (($byCode[$i['c']] ?? [])['Chu kỳ'] ?? '')), $i['d'], kp_dows((string) (($byCode[$i['c']] ?? [])['Chu kỳ'] ?? ''))) ?: $i['d'];
+                $from = kp_block(kp_period((string) (($byCode[$i['c']] ?? [])['Chu kỳ'] ?? '')), $i['d'], kp_dows((string) (($byCode[$i['c']] ?? [])['Chu kỳ'] ?? '')), true) ?: $i['d'];
                 if (kp_redo(kp_done($vx, $i['c'], $from, $i['d']))) $mon[$f][$id]['r'] = 'lai';
             }
         }
         foreach ($mon as $f => $items) if ($items !== $orig[$f]) jsave($f, $items);
-        $m['seen'] = $seen; $m['ran'] = time(); jsave('kpi', $m);
+        $m['seen'] = $seen; $m['doan'] = $doan; $m['ran'] = time(); jsave('kpi', $m);
     });
 }
 

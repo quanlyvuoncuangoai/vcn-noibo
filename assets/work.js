@@ -29,6 +29,7 @@
   /* ---------- kỳ lặp: giống period(), planned(), missed(), doneNow() ở assets/app.js và app/kpi.php, sửa bên đó thì sửa bên này ---------- */
   function period(cyc) {
     const c = fold(cyc);
+    if (/(truoc|sau) moi doan/.test(c) && !/hang /.test(c)) return 0; // chỉ theo đoàn, xem cycDoan()
     if (/hang ngay/.test(c)) return 1;
     const m = c.match(/(\d)\s*[–-]?\s*(\d)?\s*ngay/); if (m) return +(m[2] || m[1]);
     if (/hai tuan/.test(c)) return 14;
@@ -45,9 +46,18 @@
   const cycDays = (c) => cycIn(c).split(/,| va /).map((x) => { x = x.trim(); if (/chu nhat/.test(x)) return 7; const m = x.match(/(?:^|thu )(hai|ba|tu|nam|sau|bay)$/); return m ? DOW[m[1]] : 0; }).filter(Boolean);
   const REC0 = new Date(2026, 11, 24), BLK0 = new Date(2026, 11, 21), dowOf = (d) => d.getDay() || 7;
   const dayN = (a, b) => Math.round((a - b) / 864e5), addD = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  /** Việc gắn với đoàn: "Trước mỗi đoàn trường (2 ngày)" (không ghi số thì trước 1 ngày), "Sau mỗi đoàn trường" (ngay ngày đoàn tới). null = không gắn. */
+  const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const cycDoan = (c) => { const f = fold(c); return /truoc moi doan/.test(f) ? { k: 'truoc', n: +((f.match(/truoc moi doan[^(,]*\((\d+) ngay/) || [])[1] || 1) } : /sau moi doan/.test(f) ? { k: 'sau', n: 0 } : null; };
+  /** Ngày d phải làm vì có đoàn: theo cycDoan, hoặc chữ "ngày có đoàn" trong ngoặc. Ngày có đoàn do máy chủ gửi, không kèm tên khách. */
+  const doanDay = (c, d) => { const g = cycDoan(c); return (!!g || /co doan/.test(cycIn(c))) && (S.doan || []).includes(isoOf(addD(d, g ? g.n : 0))); };
+  /** Lần hẹn theo đoàn gần nhất tính tới hôm nay; trễ thì còn nhắc tới ngày đoàn tới (việc trước đoàn) hoặc hai ngày sau (việc sau đoàn). */
+  const nearDoan = (t) => { const c = t.cycle, g = cycDoan(c), back = g ? g.n || 2 : 0; if (t.kind === 'job') return null; for (let i = 0; i <= back; i++) { const x = addD(today(), -i); if (doanDay(c, x)) return x; } return null; };
   function planned(t, d) {
     const p = period(t.cycle), ds = cycDays(t.cycle), inn = cycIn(t.cycle);
-    if (t.kind === 'job' || !p) return false;
+    if (t.kind === 'job') return false;
+    if (doanDay(t.cycle, d)) return true;
+    if (!p) return false;
     if (typeof p === 'number' && p <= 3) return !ds.length || ds.includes(dowOf(d));
     // "Hằng tháng (ngày 15)", "Hằng quý (đầu quý, ngày 15)": hẹn theo ngày lịch, tháng thiếu ngày thì làm ngày cuối tháng
     const nd = (inn.match(/(?:^|, *)ngay (\d{1,2})/) || [])[1];
@@ -60,15 +70,17 @@
     if (p === 14) return ((dayN(d, BLK0) % 14) + 14) % 14 >= 7;
     const w = inn.match(/tuan (\d)/); if (!w || Math.ceil(d.getDate() / 7) !== +w[1]) return false;
     if (p === 'm') return true;
+    if (p === 182 || p === 365) return ((inn.match(/thang ([\d, va]+)/) || [])[1] || '').split(/\D+/).filter(Boolean).map(Number).includes(d.getMonth() + 1);
     const q = /dau quy/.test(inn) ? 0 : /giua quy/.test(inn) ? 1 : /cuoi quy/.test(inn) ? 2 : -1;
     return p === 'q' && d.getMonth() % 3 === q;
   }
   /** Ngày hẹn gần nhất trong kỳ này đã qua mà chưa làm. */
   function missed(t) {
     if (t.kind === 'job' || isDone(t) || planned(t, today())) return null;
-    const p = period(t.cycle), d = today(); if (p === 1 || !p) return null;
+    const p = period(t.cycle), d = today(); if (p === 1) return null; const nd = nearDoan(t);
     const born = /giao việc$/.test(t.upd) ? pdate(t.upd) : null; // việc mới giao không nhắc ngày hẹn trước lúc giao
-    const back = p === 'w' || p === 14 ? dowOf(d) - 1 : p === 'm' ? d.getDate() - 1 : p === 'q' ? 91 : 0;
+    const back = p === 'w' || p === 14 ? dowOf(d) - 1 : p === 'm' ? d.getDate() - 1 : p === 'q' ? 91 : p === 182 || p === 365 ? 30 : 0;
+    if (!p) return nd && nd >= REC0 && !(born && nd < born) ? nd : null;
     for (let i = 1; i <= back; i++) { const x = addD(d, -i); if (x < REC0 || (born && x < born) || (p === 'q' && Math.floor(x.getMonth() / 3) !== Math.floor(d.getMonth() / 3))) return null; if (planned(t, x)) return x; }
     return null;
   }
@@ -77,22 +89,26 @@
   function isDone(t) {
     if (t.kind === 'job') return /Hoàn thành|Chờ kiểm tra/.test(t.status);
     const last = lastDone(t), p = period(t.cycle), d = today();
+    const near = nearDoan(t); if (near && (!p || +near === +d)) return !!last && last >= near;
     if (!last || !p) return false;
     if (p === 'q') return Math.floor(last.getMonth() / 3) === Math.floor(d.getMonth() / 3) && last.getFullYear() === d.getFullYear();
     if (p === 'm') return last.getMonth() === d.getMonth() && last.getFullYear() === d.getFullYear();
     if (p === 'w') { const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return last >= mon; }
+    if ((p === 182 || p === 365) && cycDays(t.cycle).length) return last.getFullYear() === d.getFullYear() && (p === 365 || (last.getMonth() < 6) === (d.getMonth() < 6));
     if (p === 14 && cycDays(t.cycle).length) return last >= addD(BLK0, Math.floor(dayN(d, BLK0) / 14) * 14);
     return Math.round((d - last) / 864e5) < p;
   }
+  const MON = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const DAY = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], NTH = ['', '1st', '2nd', '3rd', '4th', '5th'];
   /** "Hằng tháng (tuần 2, thứ Ba)" → "Every month · 2nd Tuesday". */
   function cycleEn(cyc) {
     const c = fold(cyc), p = period(cyc), inn = cycIn(cyc), m = c.match(/(\d)\s*[–-]\s*(\d)\s*ngay/), ds = cycDays(cyc).map((n) => DAY[n]), w = inn.match(/tuan (\d)/);
     const base = m ? `Every ${m[1]}–${m[2]} days` : p === 1 && ds.length ? '' : ({ 1: 'Every day', w: /cuoi tuan/.test(c) ? 'Every weekend' : 'Every week', 14: 'Every 2 weeks', m: 'Every month', q: 'Every 3 months', 182: 'Every 6 months', 365: 'Every year' })[p]
-      || (p ? `Every ${p} days` : /truoc moi doan/.test(c) ? 'Before each school group' : /sau moi doan/.test(c) ? 'After each school group' : 'When needed');
+      || (p ? `Every ${p} days` : /truoc moi doan/.test(c) ? (cycDoan(cyc).n > 1 ? cycDoan(cyc).n + ' days before each school group' : 'The day before each school group') : /sau moi doan/.test(c) ? 'After each school group' : 'When needed');
     const last = inn.match(/tre nhat (.*)$/), at = c.match(/truoc (\d{1,2}[:h]\d{2})/), nd = (inn.match(/(?:^|, *)ngay (\d{1,2})$/) || [])[1];
     const day = last ? (ds[0] || '') + (ds[1] ? ', ' + ds[1] + ' at the latest' : '') : (w ? NTH[w[1]] + ' ' : '') + ds.join(', ') + (nd ? 'day ' + nd : '') + (/dau quy/.test(inn) ? ' of the first month' : /giua quy/.test(inn) ? ' of the second month' : /cuoi quy/.test(inn) ? ' of the third month' : '');
-    return [base, ds.length || nd ? day : '', at ? 'before ' + at[1].replace('h', ':') : ''].filter(Boolean).join(' · ');
+    const mo = p === 182 || p === 365 ? ((inn.match(/thang ([\d, va]+)/) || [])[1] || '').split(/\D+/).filter(Boolean).map((n) => MON[n]).join(' and ') : '';
+    return [base, (ds.length || nd ? day : '') + (mo ? ' of ' + mo : '') + (/co doan/.test(inn) ? ', and school group days' : ''), at ? 'before ' + at[1].replace('h', ':') : ''].filter(Boolean).join(' · ');
   }
 
   /* ---------- chữ ---------- */
@@ -257,7 +273,7 @@
   /* ---------- tải ---------- */
   async function load(force) {
     try {
-      const d = await api('viecEn', null, force ? '&refresh=1' : ''); S.tasks = d.tasks; S.guests = d.guests; S.missing = d.missing; S.at = Date.now();
+      const d = await api('viecEn', null, force ? '&refresh=1' : ''); S.tasks = d.tasks; S.guests = d.guests; S.doan = d.doan; S.missing = d.missing; S.at = Date.now();
       if (!S.open) render();
       // Câu chưa có tiếng Anh: nhờ máy chủ dịch ở nền, xong thì hiện lại
       if (S.missing && !S.asked) { S.asked = 1; const e = await api('viecEn', null, '&ai=1'); if (e.missing < S.missing) { S.tasks = e.tasks; S.missing = e.missing; if (!S.open) render(); } }
