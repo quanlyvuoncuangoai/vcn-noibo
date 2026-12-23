@@ -47,6 +47,21 @@ const iso = (s) => { const d = pdv(s); return d ? `${d.getFullYear()}-${String(d
 const num = (v) => Number(String(v ?? '').replace(/[^\d-]/g, '')) || 0;
 const money = (n) => !n ? '—' : n >= 1e9 ? (n / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + ' tỷ' : n >= 1e6 ? (n / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' triệu' : n.toLocaleString('vi-VN') + 'đ';
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+/** Tô ý chính (đậm, đỏ đô) cho "Mục tiêu và đầu ra". Có dấu 🔴: tô chữ IN HOA ngay sau dấu, ẩn dấu. Bài chưa có dấu nào: tự tô nhãn đầu dòng ("Mục đích:", "Buổi 1:", "1. TRƯỜNG CŨ"). Luôn esc() từng đoạn trước khi gắn thẻ. */
+const keyText = (s) => {
+  s = String(s ?? ''); const b = (x) => `<b class="key">${esc(x)}</b>`, tail = (x) => x.split('🔴').map((g, i) => {
+    if (!i) return esc(g);
+    g = g.replace(/^[\uFE0F\s]+/, '');
+    let n = 0; for (const w of g.match(/\S+\s*/g) || []) { if (/\p{Ll}/u.test(w)) break; n += w.length; if (/[:.;!?]\s*$/.test(w) && !/^\d+\.\s*$/.test(w)) break; }
+    if (!/\p{Lu}/u.test(g.slice(0, n))) n = (g.match(/^[^:]{2,45}:(?=\s|$)/) || [g])[0].length;
+    return b(g.slice(0, n).trimEnd()) + esc(g.slice(g.slice(0, n).trimEnd().length));
+  }).join('');
+  if (s.includes('🔴')) return s.split('\n').map(tail).join('\n');
+  return s.split('\n').map((l) => {
+    const m = l.match(/^(\s*[•\-–]?\s*)([^:.]{2,45}:)(?=\s|$)/) || (/\p{Lu}{2}/u.test(l) && l.match(/^(\s*)(\d+\.\s+[^\p{Ll}(]+)/u));
+    return m ? esc(m[1]) + b(m[2]) + esc(l.slice(m[0].length)) : esc(l);
+  }).join('\n');
+};
 const lines = (s) => String(s || '').split('\n').map((x) => x.trim()).filter(Boolean);
 const short = (s, n = 80) => (s = String(s || '').replace(/\s+/g, ' ').trim()).length > n ? s.slice(0, n - 1) + '…' : s;
 const sv = (s, ic) => `<svg viewBox="0 0 24 24">${ic}</svg>`;
@@ -618,6 +633,17 @@ function mkBox(sid, ps, own) {
     ${mt.length ? `<div class="sech"><h2>Việc Marketing <small>${mt.length}</small></h2></div>${taskList(mt, true)}` : ''}`;
 }
 /* tài chính */
+/** Khoản dự toán của dự án (Financial OS · KeHoach), chỉ xem; thêm, sửa ở Phòng Tài chính. */
+const planOf = (id) => (RAW.plan || []).filter((x) => x.p === id);
+function planBox(p) {
+  const all = planOf(p.id), vnd = (n) => n.toLocaleString('vi-VN') + 'đ', sum = (a) => a.reduce((t, x) => t + num(x.v), 0);
+  const part = (k) => { const a = all.filter((x) => (x.k === 'Thu') === (k === 'Thu')); if (!a.length) return '';
+    const by = {}; a.forEach((x) => { const c = x.c || 'Chưa phân nhóm'; (by[c] = by[c] || []).push(x); });
+    return `${Object.entries(by).map(([c, l]) => `<tr class="g"><td>${esc(c)} <small>${l.length} khoản</small></td><td>${vnd(sum(l))}</td></tr>${l.map((x) => `<tr><td>${esc(x.t || '—')}<small>${[x.d ? 'dự kiến ' + esc(x.d) : '', esc(x.n || '')].filter(Boolean).join(' · ')}</small></td><td>${vnd(num(x.v))}</td></tr>`).join('')}`).join('')}<tr class="s"><td>Tổng dự toán ${k === 'Thu' ? 'thu' : 'chi'} · ${a.length} khoản</td><td>${vnd(sum(a))}</td></tr>`; };
+  const chi = sum(all.filter((x) => x.k !== 'Thu')), df = chi - p.budget;
+  return `<table class="bdl"><tbody>${part('Chi')}${part('Thu')}</tbody></table>
+    <p class="muted sm">${!chi ? '' : !p.budget ? 'Dự án chưa có ngân sách được duyệt. ' : !df ? 'Dự toán chi khớp ngân sách được duyệt. ' : `<b class="${df > 0 ? 'red' : ''}">Dự toán chi ${df > 0 ? 'vượt' : 'thấp hơn'} ngân sách được duyệt ${vnd(Math.abs(df))}.</b> `}<a href="taichinh.php#duan/${esc(p.id)}" target="_blank" rel="noopener">Thêm, sửa khoản ở Phòng Tài chính ↗</a></p>`;
+}
 function finBox(ps, key) {
   const pm = RAW.projMoney || [];
   const props = Q().filter((q) => q.type === 'addTask' && /^Đề xuất ngân sách/.test(q.body.fields['Công việc'] || '') && ps.some((p) => p.id === q.body.fields['Mã dự án']));
@@ -626,7 +652,8 @@ function finBox(ps, key) {
   const one = strat(key) && !strat(key).isNew ? key : ps.length === 1 && !ps[0].isNew ? ps[0].id : '';
   return `<div class="sech"><h2>Ngân sách dự án <small>đã duyệt ${money(total)}</small></h2><div class="acts" style="margin:0">${one ? `<button class="btn gh sm" data-vch="PT|${esc(one)}">🧾 Phiếu thu</button><button class="btn gh sm" data-vch="PC|${esc(one)}">🧾 Phiếu chi</button>` : ''}<button class="btn sm" data-budget="${esc(key)}">+ Đề xuất ngân sách</button></div></div>
     ${ps.length ? `<table class="mx"><thead><tr><th>Dự án</th><th>Được duyệt</th><th>Đã chi</th><th>Đã thu</th></tr></thead><tbody>${ps.map((p) => { const m = pm.filter((x) => x.p === p.id); const chi = m.filter((x) => /chi/i.test(x.k)).reduce((a, x) => a + num(x.v), 0), thu = m.filter((x) => /thu/i.test(x.k)).reduce((a, x) => a + num(x.v), 0);
-      return `<tr><td>${esc(short(p.name, 44))}</td><td>${money(p.budget)}</td><td class="${p.budget && chi > p.budget ? 'red' : ''}">${money(chi)}</td><td>${money(thu)}</td></tr>`; }).join('')}</tbody></table>` : '<div class="empty">Chưa có dự án.</div>'}
+      const n = planOf(p.id).length, on = n && UI.open['bdl:' + p.id];
+      return `<tr ${n ? `class="click" data-bdl="${esc(p.id)}"` : ''}><td>${esc(short(p.name, 44))}<br>${n ? `<button class="lnk" data-bdl="${esc(p.id)}" aria-expanded="${!!on}">${on ? 'Thu gọn ▴' : `Xem ${n} khoản ngân sách ▾`}</button>` : '<small class="muted">Chưa chia khoản dự toán</small>'}</td><td>${money(p.budget)}</td><td class="${p.budget && chi > p.budget ? 'red' : ''}">${money(chi)}</td><td>${money(thu)}</td></tr>${on ? `<tr><td colspan="4">${planBox(p)}</td></tr>` : ''}`; }).join('')}</tbody></table>` : '<div class="empty">Chưa có dự án.</div>'}
     <div class="sech"><h2>Đề xuất ngân sách <small>${props.length + sent.length}</small></h2></div>
     ${props.map((q) => `<div class="row"><div class="ic">💰</div><div class="t"><b>${esc(q.body.fields['Công việc'])} ${pendTag(1, q.err)}</b><small>${esc(q.body.fields['Kết quả cần đạt'] || '')}</small></div></div>`).join('')}
     ${sent.map((t) => `<div class="row"><div class="ic">💰</div><div class="t"><b>${esc(t.title)}</b><small>${esc(t.out || '')} · ${esc(t.who || '')}</small>${!isDone(t) && !/Đã hủy/.test(t.st) ? `<div class="acts" style="margin:6px 0 0"><button class="btn sm" data-bud="${esc(t.id)}|ok">Duyệt</button><button class="btn gh sm" data-bud="${esc(t.id)}|no">Không duyệt</button></div>` : ''}</div><span class="tag ${isDone(t) ? 'g' : 'y'}">${esc(t.st)}</span></div>`).join('')}
@@ -707,11 +734,11 @@ function vProj(id) {
   if (t === 'tt') body = UI.edit === id && !p.isNew ? `<form class="form" data-form="proj|${esc(id)}">
       ${F_P.map(([k, l]) => k === 'start' || k === 'end' ? '' : k === 'status' ? `<label>${l}<select name="status">${['Dự thảo', 'Đang chuẩn bị', 'Đang chạy', 'Tạm dừng', 'Hoàn thành'].concat(p.status && !['Dự thảo', 'Đang chuẩn bị', 'Đang chạy', 'Tạm dừng', 'Hoàn thành'].includes(p.status) ? [p.status] : []).map((x) => `<option ${x === p.status ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`
         : k === 'sid' ? `<label>${l}<select name="strategy">${STRATS.map((x) => `<option value="${esc(x.id)}" ${x.id === p.sid ? 'selected' : ''}>${esc(x.id + ' · ' + short(x.name, 50))}</option>`).join('')}</select></label>`
-        : k === 'owner' ? `<label>${l}<input name="owner" list="ppl" value="${esc(p.owner || '')}"></label>` : `<label>${l}<textarea name="${k}" rows="${k === 'name' ? 1 : 2}">${esc(p[k] || '')}</textarea></label>`).join('')}
+        : k === 'owner' ? `<label>${l}<input name="owner" list="ppl" value="${esc(p.owner || '')}"></label>` : `<label>${l}<textarea name="${k}" rows="${k === 'name' ? 1 : k === 'out' ? 8 : 2}">${esc(p[k] || '')}</textarea>${k === 'out' ? '<small class="muted">Muốn ý nào hiện đậm, đỏ đô thì đặt dấu 🔴 trước chữ IN HOA của ý đó.</small>' : ''}</label>`).join('')}
       <div class="two"><label>Bắt đầu<input type="date" name="start" value="${iso(p.start)}"></label><label>Kết thúc<input type="date" name="end" value="${iso(p.end)}"></label></div>
       <div class="acts"><button class="btn">Lưu</button><button type="button" class="btn gh" data-cancel>Thôi</button></div><p class="muted sm">Ngân sách và Duyệt chị sửa trong Strategy OS.</p></form>`
     : `<div class="sech"><h2>Thông tin ${pendTag(p.pend.length, p.err)}</h2>${ME.chi ? `<div class="acts" style="margin:0">${p.isNew ? '' : `<button class="btn gh sm" data-edit="${esc(id)}">Sửa</button>`}<button class="btn gh sm" data-pjdel="${esc(id)}" style="color:#b3261e">🗑 Xoá dự án</button></div>` : ''}</div>
-      <dl class="kv">${F_P.slice(1).map(([k, l]) => `<dt>${l}</dt><dd>${k === 'sid' ? esc(s ? s.id + ' · ' + s.name : '—') : esc(p[k] || '—')}</dd>`).join('')}<dt>Phòng liên quan</dt><dd>${roomChips(p)} ${p.isNew || !ME.chi ? '' : `<button class="lnk" data-rooms="${esc(id)}">Sửa</button>`}</dd><dt>Ngân sách duyệt</dt><dd>${money(p.budget)}</dd><dt>Duyệt</dt><dd>${esc(p.approve || '—')}</dd></dl>`;
+      <dl class="kv">${F_P.slice(1).map(([k, l]) => `<dt>${l}</dt><dd>${k === 'sid' ? esc(s ? s.id + ' · ' + s.name : '—') : k === 'out' && p.out ? keyText(p.out) : esc(p[k] || '—')}</dd>`).join('')}<dt>Phòng liên quan</dt><dd>${roomChips(p)} ${p.isNew || !ME.chi ? '' : `<button class="lnk" data-rooms="${esc(id)}">Sửa</button>`}</dd><dt>Ngân sách duyệt</dt><dd>${money(p.budget)}${planOf(id).length ? ` <button class="lnk" data-budgo="${esc(id)}">Xem ${planOf(id).length} khoản ›</button>` : ''}</dd><dt>Duyệt</dt><dd>${esc(p.approve || '—')}</dd></dl>`;
   if (t === 'pb') body = phBox('p:' + id, ts, [p]);
   if (t === 'mk') body = mkBox(p.sid, [p], p);
   if (t === 'sp') body = pprodBox(p);
@@ -977,7 +1004,7 @@ function shrink(file, max) { return new Promise((res, rej) => { const fr = new F
 
 /* ---------- sự kiện ---------- */
 document.addEventListener('click', async (e) => {
-  const t = e.target.closest('button,[data-khosel],[data-cell],[data-kph]'); if (!t) return;
+  const t = e.target.closest('button,[data-khosel],[data-cell],[data-kph],[data-bdl]'); if (!t) return;
   const d = t.dataset, r = route();
   if (d.star) { e.preventDefault(); e.stopPropagation(); return toggleStar(d.star, t); }
   try {
@@ -1005,6 +1032,8 @@ document.addEventListener('click', async (e) => {
     if (d.off) { UI.off += +d.off; return render(); }
     if (d.more) { UI.open[d.more] = 1; return render(); }
     if (d.sub) { const [id, k] = d.sub.split('|'); UI.sub[id] = k; UI.edit = ''; return render(); }
+    if (d.bdl) { UI.open['bdl:' + d.bdl] = !UI.open['bdl:' + d.bdl]; const y = window.scrollY; render(); return window.scrollTo(0, y); }
+    if (d.budgo) { UI.sub[d.budgo] = 'tc'; UI.open['bdl:' + d.budgo] = 1; return render(); }
     if (d.edit) { UI.edit = d.edit; return render(); }
     if (d.cancel !== undefined) { UI.edit = ''; return render(); }
     if (d.ph) { const [k, ph] = d.ph.split('|'); UI.ph[k] = UI.ph[k] === ph ? '' : ph; return render(); }

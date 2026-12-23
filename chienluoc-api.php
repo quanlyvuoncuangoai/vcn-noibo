@@ -36,6 +36,13 @@ try {
             $sd = sheet_data(!empty($_GET['refresh']));
             $d = [];
             foreach (['strategy', 'projects', 'tasks', 'ideas', 'dh', 'people', 'projMoney', 'depts', 'kho', 'projPerms'] as $k) $d[$k] = $sd[$k] ?? null;
+            // Khoản dự toán của dự án (Financial OS · KeHoach): chỉ dòng có mã dự án, không kèm tài khoản, sổ thu chi
+            $d['plan'] = [];
+            foreach (($sd['fin']['plan'] ?? []) as $r) {
+                $pj = trim((string) ($r['Mã booking / dự án'] ?? ''));
+                if (!preg_match('/^\d{4}-C\d+$/', $pj) || ($r['Tình trạng web'] ?? '') === 'Đã bỏ') continue;
+                $d['plan'][] = ['p' => $pj, 'k' => $r['Thu / Chi'] ?? '', 'c' => $r['Danh mục'] ?? '', 't' => $r['Nội dung'] ?? '', 'v' => $r['Ngân sách / dự kiến'] ?? '', 'd' => $r['Ngày dự kiến'] ?? '', 'n' => $r['Cần chuẩn bị'] ?? ''];
+            }
             $d['vouchers'] = array_values(array_filter(jload('vouchers', ['list' => []])['list'] ?? [], fn($v) => !empty($v['proj'])));
             // Sản phẩm gắn dự án: dùng chung với Phòng Sản phẩm (plinks: mã sản phẩm → các mã dự án)
             $d['plinks'] = (sp_load()['state']['plinks'] ?? []) ?: new stdClass();
