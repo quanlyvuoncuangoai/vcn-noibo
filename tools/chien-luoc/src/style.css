@@ -195,3 +195,13 @@ details.camp table.kt td,details.camp table.kt th{padding:4px 18px 4px 0}
 
 .racts{display:inline-flex;gap:6px;flex:none}
 @media(max-width:640px){.row:has(.racts){flex-wrap:wrap}.row:has(.racts) .t{flex:1 1 55%}.racts{flex:1 1 100%;justify-content:flex-end}}
+/* ý chính trong Mục tiêu và đầu ra; bảng khoản ngân sách dự án */
+b.key{color:var(--brand);font-weight:800}
+.mx tr.click{cursor:pointer}.mx tr.click:hover{background:var(--bg)}
+.mx td:has(>.bdl){padding:0 0 6px;border-top:0}
+.bdl{width:100%;border-collapse:collapse;background:var(--bg);border-radius:12px}
+.bdl td,.mx .bdl td{padding:8px 12px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+.bdl td:last-child,.mx .bdl td:last-child{text-align:right;white-space:nowrap}
+.bdl td small{display:block;color:var(--muted);font-size:13px}
+.bdl tr.g td{font-weight:700;color:var(--brand)}.bdl tr.g small{display:inline;font-weight:500}
+.bdl tr.s td{font-weight:800;border-top:2px solid var(--brand)}
