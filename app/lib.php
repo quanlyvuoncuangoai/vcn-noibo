@@ -356,8 +356,14 @@ function sheet_data(bool $force = false): array
 /** Dự án chị đã xoá trên web (data/chienluoc.json · state.pdel): ẩn khỏi mọi phòng ngay, không chờ Sheets. */
 function proj_gone(array $d): array
 {
+    $st = jload('chienluoc', [])['state'] ?? [];
+    // Chiến lược chị xoá (23/12): Sheets giữ dòng, tên thêm "[Đã xoá]" để lấy lại được; web ẩn theo mã hoặc theo tên
+    if (!empty($d['strategy']['years'])) {
+        $sdel = $st['sdel'] ?? [];
+        $d['strategy']['years'] = array_values(array_filter($d['strategy']['years'], fn($s) => !isset($sdel[(string) ($s['id'] ?? '')]) && !str_starts_with((string) ($s['name'] ?? ''), '[Đã xoá]')));
+    }
     if (empty($d['projects'])) return $d;
-    $del = jload('chienluoc', [])['state']['pdel'] ?? [];
+    $del = $st['pdel'] ?? [];
     if (!$del) return $d;
     $d['projects'] = array_values(array_filter($d['projects'], fn($p) => !isset($del[(string) ($p['Project ID'] ?? '')])));
     return $d;

@@ -197,6 +197,9 @@ details.camp table.kt td,details.camp table.kt th{padding:4px 18px 4px 0}
 .lbl{font-weight:600;margin-top:6px}
 .tile.add{border-style:dashed;background:transparent}
 .mx td.off{background:repeating-linear-gradient(45deg,transparent,transparent 5px,rgba(0,0,0,.035) 5px,rgba(0,0,0,.035) 10px)}
+
+.racts{display:inline-flex;gap:6px;flex:none}
+@media(max-width:640px){.row:has(.racts){flex-wrap:wrap}.row:has(.racts) .t{flex:1 1 55%}.racts{flex:1 1 100%;justify-content:flex-end}}
 </style></head><body>
 <div class="wrap" id="app"><div class="box"><div class="skel" style="width:40%"></div><div class="skel"></div><div class="skel" style="width:70%"></div><p class="muted sm">Đang mở Phòng Chiến lược…</p></div></div>
 <script>
@@ -332,7 +335,8 @@ const ST = () => STORE.state || {};
 let STRATS = [], PROJS = [], TASKS = [], IDEAS = [];
 function build() {
   const yrs = ((RAW.strategy || {}).years || []);
-  STRATS = yrs.map((s) => { const q = qOf('stratEdit', s.id); return { ...s, ...(q ? q.body : {}), pend: q ? Object.keys(q.body).filter((k) => k !== 'code') : [] }; });
+  const SDEL = (STORE.state || {}).sdel || {};
+  STRATS = yrs.filter((s) => !SDEL[s.id]).map((s) => { const q = qOf('stratEdit', s.id); return { ...s, ...(q ? q.body : {}), pend: q ? Object.keys(q.body).filter((k) => k !== 'code') : [] }; });
   Q().filter((q) => q.type === 'stratAdd').forEach((q) => STRATS.push({ id: q.id, year: q.body.year, name: q.body.name, goal: q.body.goal, target: q.body.target, owner: q.body.owner, quarters: q.body.quarters, status: 'Dự thảo', isNew: true, pend: ['all'], err: q.err }));
   const PDEL = (STORE.state || {}).pdel || {};
   PROJS = (RAW.projects || []).filter((p) => /^\d{4}-C\d+$/.test(p['Project ID'] || '') && !PDEL[p['Project ID']]).map((p) => {
@@ -345,7 +349,7 @@ function build() {
   Q().filter((q) => q.type === 'projAdd').forEach((q) => PROJS.push({ id: q.id, sid: q.body.strategy, name: q.body.name, out: q.body.out, kpi: q.body.kpi, target: q.body.target, owner: q.body.owner, start: q.body.start, end: q.body.end, depts: q.body.depts || '', status: 'Dự thảo', approve: 'Chờ duyệt', budget: 0, isNew: true, pend: ['all'], err: q.err }));
   // Vừa gửi Sheets, có mã thật nhưng Sheets chưa đọc lại: vẫn hiện từ bản lưu trên web (state.recent)
   Object.entries(ST().recent || {}).forEach(([id, r]) => { const b = r.body || {};
-    if (r.type === 'stratAdd' && !strat(id)) STRATS.push({ id, year: b.year, name: b.name, goal: b.goal, target: b.target, owner: b.owner, quarters: b.quarters, status: 'Dự thảo', pend: [] });
+    if (r.type === 'stratAdd' && !strat(id) && !SDEL[id]) STRATS.push({ id, year: b.year, name: b.name, goal: b.goal, target: b.target, owner: b.owner, quarters: b.quarters, status: 'Dự thảo', pend: [] });
     if (r.type === 'projAdd' && !proj(id) && !PDEL[id]) PROJS.push({ id, sid: b.strategy, name: b.name, out: b.out, kpi: b.kpi, target: b.target, owner: b.owner, start: b.start, end: b.end, depts: b.depts || '', status: 'Dự thảo', approve: 'Chờ duyệt', budget: 0, pend: [] }); });
   TASKS = (RAW.tasks || []).filter((t) => (t['Loại'] === 'Việc giao' || t['Loại'] === 'Chờ duyệt') && !/Đã hủy|Tạm cất/.test(t['Trạng thái'])).map((t) => ({
     id: t['Mã'], kind: t['Loại'], dept: t['Bộ phận'], ph: toPh(t['Bộ phận']), title: t['Công việc'], out: t['Kết quả cần đạt'], who: t['Người làm'], st: t['Trạng thái'], due: pdv(t['Hạn']),
@@ -536,7 +540,7 @@ function aiQueue() {
 function vList(k) {
   const r = period(), yr = String(r.y || r.a.getFullYear()), back = '<a class="back" href="#tongquan">‹ Tổng quan</a>';
   const box = (title, n, body) => `<div class="box">${back}<div class="sech"><h2>${title} <small>${n}</small></h2></div>${n ? body : '<div class="empty">Không có mục nào.</div>'}</div>`;
-  const sRow = (s) => { const ps = projsOf(s.id); return `<a class="row ${isFoc(s.id) ? 'foc' : ''}" href="#chienluoc/${esc(s.id)}">${star(s.id)}<div class="ic">🧭</div><div class="t"><b>${esc(s.name)}</b><small>${esc(s.id)} · ${ps.length} dự án · ${esc(s.owner || 'chưa có người phụ trách')}</small>${nums(cnt(tasksS(s.id)))}</div><span class="tag ${/duyệt|chạy/i.test(s.status) ? 'g' : 'x'}">${esc(s.status || '—')}</span></a>`; };
+  const sRow = (s) => { const ps = projsOf(s.id); return `<a class="row ${isFoc(s.id) ? 'foc' : ''}" href="#chienluoc/${esc(s.id)}">${star(s.id)}<div class="ic">🧭</div><div class="t"><b>${esc(s.name)}</b><small>${esc(s.id)} · ${ps.length} dự án · ${esc(s.owner || 'chưa có người phụ trách')}</small>${nums(cnt(tasksS(s.id)))}</div><span class="tag ${/duyệt|chạy/i.test(s.status) ? 'g' : 'x'}">${esc(s.status || '—')}</span>${racts('st', s)}</a>`; };
   if (k === 'strat') { const a = STRATS.filter((x) => String(x.year) === yr); return box('Chiến lược năm ' + esc(yr), a.length, byFoc(a).map(sRow).join('')); }
   if (k === 'run') { const a = PROJS.filter(running); return box('Dự án đang chạy', a.length, byFoc(a).map(pjRow).join('')); }
   if (k === 'wait') {
@@ -559,12 +563,14 @@ function vList(k) {
 }
 
 /* ---------- Chiến lược ---------- */
+/** Nút Sửa, Xoá ngay trên dòng (chị dặn 23/12), chỉ chị thấy. Dự án/chiến lược mới chưa có mã thì chỉ xoá được. */
+function racts(k, o) { return ME.chi ? `<span class="racts">${o.isNew ? '' : `<button class="btn gh sm" data-rowedit="${k}|${esc(o.id)}">Sửa</button>`}<button class="btn gh sm" data-${k}del="${esc(o.id)}" style="color:#b3261e">Xoá</button></span>` : ''; }
 function vStrats() {
   const ys = [...new Set(STRATS.map((s) => String(s.year)))].sort().reverse();
   return `<div class="box"><div class="sech"><h2>Chiến lược <small>${STRATS.length}</small></h2><div class="acts" style="margin:0"><button class="btn sm" data-newstrat>+ Tạo chiến lược</button><a class="lnk" href="${SHEET + GID.strat}" target="_blank" rel="noopener">Mở Strategy OS ↗</a></div></div>
     ${ys.map((y) => `<div class="sech"><h2>Năm ${esc(y)}</h2></div>
     ${byFoc(STRATS.filter((s) => String(s.year) === y)).map((s) => { const ps = projsOf(s.id), c = cnt(tasksS(s.id)); const cv = cover(s.id);
-      return `<a class="row ${isFoc(s.id) ? 'foc' : ''}" href="#chienluoc/${esc(s.id)}">${star(s.id)}<div class="ic">${cv ? `<img src="${cv.src}" alt="">` : '🧭'}</div><div class="t"><b>${esc(s.name)} ${pendTag(s.pend.length, s.err)}</b><small>${esc(s.isNew ? 'Mã có khi gửi Sheets' : s.id)} · ${ps.length} dự án · ${esc(s.owner || 'chưa có người phụ trách')}</small>${nums(c)}</div><span class="tag ${/duyệt|chạy/i.test(s.status) ? 'g' : 'x'}">${esc(s.status || '—')}</span></a>`; }).join('')}`).join('')}</div>`;
+      return `<a class="row ${isFoc(s.id) ? 'foc' : ''}" href="#chienluoc/${esc(s.id)}">${star(s.id)}<div class="ic">${cv ? `<img src="${cv.src}" alt="">` : '🧭'}</div><div class="t"><b>${esc(s.name)} ${pendTag(s.pend.length, s.err)}</b><small>${esc(s.isNew ? 'Mã có khi gửi Sheets' : s.id)} · ${ps.length} dự án · ${esc(s.owner || 'chưa có người phụ trách')}</small>${nums(c)}</div><span class="tag ${/duyệt|chạy/i.test(s.status) ? 'g' : 'x'}">${esc(s.status || '—')}</span>${racts('st', s)}</a>`; }).join('')}`).join('')}</div>`;
 }
 const STAB = [['tt', 'Thông tin'], ['da', 'Dự án'], ['pb', 'Phòng ban · việc'], ['sp', 'Sản phẩm'], ['mk', 'Marketing'], ['sale', 'Sale'], ['tc', 'Tài chính'], ['tl', 'Timeline'], ['qt', 'Quy trình'], ['kho', 'Kho tư liệu']];
 function banner(id, k, name, tags) {
@@ -601,10 +607,10 @@ function infoStrat(s) {
       : `<label>${l}<textarea name="${k}" rows="${k === 'name' ? 1 : 3}">${esc(s[k] || '')}</textarea></label>`).join('')}
     <div class="acts"><button class="btn">Lưu</button><button type="button" class="btn gh" data-cancel>Thôi</button></div>
 </form>`;
-  return `<div class="sech"><h2>Objective · Goal · KPI ${pendTag(s.pend.length, s.err)}</h2>${s.isNew ? '' : `<button class="btn gh sm" data-edit="${esc(s.id)}">Sửa</button>`}</div>
+  return `<div class="sech"><h2>Objective · Goal · KPI ${pendTag(s.pend.length, s.err)}</h2><div class="acts" style="margin:0">${s.isNew ? '' : `<button class="btn gh sm" data-edit="${esc(s.id)}">Sửa</button>`}${ME.chi ? `<button class="btn gh sm" data-stdel="${esc(s.id)}" style="color:#b3261e">Xoá</button>` : ''}</div></div>
     <dl class="kv">${F_S.slice(1).map(([k, l]) => `<dt>${l}</dt><dd>${esc(s[k] || '—')}</dd>`).join('')}</dl>`;
 }
-const pjRow = (p) => { const st = pstat(p); return `<a class="row ${isFoc(p.id) ? 'foc' : ''}" href="#duan/${esc(p.id)}">${star(p.id)}<div class="ic">${cover(p.id) ? `<img src="${cover(p.id).src}" alt="">` : '📁'}</div><div class="t"><b>${esc(p.name)} ${pendTag(p.pend.length, p.err)}</b><small>${esc(p.isNew ? 'Mã có khi gửi Sheets' : p.id)} · ${esc(p.owner || 'chưa có chủ trì')}${p.end ? ' · đến ' + esc(p.end) : ''}</small>${nums(cnt(tasksP(p.id)))}</div><span class="tag ${st[0]}">${st[1]}</span></a>`; };
+const pjRow = (p) => { const st = pstat(p); return `<a class="row ${isFoc(p.id) ? 'foc' : ''}" href="#duan/${esc(p.id)}">${star(p.id)}<div class="ic">${cover(p.id) ? `<img src="${cover(p.id).src}" alt="">` : '📁'}</div><div class="t"><b>${esc(p.name)} ${pendTag(p.pend.length, p.err)}</b><small>${esc(p.isNew ? 'Mã có khi gửi Sheets' : p.id)} · ${esc(p.owner || 'chưa có chủ trì')}${p.end ? ' · đến ' + esc(p.end) : ''}</small>${nums(cnt(tasksP(p.id)))}</div><span class="tag ${st[0]}">${st[1]}</span>${racts('pj', p)}</a>`; };
 
 /* phòng ban: bấm phòng → xem việc của phòng + tạo việc */
 function phBox(key, ts, ps, only) {
@@ -1066,6 +1072,19 @@ async function projDel(id, btn) {
   } catch (err) { btn.disabled = false; toast(err.message, 1); }
 }
 
+/** 23/12: xoá chiến lược, bấm 2 lần. Ẩn ngay trên web; Strategy OS giữ dòng, đổi tên "[Đã xoá] …". Dự án bên trong vẫn giữ. */
+async function stratDel(id, btn) {
+  const s = strat(id); if (!s || !ME.chi) return;
+  if (!btn.dataset.sure) { btn.dataset.sure = 1; btn.textContent = 'Bấm lần nữa để xoá'; return; }
+  btn.disabled = true;
+  try {
+    await api('put', { type: 'stratDel', body: { code: id, name: s.name || '' } });
+    if (s.isNew) STORE.queue = Q().filter((q) => q.id !== id);
+    else { STORE.state.sdel = STORE.state.sdel || {}; STORE.state.sdel[id] = { at: '', by: ME.by, name: s.name }; }
+    build(); location.hash = 'chienluoc'; render(); toast('Đã xoá chiến lược ' + (s.name || id) + ' · dự án bên trong vẫn giữ');
+  } catch (err) { btn.disabled = false; toast(err.message, 1); }
+}
+
 /** Tạo việc: key "s:ID" (chiến lược) hoặc "p:ID" (dự án), ph = phòng. */
 function taskForm(key, ph, preset = {}) {
   const [kind, id] = key.split(':'), ps = kind === 's' ? projsOf(id) : [proj(id)].filter(Boolean);
@@ -1205,7 +1224,9 @@ document.addEventListener('click', async (e) => {
     if (d.perm) { const [id, row] = d.perm.split('|'); return permForm(id, +row); }
     if (d.permok) { const r = (RAW.projPerms || []).find((x) => x.row === +d.permok); if (!r) return; t.disabled = true; return permSave(r.code, r, { ns: r.ns, area: r.area, allow: r.allow, ask: r.ask, review: r.review, status: 'Đã giao' }).catch((err) => { t.disabled = false; toast(err.message, 1); }); }
     if (d.rooms) return roomForm(d.rooms);
-    if (d.pjdel) return projDel(d.pjdel, t);
+    if (d.rowedit) { e.preventDefault(); const [k, id] = d.rowedit.split('|'); UI.goedit = id; UI.sub[id] = 'tt'; location.hash = (k === 'st' ? 'chienluoc/' : 'duan/') + id; return; }
+    if (d.stdel) { e.preventDefault(); return stratDel(d.stdel, t); }
+    if (d.pjdel) { e.preventDefault(); return projDel(d.pjdel, t); }
     if (d.taskph) return taskForm(d.taskph, '*', { rooms: phShown(d.taskph, []) });
     if (d.kph) { UI.kph = UI.kph === d.kph ? '' : d.kph; return render(); }
     if (d.cph) { UI.cph = UI.cph === d.cph ? '' : d.cph; UI.cpj = ''; render(); const c = $('#cedit'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
@@ -1282,7 +1303,7 @@ document.addEventListener('change', async (e) => {
 document.addEventListener('input', (e) => { if (e.target.id === 'ideaT') { const [k, ph] = routeIdea(e.target.value); $('#ideaR').textContent = e.target.value.trim() ? `Gợi ý: ${PH_IC[ph] || ''} ${ph} · ${k}` : 'Phân loại tự động theo nội dung.'; } });
 // Không tự làm mới theo giờ: số mới lấy khi chị bấm chuyển tab (Tổng quan → Chiến lược…), để trang không tự nhảy khi đang xem.
 let LOADED = 0;
-window.addEventListener('hashchange', () => { UI.edit = ''; render(); window.scrollTo(0, 0); if (Date.now() - LOADED > 15000) load(false, true).catch(() => {}); });
+window.addEventListener('hashchange', () => { UI.edit = UI.goedit || ''; UI.goedit = ''; render(); window.scrollTo(0, 0); if (Date.now() - LOADED > 15000) load(false, true).catch(() => {}); });
 
 async function load(refresh, quiet) {
   const j = await api('data', null, refresh ? '&refresh=1' : '');

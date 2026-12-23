@@ -192,3 +192,6 @@ details.camp table.kt td,details.camp table.kt th{padding:4px 18px 4px 0}
 .lbl{font-weight:600;margin-top:6px}
 .tile.add{border-style:dashed;background:transparent}
 .mx td.off{background:repeating-linear-gradient(45deg,transparent,transparent 5px,rgba(0,0,0,.035) 5px,rgba(0,0,0,.035) 10px)}
+
+.racts{display:inline-flex;gap:6px;flex:none}
+@media(max-width:640px){.row:has(.racts){flex-wrap:wrap}.row:has(.racts) .t{flex:1 1 55%}.racts{flex:1 1 100%;justify-content:flex-end}}

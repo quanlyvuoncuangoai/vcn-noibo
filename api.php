@@ -628,13 +628,21 @@ try {
             cache_stale();
             out(['ok' => true]);
 
+        case 'stratDel':
+            // 23/12 chị dặn: chiến lược cũng xoá được, chỉ chị
+            if (($u['role'] ?? '') !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị xoá được chiến lược'], 403);
+            cl_strat_del((string) ($body['code'] ?? ''), mb_substr(trim((string) ($body['name'] ?? '')), 0, 280), giver_name($u));
+            cache_stale();
+            out(['ok' => true]);
+
         case 'stratEdit':
         case 'projEdit':
             if (!can($u, 'chienluoc')) out(['ok' => false, 'error' => 'Chỉ chị sửa được chiến lược và dự án'], 403);
-            if ($action === 'projEdit' && !cl_proj_edit_ok($u, array_intersect_key($body, array_flip(['code', 'row', 'out', 'owner', 'start', 'end', 'budget', 'status', 'approve', 'actual', 'aud', 'insight', 'msg', 'kw', 'cta'])))) out(['ok' => false, 'error' => 'Chỉ chị sửa được dự án'], 403);
+            if ($action === 'projEdit' && !cl_proj_edit_ok($u, array_intersect_key($body, array_flip(['code', 'row', 'name', 'out', 'owner', 'start', 'end', 'budget', 'status', 'approve', 'actual', 'aud', 'insight', 'msg', 'kw', 'cta'])))) out(['ok' => false, 'error' => 'Chỉ chị sửa được dự án'], 403);
             $args = ['action' => $action, 'by' => giver_name($u), 'row' => (int) ($body['row'] ?? 0), 'code' => (string) ($body['code'] ?? '')];
-            $keys = array_merge($action === 'stratEdit' ? ['name', 'goal', 'target', 'actual', 'owner', 'status', 'quarters'] : ['out', 'owner', 'start', 'end', 'budget', 'status', 'approve', 'actual'], ['aud', 'insight', 'msg', 'kw', 'cta']);
+            $keys = array_merge($action === 'stratEdit' ? ['name', 'goal', 'target', 'actual', 'owner', 'status', 'quarters'] : ['name', 'out', 'owner', 'start', 'end', 'budget', 'status', 'approve', 'actual'], ['aud', 'insight', 'msg', 'kw', 'cta']);
             foreach ($keys as $k) if (isset($body[$k])) $args[$k] = mb_substr(trim((string) $body[$k]), 0, 3000);
+            if (isset($args['name']) && $args['name'] === '') out(['ok' => false, 'error' => 'Chưa ghi tên'], 400);
             if (cfg('api_url')) {
                 $re = $action === 'stratEdit' ? '/^\d{4}-S\d{2,3}$/' : '/^\d{4}-C\d{2,3}$/';
                 if (!preg_match($re, $args['code'])) out(['ok' => false, 'error' => 'Mã không đúng, tải lại trang rồi thử lại'], 400);
@@ -869,9 +877,10 @@ try {
 
         // Dọn dữ liệu thử đợt 2 (chị dặn 19/12): xem trước, rồi chạy (chỉ chị)
         case 'donThu2':
+        case 'donThu3':
             if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị dọn được'], 403);
             require_once __DIR__ . '/app/don-thu-2.php';
-            out(['ok' => true, 'run' => !empty($body['run']), 'removed' => dt2_run(!empty($body['run']))]);
+            out(['ok' => true, 'run' => !empty($body['run']), 'removed' => dt2_run(!empty($body['run']), $action === 'donThu3' ? DT3 : [])]);
 
         // Dòng chưa gửi được: gửi lại một dòng (id) hoặc tất cả ('*', trừ dòng đã có bản mới hơn)
         case 'obRetry':

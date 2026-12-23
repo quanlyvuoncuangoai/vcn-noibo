@@ -376,6 +376,8 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .dsec .drow:first-of-type,.dgrp + .drow{border-top:0}
 .drow .t{flex:1}
 .drow b{font-weight:600}
+.dacts{display:inline-flex;gap:6px;flex:none}
+@media(max-width:640px){.dfc:has(.dacts),.drow:has(.dacts){flex-wrap:wrap}.dfc:has(.dacts) .t,.drow:has(.dacts) .t{flex:1 1 60%;min-width:0}.dacts{flex:1 1 100%;justify-content:flex-end}}
 .drow small{display:block;color:var(--muted);font-size:14px}
 .drow.click,.drow .t.click{cursor:pointer}
 .dd{width:48px;font-weight:600;flex:none}
@@ -626,6 +628,8 @@ li.task.focus{box-shadow:inset 3px 0 0 var(--sun)}
 
 /* 23/12: tích việc rồi Báo cáo, KPI tự tính */
 .rtab .rt{width:44px;text-align:center}.rtab .rt input{width:24px;height:24px;margin:0;accent-color:var(--brand);cursor:pointer}
+.thour{display:inline-block;min-width:52px;margin-right:8px;font-weight:800;color:var(--brand);font-variant-numeric:tabular-nums}
+.hand{border-top:1px solid var(--line);padding:8px 0}.hand summary{cursor:pointer;min-height:32px}
 .rbar{position:sticky;bottom:0;z-index:5;display:flex;gap:10px 12px;align-items:center;flex-wrap:wrap;box-shadow:0 -4px 14px rgba(60,40,20,.08)}
 .kp{margin-bottom:12px}.kp-h{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.kp-b{flex:1;min-width:180px}
 .kp-n{min-width:64px;height:64px;border-radius:14px;display:grid;place-items:center;font-size:26px;font-weight:700;background:var(--line);color:var(--ink,#3a2c20)}

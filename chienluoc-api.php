@@ -112,6 +112,10 @@ try {
                     $body['code'] = $in['code'];
                     foreach (['name', 'goal', 'kpi', 'target', 'actual', 'owner', 'status', 'quarters', 'aud', 'insight', 'msg', 'kw', 'cta'] as $k) if (isset($in[$k])) $body[$k] = $cut($in[$k], 3000);
                     break;
+                case 'stratDel':
+                    if (($u['role'] ?? '') !== 'chi') cl_out(['ok' => false, 'error' => 'Chỉ chị xoá được chiến lược'], 403);
+                    cl_strat_del((string) ($in['code'] ?? ''), $cut($in['name'] ?? '', 280), $by);
+                    cl_out(['ok' => true, 'deleted' => (string) ($in['code'] ?? '')]);
                 case 'projDel':
                     if (($u['role'] ?? '') !== 'chi') cl_out(['ok' => false, 'error' => 'Chỉ chị xoá được dự án'], 403);
                     cl_proj_del((string) ($in['code'] ?? ''), $cut($in['name'] ?? '', 200), $by);
