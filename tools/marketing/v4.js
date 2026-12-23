@@ -276,11 +276,12 @@ function calCamp(mon) {
 
 /* ---------- Trend: chỉ báo cáo ---------- */
 function vTrendTab() {
-  ensureTrend(); const tr = DB.trends || []; const read = (DB.tclips || []).filter((r) => r.ana && !r.isDemo);
+  ensureTrend(); const tr = DB.trends || []; const read = (DB.tclips || []).filter((r) => r.ana && !r.isDemo), wait = (DB.tclips || []).filter((r) => !r.ana && !r.isDemo && (r.url || r.desc || r.acc));
   return sec('tr-rep', 'Báo cáo trend tuần, tháng', tr.length ? `<div class="quote">${esc(tr[0].text || '').replace(/\n/g, '<br>')}</div><p class="hint">Tuần từ ${vd(tr[0].week)}${tr[0].at ? ' · gom lúc ' + esc(tr[0].at) : ''}${tr[0].n ? ` · ${tr[0].n} clip` : ''}</p>${tr.slice(1, 8).map((x) => `<details class="more"><summary>Tuần từ ${vd(x.week)}</summary><div class="quote">${esc(x.text || '').replace(/\n/g, '<br>')}</div></details>`).join('')}`
     : '<div class="empty"><b>Chưa có báo cáo trend</b>AI (Gemini) dò trend theo Lịch AI ở Cài đặt, ghi vào Marketing OS tab Trend tuần, hiện ở đây.</div>')
   + sec('tr-clip', 'AI đọc clip hằng ngày', read.length ? `<div class="tw"><table class="stack"><thead><tr><th>Clip</th><th>Nền tảng</th><th>AI đọc</th></tr></thead><tbody>${read.map((r) => `<tr class="click" data-tc="${esc(r.id)}"><td><b>${esc(short(r.desc || r.url || r.id, 60))}</b><div class="sm mute">${esc(r.id)}${r.date ? ' · ' + vd(r.date) : ''}</div></td><td class="sm">${esc(r.plat)}</td><td class="sm">${esc(short(r.ana, 160))}</td></tr>`).join('')}</tbody></table></div>`
     : '<div class="empty"><b>Chưa có clip nào được đọc</b>AI đọc clip theo khung ở Cài đặt, chạy hằng ngày.</div>', `<button class="btn sm gh" data-newtc>+ Gửi clip cho AI đọc</button>`)
+  + (wait.length ? sec('tr-wait', `Clip đang chờ AI đọc · ${wait.length}`, `<div class="tw"><table class="stack"><thead><tr><th>Clip</th><th>Nền tảng</th><th>Chiến dịch</th></tr></thead><tbody>${wait.map((r) => `<tr class="click" data-tc="${esc(r.id)}"><td><b>${esc(short(r.desc || r.url || r.id, 60))}</b><div class="sm mute">${esc(r.id)}${r.acc ? ' · ' + esc(r.acc) : ''}</div></td><td class="sm">${esc(r.plat)}</td><td class="sm">${esc(r.cd || '')}</td></tr>`).join('')}</tbody></table></div>`) : '')
   + `<p class="hint">Cách AI đọc clip và giờ chạy chỉnh ở <a href="#caidat">Cài đặt</a>.</p>`;
 }
 

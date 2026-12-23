@@ -988,7 +988,7 @@ document.addEventListener('click', async (e) => {
     if (d.cancel !== undefined) { UI.edit = ''; return render(); }
     if (d.ph) { const [k, ph] = d.ph.split('|'); UI.ph[k] = UI.ph[k] === ph ? '' : ph; return render(); }
     if (d.task) { const [k, ph] = d.task.split(/\|(?=[^|]+$)/); return taskForm(k, ph, d.pre ? { title: d.pre } : {}); }
-    if (d.newproj) return projForm(d.newproj);
+    if (d.newproj !== undefined) return projForm(d.newproj);
     if (d.attach) {
       const sid = d.attach, others = PROJS.filter((p) => p.sid !== sid && !p.isNew && running(p));
       return modal('Gắn dự án có sẵn vào chiến lược', `<label>Dự án<select name="pj">${others.map((p) => `<option value="${esc(p.id)}">${esc(p.id + ' · ' + short(p.name, 44))}${p.sid ? ' (đang ở ' + esc(p.sid) + ')' : ''}</option>`).join('')}</select></label><p class="muted sm" style="margin:0">Đổi cột Mã chiến lược của dự án trong Strategy OS.</p>`, async (el) => { await put('projEdit', { code: fv(el, 'pj'), strategy: sid }); });

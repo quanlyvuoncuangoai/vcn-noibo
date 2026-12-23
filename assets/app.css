@@ -644,3 +644,6 @@ li.task.focus{box-shadow:inset 3px 0 0 var(--sun)}
 .tfil-r[hidden]{display:none}
 /* 23/12: việc trên điện thoại, tên việc chiếm hết hàng trên, ô tình trạng và hạn xuống hàng dưới */
 @media(max-width:640px){.list li.task:has(.tstq){flex-wrap:wrap;row-gap:6px}.list li.task:has(.tstq)>.body{flex:1 0 100%}.list li.task:has(.tstq)>.tstq{margin-left:0;min-height:38px}}
+
+/* Dòng báo không che nút Lưu nằm phía dưới */
+.toast,.toasts{pointer-events:none}

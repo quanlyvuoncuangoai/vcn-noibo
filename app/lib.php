@@ -444,8 +444,33 @@ function api_call(string $method, array $params = [], ?array $body = null): arra
 }
 
 /** Lọc dữ liệu theo vai trò trước khi gửi xuống trình duyệt. */
+/**
+ * Khách tới vườn hôm nay cho bên Làm vườn (không có quyền xem lịch khách): chỉ loại khách, số người, giờ tới.
+ * Không gửi tên, số điện thoại, mã đặt chỗ hay tiền xuống máy. Người đã xem được lịch thì trả null.
+ */
+function guests_today(array $u, array $d): ?array
+{
+    if (!in_array('Chăm vườn', depts_of($u), true) || (can($u, 'lich_doan') && can($u, 'lich_le'))) return null;
+    $day = (new DateTime('now', new DateTimeZone('Asia/Ho_Chi_Minh')))->format('Y-m-d');
+    $iso = fn(string $s): string => preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})/', $s, $m) ? sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]) : substr($s, 0, 10);
+    $num = fn(array $r, array $cols): int => array_sum(array_map(fn($c) => (int) preg_replace('/\D/', '', (string) ($r[$c] ?? '')), $cols));
+    $out = [];
+    foreach ($d['bookings'] ?? [] as $b) {
+        if ($iso((string) ($b['Ngày trải nghiệm'] ?? '')) !== $day || preg_match('/huỷ|hủy|mất/iu', ($b['Giai đoạn'] ?? '') . ($b['Tình trạng cọc'] ?? ''))) continue;
+        $out[] = ['k' => 'doan', 'n' => $num($b, ['Tổng khách']) ?: $num($b, ['Trẻ em', 'Người lớn']), 'at' => mb_substr((string) ($b['Giờ đến'] ?? ''), 0, 5)];
+    }
+    foreach ($d['walkins'] ?? [] as $w) {
+        if ($iso((string) ($w['Ngày đến'] ?? '')) !== $day || preg_match('/huỷ|hủy/iu', ($w['Trạng thái'] ?? '') . ($w['Thanh toán'] ?? ''))) continue;
+        $out[] = ['k' => 'le', 'n' => $num($w, ['Người lớn', 'Bé 3-12', 'Bé dưới 3']), 'at' => ''];
+    }
+    usort($out, fn($a, $b) => [$a['k'], $a['at']] <=> [$b['k'], $b['at']]);
+    return $out;
+}
+
 function data_for(array $u, array $d): array
 {
+    $guests = guests_today($u, $d);
+    if ($guests !== null) $d['guestsToday'] = $guests; else unset($d['guestsToday']);
     $mine = fn(string $col) => fn($r) => trim((string) ($r[$col] ?? '')) === $u['name'];
     if (!can($u, 'thuchi_all')) $d['quick'] = can($u, 'thuchi') ? array_values(array_filter($d['quick'] ?? [], $mine('Người nhập'))) : [];
     if (!can($u, 'denghi_all') && !can($u, 'duyetchi') && !can($u, 'thanhtoan')) {
