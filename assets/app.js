@@ -146,7 +146,7 @@
       if (p.id !== 'phong') { const n = topBadge(p.id); return `<a href="#${p.id}" class="${p.id === cur ? 'on' : ''}"><span class="ic">${IC[p.id]}</span>${p.name}${n ? `<span class="navn">${n}</span>` : ''}</a>`; }
       const open = S.navPhong !== undefined ? S.navPhong : cur === 'phong';
       const sub = location.hash.slice(1).split('-')[1] || '';
-      const rs = ROOMS.filter((r) => can(r.perm) || (r.alt && can(r.alt)));
+      const rs = ROOMS.filter((r) => (can(r.perm) || (r.alt && can(r.alt))) && (r.key !== 'nhansu' || S.user?.nhansu));
       return `<a href="#phong" class="${cur === 'phong' && !sub ? 'on' : ''}" data-navphong="1"><span class="ic">${IC.phong}</span>${p.name}<span class="navcar">${open ? '▾' : '▸'}</span></a>
         ${open ? `<div class="navsub">${rs.map((r) => { const n = roomBadge(r); return `<a href="#phong-${r.key}" class="${cur === 'phong' && sub === r.key ? 'on' : ''}"><span class="ic">${r.ic}</span>${esc(r.name.replace('Phòng ', ''))}${n ? `<span class="navn">${n}</span>` : ''}</a>`; }).join('')}</div>` : ''}`;
     }).join('');
@@ -1474,7 +1474,7 @@
 
     phong() {
       const sub = (location.hash.slice(1).split('-')[1] || '');
-      const rooms = ROOMS.filter((r) => can(r.perm) || (r.alt && can(r.alt)));
+      const rooms = ROOMS.filter((r) => (can(r.perm) || (r.alt && can(r.alt))) && (r.key !== 'nhansu' || S.user?.nhansu));
       const r = rooms.find((x) => x.key === sub);
       if (r && r.key === 'lamvuon') return lvRoom(r);
       if (r) {
