@@ -42,3 +42,4 @@
 .w-toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:10px 16px;z-index:9;max-width:90vw}
 .w-late{color:var(--red);font-weight:700}
 .w :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.w-day{border-top:1px solid var(--line);padding:10px 0}.w-day .w-list li{border-top:0;padding:4px 0}.w-day.on{background:var(--sun-2);margin:0 -10px;padding:10px;border-radius:12px}.w details summary{cursor:pointer;padding:4px 0}

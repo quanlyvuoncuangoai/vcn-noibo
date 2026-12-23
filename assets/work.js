@@ -26,7 +26,7 @@
   }
   function toast(t) { document.querySelectorAll('.w-toast').forEach((x) => x.remove()); const d = document.createElement('div'); d.className = 'w-toast'; d.setAttribute('role', 'status'); d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3500); }
 
-  /* ---------- kỳ lặp: giống period() và doneNow() ở assets/app.js, sửa bên đó thì sửa bên này ---------- */
+  /* ---------- kỳ lặp: giống period(), planned(), missed(), doneNow() ở assets/app.js và app/kpi.php, sửa bên đó thì sửa bên này ---------- */
   function period(cyc) {
     const c = fold(cyc);
     if (/hang ngay/.test(c)) return 1;
@@ -39,6 +39,33 @@
     if (/hang nam/.test(c)) return 365;
     return 0;
   }
+  /** Thứ hẹn trong ngoặc của Chu kỳ: 1 = thứ Hai … 7 = Chủ nhật. */
+  const DOW = { hai: 1, ba: 2, tu: 3, nam: 4, sau: 5, bay: 6 };
+  const cycIn = (c) => (fold(c).match(/\(([^)]*)\)/) || [])[1] || '';
+  const cycDays = (c) => cycIn(c).split(/,| va /).map((x) => { x = x.trim(); if (/chu nhat/.test(x)) return 7; const m = x.match(/(?:^|thu )(hai|ba|tu|nam|sau|bay)$/); return m ? DOW[m[1]] : 0; }).filter(Boolean);
+  const REC0 = new Date(2026, 11, 24), BLK0 = new Date(2026, 11, 21), dowOf = (d) => d.getDay() || 7;
+  const dayN = (a, b) => Math.round((a - b) / 864e5), addD = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  function planned(t, d) {
+    const p = period(t.cycle), ds = cycDays(t.cycle), inn = cycIn(t.cycle);
+    if (t.kind === 'job' || !p) return false;
+    if (typeof p === 'number' && p <= 3) return !ds.length || ds.includes(dowOf(d));
+    if (!ds.includes(dowOf(d))) return false;
+    if (p === 'w') return true;
+    if (p === 14) return ((dayN(d, BLK0) % 14) + 14) % 14 >= 7;
+    const w = inn.match(/tuan (\d)/); if (!w || Math.ceil(d.getDate() / 7) !== +w[1]) return false;
+    if (p === 'm') return true;
+    const q = /dau quy/.test(inn) ? 0 : /giua quy/.test(inn) ? 1 : /cuoi quy/.test(inn) ? 2 : -1;
+    return p === 'q' && d.getMonth() % 3 === q;
+  }
+  /** Ngày hẹn gần nhất trong kỳ này đã qua mà chưa làm. */
+  function missed(t) {
+    if (t.kind === 'job' || isDone(t) || planned(t, today())) return null;
+    const p = period(t.cycle), d = today(); if (p === 1 || !p) return null;
+    const back = p === 'w' || p === 14 ? dowOf(d) - 1 : p === 'm' ? d.getDate() - 1 : p === 'q' ? 91 : 0;
+    for (let i = 1; i <= back; i++) { const x = addD(d, -i); if (x < REC0 || (p === 'q' && Math.floor(x.getMonth() / 3) !== Math.floor(d.getMonth() / 3))) return null; if (planned(t, x)) return x; }
+    return null;
+  }
+  const forToday = (t) => t.kind !== 'job' && (planned(t, today()) || !!missed(t));
   function lastDone(t) { return pdate(/· .*(sửa|giao|tạo|chia lại)/.test(t.upd) ? t.hist[0] : t.upd); }
   function isDone(t) {
     if (t.kind === 'job') return /Hoàn thành|Chờ kiểm tra/.test(t.status);
@@ -47,15 +74,18 @@
     if (p === 'q') return Math.floor(last.getMonth() / 3) === Math.floor(d.getMonth() / 3) && last.getFullYear() === d.getFullYear();
     if (p === 'm') return last.getMonth() === d.getMonth() && last.getFullYear() === d.getFullYear();
     if (p === 'w') { const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return last >= mon; }
+    if (p === 14 && cycDays(t.cycle).length) return last >= addD(BLK0, Math.floor(dayN(d, BLK0) / 14) * 14);
     return Math.round((d - last) / 864e5) < p;
   }
-  const DAYS = [['chu nhat', 'Sunday'], ['thu hai', 'Monday'], ['thu ba', 'Tuesday'], ['thu tu', 'Wednesday'], ['thu nam', 'Thursday'], ['thu sau', 'Friday'], ['thu bay', 'Saturday']];
+  const DAY = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], NTH = ['', '1st', '2nd', '3rd', '4th', '5th'];
+  /** "Hằng tháng (tuần 2, thứ Ba)" → "Every month · 2nd Tuesday". */
   function cycleEn(cyc) {
-    const c = fold(cyc), p = period(cyc), m = c.match(/(\d)\s*[–-]\s*(\d)\s*ngay/);
-    const base = m ? `Every ${m[1]}–${m[2]} days` : ({ 1: 'Every day', w: /cuoi tuan/.test(c) ? 'Every weekend' : 'Every week', 14: 'Every 2 weeks', m: 'Every month', q: 'Every 3 months', 182: 'Every 6 months', 365: 'Every year' })[p]
+    const c = fold(cyc), p = period(cyc), inn = cycIn(cyc), m = c.match(/(\d)\s*[–-]\s*(\d)\s*ngay/), ds = cycDays(cyc).map((n) => DAY[n]), w = inn.match(/tuan (\d)/);
+    const base = m ? `Every ${m[1]}–${m[2]} days` : p === 1 && ds.length ? '' : ({ 1: 'Every day', w: /cuoi tuan/.test(c) ? 'Every weekend' : 'Every week', 14: 'Every 2 weeks', m: 'Every month', q: 'Every 3 months', 182: 'Every 6 months', 365: 'Every year' })[p]
       || (p ? `Every ${p} days` : /truoc moi doan/.test(c) ? 'Before each school group' : /sau moi doan/.test(c) ? 'After each school group' : 'When needed');
-    const wd = DAYS.filter(([v]) => c.includes(v)).map(([, e]) => e), at = c.match(/truoc (\d{1,2}[:h]\d{2})/);
-    return base + (wd.length ? ' · ' + wd.join(', ') : '') + (at ? ' · before ' + at[1].replace('h', ':') : '');
+    const last = inn.match(/tre nhat (.*)$/), at = c.match(/truoc (\d{1,2}[:h]\d{2})/);
+    const day = last ? (ds[0] || '') + (ds[1] ? ', ' + ds[1] + ' at the latest' : '') : (w ? NTH[w[1]] + ' ' : '') + ds.join(', ') + (/dau quy/.test(inn) ? ' of the first month' : /giua quy/.test(inn) ? ' of the second month' : /cuoi quy/.test(inn) ? ' of the third month' : '');
+    return [base, ds.length ? day : '', at ? 'before ' + at[1].replace('h', ':') : ''].filter(Boolean).join(' · ');
   }
 
   /* ---------- chữ ---------- */
@@ -71,9 +101,9 @@
 
   /* ---------- trang ---------- */
   function row(t) {
-    const done = isDone(t), job = t.kind === 'job', d = job ? pdate(t.due) : null, late = d && !done && d < today();
+    const done = isDone(t), job = t.kind === 'job', d = job ? pdate(t.due) : null, late = d && !done && d < today(), miss = job ? null : missed(t);
     const sub = job ? [(late && /làm lại/.test(t.status) ? chip('Late', 'red') + ' ' : '') + chip(late && !/làm lại/.test(t.status) ? 'Late' : ST[t.status] || t.status, late || /làm lại/.test(t.status) ? 'red' : done ? 'green' : 'amber'), d ? `<span class="${late ? 'w-late' : ''}">Due ${fmt(d)}</span>` : ''].join(' ')
-      : `<span class="muted">${esc(cycleEn(t.cycle))}</span>`;
+      : (miss ? `<span class="w-late">Planned ${fmt(miss)}, not done</span> · ` : '') + `<span class="muted">${esc(cycleEn(t.cycle))}</span>`;
     return `<li>${done ? '<span class="w-ok" aria-label="Done">✓</span>' : job ? '' : `<input type="checkbox" data-tick="${esc(t.code)}" ${S.tick[t.code] ? 'checked' : ''} aria-label="Done: ${esc(t.title.en || t.title.vi)}">`}
       <button class="w-t" data-open="${esc(t.code)}">${two(t.title)}<span class="small">${sub}</span></button>
       <button class="w-more" data-open="${esc(t.code)}">${job ? 'Open' : '📷 Photo'}</button></li>`;
@@ -83,8 +113,16 @@
   const empty = (t) => `<div class="card"><div class="empty">${t}</div></div>`;
   function repeatList(a, groups, none) {
     const todo = a.filter((t) => !isDone(t));
-    return (groups ? G.map(([k, n]) => card(n, todo.filter((t) => grp(t) === k))).join('') : card('To do today', todo))
+    return (groups ? G.map(([k, n]) => card(n, todo.filter((t) => grp(t) === k))).join('') : card('To do today', todo.sort((a, b) => !!missed(b) - !!missed(a))))
       + (todo.length ? '' : empty(a.length ? 'All done. Great job! 👏' : none)) + doneBox('Already reported', a.filter(isDone));
+  }
+  /** Lịch tuần này: ngày nào làm việc gì; việc ngày nào cũng làm gom một chỗ. */
+  function weekView(a) {
+    const t0 = today(), mon = addD(t0, 1 - dowOf(t0)), ev = a.filter((t) => { const p = period(t.cycle); return p >= 1 && p <= 3 && !cycDays(t.cycle).length; }), rest = a.filter((t) => !ev.includes(t));
+    const li = (t) => `<li><button class="w-t" data-open="${esc(t.code)}">${two(t.title)}</button></li>`;
+    const days = [...Array(7)].map((_, i) => addD(mon, i)).map((d) => [d, rest.filter((t) => planned(t, d))]);
+    return `<div class="card" style="margin-bottom:12px"><h2>This week</h2>${ev.length ? `<details><summary>Daily tasks · ${ev.length}</summary><ul class="w-list">${ev.map(li).join('')}</ul></details>` : ''}
+      ${days.map(([d, x]) => `<div class="w-day${+d === +t0 ? ' on' : ''}"><p class="w-lab">${fmt(d)}${+d === +t0 ? ' · Today' : ''}</p>${x.length ? `<ul class="w-list">${x.map(li).join('')}</ul>` : `<p class="small muted" style="margin:0">${ev.length ? 'Daily tasks only' : 'No tasks'}</p>`}</div>`).join('')}</div>`;
   }
   const RES = { bo: 'Not reported', tre: 'Reported late', lai: 'Sent back to redo', dat: 'On time' };
   function kpiView() {
@@ -93,22 +131,22 @@
     const r = k.row, st = new Date(k.start + 'T00:00');
     return seg + (today() <= st ? `<div class="banner" style="margin:0 0 10px">Scoring starts on <b>${fmt(st)}</b>. You will see your first score the next morning.</div>` : '')
       + (r ? `<div class="card" style="margin-bottom:12px"><div class="w-score">${r.score === null ? '–' : r.score}<span class="small muted"> / 100</span></div>
-        <p style="margin:8px 0 0">${r.off ? 'You are off today.' : r.today[1] ? `Today you have reported <b>${r.today[0]} of ${r.today[1]}</b> daily tasks.` : 'No daily tasks today.'}</p>
+        <p style="margin:8px 0 0">${r.off ? 'You are off today.' : r.today[1] ? `Today you have reported <b>${r.today[0]} of ${r.today[1]}</b> tasks.` : 'No tasks planned today.'}</p>
         ${r.n ? `<p class="small muted" style="margin:4px 0 0">${r.dat} on time · ${r.tre} late · ${r.lai} to redo · ${r.bo} not reported</p>` : ''}</div>
         ${r.miss.length ? `<div class="card" style="margin-bottom:12px"><h2>Where you lost points</h2><ul class="w-list">${r.miss.map((m) => `<li><div class="w-t" style="cursor:default">${two(m.title)}<span class="small">${fmt(new Date(m.d + 'T00:00'))} · ${m.mien ? 'Not counted' : RES[m.r]}</span></div></li>`).join('')}</ul></div>` : ''}` : empty('No score yet.'))
-      + `<div class="card"><h2>How the score works</h2><ul style="margin:0;padding-left:18px"><li>Report on time: full points.</li><li>Report late, or sent back to redo: half points.</li><li>No report: 0 points.</li><li>Weekly, monthly and assigned tasks count double.</li><li>Approved days off do not count.</li></ul></div>`;
+      + `<div class="card"><h2>How the score works</h2><ul style="margin:0;padding-left:18px"><li>Report on time: full points.</li><li>Report late, or sent back to redo: half points.</li><li>No report: 0 points.</li><li>A weekly task done after its planned day is late. Monthly tasks are on time if done within the month.</li><li>Weekly, monthly and assigned tasks count double.</li><li>Approved days off do not count.</li></ul></div>`;
   }
   function render() {
     if (!S.user) return;
     if (S.open) return detail();
-    const day = by('day'), job = by('job'), rec = by('rec'), left = (a) => a.filter((t) => !isDone(t)).length;
+    const day = todays(), job = by('job'), rec = by('rec'), left = (a) => a.filter((t) => !isDone(t)).length;
     if (!S.tab) S.tab = day.length || !job.length ? 'day' : 'job';
-    const tabs = [['day', 'Daily', left(day)], ['job', 'Assigned', left(job)], ['rec', 'Weekly, monthly', left(rec)], ['kpi', 'My score', null]];
+    const tabs = [['day', 'Today', left(day)], ['job', 'Assigned', left(job)], ['rec', 'My week', null], ['kpi', 'My score', null]];
     const jobs = job.slice().sort((a, b) => (pdate(a.due) || 9e15) - (pdate(b.due) || 9e15));
-    const body = S.tab === 'day' ? (left(job) ? `<div class="banner" style="margin:0 0 10px">You also have <b>${left(job)}</b> assigned ${left(job) === 1 ? 'task' : 'tasks'}. <a href="#" data-tab="job">Open</a></div>` : '') + repeatList(day, false, 'No daily tasks.')
+    const body = S.tab === 'day' ? (left(job) ? `<div class="banner" style="margin:0 0 10px">You also have <b>${left(job)}</b> assigned ${left(job) === 1 ? 'task' : 'tasks'}. <a href="#" data-tab="job">Open</a></div>` : '') + repeatList(day, false, 'No tasks planned for today.')
       : S.tab === 'job' ? card('To do', jobs.filter((t) => !isDone(t))) + (left(job) ? '' : empty('No assigned tasks left. 👏')) + doneBox('Finished', jobs.filter(isDone))
-      : S.tab === 'rec' ? repeatList(rec, true, 'No weekly or monthly tasks.') : kpiView();
-    const n = picked().length, bar = S.tab === 'day' || S.tab === 'rec';
+      : S.tab === 'rec' ? weekView(S.tasks.filter((t) => t.kind !== 'job')) + (rec.length ? '<p class="w-lab" style="margin:18px 0 8px">All weekly and monthly tasks</p>' + repeatList(rec, true, '') : '') : kpiView();
+    const n = picked().length, bar = S.tab === 'day' || (S.tab === 'rec' && rec.length);
     $app.innerHTML = `<main class="w"><div class="w-top"><img src="assets/logo.png" alt=""><h1>Hi ${esc(S.user.name)}<small>${fmt(today())}</small></h1><button class="btn ghost" id="wr">Refresh</button></div>
       <div class="w-tabs">${tabs.map(([k, t, c]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}" aria-pressed="${S.tab === k}">${t}<b>${c === null ? '' : c + ' left'}</b></button>`).join('')}</div>
       ${bar ? '<p class="small muted" style="margin:0 0 10px">Tick what you have done, then press <b>Send report</b> before 9 pm. To add a photo, open the task.</p>' : ''}${body}
@@ -116,7 +154,8 @@
       ${bar && n ? `<div class="w-bar"><button class="btn sun" id="wsend">Send report · ${n} ${n === 1 ? 'task' : 'tasks'}</button></div>` : ''}`;
     bind();
   }
-  const picked = () => by(S.tab === 'rec' ? 'rec' : 'day').filter((t) => S.tick[t.code] && !isDone(t));
+  const todays = () => S.tasks.filter(forToday);
+  const picked = () => (S.tab === 'rec' ? by('rec') : todays()).filter((t) => S.tick[t.code] && !isDone(t));
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((b) => (b.onclick = (e) => { e.preventDefault(); fn(b, e); }));
   const openTask = (code) => { S.y = scrollY; history.pushState({ open: code }, ''); S.open = code; render(); scrollTo(0, 0); };
   function bind() {
