@@ -351,7 +351,7 @@
   }
   /** Việc phải làm hôm nay: việc hằng ngày, việc tuần, tháng, quý hẹn đúng hôm nay, và việc đã hẹn mà còn sót. */
   /** Khung giờ (chị dặn 23/12): tên việc bắt đầu bằng giờ "08:00 Checklist mở cửa" thì tách ra cột giờ và xếp theo giờ. */
-  const taskHour = (t) => { const m = String(t['Công việc'] || '').match(/^\s*(\d{1,2})[:hg](\d{2})\s*[·:\-–]?\s+(.+)$/s); return m && +m[1] < 24 ? { h: m[1].padStart(2, '0') + ':' + m[2], n: m[3] } : null; };
+  const taskHour = (t) => { const m = String(t['Công việc'] || '').match(/^\s*(\d{1,2})[:hg](\d{2})\s*[·:\-–]?\s+(.+)$/s); return m && +m[1] < 24 ? { h: m[1].padStart(2, '0') + ':' + m[2], n: m[3].replace(/(\/\s*)\d{1,2}[:hg]\d{2}\s+/, '$1') } : null; };
   const forToday = (t) => t['Loại'] !== 'Việc giao' && t['Trạng thái'] !== 'Tạm cất' && (planned(t, today()) || !!missed(t));
   function doneNow(t) {
     if (t['Loại'] === 'Việc giao') return /Hoàn thành/.test(t['Trạng thái']);
@@ -598,13 +598,12 @@
       return `<li class="click${ok ? ' ok' : ''}" data-task="${esc(t['Mã'])}">${ok ? '✓ ' : ''}${esc(t['Công việc'])}${kind(t) ? ` <span class="wk-k">${kind(t)}</span>` : ''}</li>`; };
     const nav = `<div class="calnav"><button class="btn ghost" data-wkn="-1" aria-label="Tuần trước">‹</button><b>${S.wkN ? '' : 'Tuần này · '}${ddmm(ds[0])} – ${ddmm(ds[6])}</b><button class="btn ghost" data-wkn="1" aria-label="Tuần sau">›</button>${S.wkN ? '<button class="btn ghost" data-wkn="0">Về tuần này</button>' : ''}</div>`;
     return nav + (ppl.map((p) => { const m = a.filter((t) => whoHas(t['Người làm'], p)), ev = m.filter(every);
-      return `<div class="card wk"><h2>👤 ${esc(p)}</h2>${ev.length ? `<div class="wk-e"><b>Ngày nào cũng làm · ${ev.length}</b><ul>${ev.map((t) => li(t)).join('')}</ul></div>` : ''}
+      return `<div class="card wk"><h2>👤 ${esc(p)}</h2>${ev.length ? `<div class="wk-e"><b>Ngày nào cũng làm · ${ev.length}</b><ul>${ev.slice().sort((x, y) => (taskHour(x) || { h: '99' }).h.localeCompare((taskHour(y) || { h: '99' }).h)).map((t) => li(t)).join('')}</ul></div>` : ''}
         <div class="wk-g">${ds.map((d) => { const x = m.filter((t) => !every(t) && planned(t, d)); return `<div class="wk-d${+d === +t0 ? ' today' : ''}${x.length ? '' : ' no'}"><b>${WD[d.getDay()]} <span>${ddmm(d)}</span></b>${x.length ? `<ul>${x.map((t) => li(t, d)).join('')}</ul>` : '<p>Chỉ việc hằng ngày</p>'}</div>`; }).join('')}</div></div>`; }).join('')
       || '<div class="card"><div class="empty">Chưa có việc lặp lại nào.</div></div>');
   }
   function wkBind() {
     document.querySelectorAll('[data-handcopy]').forEach((b) => (b.onclick = async () => { try { await navigator.clipboard.writeText(handText()); S.toast = 'Đã chép, dán vào Zalo'; } catch (e) { S.toast = 'Máy chưa cho chép'; } toast(); }));
-    document.querySelectorAll('[data-wkv]').forEach((b) => (b.onclick = () => { S.wkV = b.dataset.wkv; render(); }));
     document.querySelectorAll('[data-wkn]').forEach((b) => (b.onclick = () => { const n = +b.dataset.wkn; S.wkN = n ? (S.wkN || 0) + n : 0; render(); }));
   }
   /* ---------- Phòng Làm vườn (chị dặn 23/12): tách khỏi Vận hành, chia theo công việc ---------- */
@@ -613,8 +612,8 @@
   function lvRoom(r) {
     const all = D.tasks().filter((t) => taskGroup(t) === 'Làm vườn'), rec = all.filter((t) => t['Loại'] !== 'Việc giao');
     const pk = (t) => { const p = period(t['Chu kỳ']); return p === 'w' || p === 14 ? 'w' : p === 'm' ? 'm' : p === 'q' ? 'q' : 'k'; };
-    const P = [['d', 'Hôm nay'], ['l', 'Cả tuần'], ['w', 'Việc tuần'], ['m', 'Tháng'], ['q', 'Quý'], ['k', 'Dịp khác']], cur = S.lvP || 'd';
-    const of = (k) => k === 'd' ? rec.filter(forToday) : rec.filter((t) => t['Loại'] !== 'Hằng ngày' && pk(t) === k), fin = (a) => a.filter((t) => t._done).length;
+    const P = [['d', 'Hôm nay'], ['l', 'Cả tuần'], ['m', 'Tháng'], ['q', 'Quý'], ['k', 'Theo đoàn, năm']], cur = S.lvP || 'd';
+    const of = (k) => k === 'd' ? rec.filter((t) => forToday(t) && (t['Loại'] === 'Hằng ngày' || pk(t) === 'w')).sort((x, y) => (taskHour(x) || { h: '99' }).h.localeCompare((taskHour(y) || { h: '99' }).h)) : rec.filter((t) => t['Loại'] !== 'Hằng ngày' && pk(t) === k), fin = (a) => a.filter((t) => t._done).length;
     const ppl = uniqWho(whoList(deptPeople(deptInfo('Chăm vườn')))), open = all.filter((t) => t['Loại'] === 'Việc giao' && !/Hoàn thành|Đã hủy|Tạm cất/.test(t['Trạng thái'])).sort((a, b) => (a._d || 9e15) - (b._d || 9e15)), late = lateOf(open).length;
     const src = of(cur).filter((t) => !S.lvW || whoHas(t['Người làm'], S.lvW));
     const li = (t) => `<li class="click" data-task="${esc(t['Mã'])}"><div class="body"><div class="t">${esc(t['Công việc'])}</div><div class="s">👤 ${esc(t['Người làm'] || NO_ONE)} · ${esc(t['Chu kỳ'])}${t._last ? ' · lần cuối ' + ddmm(t._last) : ''}</div></div>${t['Trạng thái'] === 'Chờ duyệt' ? chip('Chờ duyệt') : cur === 'k' && !t._done ? '' : chip(t._done ? 'Đã xong' : 'Chưa làm')}</li>`;
@@ -1258,7 +1257,9 @@
       const hasWho = (t, p) => taskWho(t).some((w) => pkey(w) === pkey(p));
       // 23/12: người làm mở trang là thấy việc hằng ngày của chính mình, tích rồi báo cáo
       const doer = !boss && !can('giao_viec') && D.tasks().some((t) => forToday(t) && hasWho(t, uName));
-      const kind = S.taskKind || (doer ? 'ngay' : 'giao');
+      // 23/12 chị dặn: Hằng ngày nằm trong Định kỳ: Hôm nay · Cả tuần · Tháng · Quý · Theo đoàn, năm. 'ngay' = hai mục đầu
+      const tab = S.taskKind === 'ngay' ? 'dinhky' : S.taskKind || (doer ? 'dinhky' : 'giao'), recSub = ['d', 'w', 'm', 'q', 'khac'].includes(S.recP) ? S.recP : 'd';
+      const kind = tab === 'dinhky' && (recSub === 'd' || recSub === 'w') ? 'ngay' : tab;
       const psel = dsel ? (S.taskWho === undefined ? (doer ? uName : '') : S.taskWho) : '';
       const all = seen.filter((t) => !dsel || inTeam(t, dsel)).filter((t) => !psel || hasWho(t, psel));
       // 23/12 chị dặn: Hằng ngày gồm việc hằng ngày và việc tuần tới hẹn hôm nay (bắt buộc làm trong ngày); việc tháng, quý tới hẹn thì ở Định kỳ
@@ -1268,11 +1269,14 @@
       const open = giao.filter((t) => !/Hoàn thành|Đã hủy|Tạm cất/.test(t['Trạng thái'])).sort((a, b) => (a._d || 9e15) - (b._d || 9e15));
       const done = giao.filter((t) => /Hoàn thành/.test(t['Trạng thái']));
       const left = (a) => a.filter((t) => !t._done && period(t['Chu kỳ'])).length;
-      const tabs = [['giao', 'Việc giao', open.length], ['ngay', 'Hằng ngày', left(daily)], ['dinhky', 'Định kỳ', left(rec)], ['kpi', '📊 KPI', 0], ['tatca', '📋 Danh sách', 0]].concat(can('viec_kiem') || boss ? [['xong', '📸 Việc đã làm', S.vx ? S.vx.filter(vxCho).length : 0]] : []);
+      const tabs = [['giao', 'Việc giao', open.length], ['dinhky', 'Định kỳ', left(daily)], ['kpi', '📊 KPI', 0], ['tatca', '📋 Danh sách', 0]].concat(can('viec_kiem') || boss ? [['xong', '📸 Việc đã làm', S.vx ? S.vx.filter(vxCho).length : 0]] : []);
       const view = kind === 'giao' ? (S.taskLayout || 'lich') : 'bang';
       const rank = (t) => { const p = period(t['Chu kỳ']); return ({ w: 7, m: 30, q: 91 })[p] || p || 9999; };
       const sortRec = (a) => a.slice().sort((x, y) => (x._done - y._done) || (taskHour(x) || { h: '99' }).h.localeCompare((taskHour(y) || { h: '99' }).h) || (rank(x) - rank(y)) || String(x['Chu kỳ']).localeCompare(String(y['Chu kỳ'])));
       let body, doneN;
+      const recPk = (t) => { const p = period(t['Chu kỳ']); return p === 'm' || p === 'q' ? p : p === 'w' || p === 7 || p === 14 ? 'w' : 'khac'; };
+      const REC_P = [['d', 'Hôm nay'], ['w', 'Cả tuần'], ['m', 'Tháng'], ['q', 'Quý'], ['khac', 'Theo đoàn, năm']].filter(([k]) => k !== 'khac' || recSub === k || rec.some((t) => recPk(t) === k));
+      const recSeg = `<div class="seg" style="margin-bottom:10px">${REC_P.map(([k, n]) => { const a = k === 'd' ? daily : rec.filter((t) => recPk(t) === k); return `<button data-recp="${k}" class="${recSub === k ? 'on' : ''}">${n}${k === 'w' ? '' : k === 'khac' ? ` <b class="cnt">${a.length}</b>` : ` <b class="cnt">${a.filter((t) => t._done).length}/${a.length}</b>`}</button>`; }).join('')}</div>`;
       S.recTick = S.recTick || {};
       const recRow = (t) => `<tr class="rtr"><td class="rt">${t._done ? '✓' : `<input type="checkbox" data-rtick="${esc(t['Mã'])}" ${S.recTick[t['Mã']] ? 'checked' : ''} aria-label="Đã xong: ${esc(t['Công việc'])}">`}</td>
           <td class="click" data-task="${esc(t['Mã'])}"><div class="t">${taskHour(t) ? `<span class="thour">${taskHour(t).h}</span>${esc(taskHour(t).n)}` : esc(t['Công việc'])}</div><div class="small muted">${(() => { const m = missed(t); return m ? `<b class="late">Hẹn ${WD[m.getDay()]} ${ddmm(m)}, chưa làm</b> · ` : ''; })()}${esc(t['Chu kỳ'] || '')}${t._last ? ' · lần cuối ' + ddmm(t._last) : ''}</div></td>
@@ -1284,19 +1288,11 @@
       else if (kind === 'giao') { doneN = done.length; body = view === 'lich' ? taskCal(open) : taskTable(open, 'Không còn việc giao nào chưa làm. 👏'); }
       else if (kind === 'tatca') { doneN = 0; body = taskAllList(giao); }
       else if (kind === 'dinhky') {
-        // Chị dặn 19/12 13:59: Định kỳ tách theo tuần, tháng, quý; tick việc đã xong rồi bấm Báo cáo tổng
-        const pk = (t) => { const p = period(t['Chu kỳ']); return p === 'w' || p === 'm' || p === 'q' ? p : 'khac'; };
-        const P = [['w', 'Tuần'], ['m', 'Tháng'], ['q', 'Quý'], ['khac', 'Khác']].filter(([k]) => k !== 'khac' || rec.some((t) => pk(t) === 'khac'));
-        const cur = P.some(([k]) => k === S.recP) ? S.recP : 'w';
-        const src = rec.filter((t) => pk(t) === cur), lab = (P.find(([k]) => k === cur) || [, 'kỳ'])[1].toLowerCase();
+        const cur = recSub, src = rec.filter((t) => recPk(t) === cur), lab = { m: 'tháng', q: 'quý' }[cur] || 'khác';
         doneN = 0;
-        const ratio = (a) => a.filter((t) => t._done).length + '/' + a.length;
-        const line = [['Hôm nay', daily], ...P.map(([k, n]) => [n === 'Khác' ? 'Khác' : n + ' này', rec.filter((t) => pk(t) === k)])].filter(([, a]) => a.length)
-          .map(([n, a]) => { const ok = a.every((t) => t._done); return `<span class="chip ${ok ? 'green' : a.some((t) => t._done) ? 'amber' : 'red'}">${esc(n)} ${ratio(a)}${ok ? ' ✓' : ''}</span>`; }).join(' ');
         const todo = sortRec(src.filter((t) => !t._done)), fin = src.filter((t) => t._done);
         const nT = todo.filter((t) => S.recTick[t['Mã']]).length;
-        body = `<div class="card" style="margin-bottom:12px"><div class="small muted" style="margin-bottom:6px">Báo cáo nhanh${boss ? (dsel || psel ? ' (theo bộ lọc)' : ' cả nhà') : ' của bạn'}</div>${line || '<span class="small muted">Chưa có việc định kỳ.</span>'}</div>
-          <div class="seg" style="margin-bottom:10px">${P.map(([k, n]) => { const a = rec.filter((t) => pk(t) === k); return `<button data-recp="${k}" class="${cur === k ? 'on' : ''}">${n} <b class="cnt">${ratio(a)}</b></button>`; }).join('')}</div>
+        body = `${recSeg}
           ${byDept(todo).map(([d, a]) => recCard(d, a)).join('')}
           <div class="card">
           ${todo.length ? `<p class="row" style="margin:0;gap:8px;align-items:center"><button class="btn sun" id="recrep" ${nT ? '' : 'disabled'}>📤 Báo cáo tổng${nT ? ' · ' + nT + ' việc' : ''}</button><span class="small muted">Còn ${todo.length} việc. Tick các việc đã xong ${lab === 'khác' ? 'kỳ này' : lab + ' này'} rồi bấm một lần để báo cáo.</span></p>`
@@ -1306,12 +1302,12 @@
       else {
         // 23/12 chị dặn: việc hằng ngày bấm vào từng việc rồi bấm Báo cáo
         const todo = sortRec(daily.filter((t) => !t._done)), fin = daily.filter((t) => t._done), nT = todo.filter((t) => S.recTick[t['Mã']]).length;
-        const vw = S.wkV === 'w' ? 'w' : 'd'; doneN = vw === 'w' ? 0 : fin.length;
-        const sw = `<div class="seg" style="margin-bottom:10px">${[['d', 'Hôm nay'], ['w', 'Cả tuần']].map(([k, n]) => `<button data-wkv="${k}" class="${vw === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+        const vw = recSub; doneN = vw === 'w' ? 0 : fin.length;
+        const sw = recSeg;
         // 08:50 giao việc: Vận hành thấy hôm nay từng người phải làm gì, chép một lần gửi nhóm
         const isVH = dsel === 'Quản lý vận hành' && (boss || can('giao_viec'));
         const hand = isVH && vw === 'd' ? handOver() : '';
-        body = sw + (vw === 'w' ? weekPlan(all.filter((t) => t['Loại'] !== 'Việc giao'), psel) : byDept(todo).map(([d, a]) => recCard(d, a)).join('') + (dueRec.length ? `<div class="card small" style="margin-bottom:12px">🔁 Hôm nay có <b>${dueRec.length}</b> việc tháng, quý tới hẹn. <button class="btn ghost sm" data-tk="dinhky">Mở Định kỳ</button></div>` : '') + hand + (todo.length
+        body = sw + (vw === 'w' ? weekPlan(all.filter((t) => t['Loại'] !== 'Việc giao'), psel) : byDept(todo).map(([d, a]) => recCard(d, a)).join('') + (dueRec.length ? `<div class="card small" style="margin-bottom:12px">🔁 Hôm nay có <b>${dueRec.length}</b> việc tới hẹn ở mục khác. ${REC_P.filter(([k]) => dueRec.some((t) => recPk(t) === k)).map(([k, n]) => `<button class="btn ghost sm" data-recp="${k}">Mở ${n}</button>`).join(' ')}</div>` : '') + hand + (todo.length
           ? `<div class="card rbar"><button class="btn sun" id="recrep" ${nT ? '' : 'disabled'}>📤 Báo cáo${nT ? ' · ' + nT + ' việc' : ''}</button><span class="small muted">Tích việc đã làm rồi bấm Báo cáo, trước 21 giờ. Muốn gửi ảnh thì bấm vào tên việc.</span></div>`
           : `<div class="card"><div class="empty">${daily.length ? 'Xong hết việc hôm nay rồi. 👏' : 'Hôm nay không có việc nào.'}</div></div>`)
           + (fin.length ? `<details class="card" style="margin-top:10px"><summary>Đã báo cáo hôm nay · ${fin.length}</summary><div class="tscroll"><table class="ttable rtab"><tbody>${fin.map(recRow).join('')}</tbody></table></div></details>` : ''));
@@ -1327,7 +1323,7 @@
       const filters = teams.length > 1 || people.length > 1 ? `<div class="tfil"><div class="tfil-r"${teams.length > 1 ? '' : ' hidden'}><span class="tfil-l">Bộ phận</span><div class="dtabs">${fchip('data-tteam', '', 'Tất cả', cntT.length, !dsel)}${teams.map((d) => fchip('data-tteam', d, d, cntT.filter((t) => inTeam(t, d)).length, d === dsel)).join('')}</div></div>
         ${dsel && people.length ? `<div class="tfil-r"><span class="tfil-l">Người làm</span><div class="dtabs">${fchip('data-twho', '', 'Cả bộ phận', inSel.length, !psel)}${people.map((p) => fchip('data-twho', p, p, inSel.filter((t) => hasWho(t, p)).length, !!psel && pkey(p) === pkey(psel))).join('')}</div></div>` : ''}</div>` : '';
       const layout = kind === 'giao' ? `<div class="seg"><button data-tl="lich" class="${view === 'lich' ? 'on' : ''}">📅 Lịch</button><button data-tl="bang" class="${view === 'bang' ? 'on' : ''}">☰ Bảng</button></div>` : '';
-      return `<div class="filters"><div class="seg">${tabs.map(([k, n, c]) => `<button data-tk="${k}" class="${kind === k ? 'on' : ''}">${n}${c ? ` <b class="cnt">${c}</b>` : ''}</button>`).join('')}</div>
+      return `<div class="filters"><div class="seg">${tabs.map(([k, n, c]) => `<button data-tk="${k}" class="${tab === k ? 'on' : ''}">${n}${c ? ` <b class="cnt">${c}</b>` : ''}</button>`).join('')}</div>
         ${layout}
         <input id="q" ${kind === 'xong' || kind === 'kpi' ? 'hidden' : ''} placeholder="Tìm việc…" value="${esc(S.q)}">${can('giao_viec') ? '<button class="btn sun" id="addt">＋ Thêm việc</button>' : ''}</div>
         ${kind === 'xong' || kind === 'kpi' ? '' : filters}
@@ -3714,7 +3710,7 @@
       if (rr) rr.onclick = async () => {
         // chỉ báo cáo việc đang thấy trên màn hình, việc tick ở bộ phận khác hoặc kỳ khác giữ lại
         const shown = new Set([...document.querySelectorAll('[data-rtick]')].map((c) => c.dataset.rtick));
-        const codes = Object.keys(S.recTick || {}).filter((c) => shown.has(c)), ngay = !document.querySelector('[data-recp]'), lab = ngay ? 'hôm nay' : ({ w: 'tuần', m: 'tháng', q: 'quý' }[S.recP || 'w'] || 'kỳ') + ' này', rep = ngay ? 'xong' : 'Báo cáo tổng ' + lab;
+        const codes = Object.keys(S.recTick || {}).filter((c) => shown.has(c)), ngay = !['m', 'q', 'khac'].includes(S.recP), lab = ngay ? 'hôm nay' : ({ m: 'tháng', q: 'quý' }[S.recP] || 'kỳ') + ' này', rep = ngay ? 'xong' : 'Báo cáo tổng ' + lab;
         rr.disabled = true; rr.textContent = 'Đang gửi…';
         const bad = [];
         for (const code of codes) {
