@@ -40,7 +40,7 @@
     { id: 'suco', name: 'Sự cố', perm: ['suco', 'suco_all'] },
     { id: 'gopy', name: 'Góp ý', perm: ['gopy', 'gopy_all'] },
     { id: 'daotaosale', name: 'Đào tạo Sale', perm: ['phong_sale', 'phong_vanhanh'], nav: false }, // 22/12 chị dặn: nằm trong Phòng Nhân sự › Đào tạo và Của tôi › Học & thưởng, không ở menu trái; giữ đường #daotaosale cho link cũ
-    { id: 'toi', name: 'Của tôi' }, // hồ sơ, đánh giá, lương đã duyệt, đào tạo, xin nghỉ việc (Phòng Nhân sự, phần của mình)
+    { id: 'toi', name: 'Của tôi', nhansu: 1 }, // chỉ ai vào được Phòng Nhân sự (ns_vao); hồ sơ, đánh giá, lương đã duyệt, đào tạo, xin nghỉ việc (Phòng Nhân sự, phần của mình)
     { id: 'phong', name: 'Các phòng', perm: ['phong_sale', 'phong_vanhanh', 'phongban', 'chienluoc', 'sanpham', 'marketing', 'taichinh', 'phong_nhansu', 'nhansu_hnv'] },
     { id: 'quantri', name: 'Quản trị', perm: 'quantri' },
   ];
@@ -135,7 +135,7 @@
 
   /* ---------- khung trang ---------- */
   const route = () => (location.hash.slice(1) || 'homnay').split('-')[0];
-  const pagesFor = () => PAGES.filter((p) => !p.perm || canAny(p.perm));
+  const pagesFor = () => PAGES.filter((p) => (!p.perm || canAny(p.perm)) && (!p.nhansu || S.user?.nhansu));
 
   function frame(title, content) {
     const cur = route();
@@ -540,6 +540,13 @@
     try { S.kp = (await api('kpi', null, '&ky=' + ky)).kpi; S.kpErr = S.kp ? '' : 'Chưa có dữ liệu.'; } catch (e) { S.kpErr = e.message; }
     S.kpAt = Date.now(); S.kpKy = ky; S.kpBusy = 0; if (/^(viec|phong-lamvuon)/.test(location.hash.slice(1))) render();
   }
+  /** Tiền thưởng theo điểm: mỗi người thấy của mình, chị thấy hết và duyệt ở Tháng trước. */
+  function kpMoney(r, k) {
+    const t = r.th; if (!t) return '';
+    const sub = t.thu ? 'Tháng ' + +t.ky.slice(5) + ' chạy thử' : t.duyet ? '✓ Chị đã duyệt' : k.ky === 't' ? 'Chờ chị duyệt' : 'Tạm tính';
+    return `<div class="kp-t"><b>${t.duyet ? money(t.duyet.amt) : t.thu || t.amt === null ? 'Tối đa ' + money(t.bac[0][1]) : money(t.amt)}</b><div class="small muted">🎁 Thưởng KPI · ${sub}</div></div>
+      ${S.user.role === 'chi' && k.ky === 't' && !t.thu && !t.duyet && t.amt ? `<button class="btn" data-kpd="${esc(r.p)}" data-amt="${t.amt}">Duyệt thưởng</button>` : ''}`;
+  }
   /** only: chỉ hiện người của một đội (tên trong cột Người làm). */
   function kpView(only) {
     const k = S.kp, ky = S.kpT || 'm';
@@ -551,18 +558,23 @@
       return `<div class="card kp"><div class="kp-h"><div class="kp-n ${kpTone(r.score)}">${r.score === null ? '–' : r.score}</div><div class="kp-b"><b>${esc(r.p)}</b>
           <div class="small">${r.off ? 'Hôm nay nghỉ' : r.today[1] ? `Hôm nay đã báo cáo <b>${r.today[0]}/${r.today[1]}</b> việc` : 'Hôm nay không có việc nào'}</div>
           <div class="small muted">${r.n ? `${r.dat} đúng hẹn · ${r.tre} trễ · ${r.lai} làm lại · ${r.bo} không báo cáo${r.mien ? ' · ' + r.mien + ' bỏ tính' : ''}` : 'Chưa có lượt nào được chấm'}</div></div>
+          ${kpMoney(r, k)}
           ${r.miss.length ? `<button class="btn ghost" data-kpo="${esc(r.p)}" aria-expanded="${open}">${open ? 'Thu gọn' : 'Xem ' + r.miss.length + ' lượt'}</button>` : ''}</div>
         ${open && r.miss.length ? `<ul class="kp-l">${r.miss.map((m) => `<li><div><b>${esc(m.t)}</b><div class="small muted">${kpDay(m.d)} · ${m.mien ? `Bỏ tính, ${esc(m.mien.by)}: ${esc(m.mien.why)}` : `<span class="${m.r === 'bo' ? 'late' : ''}">${KP_R[m.r]}</span>`}</div></div>
           ${k.boss && (S.user.role === 'chi' || r.p !== k.me) ? `<button class="btn ghost" data-kpm="${esc(m.id)}" data-undo="${m.mien ? 1 : ''}">${m.mien ? 'Tính lại' : 'Bỏ tính'}</button>` : ''}</li>`).join('')}</ul>` : ''}</div>`; };
     return seg + (early ? `<div class="banner" style="margin:0 0 10px">Bắt đầu chấm từ ngày <b>${kpDay(k.start)}</b>. Điểm đầu tiên hiện sáng hôm sau.</div>` : '')
       + (rows.map(card).join('') || '<div class="card"><div class="empty">Chưa có ai để tính.</div></div>')
-      + `<details class="card"><summary>Cách tính điểm</summary><ul class="small" style="margin:8px 0 0;padding-left:18px"><li>Báo cáo đúng hẹn: đủ điểm.</li><li>Nộp trễ hoặc bị trả làm lại: nửa điểm.</li><li>Hết hạn mà không báo cáo: 0 điểm.</li><li>Việc tuần làm sau thứ đã hẹn là trễ. Việc tháng, quý xong trong tháng, trong quý là đúng hẹn.</li><li>Việc hằng ngày tính 1 phần. Việc tuần, tháng, quý và việc được giao tính 2 phần.</li><li>Ngày nghỉ đã duyệt không tính việc hằng ngày.</li></ul></details>`;
+      + `<details class="card"><summary>Cách tính điểm</summary><ul class="small" style="margin:8px 0 0;padding-left:18px"><li>Báo cáo đúng hẹn: đủ điểm.</li><li>Nộp trễ hoặc bị trả làm lại: nửa điểm.</li><li>Hết hạn mà không báo cáo: 0 điểm.</li><li>Việc tuần làm sau thứ đã hẹn là trễ. Việc tháng, quý xong trong tháng, trong quý là đúng hẹn.</li><li>Việc hằng ngày tính 1 phần. Việc tuần, tháng, quý và việc được giao tính 2 phần.</li><li>Ngày nghỉ đã duyệt không tính việc hằng ngày.</li></ul>${((x) => x ? `<p class="small" style="margin:10px 0 0"><b>Thưởng theo điểm cả tháng, từ tháng 1/2027:</b> ${x.th.bac.map(([m, a]) => `từ ${m} điểm ${money(a)}`).join(', ')}. Dưới ${x.th.bac[x.th.bac.length - 1][0]} điểm thì không có.</p>` : '')(S.user.role === 'chi' ? null : rows.find((r) => r.th))}</details>`;
   }
   function kpBind() {
     const ky = S.kpT || 'm';
     if ((S.taskKind === 'kpi' || /^phong-lamvuon/.test(location.hash.slice(1))) && (S.kpKy !== ky || Date.now() - (S.kpAt || 0) > 60000)) kpLoad(ky);
     document.querySelectorAll('[data-kpt]').forEach((b) => (b.onclick = () => { S.kpT = b.dataset.kpt; S.kp = null; render(); }));
     document.querySelectorAll('[data-kpo]').forEach((b) => (b.onclick = () => { S.kpO = b.getAttribute('aria-expanded') === 'true' ? '' : b.dataset.kpo; render(); }));
+    document.querySelectorAll('[data-kpd]').forEach((b) => (b.onclick = async () => {
+      if (!(await askOk(`Duyệt thưởng KPI ${money(b.dataset.amt)} cho ${b.dataset.kpd}? Khoản này ghi vào People OS, đã duyệt.`, 'Duyệt'))) return;
+      b.disabled = true; try { const j = await api('kpiThuong', { p: b.dataset.kpd, ky: 't', t: Date.now() }); S.kp = j.kpi; render(); } catch (e) { S.toast = e.message; toast(); b.disabled = false; }
+    }));
     document.querySelectorAll('[data-kpm]').forEach((b) => (b.onclick = () => {
       const send = async (why, el) => { const j = await api('kpiMien', { id: b.dataset.kpm, why, undo: b.dataset.undo ? 1 : 0, ky, t: Date.now() }); S.kp = j.kpi; if (el) el.remove(); render(); };
       if (b.dataset.undo) { b.disabled = true; send('').catch((e) => { S.toast = e.message; toast(); b.disabled = false; }); return; }

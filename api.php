@@ -78,7 +78,7 @@ try {
 
     switch ($action) {
         case 'me':
-            out(['ok' => true, 'user' => ['name' => $u['name'], 'role' => $u['role'], 'roleName' => ROLES[$u['role']], 'perms' => perms_of($u), 'depts' => depts_of($u), 'limit' => ($u['role'] ?? '') === 'chi' ? null : qy_limit((string) $u['phone']), 'spendLimit' => qy_spend_limit()], 'csrf' => $_SESSION['csrf']]);
+            out(['ok' => true, 'user' => ['name' => $u['name'], 'role' => $u['role'], 'roleName' => ROLES[$u['role']], 'perms' => perms_of($u), 'nhansu' => (function () use ($u) { require_once __DIR__ . '/app/nhansu.php'; return ns_vao($u); })(), 'depts' => depts_of($u), 'limit' => ($u['role'] ?? '') === 'chi' ? null : qy_limit((string) $u['phone']), 'spendLimit' => qy_spend_limit()], 'csrf' => $_SESSION['csrf']]);
 
         case 'data':
             $force = !empty($_GET['refresh']);
@@ -164,9 +164,12 @@ try {
 
         case 'kpi':
         case 'kpiMien':
+        case 'kpiThuong':
             if (!can($u, 'viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền xem việc'], 403);
             if (!ob_on('viec')) out(['ok' => true, 'kpi' => null]);
+            if ($action !== 'kpi' && $_SERVER['REQUEST_METHOD'] !== 'POST') out(['ok' => false, 'error' => 'Sai cách gọi'], 405);
             if ($action === 'kpiMien') kp_mien($u, (string) ($body['id'] ?? ''), (string) ($body['why'] ?? ''), !empty($body['undo']));
+            if ($action === 'kpiThuong') kp_duyet($u, (string) ($body['p'] ?? ''));
             out(['ok' => true, 'kpi' => kp_view($u, (string) ($_GET['ky'] ?? $body['ky'] ?? 'm'))]);
 
         case 'taskDecide':

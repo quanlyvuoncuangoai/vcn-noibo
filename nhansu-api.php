@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 // Phòng Nhân sự: đọc People OS riêng (không qua bộ đệm chung), lưu trên web trước, People OS nhận theo đợt (hàng chờ chung, phòng 'nhansu').
-// Ai đăng nhập cũng mở được phần "Của tôi" (hồ sơ, đánh giá đã duyệt, lương đã duyệt, đào tạo, đơn nghỉ việc).
+// Ai vào được: ns_vao(). Người vào được thì thấy phần "Của tôi" (hồ sơ, đánh giá đã duyệt, lương đã duyệt, đào tạo, đơn nghỉ việc).
 // Phòng Nhân sự (phong_nhansu) thấy cả nhà; lương chỉ ai có nhansu_luong; Vận hành (nhansu_hnv) chỉ thấy hoạt náo viên.
 require __DIR__ . '/app/lib.php';
 require __DIR__ . '/app/nhansu.php';
@@ -21,6 +21,7 @@ function ns_out(array $d, int $code = 200): never
 $u = current_user();
 if (!$u) ns_out(['ok' => false, 'error' => 'Cần đăng nhập'], 401);
 $a = $_GET['a'] ?? '';
+if (!ns_vao($u)) ns_out(['ok' => false, 'error' => 'Phần này dành cho Quản lý vận hành, Sale, Quầy, Livestream, Sản phẩm, Marketing'], 403);
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
 if ($post && !csrf_ok()) ns_out(['ok' => false, 'error' => 'Phiên đã cũ, tải lại trang'], 403);
 $b = json_decode((string) file_get_contents('php://input'), true) ?: [];
@@ -32,7 +33,9 @@ $hnv = can($u, 'nhansu_hnv') || $full;
 $cham = $full || dts_admin($u); // thấy tình trạng 7 phần Đào tạo Sale của mọi người học (Phòng Nhân sự, người chấm)
 $hoc7 = function (array $staff, string $myId) use ($cham, $u): array {
     $m = dts_by_ns($staff);
-    return ['mo' => dts_open('index.html') !== null, 'hoc' => dts_learn($u), 'cham' => dts_admin($u), 'ns' => (object) ($cham ? $m : array_intersect_key($m, [$myId => 1]))];
+    $v = dtv_by_ns($staff); // Quầy, Quản lý vận hành (chị dặn 23/12)
+    return ['mo' => dts_open('index.html') !== null, 'hoc' => dts_learn($u), 'cham' => dts_admin($u), 'ns' => (object) ($cham ? $m : array_intersect_key($m, [$myId => 1])),
+        'vuon' => (object) ($cham ? $v : array_intersect_key($v, [$myId => 1]))];
 };
 $pick = fn(array $r, array $cols) => array_intersect_key($r, array_flip(array_merge($cols, ['_k', '_web'])));
 $need = function (bool $ok, string $msg) { if (!$ok) ns_out(['ok' => false, 'error' => $msg], 403); };
@@ -66,6 +69,7 @@ try {
             foreach (($d['pos'] ?? []) as $p) if (($p['code'] ?? '') !== '' && ($p['code'] ?? '') === $vt) { $myPos = (string) ($p['name'] ?? ''); $myDept = (string) (($p['dept'] ?? '') ?: $myPos); break; }
             $o['my']['dept'] = $myDept;
             $o['my']['bonus'] = array_values(array_filter($d['bonus'] ?? [], fn($r) => $myDept !== '' && in_array($r['Bộ phận'] ?? '', [$myDept, $myPos, 'Chung'], true) && ($r['Trạng thái'] ?? '') === 'Đang áp dụng'));
+            if (!$chi && can($u, 'viec') && ob_on('viec')) foreach (kp_view($u, 'm')['rows'] as $r) if ($r['p'] === $u['name']) $o['my']['kpi'] = array_diff_key($r, ['miss' => 1]) + ['start' => KP_START];
             $o['my']['policy'] = preg_match('/sale|kinh doanh|booking/iu', $myDept) ? array_values(array_filter($d['policy'] ?? [], fn($r) => preg_match('/^(đang áp dụng|đã duyệt)$/iu', trim((string) ($r['Trạng thái'] ?? ''))) === 1)) : [];
             if ($full) {
                 $o['staff'] = $luong ? $staff : array_map(fn($s) => array_diff_key($s, array_flip(NS_PAY_STAFF)), $staff);

@@ -9,14 +9,39 @@ declare(strict_types=1);
 const DTS_DIR = __DIR__ . '/dts';
 const DTS_TYPES = ['html' => 'text/html; charset=utf-8', 'mp4' => 'video/mp4', 'jpg' => 'image/jpeg'];
 
-function dts_open(string $name, ?string $hex = null): ?string
+/** Bộ bài thứ hai (chị dặn 23/12): Quầy, Quản lý vận hành, và bài làm vườn để quản lý dạy lại cho đội. Cùng khoá, ở app/dtv, mở bằng dao-tao-vuon.php. */
+const DTV_DIR = __DIR__ . '/dtv';
+
+function dts_open(string $name, ?string $hex = null, string $dir = DTS_DIR): ?string
 {
     $hex ??= (string) (jload('dts_key', [])['key'] ?? '');
     if (!preg_match('/^[a-f0-9]{64}$/', $hex) || !preg_match('/^[a-z0-9-]+\.(html|mp4|jpg)$/', $name)) return null;
-    $b = @file_get_contents(DTS_DIR . "/$name.bin");
+    $b = @file_get_contents("$dir/$name.bin");
     if ($b === false || strlen($b) < 29) return null;
     $t = openssl_decrypt(substr($b, 28), 'aes-256-gcm', hex2bin($hex), OPENSSL_RAW_DATA, substr($b, 0, 12), substr($b, 12, 16), $name);
     return $t === false ? null : $t;
+}
+
+/** Phần nào hiện ở trang Đào tạo Vườn: theo vị trí của người học; chị và Phòng Vận hành thấy hết. */
+function dtv_bo(array $u): array
+{
+    if (dts_admin($u)) return ['quay', 'vh', 'lam', 'chung'];
+    require_once __DIR__ . '/nhansu.php';
+    $vt = (string) (ns_me($u, ns_data(false)['staff'] ?? [])['Mã vị trí chính'] ?? '');
+    $b = $vt === 'VT01' ? ['quay', 'vh', 'lam'] : ($vt === 'VT02' ? ['quay'] : []);
+    return [...$b, 'chung'];
+}
+
+/** Ai học tới đâu ở Đào tạo Vườn: {mã NS: {mã bài: [đã làm, tổng câu, câu đúng]}}. */
+function dtv_by_ns(array $staff): array
+{
+    $d = jload('dtv', []); $o = [];
+    foreach (users() as $phone => $x) {
+        if (empty($x['active'])) continue;
+        $id = (string) (ns_me($x, $staff)['Mã nhân sự'] ?? ''); if ($id === '') continue;
+        $o[$id] = (object) ($d[dts_uid(['phone' => (string) $phone] + $x)]['kq'] ?? []);
+    }
+    return $o;
 }
 
 function dts_learn(array $u): bool { return can($u, 'phong_sale') || dts_admin($u); }

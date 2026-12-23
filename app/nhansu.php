@@ -167,6 +167,21 @@ function ns_next_code(string $prefix, array $staff): string
 
 const NS_PAY_STAFF = ['Cơ sở lương hiện hành', 'Lương tháng / đơn giá (đ)', 'Công chuẩn tháng', 'Ngày hiệu lực lương', 'Căn cứ / thỏa thuận lương', 'Ghi chú lương', 'Ngân hàng', 'Số tài khoản', 'Chủ tài khoản'];
 
+/**
+ * Ai vào được Phòng Nhân sự, Đào tạo (chị dặn 23/12): chị, người có quyền Phòng Nhân sự, Quản lý vận hành, Quầy, Sale, Livestream, Sản phẩm, Marketing.
+ * Làm vườn, thời vụ, hoạt náo viên, bếp thì không: điểm KPI xem ở trang Việc, thưởng do chị tổng hợp.
+ */
+function ns_vao(array $u): bool
+{
+    if (($u['role'] ?? '') === 'chi' || can($u, 'phong_nhansu')) return true;
+    $c = jload('nhansu-cache', [])['d'] ?? null; $d = $c ?: ns_data(false); // chỉ xem vị trí, không chờ đọc People OS mới
+    $vt = (string) (ns_me($u, $d['staff'] ?? [])['Mã vị trí chính'] ?? '');
+    if (in_array($vt, ['VT01', 'VT02', 'VT03'], true)) return true;
+    if (in_array($vt, ['VT04', 'VT05', 'VT06', 'VT07', 'VT08'], true) || kp_vuon((string) ($u['name'] ?? ''))) return false;
+    foreach ($d['pos'] ?? [] as $p) if ($vt !== '' && ($p['code'] ?? '') === $vt && preg_match('/live|sản phẩm|marketing/iu', ($p['name'] ?? '') . ' ' . ($p['dept'] ?? ''))) return true;
+    return can($u, 'phong_sale') || can($u, 'quay_ban') || can($u, 'sanpham') || can($u, 'marketing');
+}
+
 /** Hoạt náo viên: vị trí VT05 hoặc mã HNV-. */
 function ns_is_hnv(array $s): bool { return ($s['Mã vị trí chính'] ?? '') === 'VT05' || str_starts_with((string) ($s['Mã nhân sự'] ?? ''), 'HNV-'); }
 
