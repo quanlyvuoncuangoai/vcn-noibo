@@ -3562,6 +3562,7 @@
       <label>Số điện thoại<input name="phone" inputmode="tel" value="${esc(u.phone)}" ${isNew ? '' : 'readonly'} required></label>
       <label>Tên<input name="name" value="${esc(u.name)}" required></label>
       <label>Vai trò<select name="role">${Object.entries(ADMIN.roles).filter(([k]) => k !== 'chi' || S.user.role === 'chi').map(([k, n]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <label>Ngôn ngữ<select name="lang"><option value="">Tiếng Việt</option><option value="en" ${u.lang === 'en' ? 'selected' : ''}>Tiếng Anh (chỉ phần làm việc)</option></select></label>
       <div><b class="small">Bộ phận</b><p class="small muted" style="margin:2px 0 6px">Người này nhận và giao việc của bộ phận nào. Chọn Sale thì nhớ tick thêm "Vào Phòng Sale" ở phần Quyền.</p>
         <div class="perms" id="db">${deptBoxes(u.depts || ADMIN.roleDepts[u.role] || [], u.role)}</div></div>
       <div><div class="row"><b class="small">Quyền</b><button type="button" class="btn ghost" id="rp" style="min-height:0;padding:4px 10px;font-size:12px;margin-left:auto">Đặt lại theo vai trò</button></div>
@@ -3587,7 +3588,7 @@
       const perms = Object.keys(ADMIN.perms).filter((k) => f['p_' + k] && f['p_' + k].checked);
       const depts = [...el.querySelectorAll('[data-dept]:checked')].map((x) => x.value);
       if (f.role.value !== 'chi' && !depts.length) { el.querySelector('#umsg').innerHTML = '<div class="msg err">Chọn ít nhất một bộ phận cho người này</div>'; return; }
-      try { await api('saveUser', { phone: f.phone.value, name: f.name.value, role: f.role.value, pin: f.pin.value, active: f.active.checked, perms, depts }); el.remove(); onSaved(); }
+      try { await api('saveUser', { phone: f.phone.value, name: f.name.value, role: f.role.value, pin: f.pin.value, active: f.active.checked, perms, depts, lang: f.lang.value }); el.remove(); onSaved(); }
       catch (err) { el.querySelector('#umsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
     };
   }
@@ -4695,6 +4696,7 @@
   async function boot() {
     try {
       const me = await api('me');
+      if (me.user.lang === 'en') { location.replace('work.php' + location.search); return; }
       S.user = me.user; S.csrf = me.csrf;
       render(); await load(false);
       const tq = new URLSearchParams(location.search).get('task'); if (tq) { history.replaceState(null, '', location.pathname + location.hash); if (D.tasks().some((x) => x['Mã'] === tq)) openTask(tq); }

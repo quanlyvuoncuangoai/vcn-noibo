@@ -1,0 +1,276 @@
+/* Trang Việc tiếng Anh cho nhân sự nước ngoài (chị giao 23/12/2026). Máy chủ ghép câu tiếng Anh ở app/viec-en.php.
+   Báo cáo ghi qua api.php a=task, giống trang tiếng Việt, nên chị và Duy xem như bình thường. */
+(() => {
+  const $app = document.getElementById('app');
+  const S = { user: null, csrf: '', tasks: [], missing: 0, tab: '', tick: {}, open: '', kpi: null, ky: 'm' };
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const today = () => { const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date()).split('-'); return new Date(+p[0], p[1] - 1, +p[2]); };
+  const pdate = (s) => { const m = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; };
+  const fmt = (d) => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+
+  /* ---------- máy chủ ---------- */
+  const ERR = [[/Số điện thoại hoặc mã PIN/, 'Wrong phone number or PIN.'], [/Nhập sai nhiều lần/, 'Too many wrong tries. Please wait 15 minutes.'], [/Phiên đã cũ/, 'Please reload the page and try again.'],
+    [/Cần đăng nhập/, 'Please sign in again.'], [/Không tìm thấy việc/, 'This task has changed. Please reload the page.'], [/quá 10MB/, 'This file is too big (over 10 MB).'],
+    [/Loại file/, 'This file type cannot be sent. Please send a photo.'], [/đính kèm/, 'Your account cannot send photos yet. Please tell Duy.'], [/chưa có quyền|bộ phận khác/, 'Your account cannot do this. Please tell Duy.']];
+  const enErr = (m) => { const x = ERR.find(([r]) => r.test(m || '')); return x ? x[1] : 'It did not work. Please try again, or tell Duy.'; };
+  async function api(a, body, q = '') {
+    let r, j;
+    try {
+      r = await fetch('api.php?a=' + a + q, { method: body ? 'POST' : 'GET', credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json', 'X-CSRF': S.csrf } : {}, body: body ? JSON.stringify(body) : undefined });
+      j = await r.json();
+    } catch (_) { throw new Error('No connection. Please check the internet and try again.'); }
+    if (r.status === 401 && a !== 'login') { S.user = null; login(); }
+    if (!j.ok) throw new Error(enErr(j.error));
+    return j;
+  }
+  function toast(t) { document.querySelectorAll('.w-toast').forEach((x) => x.remove()); const d = document.createElement('div'); d.className = 'w-toast'; d.setAttribute('role', 'status'); d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3500); }
+
+  /* ---------- kỳ lặp: giống period(), planned(), missed(), doneNow() ở assets/app.js và app/kpi.php, sửa bên đó thì sửa bên này ---------- */
+  function period(cyc) {
+    const c = fold(cyc);
+    if (/hang ngay/.test(c)) return 1;
+    const m = c.match(/(\d)\s*[–-]?\s*(\d)?\s*ngay/); if (m) return +(m[2] || m[1]);
+    if (/hai tuan/.test(c)) return 14;
+    if (/hang tuan|cuoi tuan/.test(c)) return 'w';
+    if (/hang quy|3 thang/.test(c)) return 'q';
+    if (/6 thang|hai lan\/nam/.test(c)) return 182;
+    if (/hang thang/.test(c)) return 'm';
+    if (/hang nam/.test(c)) return 365;
+    return 0;
+  }
+  /** Thứ hẹn trong ngoặc của Chu kỳ: 1 = thứ Hai … 7 = Chủ nhật. */
+  const DOW = { hai: 1, ba: 2, tu: 3, nam: 4, sau: 5, bay: 6 };
+  const cycIn = (c) => (fold(c).match(/\(([^)]*)\)/) || [])[1] || '';
+  const cycDays = (c) => cycIn(c).split(/,| va /).map((x) => { x = x.trim(); if (/chu nhat/.test(x)) return 7; const m = x.match(/(?:^|thu )(hai|ba|tu|nam|sau|bay)$/); return m ? DOW[m[1]] : 0; }).filter(Boolean);
+  const REC0 = new Date(2026, 11, 24), BLK0 = new Date(2026, 11, 21), dowOf = (d) => d.getDay() || 7;
+  const dayN = (a, b) => Math.round((a - b) / 864e5), addD = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  function planned(t, d) {
+    const p = period(t.cycle), ds = cycDays(t.cycle), inn = cycIn(t.cycle);
+    if (t.kind === 'job' || !p) return false;
+    if (typeof p === 'number' && p <= 3) return !ds.length || ds.includes(dowOf(d));
+    if (!ds.includes(dowOf(d))) return false;
+    if (p === 'w') return true;
+    if (p === 14) return ((dayN(d, BLK0) % 14) + 14) % 14 >= 7;
+    const w = inn.match(/tuan (\d)/); if (!w || Math.ceil(d.getDate() / 7) !== +w[1]) return false;
+    if (p === 'm') return true;
+    const q = /dau quy/.test(inn) ? 0 : /giua quy/.test(inn) ? 1 : /cuoi quy/.test(inn) ? 2 : -1;
+    return p === 'q' && d.getMonth() % 3 === q;
+  }
+  /** Ngày hẹn gần nhất trong kỳ này đã qua mà chưa làm. */
+  function missed(t) {
+    if (t.kind === 'job' || isDone(t) || planned(t, today())) return null;
+    const p = period(t.cycle), d = today(); if (p === 1 || !p) return null;
+    const back = p === 'w' || p === 14 ? dowOf(d) - 1 : p === 'm' ? d.getDate() - 1 : p === 'q' ? 91 : 0;
+    for (let i = 1; i <= back; i++) { const x = addD(d, -i); if (x < REC0 || (p === 'q' && Math.floor(x.getMonth() / 3) !== Math.floor(d.getMonth() / 3))) return null; if (planned(t, x)) return x; }
+    return null;
+  }
+  const forToday = (t) => t.kind !== 'job' && (planned(t, today()) || !!missed(t));
+  function lastDone(t) { return pdate(/· .*(sửa|giao|tạo|chia lại)/.test(t.upd) ? t.hist[0] : t.upd); }
+  function isDone(t) {
+    if (t.kind === 'job') return /Hoàn thành|Chờ kiểm tra/.test(t.status);
+    const last = lastDone(t), p = period(t.cycle), d = today();
+    if (!last || !p) return false;
+    if (p === 'q') return Math.floor(last.getMonth() / 3) === Math.floor(d.getMonth() / 3) && last.getFullYear() === d.getFullYear();
+    if (p === 'm') return last.getMonth() === d.getMonth() && last.getFullYear() === d.getFullYear();
+    if (p === 'w') { const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return last >= mon; }
+    if (p === 14 && cycDays(t.cycle).length) return last >= addD(BLK0, Math.floor(dayN(d, BLK0) / 14) * 14);
+    return Math.round((d - last) / 864e5) < p;
+  }
+  const DAY = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], NTH = ['', '1st', '2nd', '3rd', '4th', '5th'];
+  /** "Hằng tháng (tuần 2, thứ Ba)" → "Every month · 2nd Tuesday". */
+  function cycleEn(cyc) {
+    const c = fold(cyc), p = period(cyc), inn = cycIn(cyc), m = c.match(/(\d)\s*[–-]\s*(\d)\s*ngay/), ds = cycDays(cyc).map((n) => DAY[n]), w = inn.match(/tuan (\d)/);
+    const base = m ? `Every ${m[1]}–${m[2]} days` : p === 1 && ds.length ? '' : ({ 1: 'Every day', w: /cuoi tuan/.test(c) ? 'Every weekend' : 'Every week', 14: 'Every 2 weeks', m: 'Every month', q: 'Every 3 months', 182: 'Every 6 months', 365: 'Every year' })[p]
+      || (p ? `Every ${p} days` : /truoc moi doan/.test(c) ? 'Before each school group' : /sau moi doan/.test(c) ? 'After each school group' : 'When needed');
+    const last = inn.match(/tre nhat (.*)$/), at = c.match(/truoc (\d{1,2}[:h]\d{2})/);
+    const day = last ? (ds[0] || '') + (ds[1] ? ', ' + ds[1] + ' at the latest' : '') : (w ? NTH[w[1]] + ' ' : '') + ds.join(', ') + (/dau quy/.test(inn) ? ' of the first month' : /giua quy/.test(inn) ? ' of the second month' : /cuoi quy/.test(inn) ? ' of the third month' : '');
+    return [base, ds.length ? day : '', at ? 'before ' + at[1].replace('h', ':') : ''].filter(Boolean).join(' · ');
+  }
+
+  /* ---------- chữ ---------- */
+  const ST = { 'Chưa làm': 'To do', 'Đang làm': 'In progress', 'Chờ kiểm tra': 'Waiting for check', 'Hoàn thành': 'Done', 'Cần làm lại': 'Please redo' };
+  const gt = (vi) => 'https://translate.google.com/?sl=vi&tl=en&op=translate&text=' + encodeURIComponent(vi);
+  /** Câu tiếng Anh to, câu gốc tiếng Việt nhỏ bên dưới. link: cho bấm Google Dịch khi chưa có bản dịch. */
+  const two = (x, link) => x.en ? `<b>${esc(x.en)}</b>${x.vi ? `<span class="w-vi" lang="vi">${esc(x.vi)}</span>` : ''}`
+    : `<b lang="vi">${esc(x.vi)}</b>${link ? `<a class="w-vi" target="_blank" rel="noopener" href="${esc(gt(x.vi))}">Translate with Google</a>` : '<span class="w-vi">Not translated yet</span>'}`;
+  const chip = (t, c) => `<span class="chip ${c}">${esc(t)}</span>`;
+  const by = (k) => S.tasks.filter((t) => t.kind === k);
+  const G = [['w', 'This week'], ['m', 'This month'], ['q', 'This quarter'], ['o', 'Other']];
+  const grp = (t) => { const p = period(t.cycle); return p === 'w' || p === 14 ? 'w' : p === 'm' || p === 'q' ? p : 'o'; };
+
+  /* ---------- trang ---------- */
+  function row(t) {
+    const done = isDone(t), job = t.kind === 'job', d = job ? pdate(t.due) : null, late = d && !done && d < today(), miss = job ? null : missed(t);
+    const sub = job ? [(late && /làm lại/.test(t.status) ? chip('Late', 'red') + ' ' : '') + chip(late && !/làm lại/.test(t.status) ? 'Late' : ST[t.status] || t.status, late || /làm lại/.test(t.status) ? 'red' : done ? 'green' : 'amber'), d ? `<span class="${late ? 'w-late' : ''}">Due ${fmt(d)}</span>` : ''].join(' ')
+      : (miss ? `<span class="w-late">Planned ${fmt(miss)}, not done</span> · ` : '') + `<span class="muted">${esc(cycleEn(t.cycle))}</span>`;
+    return `<li>${done ? '<span class="w-ok" aria-label="Done">✓</span>' : job ? '' : `<input type="checkbox" data-tick="${esc(t.code)}" ${S.tick[t.code] ? 'checked' : ''} aria-label="Done: ${esc(t.title.en || t.title.vi)}">`}
+      <button class="w-t" data-open="${esc(t.code)}">${two(t.title)}<span class="small">${sub}</span></button>
+      <button class="w-more" data-open="${esc(t.code)}">${job ? 'Open' : '📷 Photo'}</button></li>`;
+  }
+  const card = (h, a) => a.length ? `<div class="card" style="margin-bottom:12px"><h2>${h}</h2><ul class="w-list">${a.map(row).join('')}</ul></div>` : '';
+  const doneBox = (h, a) => a.length ? `<details class="card" style="margin-bottom:12px"><summary>${h} · ${a.length}</summary><ul class="w-list">${a.map(row).join('')}</ul></details>` : '';
+  const empty = (t) => `<div class="card"><div class="empty">${t}</div></div>`;
+  function repeatList(a, groups, none) {
+    const todo = a.filter((t) => !isDone(t));
+    return (groups ? G.map(([k, n]) => card(n, todo.filter((t) => grp(t) === k))).join('') : card('To do today', todo.sort((a, b) => !!missed(b) - !!missed(a))))
+      + (todo.length ? '' : empty(a.length ? 'All done. Great job! 👏' : none)) + doneBox('Already reported', a.filter(isDone));
+  }
+  /** Lịch tuần này: ngày nào làm việc gì; việc ngày nào cũng làm gom một chỗ. */
+  function weekView(a) {
+    const t0 = today(), mon = addD(t0, 1 - dowOf(t0)), ev = a.filter((t) => { const p = period(t.cycle); return p >= 1 && p <= 3 && !cycDays(t.cycle).length; }), rest = a.filter((t) => !ev.includes(t));
+    const li = (t) => `<li><button class="w-t" data-open="${esc(t.code)}">${two(t.title)}</button></li>`;
+    const days = [...Array(7)].map((_, i) => addD(mon, i)).map((d) => [d, rest.filter((t) => planned(t, d))]);
+    return `<div class="card" style="margin-bottom:12px"><h2>This week</h2>${ev.length ? `<details><summary>Daily tasks · ${ev.length}</summary><ul class="w-list">${ev.map(li).join('')}</ul></details>` : ''}
+      ${days.map(([d, x]) => `<div class="w-day${+d === +t0 ? ' on' : ''}"><p class="w-lab">${fmt(d)}${+d === +t0 ? ' · Today' : ''}</p>${x.length ? `<ul class="w-list">${x.map(li).join('')}</ul>` : `<p class="small muted" style="margin:0">${ev.length ? 'Daily tasks only' : 'No tasks'}</p>`}</div>`).join('')}</div>`;
+  }
+  const RES = { bo: 'Not reported', tre: 'Reported late', lai: 'Sent back to redo', dat: 'On time' };
+  function kpiView() {
+    const seg = `<div class="seg" style="margin-bottom:10px">${[['w', 'This week'], ['m', 'This month'], ['t', 'Last month']].map(([v, n]) => `<button data-ky="${v}" class="${S.ky === v ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+    const k = S.kpi; if (!k) return seg + empty(S.kpiErr || 'Loading…');
+    const r = k.row, st = new Date(k.start + 'T00:00');
+    return seg + (today() <= st ? `<div class="banner" style="margin:0 0 10px">Scoring starts on <b>${fmt(st)}</b>. You will see your first score the next morning.</div>` : '')
+      + (r ? `<div class="card" style="margin-bottom:12px"><div class="w-score">${r.score === null ? '–' : r.score}<span class="small muted"> / 100</span></div>
+        <p style="margin:8px 0 0">${r.off ? 'You are off today.' : r.today[1] ? `Today you have reported <b>${r.today[0]} of ${r.today[1]}</b> tasks.` : 'No tasks planned today.'}</p>
+        ${r.n ? `<p class="small muted" style="margin:4px 0 0">${r.dat} on time · ${r.tre} late · ${r.lai} to redo · ${r.bo} not reported</p>` : ''}</div>
+        ${r.miss.length ? `<div class="card" style="margin-bottom:12px"><h2>Where you lost points</h2><ul class="w-list">${r.miss.map((m) => `<li><div class="w-t" style="cursor:default">${two(m.title)}<span class="small">${fmt(new Date(m.d + 'T00:00'))} · ${m.mien ? 'Not counted' : RES[m.r]}</span></div></li>`).join('')}</ul></div>` : ''}` : empty('No score yet.'))
+      + `<div class="card"><h2>How the score works</h2><ul style="margin:0;padding-left:18px"><li>Report on time: full points.</li><li>Report late, or sent back to redo: half points.</li><li>No report: 0 points.</li><li>A weekly task done after its planned day is late. Monthly tasks are on time if done within the month.</li><li>Weekly, monthly and assigned tasks count double.</li><li>Approved days off do not count.</li></ul></div>`;
+  }
+  function render() {
+    if (!S.user) return;
+    if (S.open) return detail();
+    const day = todays(), job = by('job'), rec = by('rec'), left = (a) => a.filter((t) => !isDone(t)).length;
+    if (!S.tab) S.tab = day.length || !job.length ? 'day' : 'job';
+    const tabs = [['day', 'Today', left(day)], ['job', 'Assigned', left(job)], ['rec', 'My week', null], ['kpi', 'My score', null]];
+    const jobs = job.slice().sort((a, b) => (pdate(a.due) || 9e15) - (pdate(b.due) || 9e15));
+    const body = S.tab === 'day' ? (left(job) ? `<div class="banner" style="margin:0 0 10px">You also have <b>${left(job)}</b> assigned ${left(job) === 1 ? 'task' : 'tasks'}. <a href="#" data-tab="job">Open</a></div>` : '') + repeatList(day, false, 'No tasks planned for today.')
+      : S.tab === 'job' ? card('To do', jobs.filter((t) => !isDone(t))) + (left(job) ? '' : empty('No assigned tasks left. 👏')) + doneBox('Finished', jobs.filter(isDone))
+      : S.tab === 'rec' ? weekView(S.tasks.filter((t) => t.kind !== 'job')) + (rec.length ? '<p class="w-lab" style="margin:18px 0 8px">All weekly and monthly tasks</p>' + repeatList(rec, true, '') : '') : kpiView();
+    const n = picked().length, bar = S.tab === 'day' || (S.tab === 'rec' && rec.length);
+    $app.innerHTML = `<main class="w"><div class="w-top"><img src="assets/logo.png" alt=""><h1>Hi ${esc(S.user.name)}<small>${fmt(today())}</small></h1><button class="btn ghost" id="wr">Refresh</button></div>
+      <div class="w-tabs">${tabs.map(([k, t, c]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}" aria-pressed="${S.tab === k}">${t}<b>${c === null ? '' : c + ' left'}</b></button>`).join('')}</div>
+      ${bar ? '<p class="small muted" style="margin:0 0 10px">Tick what you have done, then press <b>Send report</b> before 9 pm. To add a photo, open the task.</p>' : ''}${body}
+      <div class="w-foot">${S.user.lang === 'en' ? '' : '<button id="wdef">Always open in English</button>'}<button id="wvi">Vietnamese version</button><button id="wout">Sign out</button></div></main>
+      ${bar && n ? `<div class="w-bar"><button class="btn sun" id="wsend">Send report · ${n} ${n === 1 ? 'task' : 'tasks'}</button></div>` : ''}`;
+    bind();
+  }
+  const todays = () => S.tasks.filter(forToday);
+  const picked = () => (S.tab === 'rec' ? by('rec') : todays()).filter((t) => S.tick[t.code] && !isDone(t));
+  const on = (sel, fn) => document.querySelectorAll(sel).forEach((b) => (b.onclick = (e) => { e.preventDefault(); fn(b, e); }));
+  const openTask = (code) => { S.y = scrollY; history.pushState({ open: code }, ''); S.open = code; render(); scrollTo(0, 0); };
+  function bind() {
+    on('[data-tab]', (b) => { S.tab = b.dataset.tab; if (S.tab === 'kpi') loadKpi(); render(); });
+    on('[data-ky]', (b) => { S.ky = b.dataset.ky; loadKpi(); render(); });
+    on('[data-open]', (b) => openTask(b.dataset.open));
+    on('#wr', (b) => { b.disabled = true; b.textContent = 'Loading…'; load(true); });
+    on('#wout', async () => { try { await api('logout', {}); } catch (_) {} S.user = null; login(); });
+    on('#wvi', () => { location.href = './?vi=1'; });
+    on('#wdef', async () => { try { await api('lang', { lang: 'en' }); S.user.lang = 'en'; toast('Saved. The site will open in English.'); render(); } catch (e) { toast(e.message); } });
+    on('#wsend', sendTicks);
+    document.querySelectorAll('[data-tick]').forEach((c) => (c.onchange = () => { if (c.checked) S.tick[c.dataset.tick] = 1; else delete S.tick[c.dataset.tick]; const y = scrollY; render(); scrollTo(0, y); }));
+  }
+  /** Hiện ngay trên máy, không chờ tải lại. */
+  function mark(t, status, report) {
+    const n = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+    t.upd = n + ' · ' + S.user.name;
+    if (t.kind === 'job') { t.status = status; t.report = report; t.redo = null; } else t.hist.unshift(t.upd + ': ' + (report || 'done'));
+  }
+  async function sendTicks(b) {
+    const a = picked(); b.disabled = true; let ok = 0, err = '';
+    for (const t of a) {
+      b.textContent = `Sending ${ok + 1} of ${a.length}…`;
+      try { await api('task', { row: t.row, code: t.code, status: 'Xong lượt này', report: 'done' }); mark(t, '', ''); delete S.tick[t.code]; ok++; } catch (e) { err = e.message; break; }
+    }
+    if (!S.user) return;
+    render(); toast(err ? `${ok} of ${a.length} sent. ${err}` : 'Report sent. Thank you!'); if (ok) load();
+  }
+
+  /* ---------- một việc ---------- */
+  function detail() {
+    const t = S.tasks.find((x) => x.code === S.open); if (!t) { S.open = ''; return render(); }
+    const job = t.kind === 'job', d = job ? pdate(t.due) : null, done = isDone(t), ph = [];
+    let st = /làm lại/.test(t.status) ? 'Đang làm' : t.status || 'Chưa làm';
+    $app.innerHTML = `<main class="w w-det"><button class="w-back" id="wb">‹ Back</button>
+      <div class="card">${`<h2>${two(t.title, true)}</h2>`}
+        <p class="small muted" style="margin:8px 0 0">${esc([job ? (d ? 'Due ' + fmt(d) : 'No due date') : cycleEn(t.cycle), t.who.includes(',') ? 'With: ' + t.who : '', job && t.from ? 'From: ' + t.from : '', t.code].filter(Boolean).join(' · '))}</p></div>
+      ${t.redo ? `<div class="card" style="border:1px solid var(--red)"><p class="w-lab w-late">Please redo (${esc(t.redo.by)})</p>${two(t.redo, true)}</div>` : ''}
+      ${t.want.en || t.want.vi ? `<div class="card"><p class="w-lab">🎯 What good looks like</p>${two(t.want, true)}</div>` : ''}
+      <form id="wf">
+      ${t.checks.length ? `<div class="card"><p class="w-lab">Checklist</p>${t.checks.map((c, i) => `<label class="w-ck"><input type="checkbox" data-ck="${i}" ${c.done ? 'checked' : ''}><span>${two(c)}</span></label>`).join('')}</div>` : ''}
+      ${t.note.length ? `<div class="card"><p class="w-lab">Notes</p>${t.note.map((x) => `<div style="margin-bottom:6px">${two(x, true)}</div>`).join('')}</div>` : ''}
+      ${!job && done ? '<div class="banner" style="margin:0 0 12px">✓ Already reported for this time.</div>' : ''}
+      <div class="card">
+        ${job ? `<p class="w-lab">Status</p><div class="w-st">${['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành'].map((s) => `<button type="button" data-st="${s}" class="${s === st ? 'on' : ''}">${ST[s]}</button>`).join('')}</div>` : ''}
+        <label class="w-lab" for="wrep" style="display:block;margin-top:${job ? 14 : 0}px">Your report${job ? '' : ' (optional)'}</label>
+        <textarea id="wrep" maxlength="1000" placeholder="What did you do? Any problem?">${esc(job ? t.report : '')}</textarea>
+        <p class="w-lab" style="margin-top:12px">Photos</p>
+        <div class="w-pick"><label>📷 Take photo<input type="file" accept="image/*" capture="environment" hidden data-ph></label><label>🖼️ Choose photos<input type="file" accept="image/*" multiple hidden data-ph></label></div>
+        <div class="w-ph" id="wph"></div>
+        ${t.files.length ? `<p class="small" style="margin:10px 0 0">Sent before: ${t.files.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">photo ${i + 1}</a>`).join(', ')}</p>` : ''}
+      </div>
+      ${t.hist.length ? `<details class="card"><summary>Past reports</summary><div class="small" style="white-space:pre-line">${esc(t.hist.join('\n'))}</div></details>` : ''}
+      <div id="wmsg" role="alert"></div>
+      <div class="w-bar"><button class="btn sun" id="wsave">Send report</button></div></form></main>`;
+    on('#wb', () => history.back());
+    const pick = (s) => { st = s; document.querySelectorAll('[data-st]').forEach((b) => b.classList.toggle('on', b.dataset.st === s)); };
+    on('[data-st]', (b) => pick(b.dataset.st));
+    const cks = () => [...document.querySelectorAll('[data-ck]')].map((x) => x.checked);
+    document.querySelectorAll('[data-ck]').forEach((x) => (x.onchange = () => { const c = cks(); if (c.every(Boolean) && !/Chờ kiểm tra/.test(st)) pick('Hoàn thành'); else if (!c.every(Boolean) && c.some(Boolean) && /Hoàn thành|Chưa làm/.test(st)) pick('Đang làm'); }));
+    const draw = () => { document.getElementById('wph').innerHTML = ph.map((x, i) => `<div><img src="${x.url}" alt="Photo ${i + 1}"><button type="button" data-rm="${i}" aria-label="Remove photo ${i + 1}">×</button></div>`).join(''); on('[data-rm]', (b) => { URL.revokeObjectURL(ph.splice(+b.dataset.rm, 1)[0].url); draw(); }); };
+    document.querySelectorAll('[data-ph]').forEach((inp) => (inp.onchange = () => { for (const f of inp.files) { if (ph.length >= 20) { toast('You can send up to 20 photos.'); break; } ph.push({ f, url: URL.createObjectURL(f) }); } inp.value = ''; draw(); }));
+    document.getElementById('wf').onsubmit = async (e) => {
+      e.preventDefault(); const b = document.getElementById('wsave'), rep = document.getElementById('wrep').value.trim(); b.disabled = true;
+      try {
+        const files = []; for (const x of ph) { b.textContent = `Preparing photo ${files.length + 1} of ${ph.length}…`; files.push(await pack(x.f)); }
+        b.textContent = 'Sending…';
+        const body = { row: t.row, code: t.code, status: job ? st : 'Xong lượt này', report: job ? rep : rep || 'done', files };
+        if (t.checks.length) { body.checks = cks(); }
+        await api('task', body);
+        if (body.checks) t.checks.forEach((c, i) => { c.done = body.checks[i]; });
+        mark(t, st, rep); delete S.tick[t.code]; history.back(); toast('Report sent. Thank you!'); load();
+      } catch (err) { const m = document.getElementById('wmsg'); if (!m) return; m.innerHTML = `<div class="msg err">${esc(err.message)}</div>`; b.disabled = false; b.textContent = 'Send report'; }
+    };
+  }
+  /** Nén ảnh như trang chính: cạnh dài 1280px, JPEG 0.7. */
+  async function pack(f) {
+    try {
+      const bmp = await createImageBitmap(f), k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      return { name: f.name.replace(/\.[^.]+$/, '') + '.jpg', mime: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.7).split(',')[1] };
+    } catch (_) {
+      if (f.size > 10 * 1024 * 1024) throw new Error('This photo is too big (over 10 MB).');
+      const d = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('Cannot read this photo.')); r.readAsDataURL(f); });
+      return { name: f.name, mime: f.type || 'image/jpeg', data: d.split(',')[1] };
+    }
+  }
+
+  /* ---------- tải ---------- */
+  async function load(force) {
+    try {
+      const d = await api('viecEn', null, force ? '&refresh=1' : ''); S.tasks = d.tasks; S.missing = d.missing; S.at = Date.now();
+      if (!S.open) render();
+      // Câu chưa có tiếng Anh: nhờ máy chủ dịch ở nền, xong thì hiện lại
+      if (S.missing && !S.asked) { S.asked = 1; const e = await api('viecEn', null, '&ai=1'); if (e.missing < S.missing) { S.tasks = e.tasks; S.missing = e.missing; if (!S.open) render(); } }
+    } catch (e) { if (S.user) { if (!S.tasks.length) $app.innerHTML = `<main class="w">${empty(esc(e.message))}<button class="btn" id="wr">Try again</button></main>`, on('#wr', () => load()); else { render(); toast(e.message); } } }
+  }
+  async function loadKpi() {
+    const ky = S.ky; S.kpi = null; S.kpiErr = '';
+    try { const k = (await api('viecEn', null, '&kpi=' + ky)).kpi; if (ky !== S.ky) return; S.kpi = k; if (!k) S.kpiErr = 'No score yet.'; } catch (e) { S.kpiErr = e.message; }
+    if (S.tab === 'kpi' && !S.open) render();
+  }
+  function login(msg) {
+    S.open = ''; S.tasks = []; S.kpi = null; S.tick = {}; S.asked = 0; S.tab = '';
+    $app.innerHTML = `<div class="login"><form class="card form" id="lf"><img src="assets/logo.png" alt="Vườn Của Ngoại"><h1>Staff sign in</h1>
+      <label>Phone number<input name="phone" type="tel" autocomplete="username" required></label><label>PIN<input name="pin" class="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label>
+      ${msg ? `<div class="msg err" role="alert">${esc(msg)}</div>` : ''}<button class="btn">Sign in</button></form></div>`;
+    document.getElementById('lf').onsubmit = async (e) => { e.preventDefault(); const f = e.target; f.querySelector('.btn').disabled = true; try { await api('login', { phone: f.phone.value, pin: f.pin.value }); boot(); } catch (err) { login(err.message); } };
+  }
+  async function boot() {
+    try { const me = await api('me'); S.user = me.user; S.csrf = me.csrf; } catch (e) { if (S.user !== null || !document.getElementById('lf')) login(/sign in/.test(e.message) ? '' : e.message); return; }
+    await load();
+    const q = new URLSearchParams(location.search).get('task'); if (q) { history.replaceState(null, '', location.pathname); if (S.tasks.some((t) => t.code === q)) openTask(q); }
+  }
+  window.addEventListener('popstate', () => { if (!S.user) return; S.open = (history.state && history.state.open) || ''; render(); if (!S.open) scrollTo(0, S.y || 0); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.user && !S.open && Date.now() - (S.at || 0) > 60000) load(); });
+  boot();
+})();

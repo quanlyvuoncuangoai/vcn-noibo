@@ -67,6 +67,12 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 - Sắp xếp lại 21/12 (chị duyệt): tab Tổng quan & lịch (ô số + lịch nhân sự tuần/tháng, lọc Cố định/Thời vụ/HNV, nghỉ màu đỏ; ca từ Order nhân công Vận hành, nghỉ từ Lịch nghỉ), Hồ sơ (Cố định · Thời vụ · HNV · Đã nghỉ), Nghỉ việc (xử lý đơn, cột `Xử lý` tab Nghỉ việc, `a=quitStep`), Lương & chế độ theo bộ phận (People OS tab `Chế độ theo bộ phận`, `nsSave` kind `chedo`). Đơn nghỉ ghi kèm `Mã nhân sự` (Lịch nghỉ cột L). Vận hành (`nhansu_hnv`) xem danh sách mọi người (cột NS_BASIC, không lương cố định), thêm/sửa thời vụ + HNV.
 - Chấm công & đánh giá (21/12): một tab, 3 phần Chấm công, Đánh giá tháng, Làm thử / thử việc (link cũ `#chamcong`, `#danhgia` vẫn mở đúng phần). People OS vẫn tách tab.
 
+## Trang Việc tiếng Anh (work.php, chị giao 23/12/2026)
+- Cho nhân sự nước ngoài, chỉ phần làm việc: Today, Assigned, My week, My score. Chỉ hiện việc có tên người đó. Báo cáo ghi qua `api.php?a=task` như trang chính.
+- Bật mặc định: Quản trị › người đó › Ngôn ngữ = Tiếng Anh (hoặc người đó bấm "Always open in English"). Ai mở thẳng `work.php` cũng dùng được.
+- Tên việc: ghi "Tiếng Việt / English" trong Task OS thì lấy luôn; không thì `app/viec-en.json`; câu mới nhờ ChatGPT/Gemini dịch bằng khoá ở Phòng AI, lưu `data/viec_en.json`. Chưa có khoá thì hiện tiếng Việt kèm nút mở Google Dịch.
+- Kỳ lặp và lịch tuần trong `assets/work.js` (`period`, `planned`, `missed`, `isDone`) phải khớp `assets/app.js` và `app/kpi.php`.
+
 ## Lịch sử sửa (app/lichsu.php, chị dặn 19/12)
 - Mọi lệnh POST lưu, sửa, xoá, duyệt trả lời thành công tự ghi một dòng (`ls_hook()` cuối lib.php, không cần sửa từng trang): lúc, ai, phòng, sửa gì, chi tiết (bỏ PIN, khoá, ảnh, file). Lưu `data/lichsu/<nhóm>.json`, mỗi nhóm giữ 4.000 dòng mới nhất. Lệnh chỉ đọc nằm trong `LS_SKIP`; trang mới có file `*-api.php` thì thêm vào `LS_SCRIPT`.
 - Mỗi phòng có tab 🕘 Lịch sử (`#phong-<phòng>-lichsu`), Quản trị có lịch sử tất cả các phòng. **Chỉ chị thấy** (api `lichsu`, `lichsuDel`). Tích ô từng dòng, Chọn hết, Xoá dòng cũ hơn 30 ngày; xoá chỉ trên web.
