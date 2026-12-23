@@ -126,8 +126,8 @@ function sx_submit(array $u, array $in): array
     $diff = $del ? [] : sx_diff($kind, $row, $fields);
     if (!$del && !$diff) throw new RuntimeException('Chưa đổi gì trên khoản này');
     // Kiểm trước như lúc áp, để báo lỗi ngay (vd. phiếu đã trả không đổi số tiền)
-    if ($kind === 'req' && ($row['Thanh toán'] ?? '') === 'Đã thanh toán' && ($del || isset($diff['amount']) || isset($diff['decision'])))
-        throw new RuntimeException('Phiếu đã trả: không đổi số tiền, trạng thái, không xoá được. Lệch tiền thì lập phiếu thu/chi bù.');
+    if ($kind === 'req' && ($row['Thanh toán'] ?? '') === 'Đã thanh toán' && (($del && trim((string) ($row['Mã dòng tiền đã chi'] ?? '')) !== '') || isset($diff['amount']) || isset($diff['decision'])))
+        throw new RuntimeException('Phiếu đã trả: không đổi số tiền, trạng thái được. Lệch tiền thì lập phiếu thu/chi bù.');
     if ($kind === 'quick' && trim((string) ($row['Mã dòng tiền 06'] ?? '')) !== '' && ($del || array_intersect(array_keys($diff), ['type', 'amount', 'date'])))
         throw new RuntimeException('Khoản này đã vào sổ 06: số tiền, ngày, thu/chi, xoá phải sửa ở sổ.');
     if (!$del) $fields = array_map(fn($v) => $v[1], $diff); // chỉ giữ phần đổi, lúc duyệt không ghi đè chỗ người khác đã sửa

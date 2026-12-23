@@ -211,9 +211,10 @@ try {
         case 'kiem':
             if (!$may['kiem']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền kiểm quầy'], 403);
             $st = pos_stock();
-            pos_out(['ok' => true, 'items' => pos_kiem_items(), 'qty' => $st['qty'] ?: new stdClass(), 'min' => $st['min'] ?: new stdClass(), 'today' => pos_kiem_today()]);
+            pos_out(['ok' => true, 'items' => pos_kiem_items(), 'qty' => $st['qty'] ?: new stdClass(), 'min' => $st['min'] ?: new stdClass(), 'today' => pos_kiem_today(), 'parts' => pos_kiem_parts_today() ?: new stdClass()]);
 
         case 'kiemSave':
+            $b['part'] = ($b['part'] ?? '') === 'pha' ? 'pha' : 'quay';
             if (!$post || !$may['kiem']) pos_out(['ok' => false, 'error' => 'Bạn chưa có quyền kiểm quầy'], 403);
             pos_out(['ok' => true, 'kiem' => pos_kiem_save($b, $by)]);
 

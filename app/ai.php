@@ -1,13 +1,15 @@
 <?php
 declare(strict_types=1);
 /**
- * Phòng AI (chị giao 19/12 15:48): mọi người ghi yêu cầu cho AI; Claude chạy mỗi ngày đọc yêu cầu "Mới" ở Task OS tab "Yêu cầu AI",
- * làm rồi ghi kết quả. Hỏi nhanh ChatGPT / Gemini (cả tạo ảnh) bằng khoá API chị tự dán trong phòng.
- * data/ai.json {req:[...], cfg:{...}, pullAt}, data/ai_keys.json (khoá, không bao giờ trả về trình duyệt), data/ai_chat.json, data/ai-img/*.png
+ * Phòng AI. 23/12 chị giao: đặt việc, đặt lịch, chọn AI nào làm; Claude mỗi sáng đọc rồi điều phối; không dùng khoá API,
+ * ChatGPT và Gemini làm qua Javis (tài khoản chị đã đăng nhập trên máy) hoặc ChatGPT vào thẳng bằng mcp.php.
+ * data/ai.json {req:[lượt việc], jobs:[việc theo lịch], seen:{javis,mcp}, tong:[bản tổng hợp mỗi sáng], cfg, pullAt}; ảnh ở data/ai-img.
+ * Mọi thứ ghi lên Google Sheets "AI OS". Phần ai_ask bằng khoá chỉ còn cho dịch việc sang tiếng Anh (viec-en.php) nếu có khoá cũ.
  */
 
 const AI_ROOMS = ['Chung', 'Chiến lược', 'Sale', 'Marketing', 'Sản phẩm', 'Tài chính', 'Vận hành', 'Nhân sự', 'Quầy', 'Hệ thống noibo'];
 const AI_KINDS = ['Làm việc / tra cứu', 'Sửa hoặc thêm tính năng noibo', 'Báo cáo, phân tích', 'Viết nội dung', 'Tạo ảnh'];
+const AI_WHO = ['Claude chọn giúp', 'Claude', 'ChatGPT', 'Gemini'];
 const AI_PULL_EVERY = 600;
 
 function ai_now(): DateTimeImmutable { return new DateTimeImmutable('now', new DateTimeZone('Asia/Ho_Chi_Minh')); }
@@ -15,7 +17,7 @@ function ai_now(): DateTimeImmutable { return new DateTimeImmutable('now', new D
 function ai_data(): array
 {
     $d = jload('ai', []);
-    foreach (['req' => [], 'cfg' => [], 'pullAt' => 0] as $k => $v) if (!isset($d[$k])) $d[$k] = $v;
+    foreach (['req' => [], 'jobs' => [], 'cfg' => [], 'seen' => [], 'tong' => [], 'pullAt' => 0] as $k => $v) if (!isset($d[$k])) $d[$k] = $v;
     return $d;
 }
 
@@ -23,43 +25,168 @@ function ai_keys(): array { return jload('ai_keys', []); }
 
 function ai_mask(string $k): string { return $k === '' ? '' : '••••' . substr($k, -4); }
 
-/** Gửi các dòng chưa lên Task OS (Apps Script aiSync). Lỗi thì để lần sau gửi lại. */
-function ai_push(array &$d): void
+/** Đọc, sửa, lưu data/ai.json trong một lượt khoá: trang web, Javis, ChatGPT cùng ghi thì không mất của nhau. */
+function ai_tx(callable $fn)
 {
-    if (!cfg('api_url')) return;
-    $rows = [];
-    foreach ($d['req'] as $r) if (empty($r['_sync'])) $rows[] = array_diff_key($r, array_flip(['_sync', '_by']));
-    if (!$rows) return;
-    try {
-        api_call('POST', [], ['action' => 'aiSync', 'rows' => $rows]);
-        foreach ($d['req'] as &$r) $r['_sync'] = 1;
-        unset($r);
-        unset($d['pushErr']);
-    } catch (Throwable $e) { $d['pushErr'] = $e->getMessage(); }
+    return ob_locked(function () use ($fn) { $d = ai_data(); $r = $fn($d); jsave('ai', $d); return $r; });
 }
 
-/** Đọc lại kết quả Claude ghi ở Task OS (mỗi 10 phút, hoặc khi bấm Đọc lại). */
-function ai_pull(array &$d, bool $force): void
+function ai_dirty(array &$r): void { $r['_sync'] = 0; $r['_rev'] = (int) ($r['_rev'] ?? 0) + 1; }
+
+function ai_code(array $d): string
 {
-    if (!cfg('api_url') || (!$force && time() - (int) $d['pullAt'] < AI_PULL_EVERY)) return;
-    $d['pullAt'] = time();
+    $codes = array_column($d['req'], 'Mã'); $t = ai_now();
+    do { $c = 'AI-' . $t->format('ymd-His'); $t = $t->modify('+1 second'); } while (in_array($c, $codes, true));
+    return $c;
+}
+
+/** Thêm một lượt việc. $x: by, phone, room, kind, text, who, pri, job. */
+function ai_add(array &$d, array $x): string
+{
+    $code = ai_code($d);
+    $d['req'][] = ['Mã' => $code, 'Gửi lúc' => ai_now()->format('d/m/Y H:i'), 'Người gửi' => $x['by'], 'Phòng' => $x['room'], 'Loại' => $x['kind'],
+        'Yêu cầu' => $x['text'], 'Ưu tiên' => $x['pri'] ?? 'Thường', 'Trạng thái' => 'Mới', 'Kết quả' => '', 'Link' => '', 'Claude cập nhật lúc' => '', 'Ghi chú chị' => '',
+        'AI làm' => $x['who'], 'Việc lịch' => $x['job'] ?? '', 'Dữ liệu kèm' => '', '_by' => $x['phone'], '_sync' => 0, '_rev' => 1];
+    if (count($d['req']) > 600) $d['req'] = array_slice($d['req'], -600);
+    return $code;
+}
+
+/** Ngày này có phải ngày làm của việc theo lịch không. */
+function ai_job_on(array $j, DateTimeImmutable $t): bool
+{
+    if (empty($j['on'])) return false;
+    return match ($j['freq'] ?? 'ngay') {
+        'tuan' => in_array((int) $t->format('N'), array_map('intval', $j['days'] ?? []), true),
+        'thang' => (int) $t->format('j') === (int) ($j['dom'] ?? 1),
+        default => true,
+    };
+}
+
+/** Claude vào mỗi sáng 7:13 nên việc của Claude ra từ 0 giờ; ChatGPT, Gemini ra đúng giờ hẹn. */
+function ai_job_time(array $j): string { return in_array($j['who'] ?? '', ['ChatGPT', 'Gemini'], true) ? ($j['time'] ?? '08:00') : '00:00'; }
+
+/** Tới ngày giờ thì tạo lượt việc. Lượt trước chưa xong thì không tạo chồng. */
+function ai_due(array &$d): int
+{
+    $t = ai_now(); $day = $t->format('Y-m-d'); $n = 0;
+    foreach ($d['jobs'] as &$j) {
+        if (($j['last'] ?? '') === $day || !ai_job_on($j, $t) || $t->format('H:i') < ai_job_time($j)) continue;
+        $j['last'] = $day;
+        foreach ($d['req'] as $r) if (($r['Việc lịch'] ?? '') === $j['id'] && in_array($r['Trạng thái'], ['Mới', 'Đang làm'], true)) continue 2;
+        ai_add($d, ['by' => $j['by'], 'phone' => $j['phone'], 'room' => $j['room'], 'kind' => $j['kind'], 'text' => $j['text'], 'who' => $j['who'], 'job' => $j['id']]);
+        $n++;
+    }
+    unset($j);
+    return $n;
+}
+
+function ai_job_when(array $j): string
+{
+    $T = ['', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'];
+    $w = match ($j['freq'] ?? 'ngay') { 'tuan' => implode(', ', array_map(fn($x) => $T[(int) $x] ?? '', $j['days'] ?? [])), 'thang' => 'Ngày ' . ($j['dom'] ?? 1) . ' hằng tháng', default => 'Mọi ngày' };
+    return $w . ' · ' . (in_array($j['who'], ['ChatGPT', 'Gemini'], true) ? $j['time'] : '7:13 sáng');
+}
+
+/** Ra lượt việc tới giờ, gửi lên AI OS, đọc lại kết quả Claude ghi. Gọi mạng ngoài khoá. */
+function ai_sync(bool $force = false): void
+{
+    ai_tx(fn(&$d) => ai_due($d));
+    if (!cfg('api_url')) return;
+    $d = ai_data();
+    $out = array_values(array_filter($d['req'], fn($r) => empty($r['_sync'])));
+    if ($out || !empty($d['jobsDirty'])) {
+        $rows = array_map(fn($r) => array_filter($r, fn($k) => $k[0] !== '_', ARRAY_FILTER_USE_KEY) + ['_ket' => empty($r['_ket']) ? 0 : 1], $out);
+        $jobs = array_map(fn($j) => [$j['id'], $j['name'], $j['room'], $j['who'], ai_job_when($j), !empty($j['on']) ? 'Bật' : 'Tắt', $j['text'], $j['by']], $d['jobs']);
+        $rev = array_column($out, '_rev', 'Mã'); $jr = $d['jobsDirty'] ?? 0;
+        try { api_call('POST', [], ['action' => 'aiSync', 'rows' => $rows, 'jobs' => $jobs]); $err = ''; } catch (Throwable $e) { $err = $e->getMessage(); }
+        ai_tx(function (&$d) use ($rev, $err, $jr) {
+            if ($err !== '') { $d['pushErr'] = $err; return; }
+            unset($d['pushErr']); if (($d['jobsDirty'] ?? 0) === $jr) $d['jobsDirty'] = 0;
+            foreach ($d['req'] as &$r) if (isset($rev[$r['Mã']]) && $rev[$r['Mã']] === ($r['_rev'] ?? 0)) { $r['_sync'] = 1; $r['_ket'] = 0; }
+        });
+    }
+    if (!$force && time() - (int) $d['pullAt'] < AI_PULL_EVERY) return;
+    ai_tx(function (&$d) { $d['pullAt'] = time(); });
     try {
         $res = api_call('GET', ['what' => 'ai']);
         // Bản Apps Script cũ không có 'ai': coi là lỗi, đừng đánh dấu mọi dòng là chưa gửi
         if (!array_key_exists('ai', $res)) throw new RuntimeException('Apps Script chưa có phần Phòng AI');
-        $rows = $res['ai'];
-        if (isset($rows['err'])) throw new RuntimeException((string) $rows['err']);
-        $by = [];
-        foreach ($rows as $r) $by[(string) ($r['Mã'] ?? '')] = $r;
+        if (isset($res['ai']['err'])) throw new RuntimeException((string) $res['ai']['err']);
+        $by = array_column($res['ai'], null, 'Mã');
+        ai_tx(function (&$d) use ($by, $res) {
+            foreach ($d['req'] as &$r) {
+                if (empty($r['_sync'])) continue; // web vừa đổi, chưa gửi: đừng để bản cũ trên Sheets đè lên
+                $s = $by[$r['Mã']] ?? null;
+                if (!$s) { ai_dirty($r); continue; } // chưa có trên Sheets: gửi lại
+                foreach (['Trạng thái', 'Kết quả', 'Link', 'Claude cập nhật lúc', 'AI làm', 'Dữ liệu kèm'] as $c) if (($s[$c] ?? '') !== '' || $c === 'Kết quả') $r[$c] = (string) ($s[$c] ?? '');
+            }
+            unset($r);
+            if (isset($res['aiTong']) && is_array($res['aiTong'])) $d['tong'] = array_slice($res['aiTong'], -30);
+            unset($d['pullErr']);
+        });
+    } catch (Throwable $e) { $m = $e->getMessage(); ai_tx(function (&$d) use ($m) { $d['pullErr'] = $m; }); }
+}
+
+/* ---------- Javis, ChatGPT vào nhận việc và trả kết quả ---------- */
+
+/** Việc đang chờ của một AI. $take: nhận luôn (40 phút không trả thì người khác nhận lại, quá 3 lần thì báo chị). */
+function ai_take(array $whos, string $agent, bool $take, int $max = 3): array
+{
+    return ai_tx(function (&$d) use ($whos, $agent, $take, $max) {
+        $out = [];
         foreach ($d['req'] as &$r) {
-            $s = $by[$r['Mã']] ?? null;
-            if (!$s) { $r['_sync'] = 0; continue; } // chưa có trên Sheets: gửi lại
-            foreach (['Trạng thái', 'Kết quả', 'Link', 'Claude cập nhật lúc'] as $c) if (($s[$c] ?? '') !== '' || $c === 'Kết quả') $r[$c] = (string) ($s[$c] ?? '');
+            if (!in_array($r['AI làm'] ?? '', $whos, true)) continue;
+            $stuck = $r['Trạng thái'] === 'Đang làm' && time() - (int) ($r['_takeAt'] ?? 0) > 2400;
+            if ($r['Trạng thái'] !== 'Mới' && !$stuck) { if ($take || $r['Trạng thái'] !== 'Đang làm') continue; }
+            if ($take && (int) ($r['_try'] ?? 0) >= 3) {
+                $r['Trạng thái'] = 'Cần chị'; $r['Kết quả'] = $r['AI làm'] . ' nhận 3 lần mà chưa trả kết quả. ' . ($r['_err'] ?? 'Chị xem Javis trên máy còn mở không, rồi bấm Gửi lại.'); $r['_ket'] = 1; ai_dirty($r); continue;
+            }
+            if (count($out) >= $max) break;
+            if ($take) { $r['Trạng thái'] = 'Đang làm'; $r['_takeAt'] = time(); $r['_try'] = (int) ($r['_try'] ?? 0) + 1; $r['_agent'] = $agent; $r['_ket'] = 1; ai_dirty($r); }
+            $out[] = ['code' => $r['Mã'], 'who' => $r['AI làm'], 'room' => $r['Phòng'], 'kind' => $r['Loại'], 'text' => $r['Yêu cầu'], 'data' => $r['Dữ liệu kèm'] ?? '', 'note' => $r['Ghi chú chị'] ?? ''];
         }
         unset($r);
-        unset($d['pullErr']);
-    } catch (Throwable $e) { $d['pullErr'] = $e->getMessage(); }
+        return $out;
+    });
 }
+
+/** Lưu ảnh AI gửi lên (base64). Chỉ nhận ảnh thật. */
+function ai_img_save(string $b64): string
+{
+    $bin = base64_decode($b64, true);
+    if ($bin === false || strlen($bin) > 12 * 1048576) throw new RuntimeException('Ảnh hỏng hoặc quá 12 MB');
+    $t = @getimagesizefromstring($bin)['mime'] ?? '';
+    $ext = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'][$t] ?? '';
+    if ($ext === '') throw new RuntimeException('Chỉ nhận ảnh PNG, JPG, WEBP');
+    if (!is_dir(DATA . '/ai-img')) mkdir(DATA . '/ai-img', 0750, true);
+    $f = 'img-' . ai_now()->format('ymd-His') . '-' . bin2hex(random_bytes(3)) . '.' . $ext;
+    file_put_contents(DATA . '/ai-img/' . $f, $bin);
+    return $f;
+}
+
+/** AI trả kết quả. Lỗi thì để lại "Mới" cho lần sau, không ghi đè việc đã xong hoặc đã huỷ. */
+function ai_done(string $code, array $whos, string $agent, string $text, array $imgs = [], string $link = '', string $err = ''): array
+{
+    $files = $err === '' ? array_map('ai_img_save', array_slice($imgs, 0, 6)) : [];
+    if ($err === '' && trim($text) === '' && !$files) throw new RuntimeException('Chưa có kết quả');
+    if ($link !== '' && !preg_match('#^https://\S{4,500}$#', $link)) $link = '';
+    return ai_tx(function (&$d) use ($code, $whos, $agent, $text, $files, $link, $err) {
+        foreach ($d['req'] as &$r) {
+            if ($r['Mã'] !== $code || !in_array($r['AI làm'] ?? '', $whos, true)) continue;
+            if (!in_array($r['Trạng thái'], ['Mới', 'Đang làm'], true)) throw new RuntimeException('Việc này đang là "' . $r['Trạng thái'] . '", không nhận kết quả nữa');
+            if ($err !== '') { $r['Trạng thái'] = 'Mới'; $r['_err'] = mb_substr($err, 0, 300); $r['_ket'] = 1; ai_dirty($r); return ['code' => $code, 'retry' => true]; }
+            $r['Trạng thái'] = 'Xong'; $r['Kết quả'] = mb_substr(trim($text), 0, 20000) ?: 'Đã tạo ' . count($files) . ' ảnh.';
+            if ($link !== '') $r['Link'] = $link;
+            if ($files) $r['_img'] = $files;
+            $r['Claude cập nhật lúc'] = ai_now()->format('d/m/Y H:i'); $r['_agent'] = $agent; unset($r['_err']); $r['_ket'] = 1; ai_dirty($r);
+            return ['code' => $code, 'done' => true];
+        }
+        throw new RuntimeException('Không thấy việc ' . $code);
+    });
+}
+
+/** Ghi lần cuối một AI vào nối, để Phòng AI hiện đang nối hay không. */
+function ai_seen(string $k, array $v): void { ai_tx(function (&$d) use ($k, $v) { $d['seen'][$k] = $v + ['at' => time()]; }); }
 
 /* ---------- ChatGPT / Gemini ---------- */
 

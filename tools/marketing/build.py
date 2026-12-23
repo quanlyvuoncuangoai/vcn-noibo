@@ -56,9 +56,17 @@ app = rep(app, 'sm mute">${esc(c.cd)}', 'sm mute">${esc(cname(c.cd))}')
 app = rep(app, '<div class="meta">${esc(c.id)} · ${esc(c.status)}', '<div class="meta">${esc(c.status)}')
 app = rep(app, "${c.proj ? ` · dự án ${esc(c.proj)}` : ' · chiến dịch Marketing riêng'}", "${c.proj ? ` · ${esc(pname(c.proj))}` : ' · chiến dịch Marketing riêng'}")
 app = rep(app, "return sec('bc', 'Bài & Clip', `${kinds}${filt}", "return sec('bc', 'Bài & Clip', `${bcScope()}${kinds}${filt}")
+# Vòng 6 (23/12): v6.js bọc thêm quanh các hàm vòng 4, 5 nên đổi tên bản cũ để không bị ghi đè
+v4 = open(os.path.join(here, 'v4.js'), encoding='utf-8').read()
+v5 = open(os.path.join(here, 'v5.js'), encoding='utf-8').read()
+for f in ('openContent', 'openAd'):
+    v4 = rep(v4, f'function {f}(id)', f'function {f}V4(id)')
+for f in ('vQuangcao', 'vTrendTab'):
+    v4 = rep(v4, f'function {f}()', f'function {f}V4()')
+v5 = rep(v5, 'function filteredContents()', 'function filteredContents5()')
 # Cho live.js gọi lại app
 i = app.rstrip().rfind('render();')
-app = app[:i] + open(os.path.join(here, 'v4.js'), encoding='utf-8').read() + open(os.path.join(here, 'v5.js'), encoding='utf-8').read() + "\nwindow.MKAPP = { get DB() { return DB; }, save, rr, toast, camp };\n" + app[i:]
+app = app[:i] + v4 + v5 + open(os.path.join(here, 'v6.js'), encoding='utf-8').read() + "\nwindow.MKAPP = { get DB() { return DB; }, save, rr, toast, camp };\n" + app[i:]
 
 css += '''
 /* noibo: trang ngoài đã có thanh bên và tiêu đề */
@@ -80,6 +88,13 @@ body.notchi [data-apcamp],body.notchi [data-adok]{display:none!important}
 .pick input{margin-top:3px}.pick b{display:block;font-size:13px}.pick small{display:block;color:#8a6f62;font-size:12px}.pick.on{border-color:#6b2a2a;background:#fbf1ee}
 .pick>span{flex:1;min-width:0}
 .cs.wait{color:#b3261e;font-weight:700}
+/* 23/12: bỏ mọi nút AI chạy bằng khoá API; Claude vào làm theo lịch */
+.btn.ai,[data-ai]{display:none!important}
+.qchips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.qchips button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;font:inherit;font-size:13.5px;cursor:pointer;min-height:36px}.qchips button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.bulk{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card)}.bulk.on{border-color:var(--brand)}.bulk label{display:flex;gap:6px;align-items:center;cursor:pointer}.bulk .btn:disabled{opacity:.4}
+[data-sel6],[data-selall6]{width:18px;height:18px;cursor:pointer}
+.askbox{position:fixed;inset:0;z-index:9999;background:rgba(30,20,15,.45);display:flex;align-items:center;justify-content:center;padding:16px}.askin{background:#fff;border-radius:14px;max-width:460px;width:100%;padding:18px}
+.aj th,.aj td{padding-left:6px;padding-right:6px}.dayp{position:relative;width:128px}.dayp summary{cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--card);font-size:14px}.daybox{position:absolute;z-index:20;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;min-width:250px;box-shadow:0 8px 24px rgba(0,0,0,.14)}.daybox label{display:flex;gap:8px;align-items:center;padding:6px 2px}.daybox input{width:18px;height:18px}
 .tplbox{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;font-family:inherit;font-size:13px;line-height:1.6;margin:0}
 '''
 logo = src('logo.b64').strip()

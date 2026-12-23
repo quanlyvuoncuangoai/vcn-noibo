@@ -45,13 +45,18 @@ label{display:block;font-size:13px;color:var(--muted);margin:8px 0 0}label input
 .md{background:#fff;border-radius:20px;max-width:460px;width:100%;max-height:92vh;overflow:auto;padding:18px 18px 16px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 .md h2{margin:0 0 8px;font-size:19px}.md .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
 .md .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.lb{font-size:13px;color:var(--muted);margin:12px 0 5px}.who{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}@media(max-width:800px){.who{grid-template-columns:1fr 1fr}}
+.who button{text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:4px;align-items:flex-start}.who button.on{border-color:var(--brand);background:#fbf1ee}.who small{color:var(--muted);font-size:12.5px;line-height:1.35;flex:1}.who .pill{white-space:normal}
+.days{display:flex;flex-wrap:wrap;align-items:center;margin-top:4px}.rq.off{opacity:.6}.seg{flex-wrap:wrap}
+.sw{margin:0;display:inline-flex;cursor:pointer}.sw input{position:absolute;opacity:0;width:1px;height:1px}.sw i{width:38px;height:22px;border-radius:99px;background:#d8cfc4;position:relative}.sw i:after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;left:2px;top:2px;transition:.15s}.sw input:checked+i{background:var(--green)}.sw input:checked+i:after{left:18px}.sw input:focus-visible+i{outline:2px solid var(--brand)}
+.ln{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
 </style></head><body>
 <div class="wrap" id="app"><div class="empty">Đang mở Phòng AI…</div></div>
 <script>
 (() => {
 const API = 'ai-api.php';
 let CSRF = '', D = null;
-const S = { tab: '', prov: 'openai', img: false, f: 'mo' };
+const S = { tab: '', f: 'mo', who: 'Claude chọn giúp', freq: '', days: [1], edit: '' };
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const link = (s) => esc(s).replace(/https:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
@@ -73,122 +78,127 @@ function modal(html) {
   return o;
 }
 const stPill = (t) => `<span class="pill ${t === 'Xong' ? 'g' : t === 'Đang làm' ? 'b' : t === 'Cần chị' ? 'a' : t === 'Đã huỷ' ? '' : 'r'}">${esc(t || 'Mới')}</span>`;
-const TABS = () => [['yeucau', '🧠 Việc cho Claude'], ['hoi', '💬 Hỏi ChatGPT, Gemini'], D.chi && ['caidat', '⚙️ Cài đặt']].filter(Boolean);
+const TABS = () => [['viec', '🗓️ Việc & lịch'], ['ketqua', '📬 Kết quả'], D.chi && ['ketnoi', '🔌 Kết nối']].filter(Boolean);
+const OLD = { yeucau: 'viec', hoi: 'viec', caidat: 'ketnoi' };
+const open = (r) => ['Mới', 'Đang làm', 'Cần chị'].includes(r['Trạng thái']);
 function render() {
-  const tabs = TABS(), h = location.hash.slice(1);
-  S.tab = tabs.some((t) => t[0] === h) ? h : (S.tab || 'yeucau');
+  const tabs = TABS(), h0 = location.hash.slice(1), h = OLD[h0] || h0;
+  S.tab = tabs.some((t) => t[0] === h) ? h : (S.tab || 'viec');
   const at = D.pullAt ? new Date(D.pullAt * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
-  $('#app').innerHTML = `<div class="top vp-band"><div class="logo vp-name">🤖</div><div class="vp-keep"><h1 class="vp-name">Phòng AI</h1><small>Claude đọc yêu cầu mỗi sáng · kết quả đọc lúc ${at || '—'} · <a href="javascript:void 0" id="rf">↻ Đọc lại</a></small></div>
-    <nav class="tabs vp-tabs">${tabs.map(([k, n]) => `<a href="#${k}" class="${k === S.tab ? 'on' : ''}">${esc(n)}</a>`).join('')}</nav></div>
-    ${D.err ? `<div class="warn">Chưa nối được Task OS: ${esc(D.err)}. Yêu cầu vẫn lưu trên web, lần sau tự gửi lại.</div>` : ''}
+  const need = D.req.filter((r) => r['Trạng thái'] === 'Cần chị').length;
+  $('#app').innerHTML = `<div class="top vp-band"><div class="logo vp-name">🤖</div><div class="vp-keep"><h1 class="vp-name">Phòng AI</h1><small>Claude vào 7:13 mỗi sáng, chia việc cho ChatGPT, Gemini · đọc lúc ${at || '—'} · <a href="javascript:void 0" id="rf">↻ Đọc lại</a></small></div>
+    <nav class="tabs vp-tabs">${tabs.map(([k, n]) => `<a href="#${k}" class="${k === S.tab ? 'on' : ''}">${esc(n)}${k === 'ketqua' && need ? `<span class="n">${need}</span>` : ''}</a>`).join('')}</nav></div>
+    ${D.err ? `<div class="warn">Chưa nối được AI OS: ${esc(D.err)}. Việc vẫn lưu trên web, lần sau tự gửi lại.</div>` : ''}
     <div id="body">${V[S.tab]()}</div>`;
   $('#rf').onclick = () => load(true);
-  (B[S.tab] || (() => {}))();
+  B[S.tab]();
 }
 window.addEventListener('hashchange', () => { if (D) render(); });
 const V = {}, B = {};
+const THU = ['', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'];
+const WHO = { 'Claude chọn giúp': ['✨', 'Claude đọc việc rồi giao con phù hợp'], Claude: ['🧠', 'Phân tích, báo cáo, đọc OS, sửa noibo'], ChatGPT: ['💬', 'Viết bài, lên ý tưởng, tạo ảnh'], Gemini: ['🔎', 'Dò trend, tìm trên Google'] };
+/** Con này đang nối không. Claude luôn có lịch; ChatGPT, Gemini nhờ Javis (15 phút gọi một lần) hoặc ChatGPT vào thẳng. */
+function link1(w) {
+  const j = D.seen.javis || {}, m = D.seen.mcp || {}, live = D.now - (j.at || 0) < 2400;
+  if (w === 'Claude' || w === 'Claude chọn giúp') return ['g', 'Vào 7:13 mỗi sáng'];
+  if (live && (j.ready || []).includes(w)) return ['g', 'Đang nối qua Javis'];
+  if (w === 'ChatGPT' && m.at) return ['g', 'Vào thẳng, lần cuối ' + ago(m.at)];
+  if (live) return ['a', w + ' chưa đăng nhập trong Javis'];
+  return ['a', j.at ? 'Javis tắt từ ' + ago(j.at) : 'Chưa nối'];
+}
+const ago = (t) => { const s = D.now - t; return s < 3600 ? Math.max(1, Math.round(s / 60)) + ' phút trước' : s < 86400 ? Math.round(s / 3600) + ' giờ trước' : new Date(t * 1000).toLocaleDateString('vi-VN'); };
 
-/* ---------- Việc cho Claude ---------- */
-V.yeucau = () => {
-  const open = D.req.filter((r) => !['Xong', 'Đã huỷ'].includes(r['Trạng thái']));
-  const list = S.f === 'mo' ? open : D.req;
-  return `<div class="box"><div class="sec" style="margin-top:0">Ghi yêu cầu cho Claude</div>
-      <div class="muted sm">Mỗi sáng Claude tự đọc các yêu cầu "Mới", làm, rồi ghi kết quả ngay dưới yêu cầu. Việc nào cần chị quyết thì Claude ghi "Cần chị".</div>
-      <label>Yêu cầu<textarea id="rt" rows="4" placeholder="VD: Mỗi thứ Hai tổng hợp doanh thu quầy tuần trước, so với tuần trước nữa, ghi vào Phòng Tài chính"></textarea></label>
-      <div class="row3"><label>Phòng<select id="rr">${D.rooms.map((r) => `<option>${esc(r)}</option>`).join('')}</select></label>
-        <label>Loại<select id="rk">${D.kinds.map((r) => `<option>${esc(r)}</option>`).join('')}</select></label>
-        <label>Ưu tiên<select id="rp"><option>Thường</option><option>Gấp</option></select></label></div>
-      <div class="acts" style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn" id="radd">Gửi cho Claude</button></div></div>
-    <div class="sec">Yêu cầu · ${open.length} đang mở<span class="sp"></span><span class="seg"><button data-f="mo" class="${S.f === 'mo' ? 'on' : ''}">Đang mở</button><button data-f="all" class="${S.f === 'all' ? 'on' : ''}">Tất cả ${D.req.length}</button></span></div>
-    ${list.map((r) => `<div class="rq"><div class="h">${stPill(r['Trạng thái'])}${r['Ưu tiên'] === 'Gấp' ? '<span class="pill r">Gấp</span>' : ''}<b>${esc(r['Phòng'])}</b><span class="muted sm">· ${esc(r['Loại'])} · ${esc(r['Người gửi'])} · ${esc(r['Gửi lúc'])}</span><span class="sp"></span>
-        ${r['Trạng thái'] === 'Mới' ? `<button class="btn sm gh" data-cancel="${esc(r['Mã'])}">Huỷ</button>` : ''}${['Xong', 'Cần chị', 'Đã huỷ'].includes(r['Trạng thái']) ? `<button class="btn sm gh" data-again="${esc(r['Mã'])}">Gửi lại</button>` : ''}${D.chi ? ` <button class="btn sm gh" data-note="${esc(r['Mã'])}">Ghi chú</button>` : ''}</div>
-      <p>${esc(r['Yêu cầu'])}</p>${r['Ghi chú chị'] ? `<div class="note">Chị: ${esc(r['Ghi chú chị'])}</div>` : ''}
-      ${r['Kết quả'] ? `<div class="res">${link(r['Kết quả'])}${r['Link'] ? `<div style="margin-top:4px">${link(r['Link'])}</div>` : ''}<div class="muted sm" style="margin-top:4px">Claude · ${esc(r['Claude cập nhật lúc'])}</div></div>` : ''}
-      <div class="muted sm">${esc(r['Mã'])}</div></div>`).join('') || '<div class="empty">Chưa có yêu cầu.</div>'}`;
+/* ---------- Việc & lịch ---------- */
+V.viec = () => {
+  const e = S.edit ? D.jobs.find((j) => j.id === S.edit) || {} : {}, op = D.req.filter(open);
+  const opt = (a, v) => a.map((r) => `<option${r === v ? ' selected' : ''}>${esc(r)}</option>`).join('');
+  const web = ['ChatGPT', 'Gemini'].includes(S.who);
+  return `<div class="box"><div class="sec" style="margin-top:0">${S.edit ? 'Sửa việc theo lịch' : 'Giao việc cho AI'}</div>
+      <label>Việc cần làm<textarea id="rt" rows="4" placeholder="VD: Tìm 5 trend dã ngoại mầm non đang lên ở Bình Dương, ghi link và cách Vườn làm lại">${esc(S.text ?? e.text ?? '')}</textarea></label>
+      <div class="lb">Con nào làm</div>
+      <div class="who">${D.whos.map((w) => { const [c, t] = link1(w); return `<button data-who="${esc(w)}" class="${S.who === w ? 'on' : ''}"><b>${WHO[w][0]} ${esc(w)}</b><small>${WHO[w][1]}</small><span class="pill ${c}">${esc(t)}</span></button>`; }).join('')}</div>
+      <div class="lb">Khi nào</div>
+      <span class="seg">${[['', 'Làm một lần'], ['ngay', 'Mỗi ngày'], ['tuan', 'Mỗi tuần'], ['thang', 'Mỗi tháng']].filter(([k]) => k || !S.edit).map(([k, l]) => `<button data-fr="${k}" class="${S.freq === k ? 'on' : ''}">${l}</button>`).join('')}</span>
+      ${S.freq === 'tuan' ? `<div class="days">${THU.slice(1).map((t, i) => `<label class="ck"><input type="checkbox" data-day="${i + 1}"${S.days.includes(i + 1) ? ' checked' : ''}> ${t}</label>`).join('')}<button class="btn sm gh" data-wd>Thứ Hai – Thứ Sáu</button></div>` : ''}
+      <div class="row3">${S.freq === 'thang' ? `<label>Ngày trong tháng<select id="dom">${Array.from({ length: 28 }, (_, i) => `<option${i + 1 === (e.dom || 1) ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></label>` : ''}
+        ${S.freq && web ? `<label>Giờ<input type="time" id="tm" value="${esc(e.time || '08:00')}"></label>` : ''}
+        <label>Phòng<select id="rr">${opt(D.rooms, S.room || e.room)}</select></label><label>Loại<select id="rk">${opt(D.kinds, S.kind || e.kind)}</select></label>
+        ${S.freq ? `<label>Tên việc<input id="nm" maxlength="120" value="${esc(e.name || '')}" placeholder="Để trống thì lấy câu đầu"></label>` : `<label>Ưu tiên<select id="rp"><option>Thường</option><option>Gấp</option></select></label>`}</div>
+      <div class="muted sm" style="margin-top:8px">${web ? (S.freq ? 'Tới giờ thì tự làm, thường ra kết quả trong khoảng 15 phút khi máy chị đang mở Javis.' : 'Làm trong khoảng 15 phút khi máy chị đang mở Javis.') : 'Claude làm vào 7:13 sáng, kết quả có trong buổi sáng.'}</div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">${S.edit ? '<button class="btn gh" id="noed">Thôi</button>' : ''}<button class="btn" id="radd">${S.edit ? 'Lưu' : S.freq ? 'Đặt lịch' : 'Giao việc'}</button></div></div>
+    <div class="sec">Việc theo lịch · ${D.jobs.filter((j) => j.on).length} đang bật</div>
+    ${D.jobs.map((j) => `<div class="rq${j.on ? '' : ' off'}"><div class="h"><label class="sw"><input type="checkbox" data-on="${esc(j.id)}"${j.on ? ' checked' : ''} aria-label="Bật"><i></i></label><b>${esc(j.name)}</b><span class="pill">${WHO[j.who][0]} ${esc(j.who)}</span><span class="pill b">${esc(j.when)}</span><span class="sp"></span>
+      <button class="btn sm gh" data-run="${esc(j.id)}">Làm ngay</button><button class="btn sm gh" data-ed="${esc(j.id)}">Sửa</button><button class="btn sm gh" data-dl="${esc(j.id)}">Xoá</button></div><div class="muted sm">${esc(j.room)} · ${esc(j.kind)} · ${esc(j.by)}</div></div>`).join('') || '<div class="empty">Chưa có việc theo lịch. Chọn Mỗi ngày, Mỗi tuần hoặc Mỗi tháng ở trên.</div>'}
+    <div class="sec">Đang chờ, đang làm · ${op.length}</div>${op.map(card).join('') || '<div class="empty">Không có việc nào đang chờ.</div>'}`;
 };
-B.yeucau = () => {
-  $('#radd').onclick = async (e) => {
-    e.target.disabled = true;
-    try { const r = await call('add', { text: $('#rt').value, room: $('#rr').value, kind: $('#rk').value, pri: $('#rp').value }); toast('Đã gửi ' + r.code + '. Claude đọc vào sáng mai.'); load(); }
-    catch (err) { toast(err.message, 1); e.target.disabled = false; }
-  };
-  $$('[data-f]').forEach((b) => (b.onclick = () => { S.f = b.dataset.f; render(); }));
-  const set = async (body, msg) => { try { await call('set', body); toast(msg); load(); } catch (e) { toast(e.message, 1); } };
-  $$('[data-cancel]').forEach((b) => (b.onclick = () => set({ code: b.dataset.cancel, status: 'Đã huỷ' }, 'Đã huỷ yêu cầu')));
-  $$('[data-again]').forEach((b) => (b.onclick = () => set({ code: b.dataset.again, status: 'Mới' }, 'Đã gửi lại cho Claude')));
+const card = (r) => `<div class="rq"><div class="h">${stPill(r['Trạng thái'])}${r['Ưu tiên'] === 'Gấp' ? '<span class="pill r">Gấp</span>' : ''}<span class="pill">${(WHO[r['AI làm']] || ['🧠'])[0]} ${esc(r['AI làm'] || 'Claude')}</span><b>${esc(r['Phòng'])}</b><span class="muted sm">${esc(r['Loại'])} · ${esc(r['Người gửi'])} · ${esc(r['Gửi lúc'])}</span><span class="sp"></span>
+    ${r['Trạng thái'] === 'Mới' ? `<button class="btn sm gh" data-cancel="${esc(r['Mã'])}">Huỷ</button>` : ''}${r['Trạng thái'] !== 'Mới' ? `<button class="btn sm gh" data-again="${esc(r['Mã'])}">Làm lại</button>` : ''}${D.chi ? `<button class="btn sm gh" data-note="${esc(r['Mã'])}">Ghi chú</button>` : ''}</div>
+  <p>${esc(r['Yêu cầu'])}</p>${r['Ghi chú chị'] ? `<div class="note">Chị: ${esc(r['Ghi chú chị'])}</div>` : ''}${r.err && r['Trạng thái'] === 'Mới' ? `<div class="warn">Lần trước chưa được: ${esc(r.err)}</div>` : ''}
+  ${r['Kết quả'] ? `<div class="res">${link(r['Kết quả'])}${r['Link'] ? `<div style="margin-top:4px">${link(r['Link'])}</div>` : ''}</div>` : ''}
+  ${(r.img || []).length ? `<div class="chat" style="border:0;padding:6px 0;margin:0">${r.img.map((u) => `<a href="${esc(u)}" target="_blank"><img src="${esc(u)}" alt="Ảnh AI tạo"></a>`).join('')}</div>` : ''}
+  <div class="muted sm">${esc(r['Mã'])}${r['Claude cập nhật lúc'] ? ' · trả lúc ' + esc(r['Claude cập nhật lúc']) : ''}</div></div>`;
+const keep = () => { S.text = $('#rt').value; S.room = $('#rr').value; S.kind = $('#rk').value; };
+const clear = () => { Object.assign(S, { edit: '', text: undefined, room: '', kind: '', freq: '', who: 'Claude chọn giúp', days: [1] }); };
+const go = async (a, body, msg) => { try { await call(a, body); toast(msg); await load(); } catch (e) { toast(e.message, 1); } };
+function cardBind() {
+  $$('[data-cancel]').forEach((b) => (b.onclick = () => go('set', { code: b.dataset.cancel, status: 'Đã huỷ' }, 'Đã huỷ')));
+  $$('[data-again]').forEach((b) => (b.onclick = () => go('set', { code: b.dataset.again, status: 'Mới' }, 'Đã giao làm lại')));
   $$('[data-note]').forEach((b) => (b.onclick = () => {
     const r = D.req.find((x) => x['Mã'] === b.dataset.note);
-    const o = modal(`<h2>Ghi chú cho Claude</h2><div class="muted sm">${esc(r['Yêu cầu']).slice(0, 200)}</div><label>Ghi chú<textarea id="nt" rows="4">${esc(r['Ghi chú chị'])}</textarea></label>
-      <div class="acts"><button class="btn gh" data-x>Huỷ</button><button class="btn gr" id="ok">Lưu</button></div>`);
-    $('#ok', o).onclick = async () => { o.remove(); set({ code: r['Mã'], note: $('#nt', o).value }, 'Đã lưu ghi chú'); };
+    const o = modal(`<h2>Ghi chú cho AI</h2><div class="muted sm">${esc(r['Yêu cầu'].slice(0, 200))}</div><label>Ghi chú<textarea id="nt" rows="4">${esc(r['Ghi chú chị'])}</textarea></label><div class="acts"><button class="btn gh" data-x>Thôi</button><button class="btn gr" id="ok">Lưu</button></div>`);
+    $('#ok', o).onclick = () => { const v = $('#nt', o).value; o.remove(); go('set', { code: r['Mã'], note: v }, 'Đã lưu ghi chú'); };
+  }));
+}
+B.viec = () => {
+  cardBind();
+  $$('[data-who]').forEach((b) => (b.onclick = () => { keep(); S.who = b.dataset.who; render(); }));
+  $$('[data-fr]').forEach((b) => (b.onclick = () => { keep(); S.freq = b.dataset.fr; render(); }));
+  $$('[data-day]').forEach((b) => (b.onchange = () => { const n = +b.dataset.day; S.days = b.checked ? [...S.days, n] : S.days.filter((x) => x !== n); }));
+  if ($('[data-wd]')) $('[data-wd]').onclick = () => { keep(); S.days = [1, 2, 3, 4, 5]; render(); };
+  if ($('#noed')) $('#noed').onclick = () => { clear(); render(); };
+  $('#radd').onclick = async (e) => {
+    keep(); const v = (q) => ($(q) || {}).value; e.target.disabled = true;
+    try {
+      await call('add', { id: S.edit, text: S.text, who: S.who, room: S.room, kind: S.kind, pri: v('#rp'), freq: S.freq, days: S.days, dom: +v('#dom') || 1, time: v('#tm'), name: v('#nm') });
+      toast(S.edit ? 'Đã lưu' : S.freq ? 'Đã đặt lịch' : 'Đã giao việc'); clear(); await load();
+    } catch (err) { toast(err.message, 1); e.target.disabled = false; }
+  };
+  $$('[data-on]').forEach((b) => (b.onchange = () => go('job', { id: b.dataset.on, on: b.checked }, b.checked ? 'Đã bật' : 'Đã tắt')));
+  $$('[data-run]').forEach((b) => (b.onclick = () => go('job', { id: b.dataset.run, do: 'run' }, 'Đã giao làm ngay')));
+  $$('[data-ed]').forEach((b) => (b.onclick = () => { const j = D.jobs.find((x) => x.id === b.dataset.ed); clear(); Object.assign(S, { edit: j.id, who: j.who, freq: j.freq, days: j.days.length ? j.days.slice() : [1] }); render(); window.scrollTo(0, 0); }));
+  $$('[data-dl]').forEach((b) => (b.onclick = () => {
+    const j = D.jobs.find((x) => x.id === b.dataset.dl);
+    const o = modal(`<h2>Xoá việc theo lịch?</h2><p>${esc(j.name)}</p><div class="muted sm">Kết quả các lần đã làm vẫn còn.</div><div class="acts"><button class="btn gh" data-x>Thôi</button><button class="btn" id="ok">Xoá</button></div>`);
+    $('#ok', o).onclick = () => { o.remove(); go('job', { id: j.id, do: 'del' }, 'Đã xoá'); };
   }));
 };
 
-/* ---------- Hỏi ChatGPT, Gemini ---------- */
-V.hoi = () => {
-  const has = D.keys[S.prov], model = D.cfg[S.prov + (S.img ? '_img' : '')] || '';
-  return `<div class="box"><div class="sec" style="margin-top:0">Hỏi nhanh<span class="sp"></span><span class="seg"><button data-p="openai" class="${S.prov === 'openai' ? 'on' : ''}">ChatGPT</button><button data-p="gemini" class="${S.prov === 'gemini' ? 'on' : ''}">Gemini</button></span></div>
-      ${has ? '' : `<div class="note">Chưa có khoá ${S.prov === 'openai' ? 'ChatGPT' : 'Gemini'}. ${D.chi ? 'Chị vào tab Cài đặt để dán khoá.' : 'Nhờ chị dán khoá trong Cài đặt.'}</div>`}
-      <label>Câu hỏi hoặc mô tả ảnh<textarea id="q" rows="4" placeholder="${S.img ? 'VD: Ảnh món trà tắc mật ong trong ly thuỷ tinh, nền vườn xanh, ánh sáng tự nhiên, vuông' : 'VD: Viết 3 câu mở bài Facebook cho gói Trải nghiệm nông trại cuối tuần'}"></textarea></label>
-      <label class="ck"><input type="checkbox" id="im" ${S.img ? 'checked' : ''}> Tạo ảnh</label><span class="muted sm">Model: ${esc(model || 'chưa chọn')}</span>
-      <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn" id="ask" ${has ? '' : 'disabled'}>Hỏi</button></div></div>
-    <div class="sec">Đã hỏi gần đây</div>
-    ${D.chat.map((c) => `<div class="chat"><div class="muted sm">${c.prov === 'openai' ? 'ChatGPT' : 'Gemini'} · ${esc(c.model)} · ${esc(c.by)} · ${esc(c.at)}</div><div class="q">${esc(c.q)}</div>
-      ${c.a ? `<div class="a">${link(c.a)}</div>` : ''}${(c.img || []).map((u) => `<a href="${esc(u)}" target="_blank" download><img src="${esc(u)}" alt="Ảnh AI tạo"></a>`).join('')}</div>`).join('') || '<div class="empty">Chưa hỏi gì.</div>'}`;
+/* ---------- Kết quả ---------- */
+V.ketqua = () => {
+  const need = D.req.filter((r) => r['Trạng thái'] === 'Cần chị'), done = D.req.filter((r) => r['Trạng thái'] === 'Xong'), [t, ...old] = D.tong;
+  return `${t ? `<div class="sec" style="margin-top:0">Claude tổng hợp · ${esc(t.ngay)}</div><div class="box" style="white-space:pre-wrap">${link(t.text)}</div>${old.length ? `<details class="muted sm" style="margin-top:8px"><summary>Các ngày trước</summary>${old.map((x) => `<div class="rq"><b>${esc(x.ngay)}</b><p>${link(x.text)}</p></div>`).join('')}</details>` : ''}` : (D.chi ? '<div class="note" style="margin-top:0">Mỗi sáng Claude đọc kết quả ngày hôm trước của các con AI, phân tích và viết tổng hợp ở đây.</div>' : '')}
+    ${need.length ? `<div class="sec">Cần chị quyết · ${need.length}</div>${need.map(card).join('')}` : ''}
+    <div class="sec">Đã xong · ${done.length}</div>${done.slice(0, 60).map(card).join('') || '<div class="empty">Chưa có kết quả.</div>'}`;
 };
-B.hoi = () => {
-  $$('[data-p]').forEach((b) => (b.onclick = () => { S.prov = b.dataset.p; render(); }));
-  $('#im').onchange = (e) => { S.img = e.target.checked; const q = $('#q').value; render(); $('#q').value = q; };
-  $('#ask').onclick = async (e) => {
-    e.target.disabled = true; e.target.textContent = 'Đang hỏi…';
-    try { const r = await call('ask', { prov: S.prov, prompt: $('#q').value, img: S.img }); D.chat.unshift(r.chat); render(); }
-    catch (err) { toast(err.message, 1); e.target.disabled = false; e.target.textContent = 'Hỏi'; }
-  };
-};
+B.ketqua = cardBind;
 
-/* ---------- Cài đặt (chỉ chị) ---------- */
-V.caidat = () => {
-  const sel = (k, lab) => `<label>${lab}<div style="display:flex;gap:6px"><input id="m_${k}" value="${esc(D.cfg[k] || '')}" list="l_${k.split('_')[0]}" placeholder="Bấm Lấy danh sách rồi chọn"></div></label>`;
-  return `<div class="box"><div class="sec" style="margin-top:0">🔑 Khoá API</div>
-      <div class="muted sm">Chị tự dán khoá ở đây (đừng gửi khoá qua chat). Khoá lưu trên máy chủ noibo, không ai xem lại được, trang chỉ hiện 4 số cuối. Tiền dùng tính vào tài khoản ChatGPT / Google của chị.</div>
-      <label>Khoá ChatGPT (OpenAI) ${D.keys.openai ? `· đang có ${esc(D.keys.openai)}` : ''}<input id="k_openai" type="password" autocomplete="off" placeholder="${D.keys.openai ? 'Để trống = giữ khoá cũ' : 'sk-...'}"></label>
-      ${D.keys.openai ? '<label class="ck"><input type="checkbox" id="d_openai"> Xoá khoá ChatGPT</label>' : ''}
-      <label>Khoá Gemini (Google AI Studio) ${D.keys.gemini ? `· đang có ${esc(D.keys.gemini)}` : ''}<input id="k_gemini" type="password" autocomplete="off" placeholder="${D.keys.gemini ? 'Để trống = giữ khoá cũ' : 'AIza...'}"></label>
-      ${D.keys.gemini ? '<label class="ck"><input type="checkbox" id="d_gemini"> Xoá khoá Gemini</label>' : ''}
-      <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn" id="ksave">Lưu khoá</button></div></div>
-    <div class="box" style="margin-top:12px"><div class="sec" style="margin-top:0">🤖 Khoá Javis (bé My)</div>
-      <div class="muted sm">Javis trên máy chị dùng khoá này để báo khách đoàn từ Zalo/Facebook vào Phòng Sale (Phụ trách "AI chăm sóc"). ${D.javis ? 'Đang có khoá tạo lúc ' + esc(D.javis) + '. Tạo khoá mới thì khoá cũ hết dùng.' : 'Chưa có khoá.'}</div>
+/* ---------- Kết nối (chỉ chị) ---------- */
+V.ketnoi = () => `<div class="box"><div class="sec" style="margin-top:0">Các con AI đang nối</div>${['Claude', 'ChatGPT', 'Gemini'].map((w) => { const [c, t] = link1(w); return `<div class="ln"><b>${WHO[w][0]} ${w}</b><span class="pill ${c}">${esc(t)}</span></div>`; }).join('')}
+      <div class="muted sm" style="margin-top:8px">Không dùng khoá API. ChatGPT và Gemini chạy bằng tài khoản chị đã đăng nhập trong Javis trên máy chị. Máy tắt thì việc chờ, mở máy lên làm tiếp.</div></div>
+    <div class="box" style="margin-top:12px"><div class="sec" style="margin-top:0">🤖 Javis</div>
+      <div class="muted sm">Javis dùng một khoá để nhận việc AI và báo khách đoàn từ Zalo vào Phòng Sale. ${D.javis ? 'Đang có khoá tạo lúc ' + esc(D.javis) + '. Tạo khoá mới thì phải dán lại vào Javis.' : 'Chưa có khoá.'}</div>
       <div id="jvk" class="note" style="display:none;word-break:break-all"></div>
-      <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:10px">${D.javis ? '<button class="btn gh" id="jvdel">Tắt khoá</button>' : ''}<button class="btn" id="jvnew">Tạo khoá mới</button></div></div>
-    <div class="box" style="margin-top:12px"><div class="sec" style="margin-top:0">Model dùng<span class="sp"></span><button class="btn sm gh" data-ml="openai">Lấy danh sách ChatGPT</button><button class="btn sm gh" data-ml="gemini">Lấy danh sách Gemini</button></div>
-      <datalist id="l_openai"></datalist><datalist id="l_gemini"></datalist>
-      ${sel('openai', 'ChatGPT trả lời chữ')}${sel('openai_img', 'ChatGPT tạo ảnh')}${sel('gemini', 'Gemini trả lời chữ')}${sel('gemini_img', 'Gemini tạo ảnh (ảnh món quầy)')}
-      <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn" id="msave">Lưu model</button></div></div>
-    <div class="note" style="margin-top:12px">Claude chạy mỗi sáng: đọc tab "Yêu cầu AI" trong Task OS (yêu cầu ở đây tự lên đó), làm từng yêu cầu "Mới", ghi Trạng thái, Kết quả, Link. Việc sửa noibo thì Claude tự làm, tự đưa lên như mọi lần.</div>`;
-};
-B.caidat = () => {
-  $('#ksave').onclick = async (e) => {
-    e.target.disabled = true;
-    try { await call('keys', { openai: $('#k_openai').value, gemini: $('#k_gemini').value, del: { openai: !!($('#d_openai') || {}).checked, gemini: !!($('#d_gemini') || {}).checked } }); toast('Đã lưu khoá'); load(); }
-    catch (err) { toast(err.message, 1); e.target.disabled = false; }
-  };
-  $('#jvnew').onclick = async (e) => {
-    e.target.disabled = true;
-    try { const r = await call('javisKey', {}); const n = $('#jvk'); n.style.display = ''; n.innerHTML = 'Khoá mới (chỉ hiện lần này, chép dán vào Javis):<br><b>' + esc(r.key) + '</b>'; toast('Đã tạo khoá Javis'); }
-    catch (err) { toast(err.message, 1); }
-    e.target.disabled = false;
-  };
-  if ($('#jvdel')) $('#jvdel').onclick = async () => { try { await call('javisKey', { del: 1 }); toast('Đã tắt khoá Javis'); load(); } catch (err) { toast(err.message, 1); } };
-  $$('[data-ml]').forEach((b) => (b.onclick = async () => {
-    b.disabled = true;
-    try { const r = await call('models&p=' + b.dataset.ml); $('#l_' + b.dataset.ml).innerHTML = r.models.map((m) => `<option value="${esc(m)}">`).join(''); toast(`Có ${r.models.length} model. Bấm vào ô để chọn.`); }
-    catch (err) { toast(err.message, 1); }
-    b.disabled = false;
-  }));
-  $('#msave').onclick = async () => {
-    try { await call('cfg', { openai: $('#m_openai').value, openai_img: $('#m_openai_img').value, gemini: $('#m_gemini').value, gemini_img: $('#m_gemini_img').value }); toast('Đã lưu model'); load(); }
-    catch (err) { toast(err.message, 1); }
-  };
+      <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:10px">${D.javis ? '<button class="btn gh" id="jvdel">Tắt khoá</button>' : ''}<button class="btn ${D.javis ? 'gh' : ''}" id="jvnew">Tạo khoá mới</button></div></div>
+    <div class="box" style="margin-top:12px"><div class="sec" style="margin-top:0">💬 Cho ChatGPT vào thẳng đây</div>
+      <div class="muted sm">Dùng khi chị muốn hỏi ngay trong app ChatGPT: "vào Phòng AI làm việc đang chờ". ChatGPT chỉ thấy việc giao cho nó và nộp kết quả, không thấy khách, tiền, nhân sự. ${D.mcp ? 'Đường nối tạo lúc ' + esc(D.mcp) + '.' : ''}</div>
+      <div id="mck" class="note" style="display:none;word-break:break-all"></div>
+      <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:10px">${D.mcp ? '<button class="btn gh" id="mcdel">Tắt đường nối</button>' : ''}<button class="btn" id="mcnew">Tạo đường nối</button></div></div>`;
+B.ketnoi = () => {
+  const mk = (btn, a, box, html) => { $(btn).onclick = async (e) => { e.target.disabled = true; try { const r = await call(a, {}); const n = $(box); n.style.display = ''; n.innerHTML = html(r); } catch (err) { toast(err.message, 1); } e.target.disabled = false; }; };
+  mk('#jvnew', 'javisKey', '#jvk', (r) => 'Khoá mới, chỉ hiện lần này, chép dán vào Javis:<br><b>' + esc(r.key) + '</b>');
+  mk('#mcnew', 'mcpKey', '#mck', (r) => 'Chỉ hiện lần này. Trong ChatGPT trên web: Plugins › dấu + › Add custom MCP server › dán đường này vào Server URL › chọn No authentication:<br><b>' + esc(r.url) + '</b>');
+  if ($('#jvdel')) $('#jvdel').onclick = () => go('javisKey', { del: 1 }, 'Đã tắt khoá Javis');
+  if ($('#mcdel')) $('#mcdel').onclick = () => go('mcpKey', { del: 1 }, 'Đã tắt đường nối ChatGPT');
 };
 
 load();

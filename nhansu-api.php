@@ -70,6 +70,11 @@ try {
             $o['my']['dept'] = $myDept;
             $o['my']['bonus'] = array_values(array_filter($d['bonus'] ?? [], fn($r) => $myDept !== '' && in_array($r['Bộ phận'] ?? '', [$myDept, $myPos, 'Chung'], true) && ($r['Trạng thái'] ?? '') === 'Đang áp dụng'));
             if (!$chi && can($u, 'viec') && ob_on('viec')) foreach (kp_view($u, 'm')['rows'] as $r) if ($r['p'] === $u['name']) $o['my']['kpi'] = array_diff_key($r, ['miss' => 1]) + ['start' => KP_START];
+            // Chị dặn 23/12: Quản lý vận hành xem thưởng 1% theo đoàn ở đây (trước ở Hôm nay). Chỉ người nhận thấy, không kèm điểm cô chấm
+            if ($myId !== '') {
+                require_once __DIR__ . '/app/chotdoan.php';
+                if (vhb_mgr(vhb_cfg(), $staff) === $myId) $o['my']['vhb'] = vhb_mine();
+            }
             $o['my']['policy'] = preg_match('/sale|kinh doanh|booking/iu', $myDept) ? array_values(array_filter($d['policy'] ?? [], fn($r) => preg_match('/^(đang áp dụng|đã duyệt)$/iu', trim((string) ($r['Trạng thái'] ?? ''))) === 1)) : [];
             if ($full) {
                 $o['staff'] = $luong ? $staff : array_map(fn($s) => array_diff_key($s, array_flip(NS_PAY_STAFF)), $staff);

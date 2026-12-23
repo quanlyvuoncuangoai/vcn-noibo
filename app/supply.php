@@ -37,13 +37,13 @@ function sup_pending(array $s, int $after, int $maxLines = 1200): array
         if ($rows && count($rows) + count($d) > $maxLines) break;
         $src = ($l['src'] ?? '') ?: (str_starts_with((string) ($l['by'] ?? ''), 'Vận hành') ? 'vh' : 'quay');
         foreach ($d as $m => $q) {
-            $it = $mats[$m] ?? ['name' => $m, 'type' => '', 'cat' => '', 'u' => ''];
+            $it = $mats[$m] ?? ['name' => $m, 'type' => '', 'cat' => '', 'u' => '']; $f = $it['f'] ?? 1; $khu = KHO_KHU[$it['khu'] ?? ''][0] ?? ''; // g, ml ghi thành kg, lít cho dễ đọc
             $p = (float) ($l['p'][$m] ?? 0);
             $rows[] = ['Mã dòng' => ($l['code'] ?? ('W' . $id)) . '|' . $m, 'Mã phiếu' => (string) ($l['code'] ?? ''), 'Ngày giờ' => (string) ($l['at'] ?? ''), 'Loại phiếu' => SUP_KINDS[$l['k']],
                 'Nơi làm' => $src === 'vh' ? 'Vận hành' : 'Quầy', 'Người làm' => preg_replace('/^(Vận hành|Quầy) · /u', '', (string) ($l['by'] ?? '')),
-                'Mã hàng' => (string) $m, 'Tên hàng' => (string) $it['name'], 'Loại hàng' => KHO_TYPES[$it['type'] ?? ''] ?? '', 'Nhóm' => (string) ($it['cat'] ?? ''), 'ĐVT' => (string) ($it['u'] ?? ''),
-                'Số lượng' => round((float) $q, 3), 'Máy ghi trước kiểm' => isset($l['was'][$m]) ? round((float) $l['was'][$m], 3) : '',
-                'Đơn giá' => $p ?: '', 'Thành tiền' => $p && $q > 0 ? round($p * $q) : '', 'Nhà cung cấp' => (string) ($l['sup'] ?? ''), 'Tổng tiền phiếu' => (int) ($l['cost'] ?? 0) ?: '',
+                'Mã hàng' => (string) $m, 'Tên hàng' => (string) $it['name'], 'Loại hàng' => KHO_TYPES[$it['type'] ?? ''] ?? '', 'Nhóm' => $khu ?: (string) ($it['cat'] ?? ''), 'ĐVT' => (string) ($it['su'] ?? $it['u'] ?? ''),
+                'Số lượng' => round((float) $q / $f, 3), 'Máy ghi trước kiểm' => isset($l['was'][$m]) ? round((float) $l['was'][$m] / $f, 3) : '',
+                'Đơn giá' => $p ? round($p * $f, 2) : '', 'Thành tiền' => $p && $q > 0 ? round($p * $q) : '', 'Nhà cung cấp' => (string) ($l['sup'] ?? ''), 'Tổng tiền phiếu' => (int) ($l['cost'] ?? 0) ?: '',
                 'Lý do / ghi chú' => (string) ($l['ref'] ?? '')];
         }
         $last = max($last, $id);

@@ -257,6 +257,18 @@ function render() {
     <div id="body">${(V[S.tab] || V.toi)()}</div>`;
   $('#rf').onclick = () => load(true);
   (B[S.tab] || (() => {}))();
+  kpthLoad();
+}
+/** Thưởng theo KPI tháng trước, chị duyệt ở đây (23/12 chị dặn: trang KPI chỉ để tỷ lệ, không để thưởng). Máy chủ chỉ gửi tiền cho chị. */
+async function kpthLoad() {
+  const box = $('#kpth'); if (!box) return;
+  let k; try { k = (await call('kpi&ky=t', null, 'api.php')).kpi; } catch (e) { return; }
+  const rows = ((k && k.rows) || []).filter((r) => r.th && !r.th.thu && (r.th.duyet || r.th.amt)); if (!rows.length || !k.boss) return;
+  box.innerHTML = `<div class="sec">📊 Thưởng KPI tháng trước</div><div class="box list" style="margin-bottom:12px">${rows.map((r) => `<div class="li"><div class="b"><b>${esc(r.p)}</b><small>Tỷ lệ đạt ${r.score === null ? 'chưa có' : r.score + '%'}</small></div><b>${money(r.th.duyet ? r.th.duyet.amt : r.th.amt)}</b> ${r.th.duyet ? pill('Đã duyệt') : `<button class="btn sm" data-kpduyet="${esc(r.p)}">Duyệt</button>`}</div>`).join('')}</div>`;
+  box.querySelectorAll('[data-kpduyet]').forEach((b) => (b.onclick = async () => {
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Bấm lần nữa để duyệt'; return; }
+    b.disabled = true; try { await call('kpiThuong', { p: b.dataset.kpduyet, ky: 't' }, 'api.php'); toast('Đã duyệt, ghi vào People OS'); load(true); } catch (e) { toast(e.message, 1); b.disabled = false; }
+  }));
 }
 window.addEventListener('hashchange', () => { if (D) render(); });
 function badge(k) {
@@ -1358,7 +1370,7 @@ V.luong = () => {
   const g = S.ld;
   const top = `<div class="chips" style="margin:4px 0 6px">${gs.map((x) => `<button class="${x === g ? 'on' : ''}" data-ld="${esc(x)}">${esc(x)}${x === 'Chung' ? ' (cả vườn)' : ` · ${pplOfDept(x).length}`}</button>`).join('')}</div>
     <div class="chips" style="margin:0 0 12px">${subs.map(([k, n]) => `<button class="${S.ls === k ? 'on' : ''}" data-ls="${k}" style="font-size:13px">${n}</button>`).join('')}</div>`;
-  return top + (LV[S.ls] || LV.cv)(g);
+  return top + (S.ls === 'thuong' ? '<div id="kpth"></div>' : '') + (LV[S.ls] || LV.cv)(g);
 };
 const LV = {};
 LV.cv = (g) => {
@@ -1534,6 +1546,7 @@ V.toi = () => {
     ${ev.length ? `<div class="cards">${ev.map((e) => `<div class="pc"><div style="display:flex"><h3 style="flex:1">Tháng ${esc(e['Tháng'])}</h3><span class="score">${esc(e['Điểm /100'] || '—')}</span></div>${tc(e)}
       ${e['Minh chứng / link'] ? `<div class="ctx">📝 ${esc(e['Minh chứng / link'])}</div>` : ''}${e['Hành động tháng tới'] ? `<div class="note">➡️ Tháng tới: ${esc(e['Hành động tháng tới'])}</div>` : ''}
       <label>Ý kiến của em<textarea rows="2" data-note="${esc(e['Tháng'])}">${esc(e['Ý kiến nhân sự'] || '')}</textarea></label><button class="btn sm gh" style="margin-top:6px" data-notesave="${esc(e['Tháng'])}">Gửi ý kiến</button></div>`).join('')}</div>` : '<div class="box empty">Chưa có đánh giá nào được duyệt.</div>'}
+    ${vhbBox(my.vhb)}
     <div class="sec">💰 Lương (chị đã duyệt)</div>
     ${pay.length ? `<div class="box tbl"><table><thead><tr><th>Tháng</th><th class="r">Công</th><th class="r">Lương theo công</th><th class="r">Thưởng, phụ cấp</th><th class="r">Tạm ứng, trừ</th><th class="r">Còn lại</th></tr></thead><tbody>${pay.map((p) => `<tr><td>${esc(p['Tháng'])}</td><td class="r">${esc(p['Công tính lương'] || '')}</td><td class="r">${money(p['Lương theo công (đ)'])}</td><td class="r">${money(nz(p['Bonus cao điểm (đ)']) + nz(p['Thưởng kết quả duyệt (đ)']) + nz(p['Phụ cấp / bổ sung duyệt (đ)']))}</td><td class="r">${money(nz(p['Tạm ứng (đ)']) + nz(p['Khoản trừ khác hợp lệ (đ)']))}</td><td class="r"><b>${money(p['Còn lại ước tính (đ)'])}</b></td></tr>`).join('')}</tbody></table></div>` : '<div class="box empty">Chưa có kỳ lương nào được duyệt.</div>'}
     ${(my.quit || []).length ? `<div class="sec">🚪 Đơn nghỉ việc của em</div><div class="box list">${my.quit.map((x) => `<div class="li"><div class="b">Làm tới ${esc(x['Ngày làm cuối'])}<small>${esc(x['Lý do'])}</small></div>${pill(x['Trạng thái'])}${x['Trạng thái'] === 'Chờ duyệt' ? `<button class="btn sm gh" data-unq="${esc(x['Mã'])}">Rút đơn</button>` : ''}</div>`).join('')}</div>` : ''}`;
@@ -1546,6 +1559,12 @@ const kpiBox = (k) => { if (!k) return ''; const t = k.th, sc = k.score, up = t 
       ${t ? `<div><div class="sub">${t.thu ? 'Tháng này chạy thử, thưởng tính từ tháng 1/2027' : 'Thưởng tạm tính, chị duyệt đầu tháng sau'}</div><h3 style="font-size:32px;margin:0">${t.thu || t.amt === null ? '–' : money(t.amt)}</h3></div>` : ''}</div>
     <p class="sm" style="margin:10px 0 0">${k.n ? `${k.dat} đúng hẹn · ${k.tre} trễ · ${k.lai} làm lại · ${k.bo} không báo cáo` : 'Điểm đầu tiên hiện sau ngày làm đầu tiên.'}${up && !t.thu ? ` · Thêm ${up[0] - sc} điểm nữa là được ${money(up[1])}` : ''}</p>
     ${t ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">${t.bac.map(([m, a], i) => `<span class="pill ${sc !== null && sc >= m && !(i && sc >= t.bac[i - 1][0]) ? 'g' : ''}">Từ ${m} điểm: ${money(a)}</span>`).join('')}</div>` : ''}</div>`; };
+// Thưởng Quản lý vận hành theo đoàn (chị dặn 23/12: xem ở đây, không để ở Hôm nay). Máy chủ chỉ gửi cho người nhận
+const vhbBox = (v) => { if (!v) return ''; const m = v.done.filter((x) => x.ym === v.ym), sum = (a) => a.reduce((t, x) => t + x.amt, 0), d = (x) => x.date ? x.date.slice(8, 10) + '/' + x.date.slice(5, 7) : 'chưa có ngày';
+  const li = (x, p) => `<div class="li"><div class="b"><b>${esc(x.name)}</b><small>Ngày ${esc(d(x))}</small></div><b>${money(x.amt)}</b> ${pill(p)}</div>`;
+  return `<div class="sec">💵 Thưởng Quản lý vận hành · ${esc(v.rate)}% mỗi đoàn chạy đủ chương trình</div>
+    <div class="kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:4px 0 12px"><div class="pc"><div class="sub">Tháng này · ${m.length} đoàn</div><h3>${money(sum(m))}</h3></div><div class="pc"><div class="sub">Sắp có · ${v.soon.length} đoàn đã cọc</div><h3>${money(sum(v.soon))}</h3></div></div>
+    <div class="box list">${m.map((x) => li(x, x.ok ? 'Đã duyệt' : 'Chờ chị duyệt')).join('')}${v.soon.map((x) => li(x, 'Chờ đoàn đi xong')).join('')}${!m.length && !v.soon.length ? '<div class="empty">Tháng này chưa có đoàn nào.</div>' : ''}</div>`; };
 V.hoc = () => {
   const me = D.me, my = D.my || {};
   const ngoai = !me || !pathsOf(me).includes('VT03') ? H7().hoc : false; // có quyền Phòng Sale mà hồ sơ không ghi vị trí Sale: vẫn học được

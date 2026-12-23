@@ -63,6 +63,9 @@ function auto_run(string $by = 'Tự động'): array
             require_once __DIR__ . '/supply.php';
             if (sup_due()) { $r = sup_sync(); $log[] = 'supply ' . ($r['err'] ? 'lỗi: ' . $r['err'] : 'đã gửi tới phiếu ' . $r['sent']); }
         } catch (Throwable $e) { $log[] = 'supply lỗi: ' . $e->getMessage(); }
+        // Phòng AI: ra lượt việc tới giờ, gửi AI OS, đọc kết quả
+        try { require_once __DIR__ . '/ai.php'; ai_sync(); } catch (Throwable $e) { $log[] = 'phòng AI lỗi: ' . $e->getMessage(); }
+        try { require_once __DIR__ . '/pos.php'; require_once __DIR__ . '/viec.php'; kk_weekly(); } catch (Throwable $e) { $log[] = 'phiếu kiểm kho lỗi: ' . $e->getMessage(); }
         // Cọc vé web đã xác nhận → Sales OS · Đặt vé Web
         try {
             require_once __DIR__ . '/vecoc.php';

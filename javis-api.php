@@ -4,6 +4,7 @@ declare(strict_types=1);
  * Cổng cho Javis (bé My, trợ lý Zalo/Facebook trên máy chị) báo khách lên noibo.
  * Không đăng nhập: dùng khoá riêng X-Javis-Key, chị tạo ở Phòng AI › Cài đặt (máy chủ chỉ giữ bản băm).
  *   GET  javis-api.php?a=ping          kiểm khoá
+ *   POST javis-api.php?a=ai_jobs, ai_done   nhận việc và trả kết quả Phòng AI
  *   POST javis-api.php?a=lead          {name, phone, kind, need, contact, note, channel}
  * Khách đoàn (trường, mầm non, nhóm trẻ, công ty...) vào Sales Pipeline, Phụ trách "AI chăm sóc",
  * Sale bấm nhận như khách AI khác. Cùng số điện thoại trong 24 giờ thì không tạo trùng, trả mã cũ.
@@ -29,6 +30,22 @@ if ($hash === '' || $key === '' || !hash_equals($hash, hash('sha256', $key))) jv
 
 $a = $_GET['a'] ?? '';
 if ($a === 'ping') jv_out(['ok' => true, 'name' => JV_BY]);
+// 23/12: Javis nhận việc Phòng AI giao cho ChatGPT, Gemini rồi trả kết quả (tài khoản chị đã đăng nhập trên máy, không dùng khoá API)
+if (in_array($a, ['ai_jobs', 'ai_done'], true) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_once __DIR__ . '/app/ai.php';
+    $b = json_decode((string) file_get_contents('php://input'), true) ?: [];
+    try {
+        if ($a === 'ai_jobs') {
+            $on = array_values(array_intersect(['ChatGPT', 'Gemini'], (array) ($b['ready'] ?? [])));
+            ai_seen('javis', ['ready' => $on, 'note' => mb_substr((string) ($b['note'] ?? ''), 0, 200)]);
+            ai_sync();
+            jv_out(['ok' => true, 'jobs' => $on ? ai_take($on, 'Javis', true, 2) : []]);
+        }
+        $r = ai_done((string) ($b['code'] ?? ''), ['ChatGPT', 'Gemini'], 'Javis', (string) ($b['text'] ?? ''), array_filter((array) ($b['images'] ?? []), 'is_string'), (string) ($b['link'] ?? ''), (string) ($b['error'] ?? ''));
+        ai_sync();
+        jv_out(['ok' => true] + $r);
+    } catch (Throwable $e) { jv_out(['ok' => false, 'error' => $e->getMessage()], 400); }
+}
 if ($a !== 'lead' || $_SERVER['REQUEST_METHOD'] !== 'POST') jv_out(['ok' => false, 'error' => 'Không có lệnh này'], 404);
 
 $b = json_decode((string) file_get_contents('php://input'), true) ?: [];

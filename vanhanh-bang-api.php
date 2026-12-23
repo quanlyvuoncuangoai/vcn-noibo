@@ -55,7 +55,7 @@ $b = $post ? (json_decode((string) file_get_contents('php://input'), true) ?: []
 $a = (string) ($b['a'] ?? 'day');
 $date = (string) ($b['date'] ?? '');
 if ($khoOnly && !in_array($a, ['supply', 'kho', 'item', 'itemDel'], true)) vb_fail('Bạn chỉ có quyền kho', 403);
-if (!in_array($a, ['supply', 'kho', 'item', 'itemDel'], true) && (!preg_match('/^20\d\d-\d\d-\d\d$/D', $date) || date('Y-m-d', strtotime($date) ?: 0) !== $date)) vb_fail('Ngày không hợp lệ');
+if (!in_array($a, ['supply', 'kho', 'item', 'itemDel', 'kkNew', 'kkDel', 'kkRot'], true) && (!preg_match('/^20\d\d-\d\d-\d\d$/D', $date) || date('Y-m-d', strtotime($date) ?: 0) !== $date)) vb_fail('Ngày không hợp lệ');
 
 $glob = fn() => jload('vhb_glob', []) + ['camps' => [], 'reports' => []];
 // Mọi hoạt náo viên (web + People OS), kể cả bạn đã nghỉ để Vận hành sửa, dùng lại
@@ -87,17 +87,22 @@ $reply = function (array $d) use ($glob, $hnv, $staff, $leaves, $date) {
     vb_out(['ok' => true, 'day' => vb_view($d), 'camps' => $g['camps'], 'reports' => array_slice(array_reverse($g['reports']), 0, 60),
         'doneLog' => array_slice(array_reverse($g['doneLog'] ?? []), 0, 60), 'orders' => vb_orders($g), 'tpl' => ($g['tpl'] ?? []) ?: new stdClass(), 'hnv' => $hnv(), 'staff' => $staff(), 'leaves' => $leaves($date)]);
 };
-$supply = function () use ($chi) {
+$supply = function () use ($chi, $khoOnly) {
     require_once __DIR__ . '/app/pos.php';
     require_once __DIR__ . '/app/supply.php';
     try { $bm = pos_bom(); } catch (Throwable $e) { $bm = ['bom' => [], 'mats' => [], 'err' => $e->getMessage()]; }
+    require_once __DIR__ . '/app/viec.php';
+    try { kk_weekly(); } catch (Throwable $e) { /* phiếu tuần là phụ */ }
     $st = pos_stock(); $k = jload('kho_items', []);
+    // Mã gộp (đường) tính chung; món không phải hàng tồn chỉ để tên, không báo thiếu
+    foreach ((array) ($bm['bom'] ?? []) as $c => $L) foreach ($L as $i => $l) if (isset(KHO_GOP[$l['m']])) $bm['bom'][$c][$i]['m'] = KHO_GOP[$l['m']];
+    $skip = []; foreach ((array) ($bm['mats'] ?? []) as $id => $m) if (kho_skip((string) $id, $m) && !isset(KHO_GOP[$id])) $skip[$id] = ['name' => (string) $m['name'], 'u' => (string) ($m['u'] ?? '')];
     $names = [];
     foreach (pos_products() as $code => $p) if (isset(((array) ($bm['bom'] ?? []))[$code])) $names[$code] = $p['name'];
     // Hoạt động đoàn lấy từ tab Định mức: tên theo Định mức nếu 01_Master không có mã đó
     foreach ((array) ($bm['pn'] ?? []) as $code => $n) if (!isset($names[$code]) && isset(((array) ($bm['bom'] ?? []))[$code])) $names[$code] = $n;
     vb_out(['ok' => true, 'bom' => $bm['bom'] ?: new stdClass(), 'mats' => pos_items() ?: new stdClass(), 'names' => $names ?: new stdClass(),
-        'types' => KHO_TYPES, 'cats' => KHO_CATS,
+        'types' => KHO_TYPES, 'cats' => KHO_CATS, 'khu' => KHO_KHU, 'chung' => KHO_CHUNG, 'skip' => $skip ?: new stdClass(), 'kk' => ['boss' => !$khoOnly] + kk_view(),
         'qty' => $st['qty'] ?: new stdClass(), 'min' => $st['min'] ?: new stdClass(), 'log' => array_slice(array_reverse($st['log']), 0, 400),
         'alerts' => array_slice(array_reverse($k['alerts'] ?? []), 0, 40), 'last' => $st['last'] ?? '', 'err' => $bm['err'] ?? '', 'sync' => sup_status()]);
 };
@@ -124,6 +129,17 @@ if ($a === 'kho') {
         ob_push('thuchi', ['action' => 'quickEntry', 'code' => $code, 'type' => 'Chi', 'amount' => (string) $cost, 'content' => $txt, 'project' => '', 'cat' => 'Nguyên vật liệu', 'method' => (string) ($b['method'] ?? 'Tiền mặt'), 'date' => $dmy, 'by' => $by, 'raw' => $txt],
             [['op' => 'add', 'list' => 'quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => $row], ['op' => 'add', 'list' => 'fin.quick', 'key' => 'Mã nhập', 'id' => $code, 'row' => $row]], $by);
     }
+    $supply();
+}
+// Phiếu kiểm kho: tạo, huỷ, lịch xoay mỗi tuần một khu (chị dặn 23/12)
+if (in_array($a, ['kkNew', 'kkDel', 'kkRot'], true)) {
+    require_once __DIR__ . '/app/pos.php';
+    require_once __DIR__ . '/app/viec.php';
+    try {
+        if ($a === 'kkNew') kk_new((string) ($b['khu'] ?? ''), (string) ($b['who'] ?? ''), (string) ($b['due'] ?? ''), $by);
+        elseif ($a === 'kkDel') kk_cancel((string) ($b['id'] ?? ''), $by);
+        else kk_rot_save($b);
+    } catch (RuntimeException $e) { vb_fail($e->getMessage(), 409); }
     $supply();
 }
 if ($a === 'itemDel') {

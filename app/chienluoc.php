@@ -88,7 +88,8 @@ function cl_due(): bool
 /** Tìm dòng hiện tại trong Sheets (theo mã) để Apps Script kiểm đúng dòng trước khi ghi. */
 function cl_row(array $sd, string $type, string $code): int
 {
-    if ($type === 'stratEdit') { foreach ((($sd['strategy'] ?? [])['years'] ?? []) as $s) if (($s['id'] ?? '') === $code) return (int) $s['_row']; }
+    // Chiến lược vừa xoá đã bị sheet_data ẩn, nên tìm dòng trong bản đệm gốc
+    if ($type === 'stratEdit') { $raw = jload('cache', []); if (isset($raw['strategy'])) $sd = $raw; foreach ((($sd['strategy'] ?? [])['years'] ?? []) as $s) if (($s['id'] ?? '') === $code) return (int) $s['_row']; }
     if ($type === 'projEdit') { foreach (($sd['projects'] ?? []) as $p) if (($p['Project ID'] ?? '') === $code) return (int) $p['_row']; }
     if ($type === 'ideaUpdate') { foreach (($sd['ideas'] ?? []) as $i) if (($i['Mã'] ?? '') === $code) return (int) ($i['_row'] ?? 0); }
     return 0;
@@ -187,7 +188,7 @@ function cl_what(array $q): string
 {
     $b = $q['body'];
     return match ($q['type']) {
-        'stratEdit' => 'Sửa chiến lược ' . ($b['code'] ?? ''),
+        'stratEdit' => (str_starts_with((string) ($b['name'] ?? ''), '[Đã xoá]') ? 'Xoá chiến lược ' : 'Sửa chiến lược ') . ($b['code'] ?? ''),
         'projEdit' => 'Sửa dự án ' . ($b['code'] ?? ''),
         'projAdd' => 'Tạo dự án: ' . ($b['name'] ?? ''),
         'projDel' => 'Xoá dự án ' . ($b['code'] ?? '') . (($b['name'] ?? '') !== '' ? ': ' . $b['name'] : ''),
@@ -224,6 +225,23 @@ function cl_proj_del(string $code, string $name, string $by): void
     });
     cl_put('projDel', ['code' => $code, 'name' => mb_substr($name, 0, 200)], $by);
     cl_set('pdel', $code, ['at' => cl_now(), 'by' => $by, 'name' => mb_substr($name, 0, 200)]);
+}
+/** 23/12 chị dặn: chiến lược cũng xoá được (chỉ chị). Ẩn ngay trên web; Strategy OS đổi tên thành "[Đã xoá] …", Tạm dừng, không mất dòng. Dự án bên trong giữ nguyên. */
+function cl_strat_del(string $code, string $name, string $by): void
+{
+    if (preg_match('/^NEW-\d{3,}$/', $code)) {
+        cl_locked(function () use ($code) {
+            $d = cl_load();
+            foreach ($d['queue'] as $q) if (($q['body']['strategy'] ?? '') === $code) throw new RuntimeException('Chiến lược này còn dự án mới tạo bên trong, chị xoá dự án đó trước');
+            $d['queue'] = array_values(array_filter($d['queue'], fn($q) => $q['id'] !== $code));
+            jsave('chienluoc', $d);
+        });
+        return;
+    }
+    if (!preg_match('/^\d{4}-S\d{2,3}$/', $code)) throw new RuntimeException('Mã chiến lược không đúng');
+    $name = mb_substr($name, 0, 280);
+    cl_put('stratEdit', ['code' => $code, 'name' => '[Đã xoá] ' . ($name !== '' ? $name : $code), 'status' => 'Tạm dừng'], $by);
+    cl_set('sdel', $code, ['at' => cl_now(), 'by' => $by, 'name' => $name]);
 }
 /** Người không phải chị chỉ được ghi kết quả thực tế (báo cáo KPI) của dự án. */
 function cl_proj_edit_ok(array $u, array $body): bool

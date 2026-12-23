@@ -418,6 +418,13 @@ body.notchi [data-apcamp],body.notchi [data-adok]{display:none!important}
 .pick input{margin-top:3px}.pick b{display:block;font-size:13px}.pick small{display:block;color:#8a6f62;font-size:12px}.pick.on{border-color:#6b2a2a;background:#fbf1ee}
 .pick>span{flex:1;min-width:0}
 .cs.wait{color:#b3261e;font-weight:700}
+/* 23/12: bỏ mọi nút AI chạy bằng khoá API; Claude vào làm theo lịch */
+.btn.ai,[data-ai]{display:none!important}
+.qchips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.qchips button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;font:inherit;font-size:13.5px;cursor:pointer;min-height:36px}.qchips button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.bulk{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card)}.bulk.on{border-color:var(--brand)}.bulk label{display:flex;gap:6px;align-items:center;cursor:pointer}.bulk .btn:disabled{opacity:.4}
+[data-sel6],[data-selall6]{width:18px;height:18px;cursor:pointer}
+.askbox{position:fixed;inset:0;z-index:9999;background:rgba(30,20,15,.45);display:flex;align-items:center;justify-content:center;padding:16px}.askin{background:#fff;border-radius:14px;max-width:460px;width:100%;padding:18px}
+.aj th,.aj td{padding-left:6px;padding-right:6px}.dayp{position:relative;width:128px}.dayp summary{cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--card);font-size:14px}.daybox{position:absolute;z-index:20;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;min-width:250px;box-shadow:0 8px 24px rgba(0,0,0,.14)}.daybox label{display:flex;gap:8px;align-items:center;padding:6px 2px}.daybox input{width:18px;height:18px}
 .tplbox{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;font-family:inherit;font-size:13px;line-height:1.6;margin:0}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const h=c.closest('table').tHead;c.dataset.l=(h&&h.rows[0]&&h.rows[0].cells[i]&&h.rows[0].cells[i].textContent)||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -465,12 +472,12 @@ body.notchi [data-apcamp],body.notchi [data-adok]{display:none!important}
   const C = (h, t) => [h, t || 's'];
   const MAP = [
     { n: 'camps', tab: 'Chiến dịch', key: 'Mã chiến dịch', cols: { name: C('Chương trình'), aud: C('Khách hàng'), obj: C('Mục tiêu'), prio: C('Ưu tiên'), status: C('Trạng thái'), doc: C('Nguồn / tài liệu'), owner: C('Phụ trách'), month: C('Tháng trọng tâm'), out: C('Đầu ra tháng'), proj: C('Strategy ID'), prods: C('Product ID', 'a'), start: C('Ngày bắt đầu', 'd'), end: C('Ngày kết thúc', 'd'), kpi: C('KPI dự kiến'), type: C('Loại chiến dịch'), msg: C('Thông điệp'), cta: C('CTA'), kw: C('Từ khoá'), insight: C('Insight'), goal: C('Goal'), drive: C('Drive Folder ID'), apAt: C('Chị duyệt lúc'), offers: C('Mã ưu đãi', 'a') } },
-    { n: 'nd', tab: 'Nội dung', key: 'Mã nội dung', cols: { cd: C('Mã chiến dịch'), type: C('Định dạng'), title: C('Chủ đề'), body: C('Caption / bài hoàn chỉnh'), hook: C('Hook'), cta: C('CTA nội dung'), owner: C('Phụ trách'), final: C('File đăng cuối'), ch: C('Kênh'), st: C('Bước (web)', 'wf'), date: C('Ngày đăng', 'd'), time: C('Giờ đăng', 't') } },
-    { n: 'bd', tab: 'Dựng video', key: 'Mã bản dựng', cols: { hook: C('Hook'), cta: C('CTA'), story: C('Thứ tự cảnh'), dur: C('Thời lượng (giây)'), osd: C('Phụ đề'), music: C('Âm thanh'), ratio: C('Tỷ lệ'), due: C('Hạn dựng', 'd'), fsrc: C('Footage gốc'), fedit: C('Link bản nháp'), final: C('Link final'), st: C('Bước (web)', 'wf') } },
+    { n: 'nd', tab: 'Nội dung', key: 'Mã nội dung', cols: { cd: C('Mã chiến dịch'), type: C('Định dạng'), title: C('Chủ đề'), body: C('Caption / bài hoàn chỉnh'), hook: C('Hook'), cta: C('CTA nội dung'), owner: C('Phụ trách'), final: C('File đăng cuối'), ch: C('Kênh'), st: C('Bước (web)', 'wf'), date: C('Ngày đăng', 'd'), time: C('Giờ đăng', 't'), purl: C('Link bài đã đăng'), mv: C('Lượt xem', 'n'), ml: C('Lượt thích', 'n'), mc: C('Bình luận', 'n'), ms: C('Chia sẻ', 'n'), mm: C('Tin nhắn', 'n'), md: C('Ngày đo', 'd') } },
+    { n: 'bd', tab: 'Dựng video', key: 'Mã bản dựng', cols: { hook: C('Hook'), cta: C('CTA'), story: C('Thứ tự cảnh'), dur: C('Thời lượng (giây)'), osd: C('Phụ đề'), music: C('Âm thanh'), ratio: C('Tỷ lệ'), due: C('Hạn dựng', 'd'), fsrc: C('Footage gốc'), fedit: C('Link bản nháp'), final: C('Link final'), st: C('Bước (web)', 'wf'), purl: C('Link bài đã đăng'), mv: C('Lượt xem', 'n'), ml: C('Lượt thích', 'n'), mc: C('Bình luận', 'n'), ms: C('Chia sẻ', 'n'), mm: C('Tin nhắn', 'n'), md: C('Ngày đo', 'd') } },
     { n: 'scenes', tab: 'Cảnh quay & ảnh cần', key: 'Mã', cols: { name: C('Cảnh quay / ảnh cần'), kind: C('Loại'), cd: C('Chiến dịch'), use: C('Dùng cho'), who: C('Phụ trách'), due: C('Hạn', 'd'), st: C('Trạng thái') } },
     { n: 'assets', tab: 'Kho tư liệu', key: 'Mã tư liệu', cols: { name: C('Tên tư liệu'), kind: C('Loại'), url: C('Link thư mục / file'), prog: C('Chương trình'), right: C('Quyền sử dụng'), prod: C('Product ID / Activity ID'), cd: C('Mã chiến dịch') } },
     { n: 'offers', tab: 'Mã ưu đãi', key: 'Mã', cols: { name: C('Tên ưu đãi'), kind: C('Loại giảm'), val: C('Mức'), who: C('Áp cho ai'), min: C('Từ bao nhiêu khách'), pkg: C('Gói áp dụng'), from: C('Từ ngày', 'd'), to: C('Đến ngày', 'd'), stack: C('Cộng dồn'), right: C('Quyền áp'), st: C('Tình trạng'), note: C('Ghi chú'), by: C('Người tạo'), cd: C('Thuộc chiến dịch'), lt: C('Gắn loại'), lid: C('Gắn mã'), url: C('Link') } },
-    { n: 'ads', tab: 'Quảng cáo', key: 'Mã quảng cáo', cols: { ct: C('Mã nội dung'), cd: C('Mã chiến dịch'), ch: C('Kênh'), obj: C('Mục tiêu'), from: C('Bắt đầu', 'd'), to: C('Kết thúc', 'd'), total: C('Dự kiến (đ)', 'n'), spent: C('Thực chi (đ)', 'n'), st: C('Bước (web)', 'awf') } },
+    { n: 'ads', tab: 'Quảng cáo', key: 'Mã quảng cáo', cols: { ct: C('Mã nội dung'), cd: C('Mã chiến dịch'), ch: C('Kênh'), obj: C('Mục tiêu'), from: C('Bắt đầu', 'd'), to: C('Kết thúc', 'd'), total: C('Dự kiến (đ)', 'n'), spent: C('Thực chi (đ)', 'n'), st: C('Bước (web)', 'awf'), setup: C('Hẹn setup') } },
     { n: 'lib', tab: 'Bài mẫu', key: 'Mã', cols: { kind: C('Loại'), title: C('Tiêu đề'), ch: C('Kênh'), cd: C('Chiến dịch'), hook: C('Hook'), cta: C('CTA'), struct: C('Cấu trúc'), body: C('Nội dung'), why: C('Vì sao hiệu quả') } },
     { n: 'reqs', tab: 'Yêu cầu các phòng', key: 'Mã', cols: { from: C('Phòng gửi'), by: C('Người gửi'), title: C('Cần Marketing làm gì'), why: C('Bối cảnh'), proj: C('Mã dự án'), prods: C('Sản phẩm', 'a'), due: C('Cần trước', 'd'), link: C('Link báo cáo / tài liệu'), st: C('Tình trạng'), cd: C('Chiến dịch'), at: C('Gửi lúc'), srcK: C('Nguồn'), idea: C('Idea ID'), strat: C('Strategy ID'), img: C('Ảnh'), prop: C('Người đề xuất'), prio: C('Ưu tiên'), next: C('Bước tiếp') } },
     { n: 'tclips', tab: 'Trend tuần', key: 'Mã', fixed: { 'Loại': 'Clip' }, cols: { url: C('Link'), plat: C('Nền tảng'), acc: C('Kênh đăng'), views: C('View'), shares: C('Share'), desc: C('Mô tả'), ana: C('AI đọc'), cd: C('Chiến dịch'), st: C('Tình trạng') } },
@@ -482,13 +489,13 @@ body.notchi [data-apcamp],body.notchi [data-adok]{display:none!important}
     { n: 'aiLog', tab: 'Nhật ký AI', key: 'Mã', cols: { at: C('Lúc'), task: C('Việc'), ctx: C('Gắn với'), out: C('Kết quả'), st: C('Ghi chú') } },
   ];
   const M = Object.fromEntries(MAP.map((m) => [m.n, m]));
-  const CFG = { 'Khung đọc clip': 'readFw', 'Lịch đăng theo kênh': 'sched' };
+  const CFG = { 'Khung đọc clip': 'readFw', 'Lịch đăng theo kênh': 'sched', 'Nguồn dò trend': 'trendCfg' };
   const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
   // Danh sách [id, bản ghi] hiện có trong DB cho từng nhóm
   const LIST = {
     camps: (DB) => DB.camps.map((c) => [c.id, Object.assign({}, c, { _plan: DB.plans[c.id] || null })]),
-    nd: (DB) => DB.contents.filter((c) => !/^(BD-|TASK-)/.test(c.id)).map((c) => [c.id, c]),
-    bd: (DB) => DB.contents.filter((c) => /^BD-/.test(c.id)).map((c) => [c.id, c]),
+    nd: (DB) => DB.contents.concat(DB.trash || []).filter((c) => !/^(BD-|TASK-)/.test(c.id)).map((c) => [c.id, c]),
+    bd: (DB) => DB.contents.concat(DB.trash || []).filter((c) => /^BD-/.test(c.id)).map((c) => [c.id, c]),
     scenes: (DB) => DB.scenes.map((c) => [c.id, c]), assets: (DB) => DB.assets.map((c) => [c.id, c]), offers: (DB) => DB.offers.map((c) => [c.id, c]),
     ads: (DB) => DB.ads.map((c) => [c.id, c]), lib: (DB) => DB.lib.map((c) => [c.id, c]), reqs: (DB) => (DB.reqs || []).filter((r) => !r.isDemo).map((c) => [c.id, c]),
     tclips: (DB) => (DB.tclips || []).filter((r) => !r.isDemo).map((c) => [c.id, c]),
@@ -545,6 +552,8 @@ body.notchi [data-apcamp],body.notchi [data-adok]{display:none!important}
     const tk = Object.fromEntries(tasks.map((t) => [t.id, t]));
     const live = (SEED.contents || []).filter((c) => /^TASK-/.test(c.id) && tk[c.id] && tk[c.id].st !== 'Hoàn thành').map((c) => Object.assign({}, c, { owner: tk[c.id].who, due: tk[c.id].due || c.due }));
     DB.contents = cont(M.nd, 'Mã nội dung').concat(cont(M.bd, 'Mã bản dựng'), live);
+    // 23/12: nội dung chị xoá không mất dòng trên Sheet, chỉ ghi "Đã xoá" ở cột Bước (web); lấy lại được
+    DB.trash = DB.contents.filter((c) => c.del); DB.contents = DB.contents.filter((c) => !c.del);
     DB.tasks = tasks;
     const simple = (m, arr) => { const sb = seedBy(arr); return rows(m).map((r) => { const id = String(r[m.key]).trim(); const c = fromRow(m, r, sb[id] || { id }); c.id = id; return c; }); };
     DB.scenes = simple(M.scenes, SEED.scenes); DB.assets = simple(M.assets, SEED.assets);
@@ -583,6 +592,8 @@ body.notchi [data-apcamp],body.notchi [data-adok]{display:none!important}
         const prev = SNAP[n][id] ? JSON.parse(SNAP[n][id]) : {};
         const cols = Object.assign({}, m.fixed || {}); const all = {};
         Object.entries(m.cols).forEach(([f, [h, t]]) => { const w = CV[t].w(r[f]); all[h] = w; if (JSON.stringify(prev[f]) !== JSON.stringify(r[f])) cols[h] = w; });
+        if ((r.del || '') !== (prev.del || '')) { cols['Bước (web)'] = r.del ? 'Đã xoá' : all['Bước (web)']; }
+        if (r.del) all['Bước (web)'] = 'Đã xoá';
         const o = JSON.parse(s); o._cols = all; cols['Dữ liệu web'] = JSON.stringify(o);
         pending[m.tab + '|' + id] = { tab: m.tab, id: String(id), cols, n, s };
       });
@@ -2077,7 +2088,7 @@ function vKho() {
 
 /* ---------- Bài & live: mở để sửa đủ ---------- */
 const LIVE_F2 = [{ k: 'title', l: 'Tiêu đề buổi live', w: 1 }, { k: 'cd', l: 'Chiến dịch', t: 'sel', o: optCamps }, { k: 'type', l: 'Loại', t: 'sel', o: TYPES }, { k: 'date', l: 'Ngày live', t: 'date' }, { k: 'time', l: 'Giờ bắt đầu', t: 'time' }, { k: 'idea', l: 'Ý tưởng chính', t: 'area' }, { k: 'tl', l: 'Kịch bản theo phút (mỗi dòng một mốc)', t: 'area' }, { k: 'gifts', l: 'Mã quà tặng (nhiều mã, cách nhau dấu phẩy)', w: 1 }, { k: 'cta', l: 'CTA', w: 1 }];
-function openContent(id) {
+function openContentV4(id) {
   const c = DB.contents.find((x) => x.id === id); if (!c) return;
   if (!c.owner) c.owner = OWNER;
   const live = isLive(c), clip = isClip(c) && !live;
@@ -2124,7 +2135,7 @@ function adForm(a) {
   <h3>2. Yêu cầu</h3><div class="fld">${inp('obj', 'Mục tiêu', 'text', 'Tin nhắn, booking, đơn giỏ hàng…')}<label>Kênh${sel('ch', ['Facebook', 'TikTok', 'YouTube', 'Google'].map((x) => [x, x]))}</label>${inp('aud', 'Đối tượng')}${inp('geo', 'Khu vực')}${inp('age', 'Độ tuổi')}${inp('cta', 'CTA')}${inp('day', 'Ngân sách / ngày (đ)', 'number')}${inp('total', 'Tổng ngân sách, trần chi (đ)', 'number')}${inp('from', 'Bắt đầu', 'date')}${inp('to', 'Kết thúc', 'date')}${inp('lp', 'Trang đích', 'url', 'https://vuoncuangoai.com/…')}<label>Phụ trách${sel('owner', PEOPLE.map((x) => [x, x || '— Chọn —']))}</label></div>
   <p class="hint">AI không tự tăng ngân sách, không chạy vượt trần chi. Quảng cáo chỉ chạy khi chị duyệt.</p>`;
 }
-function openAd(id) {
+function openAdV4(id) {
   const a = DB.ads.find((x) => x.id === id); if (!a) return;
   if (!a.st && !a.obj && !a.aud && !a._tpl) { Object.entries(AD_TPL).forEach(([k, v]) => { if (a[k] === '' || a[k] === undefined || a[k] === 0) a[k] = v; }); a._tpl = 1; }
   drawer(`${esc(a.obj || 'Đề xuất quảng cáo')}<div class="sm mute" style="font-weight:400;margin-top:4px">${esc(a.id)} · ${esc(AWF[a.st])}</div>`, adForm(a),
@@ -2134,7 +2145,7 @@ function adsTable(arr) {
   if (!arr.length) return '<div class="empty"><b>Chưa có đề xuất quảng cáo</b>Bấm “+ Đề xuất quảng cáo”, chọn chiến dịch và bài muốn chạy.</div>';
   return `<div class="tw"><table class="stack"><thead><tr><th>Đề xuất</th><th>Kênh</th><th>Bài chạy</th><th>Ngân sách</th><th>Thời gian</th><th>Trạng thái</th></tr></thead><tbody>${arr.map((a) => `<tr class="click" data-ad="${esc(a.id)}"><td><b>${esc(a.obj || 'Chưa ghi mục tiêu')}</b><div class="sm mute">${esc(a.id)} · ${esc(a.cd || 'chưa chọn chiến dịch')}</div></td><td>${chT(a.ch)}</td><td class="sm">${adCts(a).length} bài</td><td class="sm">${money(a.day)}/ngày<br><b>${money(a.total)}</b> tổng</td><td class="sm">${a.from ? `${vd(a.from)} – ${vd(a.to)}` : '—'}</td><td><span class="tag ${a.st === 3 ? 'r' : a.st >= 4 ? 'g' : ''}">${esc(AWF[a.st])}</span></td></tr>`).join('')}</tbody></table></div>`;
 }
-function vQuangcao() {
+function vQuangcaoV4() {
   const a = DB.ads; const appr = a.filter((x) => x.st >= 4).reduce((s, x) => s + Number(x.total || 0), 0);
   const tpl = adText(Object.assign({ id: '(mẫu)', cd: '', cts: [] }, AD_TPL));
   return sec('qc', 'Đề xuất quảng cáo', `<div class="stats"><div><b>${a.length}</b><span>Đề xuất</span></div><div><b>${a.filter((x) => x.st === 3).length}</b><span>Chờ chị duyệt</span></div><div><b>${money(appr)}</b><span>Ngân sách đã duyệt</span></div></div>
@@ -2149,14 +2160,14 @@ function calCamp(mon) {
 }
 
 /* ---------- Trend: chỉ báo cáo ---------- */
-function vTrendTab() {
+function vTrendTabV4() {
   ensureTrend(); const tr = DB.trends || []; const read = (DB.tclips || []).filter((r) => r.ana && !r.isDemo), wait = (DB.tclips || []).filter((r) => !r.ana && !r.isDemo && (r.url || r.desc || r.acc));
   return sec('tr-rep', 'Báo cáo trend tuần, tháng', tr.length ? `<div class="quote">${esc(tr[0].text || '').replace(/\n/g, '<br>')}</div><p class="hint">Tuần từ ${vd(tr[0].week)}${tr[0].at ? ' · gom lúc ' + esc(tr[0].at) : ''}${tr[0].n ? ` · ${tr[0].n} clip` : ''}</p>${tr.slice(1, 8).map((x) => `<details class="more"><summary>Tuần từ ${vd(x.week)}</summary><div class="quote">${esc(x.text || '').replace(/\n/g, '<br>')}</div></details>`).join('')}`
-    : '<div class="empty"><b>Chưa có báo cáo trend</b>AI (Gemini) dò trend theo Lịch AI ở Cài đặt, ghi vào Marketing OS tab Trend tuần, hiện ở đây.</div>')
-  + sec('tr-clip', 'AI đọc clip hằng ngày', read.length ? `<div class="tw"><table class="stack"><thead><tr><th>Clip</th><th>Nền tảng</th><th>AI đọc</th></tr></thead><tbody>${read.map((r) => `<tr class="click" data-tc="${esc(r.id)}"><td><b>${esc(short(r.desc || r.url || r.id, 60))}</b><div class="sm mute">${esc(r.id)}${r.date ? ' · ' + vd(r.date) : ''}</div></td><td class="sm">${esc(r.plat)}</td><td class="sm">${esc(short(r.ana, 160))}</td></tr>`).join('')}</tbody></table></div>`
-    : '<div class="empty"><b>Chưa có clip nào được đọc</b>AI đọc clip theo khung ở Cài đặt, chạy hằng ngày.</div>', `<button class="btn sm gh" data-newtc>+ Gửi clip cho AI đọc</button>`)
-  + (wait.length ? sec('tr-wait', `Clip đang chờ AI đọc · ${wait.length}`, `<div class="tw"><table class="stack"><thead><tr><th>Clip</th><th>Nền tảng</th><th>Chiến dịch</th></tr></thead><tbody>${wait.map((r) => `<tr class="click" data-tc="${esc(r.id)}"><td><b>${esc(short(r.desc || r.url || r.id, 60))}</b><div class="sm mute">${esc(r.id)}${r.acc ? ' · ' + esc(r.acc) : ''}</div></td><td class="sm">${esc(r.plat)}</td><td class="sm">${esc(r.cd || '')}</td></tr>`).join('')}</tbody></table></div>`) : '')
-  + `<p class="hint">Cách AI đọc clip và giờ chạy chỉnh ở <a href="#caidat">Cài đặt</a>.</p>`;
+    : '<div class="empty"><b>Chưa có báo cáo trend</b>Claude dò trend theo thông tin ở trên và lịch ở Cài đặt, ghi vào Marketing OS tab Trend tuần, hiện ở đây.</div>')
+  + sec('tr-clip', 'Clip Claude đã đọc', read.length ? `<div class="tw"><table class="stack"><thead><tr><th>Clip</th><th>Nền tảng</th><th>Claude đọc</th></tr></thead><tbody>${read.map((r) => `<tr class="click" data-tc="${esc(r.id)}"><td><b>${esc(short(r.desc || r.url || r.id, 60))}</b><div class="sm mute">${esc(r.id)}${r.date ? ' · ' + vd(r.date) : ''}</div></td><td class="sm">${esc(r.plat)}</td><td class="sm">${esc(short(r.ana, 160))}</td></tr>`).join('')}</tbody></table></div>`
+    : '<div class="empty"><b>Chưa có clip nào được đọc</b>Claude đọc clip theo khung ở Cài đặt.</div>', `<button class="btn sm gh" data-newtc>+ Gửi clip cho Claude đọc</button>`)
+  + (wait.length ? sec('tr-wait', `Clip đang chờ Claude đọc · ${wait.length}`, `<div class="tw"><table class="stack"><thead><tr><th>Clip</th><th>Nền tảng</th><th>Chiến dịch</th></tr></thead><tbody>${wait.map((r) => `<tr class="click" data-tc="${esc(r.id)}"><td><b>${esc(short(r.desc || r.url || r.id, 60))}</b><div class="sm mute">${esc(r.id)}${r.acc ? ' · ' + esc(r.acc) : ''}</div></td><td class="sm">${esc(r.plat)}</td><td class="sm">${esc(r.cd || '')}</td></tr>`).join('')}</tbody></table></div>`) : '')
+  + `<p class="hint">Cách Claude đọc clip và giờ chạy chỉnh ở <a href="#caidat">Cài đặt</a>.</p>`;
 }
 
 /* ---------- Cài đặt: kết nối, phân quyền, lịch AI ---------- */
@@ -2169,17 +2180,15 @@ function vCaidat() {
     ['Task OS', 'Việc Marketing (Bộ phận Marketing). Tạo việc ghi thẳng Bảng việc.', okT(DB.tasks.length, 'Đã nối', 'Chưa đọc được'), `${DB.tasks.filter((t) => /Marketing/.test(t.dept || '')).length} việc Marketing`, ''],
     ['Product OS', 'Sản phẩm, giá để gắn vào chiến dịch, live.', okT(L.cat, 'Đã nối', 'Chưa đọc được'), `${(L.cat || []).length} sản phẩm`, ''],
     ['Google Drive', 'Tạo thư mục ảnh riêng cho chiến dịch không gắn dự án.', okT(true, 'Đã nối', ''), 'Qua Apps Script', ''],
-    ['Claude API', 'Nút AI viết, AI lên danh sách, phân tích 7:00.', okT(L.ai, 'Đã có khoá', 'Chưa có khoá'), L.ai ? 'Khoá để ở Apps Script, không để trên web' : 'Chị tạo khoá, dán vào Script properties ANTHROPIC_API_KEY', ''],
-    ['Gemini, ChatGPT', 'Dò trend, tạo ảnh.', okT(false, '', 'Chưa nối'), 'Đang làm ngoài web', ''],
     ['Meta Ads, TikTok Ads', 'Chạy và đo quảng cáo.', okT(false, '', 'Chưa nối'), 'Đề xuất trên web, chạy tay sau khi chị duyệt', ''],
   ];
-  const perm = [['Chị Thương (quản lý)', 'Xem, sửa mọi thứ; duyệt chiến dịch, tiêu đề, thành phẩm, ngân sách quảng cáo', 'Có'], ['Nhân viên Marketing', 'Xem chiến dịch, sửa bài, clip, cảnh quay, tư liệu; không duyệt', 'Chưa mở'], ['Phòng Sale', 'Đọc mã ưu đãi (qua báo giá)', 'Có, ở Phòng Sale'], ['Phòng Chiến lược', 'Gửi yêu cầu cho Marketing, đọc kết quả duyệt chiến dịch, sửa định hướng chung', 'Có, ở Phòng Chiến lược'], ['AI', 'Đọc, viết nháp; không tự đăng, không tự tăng ngân sách', 'Theo Lịch AI']];
+  const perm = [['Chị Thương (quản lý)', 'Xem, sửa mọi thứ; duyệt chiến dịch, tiêu đề, thành phẩm, ngân sách quảng cáo', 'Có'], ['Nhân viên Marketing', 'Xem chiến dịch, sửa bài, clip, cảnh quay, tư liệu; không duyệt', 'Chưa mở'], ['Phòng Sale', 'Đọc mã ưu đãi (qua báo giá)', 'Có, ở Phòng Sale'], ['Phòng Chiến lược', 'Gửi yêu cầu cho Marketing, đọc kết quả duyệt chiến dịch, sửa định hướng chung', 'Có, ở Phòng Chiến lược'], ['Claude', 'Đọc, viết nháp; không tự đăng, không tự tăng ngân sách', 'Theo lịch ở Cài đặt']];
   return sec('cfg-conn', 'Kết nối', `<div class="tw"><table class="stack"><thead><tr><th>Hệ thống</th><th>Dùng để</th><th>Tình trạng</th><th>Chi tiết</th><th></th></tr></thead><tbody>${conn.map(([a, b, c, d, e]) => `<tr><td><b>${a}</b></td><td class="sm">${b}</td><td>${c}</td><td class="sm">${d}</td><td>${e}</td></tr>`).join('')}</tbody></table></div>
     <p class="hint">Không có ô nào báo “đã nối” khi chưa nối thật. Kênh đăng (Facebook, TikTok…) xem ở bảng dưới.</p>`)
   + sec('cfg-perm', 'Phân quyền', `<div class="tw"><table class="stack"><thead><tr><th>Ai</th><th>Được làm gì</th><th>Hiện nay</th></tr></thead><tbody>${perm.map(([a, b, c]) => `<tr><td><b>${a}</b></td><td class="sm">${b}</td><td><span class="tag ${/^Có/.test(c) ? 'g' : ''}">${c}</span></td></tr>`).join('')}</tbody></table></div>
     <p class="hint">Phòng Marketing trên web hiện chỉ chị mở được (quyền “marketing”). Muốn mở cho nhân viên Marketing, chị báo em để thêm quyền chỉ xem, sửa, không duyệt.</p>`)
   + vAiJobs()
-  + `<div class="g2">${sec('cfg-fw', 'AI đọc mỗi clip theo các ý này', `<ol class="fw">${DB.readFw.map(([a, b], i) => `<li><input data-fw="${i}|0" value="${esc(a)}" aria-label="Mục ${i + 1}"><textarea data-fw="${i}|1" rows="2" aria-label="Cách đọc mục ${i + 1}">${esc(b)}</textarea></li>`).join('')}</ol>`, `<button class="btn sm gh" data-fwadd>+ Mục</button>`)}
+  + `<div class="g2">${sec('cfg-fw', 'Claude đọc mỗi clip theo các ý này', `<ol class="fw">${DB.readFw.map(([a, b], i) => `<li><input data-fw="${i}|0" value="${esc(a)}" aria-label="Mục ${i + 1}"><textarea data-fw="${i}|1" rows="2" aria-label="Cách đọc mục ${i + 1}">${esc(b)}</textarea></li>`).join('')}</ol>`, `<button class="btn sm gh" data-fwadd>+ Mục</button>`)}
     ${sec('cfg-ch', 'Kênh đăng', `<div class="tw"><table class="stack"><tbody>${DB.channels.map((c) => `<tr><td><b>${esc(c.name)}</b><div class="sm mute">${esc(c.acc)}</div></td><td class="sm">${esc(c.kpi)}</td><td><span class="tag">${esc(c.conn || '—')}</span></td></tr>`).join('')}</tbody></table></div><p class="hint">Lấy từ Marketing OS tab Kênh và công cụ. Giờ đăng tự động chỉnh ở Kênh & Lịch.</p>`)}</div>`;
 }
 
@@ -2404,7 +2413,7 @@ function bcSelects() {
   const cs = DB.camps.filter((c) => !f.proj || projIds(c).includes(f.proj)).map((c) => ({ id: c.id, name: c.name, run: RUN_C.test(c.status), draft: DRAFT_C.test(c.status) }));
   return `<select data-f="bc.proj" aria-label="Dự án"><option value="">Tất cả dự án</option>${grp(ps, f.proj)}</select><select data-f="bc.cd" aria-label="Chiến dịch"><option value="">Tất cả chiến dịch</option>${grp(cs, f.cd)}</select>`;
 }
-function filteredContents() {
+function filteredContents5() {
   const f = UI.f.bc || {}; const K = UI.bcKind || 'all';
   let a = DB.contents.filter((c) => (K === 'all' || (K === 'live' ? isLive(c) : K === 'clip' ? isClip(c) && !isLive(c) : !isClip(c) && !isLive(c)))
     && (!f.proj || projIds(camp(c.cd) || {}).includes(f.proj)) && (!f.cd || c.cd === f.cd) && (!f.ch || c.ch === f.ch) && (!f.type || c.type === f.type)
@@ -2422,6 +2431,214 @@ document.addEventListener('click', (e) => {
   if (d.bcst) { UI.bcSt = d.bcst; UI.f.bc = Object.assign(UI.f.bc || {}, { cd: '', proj: '' }); return rr(); }
   if (d.bcpick !== undefined) { const [k, id] = d.bcpick.split('|'); UI.f.bc = Object.assign(UI.f.bc || {}, { cd: k === 'cd' ? id : '', proj: k === 'da' ? id : '' }); return rr(); }
 });
+
+/* ===== Phòng Marketing vòng 6 (góp ý chị 23/12 tối) =====
+ * Ghép sau v5.js. Hàm khai báo lại ở đây thay hàm cùng tên ở trước.
+ * - Bài & Clip: duyệt xong thì đóng luôn; chọn nhiều để duyệt, yêu cầu sửa, xoá (bảng và Kanban); mục đã xoá lấy lại được.
+ * - Đo: bài đã đăng ghi link và số đo; quá 3 ngày chưa có số thì vào "Cần đo".
+ * - Quảng cáo: hẹn giờ lên setup với chị, tạo việc nhắc ở Hôm nay.
+ * - Trend: bảng nguồn để Claude dò theo.
+ * - Bỏ các nút AI chạy bằng khoá API; Claude vào làm theo Lịch AI. Ngày trong Lịch AI chọn bằng ô tích.
+ */
+const ND_X = ['Chưa có tiêu đề', 'Chờ chị duyệt', 'Cần đo'];
+const MEA_F = [['mv', 'Lượt xem'], ['ml', 'Lượt thích'], ['mc', 'Bình luận'], ['ms', 'Chia sẻ'], ['mm', 'Tin nhắn, khách hỏi']];
+const hasMea = (c) => MEA_F.some(([k]) => c[k] !== undefined && c[k] !== '' && c[k] !== null);
+/** Bài đã đăng, qua 3 ngày mà chưa có số đo. Chưa ghi ngày đăng thì cần đo luôn. */
+const needMea = (c) => (c.st === 11 || c.st === 12) && !hasMea(c) && (!c.date || c.date <= ymd(addD(TODAY, -3)));
+const noTitle = (c) => !String(c.title || '').trim();
+const quickOf = { 'Chưa có tiêu đề': noTitle, 'Chờ chị duyệt': (c) => isAppr(c.st), 'Cần đo': needMea };
+
+/** Hỏi lại ngay trên trang (app Claude không hiện hộp hỏi của trình duyệt). */
+function askBox(title, body, okLabel, danger) {
+  return new Promise((res) => {
+    const el = document.createElement('div'); el.className = 'askbox';
+    el.innerHTML = `<div class="askin"><b>${esc(title)}</b><div class="sm">${body}</div><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn gh" data-askno>Thôi</button><button class="btn ${danger ? 'no' : ''}" data-askyes>${esc(okLabel)}</button></div></div>`;
+    el.addEventListener('click', (e) => { e.stopPropagation(); const y = e.target.closest('[data-askyes]'), n = e.target === el || e.target.closest('[data-askno]'); if (y || n) { el.remove(); res(!!y); } });
+    document.body.appendChild(el); el.querySelector('[data-askyes]').focus();
+  });
+}
+
+/* ---------- Bài & Clip ---------- */
+const baseFiltered = filteredContents5;
+function filteredContents() { const q = quickOf[UI.bcQ]; const a = baseFiltered(); return q ? a.filter(q) : a; }
+/** Chỉ tính mục đang chọn mà còn thấy trên màn hình: lọc khác đi thì không xoá nhầm mục bị ẩn. */
+const selShown = () => { const s = new Set(UI.sel || []); return filteredContents().filter((c) => s.has(c.id)); };
+function vBaiclip() {
+  const f = UI.f.bc || {}; const K = UI.bcKind || 'all'; const Q = UI.bcQ || '';
+  if (UI.bcView === 'xoa') return vTrash();
+  const arr = filteredContents(), S1 = selShown(), on = new Set(S1.map((c) => c.id));
+  const sel = (k, opts, ph) => `<select data-f="bc.${k}" aria-label="${ph}"><option value="">${ph}</option>${opts.map((o) => { const [v, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${String(f[k] ?? '') === String(v) ? ' selected' : ''}>${esc(t)}</option>`; }).join('')}</select>`;
+  const cnt = (k) => DB.contents.filter((c) => k === 'all' ? true : k === 'live' ? isLive(c) : k === 'clip' ? isClip(c) && !isLive(c) : !isClip(c) && !isLive(c)).length;
+  const kinds = `<div class="gtabs" style="margin-bottom:12px">${[['all', 'Tất cả'], ['bai', 'Bài'], ['clip', 'Clip'], ['live', 'Livestream']].map(([k, l]) => `<button data-bck="${k}" class="${K === k ? 'on' : ''}">${l} <small>${cnt(k)}</small></button>`).join('')}</div>`;
+  const quick = `<div class="qchips">${ND_X.map((l) => { const n = DB.contents.filter(quickOf[l]).length; return `<button data-bcq="${esc(l)}" class="${Q === l ? 'on' : ''}">${esc(l)} <b>${n}</b></button>`; }).join('')}</div>`;
+  const filt = `<div class="filters"><input type="search" placeholder="Tìm tiêu đề, mã" data-f="bc.q" value="${esc(f.q || '')}">
+    ${bcSelects()}${sel('prod', DB.prods.map((p) => [p.id, p.name]), 'Sản phẩm')}${sel('ch', CHS, 'Kênh')}${sel('type', TYPES, 'Loại')}${sel('st', WF.map((w, i) => [String(i), `${i + 1}. ${w}`]), 'Trạng thái')}
+    <input type="date" data-f="bc.date" value="${esc(f.date || '')}" aria-label="Ngày đăng"><button class="btn sm gh" data-clearf6>Bỏ lọc</button></div>`;
+  const ap = S1.filter((c) => isAppr(c.st)).length;
+  const bulk = `<div class="bulk${S1.length ? ' on' : ''}"><label class="sm"><input type="checkbox" data-selall6${arr.length && S1.length === arr.length ? ' checked' : ''}> Chọn hết ${arr.length}</label><b class="sm">${S1.length} đang chọn</b><span style="flex:1"></span>
+    <button class="btn sm ok" data-bulk6="ok"${ap && isChi() ? '' : ' disabled'}>Duyệt${ap ? ' ' + ap : ''}</button><button class="btn sm gh" data-bulk6="no"${ap && isChi() ? '' : ' disabled'}>Yêu cầu sửa</button><button class="btn sm no" data-bulk6="del"${S1.length ? '' : ' disabled'}>Xoá${S1.length ? ' ' + S1.length : ''}</button></div>`;
+  const sortTh = (k, l) => `<th class="sort" data-sort="${k}">${l}${UI.sortK === k ? (UI.sortD > 0 ? ' ↑' : ' ↓') : ''}</th>`;
+  const cb = (c) => `<input type="checkbox" data-sel6="${esc(c.id)}"${on.has(c.id) ? ' checked' : ''} aria-label="Chọn">`;
+  const when = (c) => c.date ? `${vd(c.date)} ${esc(c.time || '')}` : c.due ? `<span class="mute">hạn ${vd(c.due)}</span>` : '—';
+  const stp = (c) => NEXT[c.st] !== undefined ? `<button class="btn sm ${isAppr(c.st) ? '' : 'gh'}" data-next="${esc(c.id)}">${esc(NEXTL[c.st])}</button>` : '';
+  const table = `<div class="tw"><table class="stack"><thead><tr><th></th>${sortTh('title', 'Nội dung')}${sortTh('cd', 'Chiến dịch')}${sortTh('type', 'Loại')}${sortTh('ch', 'Kênh')}${sortTh('date', 'Ngày đăng')}${sortTh('st', 'Trạng thái')}<th></th></tr></thead><tbody>
+    ${arr.map((c) => `<tr class="click" data-ct="${esc(c.id)}"><td>${cb(c)}</td><td><b>${ctitle(c)}</b>${needMea(c) ? ' <span class="tag r">Cần đo</span>' : ''}${hasMea(c) ? `<div class="sm mute">${meaText(c)}</div>` : ''}</td><td class="sm">${esc(cname(c.cd))}</td><td class="sm">${esc(c.type)}</td><td>${chT(c.ch)}</td><td class="sm">${when(c)}</td><td>${stTag(c.st)}</td><td>${stp(c)}</td></tr>`).join('')}</tbody></table></div>`;
+  const kan = `<div class="kb">${WF.map((w, i) => { const cs = arr.filter((c) => c.st === i); return `<div class="kc" data-col="${i}"><h4 class="${isAppr(i) ? 'ap' : ''}"><span>${i + 1}. ${esc(w)}</span><span>${cs.length}</span></h4>${cs.map((c) => `<div class="kcard ch-${esc(c.ch)}" draggable="true" data-ct="${esc(c.id)}" data-drag="${esc(c.id)}">${cb(c)} ${chT(c.ch)} <span class="sm mute">${esc(c.type)}</span><b>${ctitle(c)}</b><span class="sm mute">${esc(cname(c.cd))}${c.date ? ' · ' + vd(c.date) : ''}</span></div>`).join('')}</div>`; }).join('')}</div><p class="sm mute">Kéo thẻ sang cột khác để đổi trạng thái. Cột đỏ là bước chị duyệt.</p>`;
+  const tn = (DB.trash || []).length;
+  return sec('bc', 'Bài & Clip', `${kinds}${quick}${filt}${arr.length ? bulk + (UI.bcView === 'kanban' ? kan : table) : '<div class="empty"><b>Không có nội dung khớp bộ lọc</b>Bấm “Bỏ lọc”.</div>'}`,
+    `<div class="seg"><button data-bcv="bang" class="${UI.bcView !== 'kanban' ? 'on' : ''}">Bảng</button><button data-bcv="kanban" class="${UI.bcView === 'kanban' ? 'on' : ''}">Kanban</button></div>${tn ? `<button class="btn sm gh" data-bcv="xoa">🗑 Đã xoá ${tn}</button>` : ''}<button class="btn" data-newct="|Bài Facebook">+ Thêm nội dung</button>`, `${arr.length} nội dung`);
+}
+function vTrash() {
+  const a = DB.trash || [];
+  return sec('bc-xoa', 'Nội dung đã xoá', a.length ? `<div class="tw"><table class="stack"><thead><tr><th>Nội dung</th><th>Chiến dịch</th><th>Xoá lúc</th><th></th></tr></thead><tbody>${a.map((c) => `<tr><td><b>${ctitle(c)}</b><div class="sm mute">${esc(c.type)}</div></td><td class="sm">${esc(cname(c.cd))}</td><td class="sm">${esc(c.del)}</td><td><button class="btn sm gh" data-undel="${esc(c.id)}">Lấy lại</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Chưa xoá nội dung nào.</div>', '<button class="btn sm gh" data-bcv="bang">‹ Về Bài & Clip</button>');
+}
+async function bulkDel(list) {
+  const tk = list.filter((c) => /^TASK-/.test(c.id)), arr = list.filter((c) => !/^TASK-/.test(c.id));
+  if (!arr.length) return toast('Mục này là việc ở Task OS, xoá ở trang Việc.', 'err');
+  const names = arr.slice(0, 6).map((c) => `<li>${c.title ? esc(short(c.title, 70)) : 'Chưa có tiêu đề'}</li>`).join('');
+  if (!await askBox(`Xoá ${arr.length} nội dung?`, `<ul style="margin:8px 0;padding-left:18px">${names}${arr.length > 6 ? `<li>và ${arr.length - 6} nội dung nữa</li>` : ''}</ul>Lấy lại được ở nút Đã xoá.${tk.length ? `<br>${tk.length} mục là việc ở Task OS nên giữ nguyên.` : ''}`, 'Xoá', true)) return;
+  const ids = new Set(arr.map((c) => c.id)), at = new Date().toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+  arr.forEach((c) => { c.del = at; });
+  DB.contents = DB.contents.filter((c) => !ids.has(c.id)); DB.trash = arr.concat(DB.trash || []);
+  UI.sel = []; closeDr(); rr(); toast(`Đã xoá ${arr.length} nội dung.`, 'ok');
+}
+
+/* ---------- Đo bài đã đăng ---------- */
+const meaText = (c) => MEA_F.filter(([k]) => c[k] !== undefined && c[k] !== '').map(([k, l]) => `${fmt(+c[k])} ${l.toLowerCase()}`).join(' · ') + (c.md ? ` (đo ${vd(c.md)})` : '');
+function meaBox(c) {
+  if (c.st < 10) return '';
+  const inp = (k, l, t, ph) => `<label>${l}<input data-k="${k}" type="${t}" value="${esc(c[k] ?? '')}" placeholder="${esc(ph || '')}"${t === 'number' ? ' min="0"' : ''}></label>`;
+  const h = (c.mh || []).slice(0, 5);
+  return `<h3>Đo kết quả</h3><p class="hint" style="margin:0 0 8px">Đăng xong dán link bài. Sau 3 ngày mở bài trên Facebook, TikTok xem số, ghi vào đây rồi bấm Lưu.</p>
+    <div class="fld"><label class="w">Link bài đã đăng<input data-k="purl" type="url" value="${esc(c.purl || '')}" placeholder="https://…"></label>${MEA_F.map(([k, l]) => inp(k, l, 'number')).join('')}${inp('md', 'Ngày đo', 'date')}</div>
+    ${h.length ? `<p class="sm mute">Các lần đo trước: ${h.map((x) => esc(meaText(x))).join(' | ')}</p>` : ''}`;
+}
+const openContent4 = openContentV4;
+function openContent(id) {
+  openContent4(id);
+  const c = DB.contents.find((x) => x.id === id); if (!c) return;
+  const m = meaBox(c); if (m) $('#drB').insertAdjacentHTML('beforeend', m);
+  if (!/^TASK-/.test(id)) $('#drF').insertAdjacentHTML('beforeend', `<button class="btn no" style="margin-left:auto" data-del6="${esc(id)}">Xoá</button>`);
+}
+/** Lần đo mới khác lần trước thì cất lần trước vào lịch sử. */
+function meaKeep(c, was) {
+  const now = MEA_F.map(([k]) => c[k] ?? '').join('|');
+  if (now === MEA_F.map(([k]) => was[k] ?? '').join('|')) return;
+  if (hasMea(was)) { const o = { md: was.md || '' }; MEA_F.forEach(([k]) => { o[k] = was[k] ?? ''; }); c.mh = [o].concat(c.mh || []).slice(0, 20); }
+  if (hasMea(c) && (!c.md || c.md === was.md)) c.md = TD;
+  if (hasMea(c) && c.st === 11) c.st = 12;
+}
+
+/* ---------- Quảng cáo: hẹn giờ lên setup với chị ---------- */
+const setupOf = (a) => { const m = String(a.setup || '').match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/); return m ? { d: m[1], t: m[2] } : null; };
+const adNeed = (a) => [[a.cd, 'chiến dịch'], [adCts(a).length, 'bài chạy'], [+a.total, 'tổng ngân sách'], [a.from, 'ngày bắt đầu']].filter(([ok]) => !ok).map(([, l]) => l);
+function openAd(id) {
+  openAdV4(id);
+  const a = DB.ads.find((x) => x.id === id); if (!a) return; const s = setupOf(a), nd = adNeed(a);
+  $('#drB').insertAdjacentHTML('beforeend', `<h3>3. Hẹn giờ lên setup</h3><p class="hint" style="margin:0 0 8px">Claude đọc đề xuất này, soạn sẵn bài, đối tượng, ngân sách. Tới giờ hẹn chị mở Trình quản lý quảng cáo, cùng Claude điền và chị là người bấm chạy.</p>
+    <div class="row"><input type="datetime-local" id="adSetup" value="${esc(a.setup || ymd(addD(TODAY, 1)) + 'T14:00')}" style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card)"><button class="btn sm" data-adsetup="${esc(id)}">${s ? 'Đổi giờ hẹn' : 'Hẹn giờ, nhắc chị'}</button>${s ? `<span class="tag g">Đã hẹn ${s.t} ngày ${vd(s.d)}</span>` : ''}</div>
+    ${nd.length ? `<p class="hint">Còn thiếu: ${nd.join(', ')}.</p>` : ''}`);
+}
+function vQuangcao() {
+  const up = DB.ads.filter((a) => setupOf(a) && setupOf(a).d >= TD && a.st < 6).sort((x, y) => String(x.setup).localeCompare(String(y.setup)));
+  return (up.length ? sec('qc-hen', 'Giờ hẹn lên setup', `<ul class="plain">${up.map((a) => { const s = setupOf(a), nd = adNeed(a); return `<li data-ad="${esc(a.id)}"><b>${s.t} · ${s.d === TD ? 'hôm nay' : vdy(s.d)} · ${esc(a.obj || 'Quảng cáo')}</b><small>${esc(a.ch)} · ${esc(a.cd ? cname(a.cd) : 'chưa chọn chiến dịch')} · ${money(a.total)}${nd.length ? ' · còn thiếu ' + nd.join(', ') : ' · đủ thông tin'}</small></li>`; }).join('')}</ul>`) : '') + vQuangcaoV4();
+}
+
+/* ---------- Trend: nguồn để Claude dò theo ---------- */
+const TREND_F = [['kw', 'Chủ đề, từ khoá', 'Mỗi dòng một ý. Ví dụ: chơi gì cuối tuần Bình Dương, dã ngoại mầm non, làm bánh dân gian'], ['src', 'Trang, kênh, đối thủ cần theo dõi', 'Dán link hoặc tên kênh, mỗi dòng một kênh'], ['aud', 'Nhắm tới ai, ở đâu', ''], ['plat', 'Nền tảng', ''], ['skip', 'Không lấy', 'Ví dụ: trend nhảy, nội dung phản cảm, nơi không có vườn'], ['ask', 'Chị muốn Claude trả lời gì mỗi tuần', '']];
+function trendCfg() {
+  if (!DB.trendCfg || typeof DB.trendCfg !== 'object') { const j = aiJobs().find((x) => x.job === 'Đọc clip trend') || {}; DB.trendCfg = { kw: '', src: '', aud: j.area || '', plat: j.src || 'TikTok, Facebook Reels', skip: '', ask: 'Tuần này trend nào đang lên, vì sao lên, Vườn làm lại được cách nào.' }; }
+  return DB.trendCfg;
+}
+function vTrendTab() {
+  const g = trendCfg();
+  return sec('tr-cfg', 'Claude dò trend theo thông tin này', `<p class="hint" style="margin:0 0 10px">Chị sửa ở đây lúc nào cũng được, lần dò sau Claude làm theo. Tự lưu.</p><div class="fld">${TREND_F.map(([k, l, ph]) => `<label class="w">${l}<textarea data-trc="${k}" rows="${k === 'kw' || k === 'src' ? 3 : 2}" placeholder="${esc(ph)}">${esc(g[k] || '')}</textarea></label>`).join('')}</div>${g.kw || g.src ? '' : '<p class="note">Chưa có chủ đề và kênh nào, Claude chỉ dò chung theo khu vực. Chị ghi vài dòng là đủ.</p>'}`)
+    + vTrendTabV4();
+}
+
+/* ---------- Lịch AI: chọn ngày bằng ô tích ---------- */
+const THU = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'];
+function daysOf(s) {
+  s = String(s || ''); if (/mọi ngày|hằng ngày/i.test(s)) return THU.slice();
+  const m = s.split(/\s*[–—-]\s*|\s+đến\s+/); const i = THU.indexOf(m[0]), j = THU.indexOf(m[1]);
+  if (m.length === 2 && i >= 0 && j > i) return THU.slice(i, j + 1);
+  return THU.filter((d) => s.includes(d));
+}
+function daysText(a) {
+  const ix = THU.map((d, i) => a.includes(d) ? i : -1).filter((i) => i >= 0);
+  if (ix.length === 7) return 'Mọi ngày'; if (!ix.length) return 'Chưa chọn';
+  return ix.length > 2 && ix[ix.length - 1] - ix[0] === ix.length - 1 ? `${THU[ix[0]]} – ${THU[ix[ix.length - 1]]}` : ix.map((i) => THU[i]).join(', ');
+}
+/** Việc Claude làm mỗi ngày trong Phòng Marketing. Thiếu thì thêm vào Lịch AI, có rồi giữ theo chị sửa. */
+const AIJOB6 = [
+  { on: true, job: 'Đọc Bài & Clip, làm bước kế', area: 'Bài chưa có tiêu đề, bài chị vừa duyệt, bài có nội dung mà chưa duyệt, bài cần đo', src: 'Marketing OS · Nội dung, Dựng video', freq: 'Hằng ngày', day: 'Mọi ngày', time: '08:00', out: 'Marketing OS · Nội dung' },
+  { on: true, job: 'Chuẩn bị quảng cáo', area: 'Đề xuất đã duyệt hoặc đã hẹn giờ setup', src: 'Marketing OS · Quảng cáo', freq: 'Hằng ngày', day: 'Mọi ngày', time: '13:00', out: 'Marketing OS · Quảng cáo, nhắn chị trước giờ hẹn' },
+];
+function vAiJobs() {
+  const J = aiJobs(); AIJOB6.forEach((x) => { if (!J.some((j) => j.job === x.job)) J.unshift({ ...x }); });
+  const inp = (i, k, w) => `<input data-aj="${i}|${k}" value="${esc(J[i][k])}" style="width:${w}">`;
+  const dayCell = (j, i) => j.freq === 'Hằng tháng'
+    ? `<select data-aj="${i}|day" aria-label="Ngày trong tháng">${Array.from({ length: 28 }, (_, n) => 'Ngày ' + (n + 1)).map((x) => `<option${x === j.day ? ' selected' : ''}>${x}</option>`).join('')}</select>`
+    : `<details class="dayp"><summary data-dtx="${i}">${esc(daysText(daysOf(j.day)))}</summary><div class="daybox"><div class="row"><button type="button" class="btn sm gh" data-dset="${i}|all">Mọi ngày</button><button type="button" class="btn sm gh" data-dset="${i}|wd">Thứ Hai – Thứ Sáu</button></div>${THU.map((d) => `<label><input type="checkbox" data-dday="${i}|${d}"${daysOf(j.day).includes(d) ? ' checked' : ''}> ${d}</label>`).join('')}</div></details>`;
+  return sec('cfg-aijob', 'Lịch Claude làm việc', `<div class="tw" style="overflow:visible"><table class="stack aj"><thead><tr><th>Bật</th><th>Việc</th><th>Phạm vi</th><th>Đọc từ</th><th>Tần suất</th><th>Ngày</th><th>Giờ</th><th>Ghi vào</th></tr></thead><tbody>${J.map((j, i) => `<tr>
+    <td><input type="checkbox" data-aj="${i}|on"${j.on ? ' checked' : ''} aria-label="Bật ${esc(j.job)}"></td><td>${inp(i, 'job', '136px')}</td><td>${inp(i, 'area', '150px')}</td><td>${inp(i, 'src', '118px')}</td>
+    <td><select data-ajf="${i}">${['Hằng ngày', 'Hằng tuần', 'Hằng tháng'].map((x) => `<option${x === j.freq ? ' selected' : ''}>${x}</option>`).join('')}</select></td><td>${dayCell(j, i)}</td><td><input type="time" data-aj="${i}|time" value="${esc(j.time)}"></td><td>${inp(i, 'out', '130px')}</td></tr>`).join('')}</tbody></table></div>
+    <p class="hint">Mọi kết quả ghi vào Marketing OS, chị thấy lại ở đây. Claude không tự đăng bài, không tự chạy quảng cáo.</p>`, `<button class="btn sm gh" data-ajadd>+ Việc</button>`);
+}
+
+/* ---------- Báo cáo: Claude viết theo lịch, không có nút chạy bằng khoá ---------- */
+function vBaocao() {
+  const reps = DB.daily || [], run = DB.camps.filter((c) => /Đang chạy|Chuẩn bị/.test(c.status)), mea = DB.contents.filter(hasMea).sort((a, b) => (+b.mv || 0) - (+a.mv || 0)), nm = DB.contents.filter(needMea);
+  const [r0, ...old] = reps;
+  return sec('bc-today', r0 ? `Phân tích mới nhất · ${vdy(r0.date)}` : 'Phân tích hằng ngày', r0 ? `<div class="quote">${esc(r0.text).replace(/\n/g, '<br>')}</div>` : '<div class="empty">Chưa có bài phân tích. Claude viết theo lịch ở Cài đặt.</div>')
+  + `<div class="g2">${sec('bc-do', 'Bài đã đo', (nm.length ? `<p class="note"><a href="#baiclip" data-bcq="Cần đo">${nm.length} bài đã đăng chưa có số</a></p>` : '') + (mea.length ? `<ul class="plain">${mea.slice(0, 10).map((c) => `<li data-ct="${esc(c.id)}"><b>${ctitle(c)}</b><small>${meaText(c)}</small></li>`).join('')}</ul>` : '<div class="empty">Chưa có bài nào ghi số đo.</div>'))}
+    ${sec('bc-prog', 'Tiến độ so với yêu cầu', `<ul class="plain">${run.map((c) => { const n = counts(c.id); const p = n.postsPlan + n.clipsPlan + n.livesPlan; return `<li data-go="cd-${esc(c.id)}"><b>${esc(c.name)}</b><small>Bài ${n.posts}/${n.postsPlan || '—'} · Clip ${n.clips}/${n.clipsPlan || '—'} · Live ${n.lives}/${n.livesPlan || '—'} · ${n.wait} chờ duyệt</small>${p ? `<span class="bar" style="margin-top:6px"><i style="width:${Math.min(100, Math.round(n.done / p * 100))}%"></i></span>` : ''}</li>`; }).join('') || '<li>Chưa có chiến dịch đang chạy.</li>'}</ul>`)}</div>`
+  + (old.length ? sec('bc-old', 'Các ngày trước', old.slice(0, 7).map((r) => `<details class="more"><summary>${vdy(r.date)}</summary><div class="quote">${esc(r.text).replace(/\n/g, '<br>')}</div></details>`).join('')) : '');
+}
+
+/* ---------- sự kiện ---------- */
+document.addEventListener('click', (e) => {
+  const cb = e.target.closest('[data-sel6],[data-selall6]');
+  if (cb) {
+    e.stopImmediatePropagation();
+    if (cb.dataset.sel6) UI.sel = cb.checked ? [...new Set([...(UI.sel || []), cb.dataset.sel6])] : (UI.sel || []).filter((x) => x !== cb.dataset.sel6);
+    else UI.sel = cb.checked ? filteredContents().map((c) => c.id) : [];
+    const kb = $('.kb'), x = kb ? kb.scrollLeft : 0; render(); if (kb && $('.kb')) $('.kb').scrollLeft = x; return;
+  }
+  const t = e.target.closest('button,a'); if (!t) return; const d = t.dataset; const stop = () => e.stopImmediatePropagation();
+  if (d.next) {
+    const c = DB.contents.find((x) => x.id === d.next);
+    if (c && isAppr(c.st)) { stop(); if ($('#dr').classList.contains('on') && $(`[data-savect="${d.next}"]`)) readFields(c); nextStep(d.next); closeDr(); return render(); } // duyệt xong đóng luôn
+  }
+  if (d.savect) { const c = DB.contents.find((x) => x.id === d.savect); if (c) { const was = Object.assign({}, c); setTimeout(() => { const st = c.st; meaKeep(c, was); if (c.st !== st || c.mh !== was.mh || c.md !== was.md) { save(); render(); openContent(c.id); } }, 0); } return; }
+  if (d.bcq !== undefined) { UI.bcQ = UI.bcQ === d.bcq && route().v === 'baiclip' ? '' : d.bcq; UI.sel = []; if (route().v === 'baiclip') { stop(); return rr(); } save(); return; }
+  if (d.clearf6 !== undefined) { stop(); UI.f.bc = {}; UI.bcQ = ''; UI.bcKind = 'all'; return rr(); }
+  if (d.bulk6) {
+    stop(); const arr = selShown(); if (d.bulk6 === 'del') return void bulkDel(arr);
+    const ap = arr.filter((c) => isAppr(c.st)); if (!ap.length) return toast('Không có mục nào đang chờ duyệt trong số đã chọn.', 'err');
+    ap.forEach((c) => { c.st = d.bulk6 === 'ok' ? NEXT[c.st] : 6; }); UI.sel = []; rr();
+    return toast(`${d.bulk6 === 'ok' ? 'Đã duyệt' : 'Đã yêu cầu sửa'} ${ap.length} nội dung.`, 'ok');
+  }
+  if (d.del6) { stop(); const c = DB.contents.find((x) => x.id === d.del6); if (c) bulkDel([c]); return; }
+  if (d.undel) { stop(); const c = (DB.trash || []).find((x) => x.id === d.undel); if (!c) return; delete c.del; DB.trash = DB.trash.filter((x) => x !== c); DB.contents.unshift(c); if (!DB.trash.length) UI.bcView = 'bang'; rr(); return toast('Đã lấy lại.', 'ok'); }
+  if (d.dset) { stop(); const [i, k] = d.dset.split('|'); setDays(+i, k === 'all' ? THU : THU.slice(0, 5)); return; }
+  if (d.adsetup) {
+    stop(); const a = DB.ads.find((x) => x.id === d.adsetup), v = ($('#adSetup') || {}).value; if (!a || !v) return toast('Chọn ngày giờ trước.', 'err');
+    if (v.slice(0, 10) < TD) return toast('Ngày hẹn đã qua, chọn ngày khác.', 'err');
+    readFields(a); if (a.setup === v) return toast('Đã hẹn giờ này rồi.', 'ok');
+    const [dd, tt] = [v.slice(0, 10), v.slice(11, 16)]; t.disabled = true; t.textContent = 'Đang ghi…';
+    return void MKLIVE.tasks(a.cd || '', [{ work: `${tt} Lên setup quảng cáo với Claude: ${short(a.obj || a.id, 60)} (${a.ch})`, who: 'Chị Thương', due: dd, out: 'Quảng cáo đủ bài, đối tượng, ngân sách; chị xem lại rồi bấm chạy' }], (camp(a.cd) || {}).proj)
+      .then(() => { a.setup = v; save(); render(); openAd(a.id); toast(`Đã hẹn ${tt} ngày ${vd(dd)}. Việc này hiện ở Hôm nay của chị.`, 'ok'); }).catch((err) => { t.disabled = false; t.textContent = 'Thử lại'; toast('Chưa hẹn được: ' + err.message, 'err'); });
+  }
+}, true);
+function setDays(i, a) { const j = aiJobs()[i]; j.day = daysText(a); save(); const s = $(`[data-dtx="${i}"]`); if (s) s.textContent = j.day; $$('[data-dday]').forEach((el) => { const [n, k] = el.dataset.dday.split('|'); if (+n === i) el.checked = a.includes(k); }); }
+document.addEventListener('change', (e) => {
+  const el = e.target, d = el.dataset || {};
+  if (d.dday) { const [i, k] = d.dday.split('|'); const a = daysOf(aiJobs()[+i].day); setDays(+i, el.checked ? a.concat(k) : a.filter((x) => x !== k)); }
+  if (d.ajf) { const j = aiJobs()[+d.ajf]; j.freq = el.value; j.day = el.value === 'Hằng tháng' ? 'Ngày 1' : el.value === 'Hằng tuần' ? 'Thứ Hai' : 'Mọi ngày'; rr(); }
+});
+document.addEventListener('input', (e) => { const k = e.target.dataset && e.target.dataset.trc; if (k) { trendCfg()[k] = e.target.value; clearTimeout(window._trc); window._trc = setTimeout(save, 500); } });
+document.addEventListener('click', (e) => { $$('details.dayp[open]').forEach((x) => { if (!x.contains(e.target)) x.open = false; }); });
 
 window.MKAPP = { get DB() { return DB; }, save, rr, toast, camp };
 render();

@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
-// Phòng AI: yêu cầu cho Claude (chạy mỗi ngày), hỏi nhanh ChatGPT / Gemini. Khoá API chỉ chị dán, không bao giờ gửi ra trình duyệt.
+// Phòng AI: đặt việc, đặt lịch, chọn AI làm, xem kết quả. Chỉ chị tạo khoá Javis và đường nối ChatGPT.
 require __DIR__ . '/app/lib.php';
-require __DIR__ . '/app/ai.php';
+require_once __DIR__ . '/app/ai.php';
 header('Cache-Control: no-store');
 
 function ai_out(array $d, int $code = 200): never
@@ -31,72 +31,95 @@ try {
             $f = preg_replace('/[^\w.-]/', '', (string) ($_GET['f'] ?? ''));
             $p = DATA . '/ai-img/' . $f;
             if ($f === '' || !is_file($p)) { http_response_code(404); exit; }
-            header('Content-Type: image/png');
+            header('Content-Type: ' . (['jpg' => 'image/jpeg', 'webp' => 'image/webp'][pathinfo($p, PATHINFO_EXTENSION)] ?? 'image/png'));
             readfile($p);
             exit;
 
         case 'data':
             start_session();
+            ai_sync(!empty($_GET['refresh']));
             $d = ai_data();
-            ai_push($d);
-            ai_pull($d, !empty($_GET['refresh']));
-            jsave('ai', $d);
-            $mine = fn($r) => $chi || ($r['_by'] ?? '') === $u['phone'];
-            $req = array_values(array_filter($d['req'], $mine));
-            $chat = array_values(array_filter(jload('ai_chat', []), fn($c) => $chi || ($c['phone'] ?? '') === $u['phone']));
-            $keys = ai_keys();
+            $mine = fn($r) => $chi || ($r['_by'] ?? $r['phone'] ?? '') === $u['phone'];
+            $pub = function ($r) { $o = array_filter($r, fn($k) => $k[0] !== '_', ARRAY_FILTER_USE_KEY); $o['img'] = array_map(fn($f) => 'ai-api.php?a=img&f=' . $f, $r['_img'] ?? []); $o['err'] = $r['_err'] ?? ''; return $o; };
             ai_out(['ok' => true, 'csrf' => $_SESSION['csrf'] ?? '', 'chi' => $chi, 'name' => $u['name'],
-                'req' => array_reverse(array_map(fn($r) => array_diff_key($r, ['_by' => 1]), $req)),
-                'chat' => array_reverse(array_slice(array_map(fn($c) => array_diff_key($c, ['phone' => 1]), $chat), -60)),
-                'rooms' => AI_ROOMS, 'kinds' => AI_KINDS, 'cfg' => $d['cfg'] ?: new stdClass(),
-                'keys' => ['openai' => ai_mask($keys['openai'] ?? ''), 'gemini' => ai_mask($keys['gemini'] ?? '')],
-                'javis' => $chi ? (jload('javis_key', [])['at'] ?? '') : '',
+                'req' => array_reverse(array_map($pub, array_values(array_filter($d['req'], $mine)))),
+                'jobs' => array_map(fn($j) => array_diff_key($j, ['phone' => 1]) + ['when' => ai_job_when($j)], array_values(array_filter($d['jobs'], $mine))),
+                'tong' => $chi ? array_reverse($d['tong']) : [], 'seen' => $d['seen'] ?: new stdClass(), 'now' => time(),
+                'rooms' => AI_ROOMS, 'kinds' => AI_KINDS, 'whos' => AI_WHO,
+                'javis' => $chi ? (jload('javis_key', [])['at'] ?? '') : '', 'mcp' => $chi ? (jload('mcp_key', [])['at'] ?? '') : '',
                 'err' => trim(($d['pushErr'] ?? '') . ' ' . ($d['pullErr'] ?? '')), 'pullAt' => $d['pullAt']]);
 
-        case 'add':
+        case 'add': // một việc làm ngay, hoặc việc theo lịch (freq); có id thì sửa việc theo lịch
             if (!$post) break;
             $text = $str('text');
-            $need(mb_strlen($text) >= 8, 'Ghi rõ yêu cầu giúp nha (ít nhất một câu)');
-            $d = ai_data();
-            $codes = array_column($d['req'], 'Mã');
-            $t = ai_now();
-            do { $code = 'AI-' . $t->format('ymd-His'); $t = $t->modify('+1 second'); } while (in_array($code, $codes, true));
-            $d['req'][] = ['Mã' => $code, 'Gửi lúc' => ai_now()->format('d/m/Y H:i'), 'Người gửi' => $by,
-                'Phòng' => in_array($b['room'] ?? '', AI_ROOMS, true) ? $b['room'] : 'Chung', 'Loại' => in_array($b['kind'] ?? '', AI_KINDS, true) ? $b['kind'] : AI_KINDS[0],
-                'Yêu cầu' => $text, 'Ưu tiên' => ($b['pri'] ?? '') === 'Gấp' ? 'Gấp' : 'Thường', 'Trạng thái' => 'Mới', 'Kết quả' => '', 'Link' => '', 'Claude cập nhật lúc' => '', 'Ghi chú chị' => '',
-                '_by' => $u['phone'], '_sync' => 0];
-            ai_push($d);
-            jsave('ai', $d);
-            ai_out(['ok' => true, 'code' => $code]);
+            $need(mb_strlen($text) >= 8, 'Ghi rõ việc cần làm giúp nha (ít nhất một câu)');
+            $x = ['by' => $by, 'phone' => $u['phone'], 'text' => $text, 'pri' => ($b['pri'] ?? '') === 'Gấp' ? 'Gấp' : 'Thường',
+                'room' => in_array($b['room'] ?? '', AI_ROOMS, true) ? $b['room'] : 'Chung', 'kind' => in_array($b['kind'] ?? '', AI_KINDS, true) ? $b['kind'] : AI_KINDS[0],
+                'who' => in_array($b['who'] ?? '', AI_WHO, true) ? $b['who'] : AI_WHO[0]];
+            $need(!($x['kind'] === 'Sửa hoặc thêm tính năng noibo' && in_array($x['who'], ['ChatGPT', 'Gemini'], true)), 'Sửa noibo chỉ Claude làm được');
+            $f = (string) ($b['freq'] ?? '');
+            if ($f === '') { $code = ai_tx(fn(&$d) => ai_add($d, $x)); ai_sync(); ai_out(['ok' => true, 'code' => $code]); }
+            $need(in_array($f, ['ngay', 'tuan', 'thang'], true), 'Chọn lịch lặp lại');
+            $days = array_values(array_unique(array_filter(array_map('intval', (array) ($b['days'] ?? [])), fn($n) => $n >= 1 && $n <= 7))); sort($days);
+            $need($f !== 'tuan' || $days, 'Chọn ít nhất một ngày trong tuần');
+            $time = preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string) ($b['time'] ?? '')) ? $b['time'] : '08:00';
+            $j = ['name' => $str('name', 120) ?: mb_substr($text, 0, 60), 'text' => $text, 'room' => $x['room'], 'kind' => $x['kind'], 'who' => $x['who'], 'freq' => $f, 'days' => $days, 'dom' => max(1, min(28, (int) ($b['dom'] ?? 1))), 'time' => $time];
+            $id = ai_tx(function (&$d) use ($b, $j, $x, $chi, $u) {
+                $d['jobsDirty'] = (int) ($d['jobsDirty'] ?? 0) + 1;
+                foreach ($d['jobs'] as &$o) if ($o['id'] === ($b['id'] ?? '-')) {
+                    if (!$chi && $o['phone'] !== $u['phone']) throw new RuntimeException('Chỉ người đặt hoặc chị sửa việc này');
+                    $o = $j + $o; return $o['id'];
+                }
+                unset($o);
+                if (count($d['jobs']) >= 60) throw new RuntimeException('Đã có 60 việc theo lịch, xoá bớt việc cũ trước');
+                $id = 'LICH-' . ai_now()->format('ymd-His') . '-' . bin2hex(random_bytes(1));
+                $n = $j + ['id' => $id, 'on' => true, 'by' => $x['by'], 'phone' => $x['phone'], 'last' => ''];
+                // Giờ hôm nay đã qua thì bắt đầu từ lần sau, không chạy bù ngay
+                if (ai_job_time($n) < ai_now()->format('H:i')) $n['last'] = ai_now()->format('Y-m-d');
+                $d['jobs'][] = $n; return $id;
+            });
+            ai_sync(); ai_out(['ok' => true, 'id' => $id]);
 
-        case 'set': // huỷ, gửi lại, ghi chú chị
+        case 'job': // bật, tắt, xoá, làm ngay một việc theo lịch
             if (!$post) break;
-            $d = ai_data(); $hit = false;
-            foreach ($d['req'] as &$r) {
-                if ($r['Mã'] !== ($b['code'] ?? '')) continue;
-                $need($chi || ($r['_by'] ?? '') === $u['phone'], 'Chỉ người gửi hoặc chị sửa yêu cầu này');
-                if (isset($b['status'])) { $need(in_array($b['status'], ['Đã huỷ', 'Mới'], true), 'Trạng thái không đúng'); $r['Trạng thái'] = $b['status']; }
-                if (isset($b['note'])) { $need($chi, 'Chỉ chị ghi chú'); $r['Ghi chú chị'] = $str('note', 1000); }
-                if (isset($b['text'])) { $need(($r['Trạng thái'] ?? '') === 'Mới', 'Claude đã nhận việc, không sửa nữa'); $r['Yêu cầu'] = $str('text'); }
-                $r['_sync'] = 0; $hit = true;
-            }
-            unset($r);
-            $need($hit, 'Không thấy yêu cầu');
-            ai_push($d);
-            jsave('ai', $d);
-            ai_out(['ok' => true]);
+            ai_tx(function (&$d) use ($b, $chi, $u) {
+                foreach ($d['jobs'] as $i => &$o) {
+                    if ($o['id'] !== ($b['id'] ?? '')) continue;
+                    if (!$chi && $o['phone'] !== $u['phone']) throw new RuntimeException('Chỉ người đặt hoặc chị sửa việc này');
+                    if (($b['do'] ?? '') === 'run') { ai_add($d, ['by' => $o['by'], 'phone' => $o['phone'], 'room' => $o['room'], 'kind' => $o['kind'], 'text' => $o['text'], 'who' => $o['who'], 'job' => $o['id']]); return; }
+                    $d['jobsDirty'] = (int) ($d['jobsDirty'] ?? 0) + 1;
+                    if (($b['do'] ?? '') === 'del') array_splice($d['jobs'], $i, 1); else $o['on'] = !empty($b['on']);
+                    return;
+                }
+                throw new RuntimeException('Không thấy việc này');
+            });
+            ai_sync(); ai_out(['ok' => true]);
 
-        case 'keys': // chỉ chị: dán khoá. Ô trống = giữ khoá cũ; tick xoá = bỏ khoá
+        case 'set': // huỷ, gửi lại, ghi chú chị, đổi AI làm
             if (!$post) break;
-            $need($chi, 'Chỉ chị dán khoá');
-            $k = ai_keys();
-            foreach (['openai', 'gemini'] as $p) {
-                if (!empty($b['del'][$p])) unset($k[$p]);
-                $v = trim((string) ($b[$p] ?? ''));
-                if ($v !== '') { $need(preg_match('/^[\w.\-]{20,300}$/', $v) === 1, 'Khoá ' . $p . ' chưa đúng dạng'); $k[$p] = $v; }
-            }
-            jsave('ai_keys', $k);
-            ai_out(['ok' => true, 'keys' => ['openai' => ai_mask($k['openai'] ?? ''), 'gemini' => ai_mask($k['gemini'] ?? '')]]);
+            ai_tx(function (&$d) use ($b, $chi, $u, $str) {
+                foreach ($d['req'] as &$r) {
+                    if ($r['Mã'] !== ($b['code'] ?? '')) continue;
+                    if (!$chi && ($r['_by'] ?? '') !== $u['phone']) throw new RuntimeException('Chỉ người gửi hoặc chị sửa yêu cầu này');
+                    if (isset($b['note'])) { if (!$chi) throw new RuntimeException('Chỉ chị ghi chú'); $r['Ghi chú chị'] = $str('note', 1000); }
+                    if (isset($b['who']) && in_array($b['who'], AI_WHO, true)) $r['AI làm'] = $b['who'];
+                    if (isset($b['status'])) {
+                        if (!in_array($b['status'], ['Đã huỷ', 'Mới'], true)) throw new RuntimeException('Trạng thái không đúng');
+                        $r['Trạng thái'] = $b['status']; $r['_try'] = 0; unset($r['_err'], $r['_takeAt']);
+                    }
+                    ai_dirty($r); return;
+                }
+                throw new RuntimeException('Không thấy yêu cầu');
+            });
+            ai_sync(); ai_out(['ok' => true]);
+
+        case 'mcpKey': // chỉ chị: tạo đường nối riêng cho ChatGPT. Hiện một lần, máy chủ chỉ giữ bản băm.
+            if (!$post) break;
+            $need($chi, 'Chỉ chị tạo đường nối ChatGPT');
+            if (!empty($b['del'])) { jsave('mcp_key', []); ai_out(['ok' => true]); }
+            $k = bin2hex(random_bytes(24));
+            jsave('mcp_key', ['hash' => hash('sha256', $k), 'at' => ob_now()->format('d/m/Y H:i')]);
+            ai_out(['ok' => true, 'url' => 'https://' . preg_replace('/[^\w.:-]/', '', (string) ($_SERVER['HTTP_HOST'] ?? '')) . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/mcp.php?k=' . $k]);
 
         case 'javisKey': // chỉ chị: tạo khoá mới cho Javis (bé My) báo khách lên noibo. Hiện một lần, máy chủ chỉ giữ bản băm.
             if (!$post) break;
@@ -105,41 +128,6 @@ try {
             $k = 'jv_' . bin2hex(random_bytes(24));
             jsave('javis_key', ['hash' => hash('sha256', $k), 'at' => ob_now()->format('d/m/Y H:i')]);
             ai_out(['ok' => true, 'key' => $k]);
-
-        case 'models':
-            $need($chi, 'Chỉ chị chọn model');
-            ai_out(['ok' => true, 'models' => ai_models(($_GET['p'] ?? '') === 'gemini' ? 'gemini' : 'openai')]);
-
-        case 'cfg':
-            if (!$post) break;
-            $need($chi, 'Chỉ chị chọn model');
-            $d = ai_data();
-            foreach (['openai', 'openai_img', 'gemini', 'gemini_img'] as $c) if (isset($b[$c])) $d['cfg'][$c] = preg_replace('/[^\w.:\-\/]/', '', (string) $b[$c]);
-            jsave('ai', $d);
-            ai_out(['ok' => true]);
-
-        case 'ask':
-            if (!$post) break;
-            $prompt = $str('prompt', 8000);
-            $need(mb_strlen($prompt) >= 3, 'Ghi câu hỏi');
-            $prov = ($b['prov'] ?? '') === 'gemini' ? 'gemini' : 'openai';
-            $img = !empty($b['img']);
-            $r = ai_ask($prov, $prompt, $img);
-            $files = [];
-            if ($r['img']) {
-                if (!is_dir(DATA . '/ai-img')) mkdir(DATA . '/ai-img', 0750, true);
-                foreach (array_slice($r['img'], 0, 4) as $i => $b64) {
-                    $f = 'img-' . ai_now()->format('ymd-His') . '-' . bin2hex(random_bytes(3)) . '.png';
-                    file_put_contents(DATA . '/ai-img/' . $f, base64_decode($b64));
-                    $files[] = 'ai-api.php?a=img&f=' . $f;
-                }
-            }
-            $c = ['at' => ai_now()->format('d/m/Y H:i'), 'by' => $by, 'phone' => $u['phone'], 'prov' => $prov, 'model' => $r['model'], 'q' => $prompt, 'a' => mb_substr($r['text'], 0, 20000), 'img' => $files];
-            $all = jload('ai_chat', []);
-            $all[] = $c;
-            jsave('ai_chat', array_slice($all, -300));
-            unset($c['phone']);
-            ai_out(['ok' => true, 'chat' => $c]);
     }
     ai_out(['ok' => false, 'error' => 'Không rõ yêu cầu'], 404);
 } catch (Throwable $e) {

@@ -25,6 +25,7 @@ const IDS = {
   PEOPLE: '19M3mFaq-9XAl7w0pP-NCs2-8eGt3DwMtXeCrxiyKX5g', // VCN People OS (tab Lịch nghỉ)
   MKT: '13LpPoNJDCXUig1JhU17ctvfCb4AMD5pr_xYN4IDLU1c', // Marketing OS (tab Mã ưu đãi)
   PRODUCT: '1Nj2j6bpiSQYIVGTrzz0tK2kfxNaOhk-ZTDDNSU7TXtg', // Product OS (01_Master)
+  AI: '1Gu2NCmLLP4svkMyM_eNNtQB0i06cABqDBhn33vJTAv4', // VCN · AI OS (Yêu cầu AI, Việc theo lịch, Tổng hợp)
   SUPPLY: '135zXL2tSqNqWfUlmMbGO2uV4b0utDiS-fy7Px5LpNMk', // VCN · Supply OS (tab Nhật ký kho noibo)
 };
 
@@ -65,7 +66,7 @@ function doGet(e) {
     }
     if (want('fin')) { try { out.fin = fin_(); } catch (err) { out.fin = { err: String(err.message || err) }; } }
     if (what.includes('sop')) out.sop = sop_(); // Quy trình các phòng: SOP, link workflow từ Operation OS (chỉ khi được hỏi riêng)
-    if (what.includes('ai')) { try { out.ai = ai_(); } catch (err) { out.ai = { err: String(err.message || err) }; } } // Phòng AI: Claude ghi kết quả ở đây
+    if (what.includes('ai')) { try { out.ai = ai_(); out.aiTong = aiTong_(); } catch (err) { out.ai = { err: String(err.message || err) }; } } // Phòng AI: Claude ghi kết quả ở đây
     if (what.includes('ns')) out.ns = ns_(); // Phòng Nhân sự: chỉ đọc khi được hỏi riêng (lương không vào bộ đệm chung)
     if (want('fin') || what.includes('kiot')) { try { out.kiot = kiot_(); } catch (err) { out.kiot = { err: String(err.message || err) }; } }
     return out;
@@ -77,6 +78,7 @@ function doPost(e) {
     const body = JSON.parse(e.postData.contents || '{}');
     if (body.action === 'updateTask') return updateTask_(body);
     if (body.action === 'addTask') return addTask_(body);
+    if (body.action === 'addRec') return addRec_(body);
     if (body.action === 'editTask') return editTask_(body);
     if (body.action === 'quickEntry') return quickEntry_(body);
     if (body.action === 'aiSync') return aiSync_(body); // Phòng AI: yêu cầu từ noibo → Task OS tab Yêu cầu AI
@@ -431,7 +433,7 @@ function decideLeave_(b) {
 
 /* ---------- thêm, sửa việc giao (chỉ người có quyền giao việc; máy chủ web đã kiểm quyền) ---------- */
 
-const TASK_EDIT_FIELDS = ['Bộ phận', 'Công việc', 'Kết quả cần đạt', 'Người làm', 'Hạn', 'Ghi chú', 'Mã dự án', 'Loại khách', 'Mã khách'];
+const TASK_EDIT_FIELDS = ['Bộ phận', 'Công việc', 'Kết quả cần đạt', 'Người làm', 'Hạn', 'Ghi chú', 'Mã dự án', 'Loại khách', 'Mã khách', 'Chu kỳ', 'Loại'];
 const TASK_CUST_KINDS = ['Đoàn trường', 'Đoàn khách', 'Khách lẻ'];
 function taskFields_(f) {
   const o = {};
@@ -479,6 +481,36 @@ function addTask_(b) {
     // Việc mới chèn lên đầu bảng (dòng 2) cho dễ thấy
     sh.insertRowBefore(2);
     sh.getRange(2, 1, 1, row.length).setValues([row]);
+    return { code };
+  } finally { lock.releaseLock(); }
+}
+
+/** Thêm việc định kỳ (23/12): ghi cuối tab Định kỳ, mã REC-xxxx. */
+function addRec_(b) {
+  const f = taskFields_(b.fields);
+  if (!f['Công việc'] || !f['Bộ phận'] || !f['Người làm'] || !f['Chu kỳ']) throw new Error('Việc định kỳ thiếu tên việc, bộ phận, người làm hoặc chu kỳ');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = SpreadsheetApp.openById(IDS.TASK), sh = ss.getSheetByName(REC_TAB), idx = headerIndex_(sh, 1);
+    let n = 0;
+    [REC_TAB, 'Lưu trữ'].forEach((tab) => {
+      const s = ss.getSheetByName(tab);
+      if (!s || s.getLastRow() < 2) return;
+      s.getRange(2, 1, s.getLastRow() - 1, 1).getDisplayValues().forEach((v) => { const m = String(v[0]).match(/^REC-(\d+)$/); if (m) n = Math.max(n, Number(m[1])); });
+    });
+    const want = String(b.code || '').match(/^REC-(\d+)$/);
+    if (want) { // đợt trước đã ghi rồi thì không ghi lần nữa
+      const r = rowByCode_(sh, idx, 0, b.code);
+      if (r && sh.getRange(r, idx['Công việc']).getDisplayValue() === f['Công việc']) return { code: b.code, dup: true };
+    }
+    const code = want && Number(want[1]) > n ? b.code : 'REC-' + String(n + 1).padStart(4, '0');
+    const row = new Array(sh.getLastColumn()).fill('');
+    const set = (k, v) => { if (idx[k]) row[idx[k] - 1] = v; };
+    set('Mã', code); set('Loại', 'Định kỳ'); set('Trạng thái', 'Đang áp dụng');
+    Object.keys(f).forEach((k) => set(k, f[k]));
+    set('Người giao', b.by || ''); set('Cập nhật lúc', stampOf_(b) + ' · ' + (b.by || 'noibo') + ' giao việc');
+    sh.appendRow(row);
     return { code };
   } finally { lock.releaseLock(); }
 }
@@ -3380,17 +3412,27 @@ function nsPathMerge_(train) {
 }
 
 
-/* ---------- Phòng AI (19/12): yêu cầu cho AI lưu ở Task OS tab "Yêu cầu AI" ----------
- * noibo ghi các cột người gửi; Claude (chạy mỗi ngày) đọc dòng "Mới", làm, ghi Trạng thái, Kết quả, Link, Claude cập nhật lúc.
- * noibo đọc lại tab này (what=ai) để hiện kết quả trong Phòng AI. */
+/* ---------- Phòng AI: AI OS (23/12 chị dặn gom hết về AI OS; trước ở Task OS, tab đó đang trống) ----------
+ * noibo ghi các cột người gửi; Claude (chạy mỗi sáng) đọc dòng "Mới", tự làm hoặc điền "AI làm", "Dữ liệu kèm" để giao ChatGPT, Gemini.
+ * ChatGPT, Gemini trả kết quả về noibo (javis-api.php, mcp.php), noibo ghi lên đây (_ket). Tab "Tổng hợp": Claude ghi mỗi sáng. */
 const AI_TAB = 'Yêu cầu AI';
-const AI_COLS = ['Mã', 'Gửi lúc', 'Người gửi', 'Phòng', 'Loại', 'Yêu cầu', 'Ưu tiên', 'Trạng thái', 'Kết quả', 'Link', 'Claude cập nhật lúc', 'Ghi chú chị'];
-const AI_WEB = ['Gửi lúc', 'Người gửi', 'Phòng', 'Loại', 'Yêu cầu', 'Ưu tiên', 'Ghi chú chị'];
-function aiSheet_() {
-  const ss = SpreadsheetApp.openById(IDS.TASK);
-  let sh = ss.getSheetByName(AI_TAB);
-  if (!sh) { sh = ss.insertSheet(AI_TAB); sh.getRange(1, 1, 1, AI_COLS.length).setValues([AI_COLS]).setFontWeight('bold'); sh.setFrozenRows(1); }
+const AI_COLS = ['Mã', 'Gửi lúc', 'Người gửi', 'Phòng', 'Loại', 'Yêu cầu', 'Ưu tiên', 'Trạng thái', 'Kết quả', 'Link', 'Claude cập nhật lúc', 'Ghi chú chị', 'AI làm', 'Việc lịch', 'Dữ liệu kèm'];
+const AI_WEB = ['Gửi lúc', 'Người gửi', 'Phòng', 'Loại', 'Yêu cầu', 'Ưu tiên', 'Ghi chú chị', 'AI làm', 'Việc lịch'];
+const AI_KET = ['Trạng thái', 'Kết quả', 'Link', 'Claude cập nhật lúc'];
+const AI_JOB_COLS = ['Mã', 'Tên việc', 'Phòng', 'AI làm', 'Lịch', 'Bật', 'Yêu cầu', 'Người đặt'];
+function aiTab_(name, cols) {
+  const ss = SpreadsheetApp.openById(IDS.AI);
+  let sh = ss.getSheetByName(name);
+  if (!sh) sh = ss.insertSheet(name);
+  if (sh.getLastRow() < 1) { sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold'); sh.setFrozenRows(1); }
   return sh;
+}
+function aiSheet_() { return aiTab_(AI_TAB, AI_COLS); }
+/** Bản tổng hợp Claude ghi mỗi sáng: [{ngay, text}] 30 ngày gần nhất. */
+function aiTong_() {
+  const sh = aiTab_('Tổng hợp', ['Ngày', 'Tổng hợp']); const n = sh.getLastRow() - 1; if (n < 1) return [];
+  const k = Math.min(n, 30);
+  return sh.getRange(2 + n - k, 1, k, 2).getDisplayValues().filter((r) => r[1]).map((r) => ({ ngay: r[0], text: r[1] }));
 }
 function aiSync_(b) {
   const rows = Array.isArray(b.rows) ? b.rows : [];
@@ -3401,17 +3443,24 @@ function aiSync_(b) {
     const n = Math.max(sh.getLastRow() - 1, 0);
     const codes = n ? sh.getRange(2, 1, n, 1).getDisplayValues().map((r) => r[0]) : [];
     let done = 0;
+    if (Array.isArray(b.jobs)) {
+      const js = aiTab_('Việc theo lịch', AI_JOB_COLS), m = js.getLastRow() - 1;
+      if (m > 0) js.getRange(2, 1, m, AI_JOB_COLS.length).clearContent();
+      if (b.jobs.length) js.getRange(2, 1, b.jobs.length, AI_JOB_COLS.length).setNumberFormat('@').setValues(b.jobs.map((x) => AI_JOB_COLS.map((c, i) => String(x[i] === undefined ? '' : x[i]))));
+    }
     rows.forEach((r) => {
       const code = String(r['Mã'] || '');
       if (!/^AI-\d{6}-\d{6}$/.test(code)) return;
       let i = codes.indexOf(code);
       if (i < 0) {
-        const v = AI_COLS.map((c) => c === 'Mã' ? code : c === 'Trạng thái' ? (r['Trạng thái'] || 'Mới') : (AI_WEB.indexOf(c) >= 0 ? String(r[c] || '') : ''));
+        const v = AI_COLS.map((c) => c === 'Mã' ? code : c === 'Trạng thái' ? (r['Trạng thái'] || 'Mới') : (AI_WEB.indexOf(c) >= 0 || AI_KET.indexOf(c) >= 0 ? String(r[c] || '') : ''));
         sh.appendRow(v); codes.push(code);
       } else {
         const row = i + 2;
         AI_WEB.forEach((c) => { if (r[c] !== undefined) sh.getRange(row, AI_COLS.indexOf(c) + 1).setValue(String(r[c])); });
-        // Web chỉ đổi trạng thái khi người gửi huỷ hoặc gửi lại
+        // ChatGPT, Gemini nhận việc hoặc trả kết quả qua web
+        if (r._ket) AI_KET.forEach((c) => { sh.getRange(row, AI_COLS.indexOf(c) + 1).setValue(String(r[c] || '')); });
+        // Còn lại web chỉ đổi trạng thái khi người gửi huỷ hoặc gửi lại
         if (r['Trạng thái'] === 'Đã huỷ' || r['Trạng thái'] === 'Mới') sh.getRange(row, AI_COLS.indexOf('Trạng thái') + 1).setValue(r['Trạng thái']);
       }
       done++;
@@ -3420,8 +3469,8 @@ function aiSync_(b) {
   } finally { lock.releaseLock(); }
 }
 function ai_() {
-  const sh = SpreadsheetApp.openById(IDS.TASK).getSheetByName(AI_TAB);
-  if (!sh || sh.getLastRow() < 2) return [];
+  const sh = aiSheet_();
+  if (sh.getLastRow() < 2) return [];
   return sh.getRange(2, 1, sh.getLastRow() - 1, AI_COLS.length).getDisplayValues().filter((r) => r[0]).map((r) => {
     const o = {}; AI_COLS.forEach((c, i) => { o[c] = r[i]; }); return o;
   });

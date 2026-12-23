@@ -110,6 +110,7 @@ function ob_push(string $room, array $args, array $patch, string $by): string
         $d['queue'][] = ['id' => $id, 't' => time(), 'by' => $by, 'room' => $room, 'args' => $args, 'patch' => $patch, 'files' => count($files), 'tries' => 0];
         ob_log_set($id, ['t' => time(), 'by' => $by, 'room' => $room, 'action' => (string) ($args['action'] ?? ''), 'code' => (string) ($args['code'] ?? ''), 'what' => ob_what($args), 'st' => 'Chờ gửi']);
         if (preg_match('/^TASK-(\d+)$/', (string) ($args['code'] ?? ''), $m) && ($args['action'] ?? '') === 'addTask') $d['taskN'] = max($d['taskN'], (int) $m[1]);
+        if (preg_match('/^REC-(\d+)$/', (string) ($args['code'] ?? ''), $m) && ($args['action'] ?? '') === 'addRec') $d['recN'] = max((int) ($d['recN'] ?? 0), (int) $m[1]);
         jsave('outbox', $d);
         if (ob_fast(['room' => $room, 'args' => $args])) @touch(DATA . '/ob_fast'); // báo auto_run chạy ngay sau khi trả lời người bấm
         $c = jload('cache', null);
@@ -124,6 +125,14 @@ function ob_next_task_code(): string
     $n = ob_load()['taskN'];
     foreach ((sheet_data(false)['tasks'] ?? []) as $t) if (preg_match('/^TASK-(\d+)$/', (string) ($t['Mã'] ?? ''), $m)) $n = max($n, (int) $m[1]);
     return 'TASK-' . str_pad((string) ($n + 1), 4, '0', STR_PAD_LEFT);
+}
+
+/** Mã việc định kỳ mới (REC-xxxx, tab Định kỳ của Task OS), cùng cách với mã việc giao. */
+function ob_next_rec_code(): string
+{
+    $n = (int) (ob_load()['recN'] ?? 0);
+    foreach ((sheet_data(false)['tasks'] ?? []) as $t) if (preg_match('/^REC-(\d+)$/', (string) ($t['Mã'] ?? ''), $m)) $n = max($n, (int) $m[1]);
+    return 'REC-' . str_pad((string) ($n + 1), 4, '0', STR_PAD_LEFT);
 }
 
 /**
@@ -232,7 +241,7 @@ function ob_sync(string $by, int $maxSeconds = 240): array
                 if (($it['args']['action'] ?? '') === 'cdFile' && !empty($r['folder'])) { $dv = jload('cd_drive', []); $dv[(string) $it['args']['cid']] = (string) $r['folder']; jsave('cd_drive', $dv); }
                 // Apps Script cấp mã khác mã web đã cấp (mã trùng): đổi theo ở các dòng còn chờ và trên web
                 $old = (string) ($it['args']['code'] ?? ''); $new = (string) ($r['code'] ?? '');
-                if ($old !== '' && $new !== '' && $old !== $new && in_array($it['args']['action'] ?? '', ['addTask', 'leave', 'lead', 'quickEntry', 'request', 'incident', 'feedback'], true)) {
+                if ($old !== '' && $new !== '' && $old !== $new && in_array($it['args']['action'] ?? '', ['addTask', 'addRec', 'leave', 'lead', 'quickEntry', 'request', 'incident', 'feedback'], true)) {
                     $d['queue'] = ob_rename($d['queue'], $old, $new);
                     $c = jload('cache', null);
                     if (is_array($c)) jsave('cache', ob_rename($c, $old, $new));
@@ -347,7 +356,7 @@ const OB_LOG_DAYS = 1; // chị dặn 18/12 18:34: dòng đã gửi chỉ giữ 
 function ob_what(array $a): string
 {
     $act = (string) ($a['action'] ?? '');
-    $names = ['addTask' => 'Thêm việc', 'task' => 'Sửa việc', 'leave' => 'Đơn nghỉ', 'leaveDecide' => 'Duyệt đơn nghỉ', 'lead' => 'Thêm khách', 'saleSet' => 'Sửa khách', 'checkin' => 'Check-in khách lẻ', 'custLog' => 'Lịch sử tư vấn', 'saleEdit' => 'Sửa thông tin khách',
+    $names = ['addTask' => 'Thêm việc', 'addRec' => 'Thêm việc định kỳ', 'task' => 'Sửa việc', 'leave' => 'Đơn nghỉ', 'leaveDecide' => 'Duyệt đơn nghỉ', 'lead' => 'Thêm khách', 'saleSet' => 'Sửa khách', 'checkin' => 'Check-in khách lẻ', 'custLog' => 'Lịch sử tư vấn', 'saleEdit' => 'Sửa thông tin khách',
         'care' => 'Chăm khách', 'quickEntry' => 'Thu chi', 'request' => 'Đề nghị chi', 'quickProof' => 'Ảnh chứng từ thu chi', 'reqProof' => 'Ảnh chứng từ phiếu', 'reqDecide' => 'Duyệt chi', 'incident' => 'Sự cố', 'incUpdate' => 'Cập nhật sự cố',
         'feedback' => 'Góp ý', 'fbUpdate' => 'Xử lý góp ý', 'area' => 'Khu vườn', 'decide' => 'Duyệt chi', 'paid' => 'Báo đã trả',
         'finPlan' => 'Dự toán dự án', 'finTag' => 'Gắn dự án cho khoản thu chi', 'finAcc' => 'Quỹ, tài khoản', 'kiotCount' => 'Quầy đếm tiền', 'kiotSeen' => 'Tài chính xem sửa/xoá Kiot', 'nsSave' => 'Phòng Nhân sự', 'cdBook' => 'Chốt đoàn → Booking Calendar', 'hnvPlan' => 'Phân công hoạt náo viên → Operation OS', 'wfSync' => 'Quy trình các phòng → Operation OS'];

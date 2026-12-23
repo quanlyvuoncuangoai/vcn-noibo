@@ -183,7 +183,9 @@ function qt_req_edit(array $a, string $by): array
             $replaced = false;
             if ($dec === 'Đã xoá') foreach ((sheet_data(false)['requests'] ?? []) as $o)
                 if (($o['Phiếu gốc'] ?? '') === $code && ($o['Quyết định'] ?? '') === 'Đồng ý') { $replaced = true; break; }
-            if ($paid && !$replaced) throw new RuntimeException($dec === 'Đã xoá' ? 'Phiếu đã trả, không xoá được (sổ đã ghi tiền ra). Lệch thì lập phiếu thu/chi bù.' : 'Phiếu đã trả, không đổi trạng thái được.');
+            // 23/12: phiếu bấm Báo đã trả nhưng sổ 06 chưa có dòng tiền thì chị xoá được (người khác xin xoá, chị đồng ý)
+            $inBook = trim((string) ($q['Mã dòng tiền đã chi'] ?? '')) !== '';
+            if ($paid && !$replaced && !($dec === 'Đã xoá' && !$inBook)) throw new RuntimeException($dec === 'Đã xoá' ? 'Phiếu này đã vào sổ 06 (' . $q['Mã dòng tiền đã chi'] . '), xoá ở sổ trước.' : 'Phiếu đã trả, không đổi trạng thái được.');
             if ($replaced) $log[] = 'xoá vì đã có phiếu sửa thay thế';
             $cols['Quyết định'] = $dec; $log[] = 'trạng thái ' . $cur . ' → ' . $dec;
             $cols['Ngày quyết định'] = in_array($dec, ['Đồng ý', 'Từ chối', 'Hủy', 'Đã xoá'], true) ? ob_now()->format('d/m/Y') : '';

@@ -29,12 +29,12 @@
   const C = (h, t) => [h, t || 's'];
   const MAP = [
     { n: 'camps', tab: 'Chiến dịch', key: 'Mã chiến dịch', cols: { name: C('Chương trình'), aud: C('Khách hàng'), obj: C('Mục tiêu'), prio: C('Ưu tiên'), status: C('Trạng thái'), doc: C('Nguồn / tài liệu'), owner: C('Phụ trách'), month: C('Tháng trọng tâm'), out: C('Đầu ra tháng'), proj: C('Strategy ID'), prods: C('Product ID', 'a'), start: C('Ngày bắt đầu', 'd'), end: C('Ngày kết thúc', 'd'), kpi: C('KPI dự kiến'), type: C('Loại chiến dịch'), msg: C('Thông điệp'), cta: C('CTA'), kw: C('Từ khoá'), insight: C('Insight'), goal: C('Goal'), drive: C('Drive Folder ID'), apAt: C('Chị duyệt lúc'), offers: C('Mã ưu đãi', 'a') } },
-    { n: 'nd', tab: 'Nội dung', key: 'Mã nội dung', cols: { cd: C('Mã chiến dịch'), type: C('Định dạng'), title: C('Chủ đề'), body: C('Caption / bài hoàn chỉnh'), hook: C('Hook'), cta: C('CTA nội dung'), owner: C('Phụ trách'), final: C('File đăng cuối'), ch: C('Kênh'), st: C('Bước (web)', 'wf'), date: C('Ngày đăng', 'd'), time: C('Giờ đăng', 't') } },
-    { n: 'bd', tab: 'Dựng video', key: 'Mã bản dựng', cols: { hook: C('Hook'), cta: C('CTA'), story: C('Thứ tự cảnh'), dur: C('Thời lượng (giây)'), osd: C('Phụ đề'), music: C('Âm thanh'), ratio: C('Tỷ lệ'), due: C('Hạn dựng', 'd'), fsrc: C('Footage gốc'), fedit: C('Link bản nháp'), final: C('Link final'), st: C('Bước (web)', 'wf') } },
+    { n: 'nd', tab: 'Nội dung', key: 'Mã nội dung', cols: { cd: C('Mã chiến dịch'), type: C('Định dạng'), title: C('Chủ đề'), body: C('Caption / bài hoàn chỉnh'), hook: C('Hook'), cta: C('CTA nội dung'), owner: C('Phụ trách'), final: C('File đăng cuối'), ch: C('Kênh'), st: C('Bước (web)', 'wf'), date: C('Ngày đăng', 'd'), time: C('Giờ đăng', 't'), purl: C('Link bài đã đăng'), mv: C('Lượt xem', 'n'), ml: C('Lượt thích', 'n'), mc: C('Bình luận', 'n'), ms: C('Chia sẻ', 'n'), mm: C('Tin nhắn', 'n'), md: C('Ngày đo', 'd') } },
+    { n: 'bd', tab: 'Dựng video', key: 'Mã bản dựng', cols: { hook: C('Hook'), cta: C('CTA'), story: C('Thứ tự cảnh'), dur: C('Thời lượng (giây)'), osd: C('Phụ đề'), music: C('Âm thanh'), ratio: C('Tỷ lệ'), due: C('Hạn dựng', 'd'), fsrc: C('Footage gốc'), fedit: C('Link bản nháp'), final: C('Link final'), st: C('Bước (web)', 'wf'), purl: C('Link bài đã đăng'), mv: C('Lượt xem', 'n'), ml: C('Lượt thích', 'n'), mc: C('Bình luận', 'n'), ms: C('Chia sẻ', 'n'), mm: C('Tin nhắn', 'n'), md: C('Ngày đo', 'd') } },
     { n: 'scenes', tab: 'Cảnh quay & ảnh cần', key: 'Mã', cols: { name: C('Cảnh quay / ảnh cần'), kind: C('Loại'), cd: C('Chiến dịch'), use: C('Dùng cho'), who: C('Phụ trách'), due: C('Hạn', 'd'), st: C('Trạng thái') } },
     { n: 'assets', tab: 'Kho tư liệu', key: 'Mã tư liệu', cols: { name: C('Tên tư liệu'), kind: C('Loại'), url: C('Link thư mục / file'), prog: C('Chương trình'), right: C('Quyền sử dụng'), prod: C('Product ID / Activity ID'), cd: C('Mã chiến dịch') } },
     { n: 'offers', tab: 'Mã ưu đãi', key: 'Mã', cols: { name: C('Tên ưu đãi'), kind: C('Loại giảm'), val: C('Mức'), who: C('Áp cho ai'), min: C('Từ bao nhiêu khách'), pkg: C('Gói áp dụng'), from: C('Từ ngày', 'd'), to: C('Đến ngày', 'd'), stack: C('Cộng dồn'), right: C('Quyền áp'), st: C('Tình trạng'), note: C('Ghi chú'), by: C('Người tạo'), cd: C('Thuộc chiến dịch'), lt: C('Gắn loại'), lid: C('Gắn mã'), url: C('Link') } },
-    { n: 'ads', tab: 'Quảng cáo', key: 'Mã quảng cáo', cols: { ct: C('Mã nội dung'), cd: C('Mã chiến dịch'), ch: C('Kênh'), obj: C('Mục tiêu'), from: C('Bắt đầu', 'd'), to: C('Kết thúc', 'd'), total: C('Dự kiến (đ)', 'n'), spent: C('Thực chi (đ)', 'n'), st: C('Bước (web)', 'awf') } },
+    { n: 'ads', tab: 'Quảng cáo', key: 'Mã quảng cáo', cols: { ct: C('Mã nội dung'), cd: C('Mã chiến dịch'), ch: C('Kênh'), obj: C('Mục tiêu'), from: C('Bắt đầu', 'd'), to: C('Kết thúc', 'd'), total: C('Dự kiến (đ)', 'n'), spent: C('Thực chi (đ)', 'n'), st: C('Bước (web)', 'awf'), setup: C('Hẹn setup') } },
     { n: 'lib', tab: 'Bài mẫu', key: 'Mã', cols: { kind: C('Loại'), title: C('Tiêu đề'), ch: C('Kênh'), cd: C('Chiến dịch'), hook: C('Hook'), cta: C('CTA'), struct: C('Cấu trúc'), body: C('Nội dung'), why: C('Vì sao hiệu quả') } },
     { n: 'reqs', tab: 'Yêu cầu các phòng', key: 'Mã', cols: { from: C('Phòng gửi'), by: C('Người gửi'), title: C('Cần Marketing làm gì'), why: C('Bối cảnh'), proj: C('Mã dự án'), prods: C('Sản phẩm', 'a'), due: C('Cần trước', 'd'), link: C('Link báo cáo / tài liệu'), st: C('Tình trạng'), cd: C('Chiến dịch'), at: C('Gửi lúc'), srcK: C('Nguồn'), idea: C('Idea ID'), strat: C('Strategy ID'), img: C('Ảnh'), prop: C('Người đề xuất'), prio: C('Ưu tiên'), next: C('Bước tiếp') } },
     { n: 'tclips', tab: 'Trend tuần', key: 'Mã', fixed: { 'Loại': 'Clip' }, cols: { url: C('Link'), plat: C('Nền tảng'), acc: C('Kênh đăng'), views: C('View'), shares: C('Share'), desc: C('Mô tả'), ana: C('AI đọc'), cd: C('Chiến dịch'), st: C('Tình trạng') } },
@@ -46,13 +46,13 @@
     { n: 'aiLog', tab: 'Nhật ký AI', key: 'Mã', cols: { at: C('Lúc'), task: C('Việc'), ctx: C('Gắn với'), out: C('Kết quả'), st: C('Ghi chú') } },
   ];
   const M = Object.fromEntries(MAP.map((m) => [m.n, m]));
-  const CFG = { 'Khung đọc clip': 'readFw', 'Lịch đăng theo kênh': 'sched' };
+  const CFG = { 'Khung đọc clip': 'readFw', 'Lịch đăng theo kênh': 'sched', 'Nguồn dò trend': 'trendCfg' };
   const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
   // Danh sách [id, bản ghi] hiện có trong DB cho từng nhóm
   const LIST = {
     camps: (DB) => DB.camps.map((c) => [c.id, Object.assign({}, c, { _plan: DB.plans[c.id] || null })]),
-    nd: (DB) => DB.contents.filter((c) => !/^(BD-|TASK-)/.test(c.id)).map((c) => [c.id, c]),
-    bd: (DB) => DB.contents.filter((c) => /^BD-/.test(c.id)).map((c) => [c.id, c]),
+    nd: (DB) => DB.contents.concat(DB.trash || []).filter((c) => !/^(BD-|TASK-)/.test(c.id)).map((c) => [c.id, c]),
+    bd: (DB) => DB.contents.concat(DB.trash || []).filter((c) => /^BD-/.test(c.id)).map((c) => [c.id, c]),
     scenes: (DB) => DB.scenes.map((c) => [c.id, c]), assets: (DB) => DB.assets.map((c) => [c.id, c]), offers: (DB) => DB.offers.map((c) => [c.id, c]),
     ads: (DB) => DB.ads.map((c) => [c.id, c]), lib: (DB) => DB.lib.map((c) => [c.id, c]), reqs: (DB) => (DB.reqs || []).filter((r) => !r.isDemo).map((c) => [c.id, c]),
     tclips: (DB) => (DB.tclips || []).filter((r) => !r.isDemo).map((c) => [c.id, c]),
@@ -109,6 +109,8 @@
     const tk = Object.fromEntries(tasks.map((t) => [t.id, t]));
     const live = (SEED.contents || []).filter((c) => /^TASK-/.test(c.id) && tk[c.id] && tk[c.id].st !== 'Hoàn thành').map((c) => Object.assign({}, c, { owner: tk[c.id].who, due: tk[c.id].due || c.due }));
     DB.contents = cont(M.nd, 'Mã nội dung').concat(cont(M.bd, 'Mã bản dựng'), live);
+    // 23/12: nội dung chị xoá không mất dòng trên Sheet, chỉ ghi "Đã xoá" ở cột Bước (web); lấy lại được
+    DB.trash = DB.contents.filter((c) => c.del); DB.contents = DB.contents.filter((c) => !c.del);
     DB.tasks = tasks;
     const simple = (m, arr) => { const sb = seedBy(arr); return rows(m).map((r) => { const id = String(r[m.key]).trim(); const c = fromRow(m, r, sb[id] || { id }); c.id = id; return c; }); };
     DB.scenes = simple(M.scenes, SEED.scenes); DB.assets = simple(M.assets, SEED.assets);
@@ -147,6 +149,8 @@
         const prev = SNAP[n][id] ? JSON.parse(SNAP[n][id]) : {};
         const cols = Object.assign({}, m.fixed || {}); const all = {};
         Object.entries(m.cols).forEach(([f, [h, t]]) => { const w = CV[t].w(r[f]); all[h] = w; if (JSON.stringify(prev[f]) !== JSON.stringify(r[f])) cols[h] = w; });
+        if ((r.del || '') !== (prev.del || '')) { cols['Bước (web)'] = r.del ? 'Đã xoá' : all['Bước (web)']; }
+        if (r.del) all['Bước (web)'] = 'Đã xoá';
         const o = JSON.parse(s); o._cols = all; cols['Dữ liệu web'] = JSON.stringify(o);
         pending[m.tab + '|' + id] = { tab: m.tab, id: String(id), cols, n, s };
       });

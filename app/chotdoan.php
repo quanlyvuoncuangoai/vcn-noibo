@@ -58,6 +58,28 @@ function vhb_mgr(array $cfg, array $staff): string
     $L = array_values(array_filter($staff, fn($p) => ($p['Mã vị trí chính'] ?? '') === 'VT01' && !preg_match('/nghỉ|thôi/iu', (string) ($p['Trạng thái'] ?? ''))));
     return count($L) === 1 ? (string) ($L[0]['Mã nhân sự'] ?? '') : '';
 }
+/** Thưởng theo đoàn cho người nhận xem trong Phòng Nhân sự › Của tôi: đoàn đã thu đủ và đoàn đã cọc (tạm tính). */
+function vhb_mine(): array
+{
+    $cfg = vhb_cfg(); $F = jload('close_flow', []); $rate = (float) $cfg['rate']; $L = []; $done = []; $soon = [];
+    foreach (($F['rows'] ?? []) as $c => $r) $L[] = [(string) $c, $r];
+    foreach (($F['arch'] ?? []) as $c => $A) foreach ((array) $A as $r) $L[] = [(string) $c, $r];
+    foreach ($L as [$c, $r]) {
+        if (!is_array($r) || !empty($r['cancel'])) continue;
+        $m = $r['meta'] ?? []; $n = (string) ($m['name'] ?? $c);
+        if (preg_match('/\[THỬ\]|\(thử\)/iu', $n)) continue;
+        $x = ['name' => $n, 'date' => (string) ($m['date'] ?? '')];
+        if (cd_done($r, 'tt')) {
+            $v = $r['vhb'] ?? []; $rev = (float) ($v['rev'] ?? $r['tt']['d']['rev'] ?? $r['com']['rev'] ?? 0); $dc = $cfg['dec'][cd_vhb_key($c, $r)] ?? [];
+            $pt = (string) ($v['pt'] ?? '') ?: (string) (is_array($dc['pt'] ?? '') ? implode(', ', $dc['pt']) : ($dc['pt'] ?? ''));
+            $amt = (float) ($v['amt'] ?? round($rev * $rate / 100)); $paid = $pt !== '' || isset($dc['pt']);
+            if ($paid) $amt = round($amt * (['nua' => .5, 'khong' => 0][$dc['pay'] ?? ''] ?? 1));
+            $done[] = $x + ['amt' => $amt, 'ym' => substr((string) ($v['at'] ?? $r['tt']['at'] ?? ''), 0, 7), 'ok' => $paid];
+        } elseif (cd_has_dep($r)) $soon[] = $x + ['amt' => round((float) ($m['total'] ?? 0) * $rate / 100)];
+    }
+    usort($done, fn($a, $b) => strcmp($b['date'], $a['date'])); usort($soon, fn($a, $b) => strcmp($a['date'], $b['date']));
+    return ['rate' => $rate, 'ym' => ob_now()->format('Y-m'), 'done' => $done, 'soon' => $soon];
+}
 /** Tên vị trí VT01 trong People OS › Vị trí: chính sách ghi theo vị trí thì chỉ người giữ vị trí đó thấy. */
 function vhb_vt01(): string
 {

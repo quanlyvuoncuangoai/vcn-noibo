@@ -63,7 +63,7 @@ const LS_API = [
 const LS_SCRIPT = [
     'chienluoc-api.php' => 'chienluoc', 'marketing-api.php' => 'marketing', 'sanpham-api.php' => 'sanpham', 'taichinh-api.php' => 'taichinh',
     'nhansu-api.php' => 'nhansu', 'vanhanh-bang-api.php' => 'vanhanh', 'vanhanh-api.php' => 'vanhanh', 'chotdoan-api.php' => 'chotdoan',
-    'pos-api.php' => 'quay', 'ky.php' => 'chotdoan', 'coc.php' => 'sale', 'lichnhansu.php' => 'vanhanh',
+    'pos-api.php' => 'quay', 'ky.php' => 'chotdoan', 'coc.php' => 'sale', 'lichnhansu.php' => 'vanhanh', 'kiemkho.php' => 'kho',
 ];
 const LS_NAMES = [
     'chienluoc-api.php' => ['addTask' => 'Giao việc', 'idea' => 'Thêm ý tưởng', 'ideaUpdate' => 'Sửa ý tưởng', 'khoEnsure' => 'Tạo thư mục kho tư liệu', 'khoUp' => 'Tải lên kho tư liệu',
@@ -85,6 +85,7 @@ const LS_NAMES = [
     'pos-api.php' => ['bill' => 'Bán hàng (hoá đơn)', 'cfg' => 'Cài đặt quầy', 'checkin' => 'Check-in', 'close' => 'Chốt quầy', 'cust' => 'Sửa khách quầy', 'custNew' => 'Thêm khách quầy',
         'kho' => 'Phiếu kho', 'khoAct' => 'Kho', 'menuAdd' => 'Thêm món', 'menuSave' => 'Sửa thực đơn', 'open' => 'Mở quầy', 'openDrop' => 'Bỏ đơn mở', 'openSave' => 'Lưu đơn mở',
         'reopen' => 'Mở lại quầy', 'return' => 'Trả hàng', 'ship' => 'Đơn giao', 'shipSt' => 'Tình trạng đơn giao', 'void' => 'Huỷ hoá đơn', 'vuon' => 'Vé vườn'],
+    'kiemkho.php' => ['luu' => 'Kiểm kho theo khu'],
 ];
 
 function ls_dir(): string { return DATA . '/lichsu'; }

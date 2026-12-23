@@ -128,6 +128,9 @@ function ve_view(array $u, bool $ai, bool $force): array
         return ($t['Loại'] ?? '') === 'Việc giao' ? !in_array($t['Trạng thái'] ?? '', ['Đã hủy', 'Tạm cất'], true)
             : in_array($t['Loại'] ?? '', ['Hằng ngày', 'Định kỳ'], true) && ($t['Trạng thái'] ?? '') === 'Đang áp dụng';
     }));
+    // Việc hằng ngày có khung giờ ở đầu tên ("07:00 …") thì xếp theo giờ (chị dặn 23/12)
+    $hour = fn($t) => preg_match('/^\s*(\d{1,2}):(\d{2})/', (string) ($t['Công việc'] ?? ''), $m) ? sprintf('%02d:%s', $m[1], $m[2]) : '99';
+    usort($src, fn($a, $b) => strcmp($hour($a), $hour($b)));
     $build = function () use ($src): array { $miss = []; $l = array_map(function ($t) use (&$miss) { return ve_task($t, $miss); }, $src); return [$l, array_keys($miss)]; };
     [$list, $miss] = $build();
     if ($ai && $miss && ve_translate($miss)) [$list, $miss] = $build();
