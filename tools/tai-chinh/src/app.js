@@ -67,6 +67,9 @@ const isSua = (r) => /^SUA_/.test(r.code || r['Mã yêu cầu'] || '') || (r.typ
 /** Chứng từ của phiếu: mỗi ảnh một link (ô Chứng từ có thể nhiều link, mỗi link một dòng); ảnh vừa thêm ghi "chờ gửi". */
 const proofLinks = (p) => [...(String(p || '').match(/https?:\/\/\S+/g) || []).map((l, i, a) => `<a href="${esc(l)}" target="_blank" rel="noopener">${a.length > 1 ? 'Chứng từ ' + (i + 1) : 'Chứng từ'}</a>`), /chờ gửi/.test(p || '') ? 'ảnh mới chờ gửi lên Drive' : ''].filter(Boolean).join(' · ');
 const cleanT = (t) => { const a = String(t || '').split(/\s*\|\s*/); return { t: a[0] || String(t || ''), more: a.slice(1).filter((x) => !/^Chứng từ:/.test(x)).join(' · ') }; };
+/* 23/12 chị dặn: tiền chị đưa, chuyển cho nhân viên để chi không phải tiền thu của vườn; để riêng, không cộng vào thu chi, lời lỗ */
+const isMove = (o) => o['Thu / Chi'] === 'Thu' && /^\s*(chuyển nội bộ|(nhận )?(tiền )?chị (thương )?(đưa|chuyển|gửi))/i.test(o['Nội dung'] || '');
+let MOVE = [];
 let PROJ = {}, REQ = [], ACT = [], PLAN = [], TASKS = [], ACC = [];
 const runningSt = (s) => !/hoàn thành|đã hủy|hủy|tạm dừng|đóng/i.test(s || '');
 function build() {
@@ -82,7 +85,7 @@ function build() {
   }).filter((r) => r.code && r.dec !== 'Đã xoá' && !isSua(r));
   const cfProj = {}; REQ.forEach((r) => { if (r.cf && r.proj) cfProj[r.cf] = r.proj; });
   const ledgerCodes = new Set();
-  ACT = [];
+  ACT = []; MOVE = [];
   (F.ledger || []).forEach((o) => {
     const code = o['Mã dòng tiền']; ledgerCodes.add(code);
     if (/chuyển nội bộ/i.test(o['Loại nghiệp vụ'] || '')) return;
@@ -92,6 +95,7 @@ function build() {
   (F.quick || []).forEach((o) => {
     const st = o['Trạng thái'] || '';
     if (/^loại/i.test(st) || /đã (ghi|chuyển|vào|đối soát)/i.test(st) || String(o['Mã dòng tiền 06'] || '').trim()) return;
+    if (isMove(o)) { MOVE.push({ d: pdv(o['Ngày giao dịch']), text: o['Nội dung'], v: num(o['Số tiền']), who: o['Người nhập'] || '', code: o['Mã nhập'] }); return; }
     ACT.push({ src: 'quick', pending: true, code: o['Mã nhập'], d: pdv(o['Ngày giao dịch']) || pdv(o['Thời điểm nhập']), text: o['Nội dung'], k: o['Thu / Chi'] === 'Thu' ? 'Thu' : 'Chi', v: num(o['Số tiền']), cat: o['Danh mục'] || '', proj: o['Mã dự án'] || '', ownProj: o['Mã dự án'] || '', st: st || 'Chờ đối soát', who: o['Người nhập'] || '', acc: o['Hình thức / tài khoản'] || '',
       noPf: !/^loại/i.test(st || '') && !/https?:\/\/|chờ gửi/.test(String(o['Chứng từ'] || '') + ' ' + String(o['Nội dung'] || '')) });
   });

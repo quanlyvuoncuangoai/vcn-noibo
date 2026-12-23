@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// Phòng AI: ghi yêu cầu cho Claude (chạy mỗi sáng), hỏi nhanh ChatGPT / Gemini bằng khoá chị dán.
+// Phòng AI: giao việc, đặt lịch cho Claude, ChatGPT, Gemini.
 require __DIR__ . '/app/lib.php';
 header('X-Frame-Options: SAMEORIGIN');
 header('Referrer-Policy: same-origin');

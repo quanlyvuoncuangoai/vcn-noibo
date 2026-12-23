@@ -1672,7 +1672,7 @@
     // Phòng Nhân sự (18/12): Vận hành vào được phần hoạt náo viên (nhansu_hnv), không thấy lương, hồ sơ người khác
     { key: 'nhansu', perm: 'phong_nhansu', alt: 'nhansu_hnv', ic: '👥', name: 'Phòng Nhân sự', desc: 'Hồ sơ, đánh giá, chấm công, lương, đào tạo, nghỉ phép, nghỉ việc', depts: ['Nhân sự'] },
     // Phòng AI (19/12): yêu cầu cho Claude chạy mỗi sáng, hỏi ChatGPT / Gemini
-    { key: 'ai', perm: 'phong_ai', ic: '🤖', name: 'Phòng AI', desc: 'Ghi yêu cầu cho Claude làm mỗi sáng, hỏi ChatGPT, Gemini, tạo ảnh', depts: ['AI'] },
+    { key: 'ai', perm: 'phong_ai', ic: '🤖', name: 'Phòng AI', desc: 'Giao việc, đặt lịch cho Claude, ChatGPT, Gemini và xem kết quả', depts: ['AI'] },
   ];
   const roomTasks = (r) => D.openTasks().filter((t) => !r.depts.length || r.depts.includes(t['Bộ phận']));
   const lateOf = (a) => a.filter((t) => t._d && days(t._d) < 0);

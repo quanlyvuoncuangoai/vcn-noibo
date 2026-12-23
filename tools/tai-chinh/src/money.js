@@ -427,6 +427,7 @@ function vQuick() {
     ['bud', '📊', 'Ngân sách dự án chờ duyệt', LV(3).length, sum(3), live.filter((x) => x.g === 3).map((x) => x.html).join(''), ''],
     ['nobud', '⚠️', 'Dự án đang chạy chưa có ngân sách, dự toán', noBud.length, 0, noBud.map((p) => `<div class="row"><div class="ic">📁</div><div class="t"><b>${esc(p.name)}</b><small>${esc(p.id)} · ${esc(p.status)}${p.owner ? ' · ' + esc(p.owner) : ''}</small></div><div class="acts"><button class="btn sm" data-plan="${esc(p.id)}|Chi">＋ Lập dự toán</button><a class="btn gh sm" href="#duan/${encodeURIComponent(p.id)}">Mở dự án</a></div></div>`).join(''), 'Chưa có số thì không so được thực chi'],
     ['pthu', '🧾', 'Tiền thu đã ghi, chờ so với sao kê', qThu.length, sumV(qThu), qThu.map(actLi).join(''), 'Tiền đã thu và đã tính trong báo cáo. Tài chính so với sao kê ngân hàng, đúng thì chép vào sổ chính. Chị không cần bấm gì.'],
+    ['move', '👛', 'Tiền chị đưa nhân viên, không tính là thu', MOVE.length, MOVE.reduce((t, x) => t + x.v, 0), MOVE.map((x) => `<div class="row"><div class="ic">👛</div><div class="t"><b>${esc(short(x.text, 90))}</b><small>${dmy(x.d)} · ${esc(x.code)} · ${esc(x.who)} ghi</small></div><b class="money">${vnd(x.v)}</b></div>`).join(''), 'Chị đưa hoặc chuyển cho nhân viên giữ để chi, hoặc trả lại tiền họ đã chi. Không phải tiền khách trả nên không cộng vào tiền thu.'],
     ['pchi', '🧾', 'Tiền chi đã ghi, chờ so với sao kê', qChi.length, sumV(qChi), qChi.map(actLi).join(''), 'Tiền đã chi xong và đã tính trong báo cáo. Tài chính so với hoá đơn, sao kê, đúng thì chép vào sổ chính. Chị không cần bấm gì.'],
     ['quy', '🏦', 'Quỹ, tài khoản cần chốt hoặc lệch', accBad.length, 0, accBad.map((x) => `<div class="row"><div class="ic">🏦</div><div class="t"><b>${esc(x.name)}</b><small>${x.openD ? 'Kiểm quỹ ' + dmy(x.checkD) + ' lệch ' + vndS(accState(x).diff) : 'Chưa chốt số dư đầu kỳ'}</small></div><button class="btn sm" data-acc="${x.openD ? 'check' : 'open'}|${esc(x.id)}">${x.openD ? 'Kiểm lại' : 'Chốt đầu kỳ'}</button></div>`).join(''), ''],
     ['tk', '📌', 'Việc của Tài chính trong Task OS', LV(4).length, 0, live.filter((x) => x.g === 4).map((x) => x.html).join(''), ''],
@@ -436,7 +437,7 @@ function vQuick() {
     ['so', '📒', 'Việc sổ sách', untag.length, 0, `<a class="row" href="#so" data-go="#so" data-lp="none"><div class="ic"><span class="dot">${untag.length}</span></div><div class="t"><b>Khoản thu chi chưa gắn dự án · ${vnd(sumV(untag))}</b><small>Gắn hàng loạt, có gợi ý</small></div><span class="muted">›</span></a>`, 'Không gấp'],
   ];
   // màu từng ô (bảng màu chung các phòng, assets/phong.css)
-  const QCOL = { sx: 9, coc: 3, tra: 5, chi: 4, bud: 7, nobud: 2, pthu: 3, pchi: 6, quy: 5, tk: 1, kiot: 9, so: 8 };
+  const QCOL = { sx: 9, coc: 3, tra: 5, chi: 4, bud: 7, nobud: 2, pthu: 3, move: 8, pchi: 6, quy: 5, tk: 1, kiot: 9, so: 8 };
   const Q = UI.qo || (UI.qo = {});
   // 21/12: trên là việc cần bấm (mỗi mục mở sẵn), dưới là việc sổ sách không gấp gom một hộp
   const URG = ['sx', 'chi', 'tra', 'coc', 'bud', 'kiot'];
