@@ -20,9 +20,12 @@ const DT2_MARK = [
 const DT2_KEYS = ['pos_close' => ['2026-12-19'], 'pos_kiem' => ['2026-12-19']];
 /**
  * Đợt 3 (chị dặn 23/12): đoàn giả lập Trường Mầm Non ILO 19/12 (báo giá, phiếu cọc, khung chốt đoàn, biên bản, hồ sơ, hoa hồng) và
- * trường mầm non ABC (chị dặn: hai trường này không có thật, xoá hết). Giữ khách thật "Mầm non ABC - Mỹ Phước 2", "Trường ILo Bình Dương". api.php?a=donThu3.
+ * trường mầm non ABC (chị dặn: hai trường này không có thật, "Mầm non ABC - Mỹ Phước 2" cũng là trường thử). Giữ tên khách "Trường ILo Bình Dương". api.php?a=donThu3.
  */
-const DT3 = ['id' => 'thu-2312', 'bk' => 'backup-don-2312', 'keys' => [], 'mark' => ['trường mầm non ilo', 'trường mầm non abc', 'bk-20261015-01', 'bk-20261015-02', 'bk-20261219-01', 'opp-20261204-ilo', 'bg-20261218-03', 'pc-20261218-02', 'opp-20261218-01']];
+const DT3 = ['id' => 'thu-2312', 'bk' => 'backup-don-2312', 'keys' => [], 'mark' => ['trường mầm non ilo', 'trường mầm non abc', 'bk-20261015-01', 'bk-20261015-02', 'bk-20261219-01', 'opp-20261204-ilo',
+    // hoá đơn chạy thử ở quầy 18–23/12 (chị dặn 23/12: đồ giả hết), khách thử đi kèm
+    'hd-181226-001', 'hd-201226-001', 'hd-201226-002', 'hd-221226-001', 'hd-221226-002', 'hd-221226-003', 'hd-231226-001', 'hd-231226-002', 'hd-231226-003', 'kl-201226-001', 'vcn-2112-thu',
+     'bg-20261218-03', 'pc-20261218-02', 'opp-20261218-01', 'mầm non abc - mỹ phước 2', 'opp-20261214-05', 'sch-d8321bd1eb']];
 const DT2_SKIP = '/^(users|users_deleted|secret|config|tries|cache|quyen|sale_perms|ai_keys|tax|vuon_info|cleanup|auto|pos_cfg|demo|lichsu-sync|outbox-log|.*cache.*)$/';
 
 function dt2_hit($v): bool

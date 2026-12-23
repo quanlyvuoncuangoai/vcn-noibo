@@ -49,6 +49,12 @@
     const p = period(t.cycle), ds = cycDays(t.cycle), inn = cycIn(t.cycle);
     if (t.kind === 'job' || !p) return false;
     if (typeof p === 'number' && p <= 3) return !ds.length || ds.includes(dowOf(d));
+    // "Hằng tháng (ngày 15)", "Hằng quý (đầu quý, ngày 15)": hẹn theo ngày lịch, tháng thiếu ngày thì làm ngày cuối tháng
+    const nd = (inn.match(/(?:^|, *)ngay (\d{1,2})/) || [])[1];
+    if (nd && (p === 'm' || p === 'q')) {
+      if (d.getDate() !== Math.min(+nd, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())) return false;
+      return p === 'm' || d.getMonth() % 3 === (/dau quy/.test(inn) ? 0 : /giua quy/.test(inn) ? 1 : 2);
+    }
     if (!ds.includes(dowOf(d))) return false;
     if (p === 'w') return true;
     if (p === 14) return ((dayN(d, BLK0) % 14) + 14) % 14 >= 7;
@@ -61,8 +67,9 @@
   function missed(t) {
     if (t.kind === 'job' || isDone(t) || planned(t, today())) return null;
     const p = period(t.cycle), d = today(); if (p === 1 || !p) return null;
+    const born = /giao việc$/.test(t.upd) ? pdate(t.upd) : null; // việc mới giao không nhắc ngày hẹn trước lúc giao
     const back = p === 'w' || p === 14 ? dowOf(d) - 1 : p === 'm' ? d.getDate() - 1 : p === 'q' ? 91 : 0;
-    for (let i = 1; i <= back; i++) { const x = addD(d, -i); if (x < REC0 || (p === 'q' && Math.floor(x.getMonth() / 3) !== Math.floor(d.getMonth() / 3))) return null; if (planned(t, x)) return x; }
+    for (let i = 1; i <= back; i++) { const x = addD(d, -i); if (x < REC0 || (born && x < born) || (p === 'q' && Math.floor(x.getMonth() / 3) !== Math.floor(d.getMonth() / 3))) return null; if (planned(t, x)) return x; }
     return null;
   }
   const forToday = (t) => t.kind !== 'job' && (planned(t, today()) || !!missed(t));
@@ -83,9 +90,9 @@
     const c = fold(cyc), p = period(cyc), inn = cycIn(cyc), m = c.match(/(\d)\s*[–-]\s*(\d)\s*ngay/), ds = cycDays(cyc).map((n) => DAY[n]), w = inn.match(/tuan (\d)/);
     const base = m ? `Every ${m[1]}–${m[2]} days` : p === 1 && ds.length ? '' : ({ 1: 'Every day', w: /cuoi tuan/.test(c) ? 'Every weekend' : 'Every week', 14: 'Every 2 weeks', m: 'Every month', q: 'Every 3 months', 182: 'Every 6 months', 365: 'Every year' })[p]
       || (p ? `Every ${p} days` : /truoc moi doan/.test(c) ? 'Before each school group' : /sau moi doan/.test(c) ? 'After each school group' : 'When needed');
-    const last = inn.match(/tre nhat (.*)$/), at = c.match(/truoc (\d{1,2}[:h]\d{2})/);
-    const day = last ? (ds[0] || '') + (ds[1] ? ', ' + ds[1] + ' at the latest' : '') : (w ? NTH[w[1]] + ' ' : '') + ds.join(', ') + (/dau quy/.test(inn) ? ' of the first month' : /giua quy/.test(inn) ? ' of the second month' : /cuoi quy/.test(inn) ? ' of the third month' : '');
-    return [base, ds.length ? day : '', at ? 'before ' + at[1].replace('h', ':') : ''].filter(Boolean).join(' · ');
+    const last = inn.match(/tre nhat (.*)$/), at = c.match(/truoc (\d{1,2}[:h]\d{2})/), nd = (inn.match(/(?:^|, *)ngay (\d{1,2})$/) || [])[1];
+    const day = last ? (ds[0] || '') + (ds[1] ? ', ' + ds[1] + ' at the latest' : '') : (w ? NTH[w[1]] + ' ' : '') + ds.join(', ') + (nd ? 'day ' + nd : '') + (/dau quy/.test(inn) ? ' of the first month' : /giua quy/.test(inn) ? ' of the second month' : /cuoi quy/.test(inn) ? ' of the third month' : '');
+    return [base, ds.length || nd ? day : '', at ? 'before ' + at[1].replace('h', ':') : ''].filter(Boolean).join(' · ');
   }
 
   /* ---------- chữ ---------- */
@@ -197,6 +204,7 @@
         <p class="small muted" style="margin:8px 0 0">${esc([job ? (d ? 'Due ' + fmt(d) : 'No due date') : cycleEn(t.cycle), t.who.includes(',') ? 'With: ' + t.who : '', job && t.from ? 'From: ' + t.from : '', t.code].filter(Boolean).join(' · '))}</p></div>
       ${t.redo ? `<div class="card" style="border:1px solid var(--red)"><p class="w-lab w-late">Please redo (${esc(t.redo.by)})</p>${two(t.redo, true)}</div>` : ''}
       ${t.want.en || t.want.vi ? `<div class="card"><p class="w-lab">🎯 What good looks like</p>${two(t.want, true)}</div>` : ''}
+      ${(() => { const k = t.note.map((x) => (x.vi || '') + (x.en || '')).join(' ').match(/kiemkho\.php\?p=\w+/); return k ? `<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-bottom:12px" href="${k[0]}">🔢 Start counting</a>` : ''; })()}
       <form id="wf">
       ${t.checks.length ? `<div class="card"><p class="w-lab">Checklist</p>${t.checks.map((c, i) => `<label class="w-ck"><input type="checkbox" data-ck="${i}" ${c.done ? 'checked' : ''}><span>${two(c)}</span></label>`).join('')}</div>` : ''}
       ${t.note.length ? `<div class="card"><p class="w-lab">Notes</p>${t.note.map((x) => `<div style="margin-bottom:6px">${two(x, true)}</div>`).join('')}</div>` : ''}

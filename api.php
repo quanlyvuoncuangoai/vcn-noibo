@@ -84,7 +84,7 @@ try {
         case 'data':
             $force = !empty($_GET['refresh']);
             // Phòng Chiến lược, Định hướng: phần chờ gửi nằm ở hàng chờ riêng (data/chienluoc.json), ghép vào trước khi trả
-            out(['ok' => true, 'data' => data_for($u, cl_overlay(sheet_data($force))) + ['sx' => sx_list_for($u)], 'outbox' => ob_status($u['role'] === 'chi')]);
+            out(['ok' => true, 'data' => data_for($u, cl_overlay(sheet_data($force))) + ['sx' => sx_list_for($u), 'nghi' => qv_leave_view($u), 'khoOut' => can($u, 'phong_vanhanh') ? kho_out_days() : []], 'outbox' => ob_status($u['role'] === 'chi')]);
 
         case 'task':
             if (!can($u, 'viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền cập nhật việc'], 403);
@@ -117,7 +117,7 @@ try {
             if (!can($u, 'giao_viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền giao việc'], 403);
             $in = is_array($body['fields'] ?? null) ? $body['fields'] : [];
             $fields = [];
-            foreach (['Bộ phận' => 40, 'Công việc' => 300, 'Kết quả cần đạt' => 1000, 'Người làm' => 120, 'Hạn' => 10, 'Ghi chú' => 3000, 'Mã dự án' => 12, 'Loại khách' => 20, 'Mã khách' => 40] as $k => $n)
+            foreach (['Bộ phận' => 40, 'Công việc' => 300, 'Kết quả cần đạt' => 1000, 'Người làm' => 120, 'Hạn' => 10, 'Ghi chú' => 3000, 'Mã dự án' => 12, 'Loại khách' => 20, 'Mã khách' => 40, 'Chu kỳ' => 80] as $k => $n)
                 if (isset($in[$k])) $fields[$k] = mb_substr(trim((string) $in[$k]), 0, $n);
             $mine = depts_of($u);
             if (isset($fields['Bộ phận']) && $mine && !in_array($fields['Bộ phận'], $mine, true))
@@ -129,6 +129,7 @@ try {
                 if (!empty($body['cancel']) && !can_cancel_task($u)) out(['ok' => false, 'error' => 'Chỉ chị hoặc Vận hành mới hủy được việc'], 403);
                 if (!can_edit_task($u, $t)) out(['ok' => false, 'error' => ($t['Loại'] ?? '') !== 'Việc giao' ? 'Việc lặp lại của mình hoặc của bộ phận khác thì nhờ chị sửa' : 'Việc này do ' . (($t['Người giao'] ?? '') ?: 'chị') . ' giao, chỉ người giao mới sửa được'], 403);
             }
+            if (isset($fields['Chu kỳ']) && ($fields['Chu kỳ'] === '' || ($action === 'taskEdit' ? ($t['Loại'] ?? '') === 'Việc giao' : !ob_on('viec')))) unset($fields['Chu kỳ']);
             if (ob_on('viec')) {
                 $r = $action === 'taskAdd' ? qv_add($fields, giver_name($u)) : qv_edit($t, $fields, !empty($body['cancel']), giver_name($u), $u['role'] === 'chi' || ($t['Loại'] ?? '') !== 'Việc giao');
                 out(['ok' => true, 'result' => $r]);
@@ -709,10 +710,17 @@ try {
             if (!ob_on('viec')) out(['ok' => false, 'error' => 'Hàng chờ Phòng Việc đang tắt, chưa ghi đơn nghỉ được'], 503);
             $actor = giver_name($u);
             if ($action === 'leaveDel') out(['ok' => true, 'result' => qv_leave_del($l, $actor)]);
+            if (!$boss) qv_late_guard($body, $who, (string) ($l['Mã'] ?? ''));
             if ($action === 'leaveEdit') out(['ok' => true, 'result' => qv_leave_edit($l, $body, $who, $boss && (($l['Trạng thái'] ?? '') === 'Đã duyệt' || $who !== $u['name']), $actor)]);
             $r = qv_leave($body, $who, $actor);
             if ($boss && $who !== $u['name']) qv_leave_decide(['Mã' => $r['code']], 'Đã duyệt', 'Chị ghi hộ', $actor);
             out(['ok' => true, 'result' => $r]);
+
+        case 'leaveCfg':
+            if ($u['role'] !== 'chi') out(['ok' => false, 'error' => 'Chỉ chị đổi luật nghỉ'], 403);
+            $c = ['days' => max(1, min(30, (int) ($body['days'] ?? 7))), 'max' => max(0, min(50, (int) ($body['max'] ?? 3)))];
+            jsave('nghi_cfg', $c);
+            out(['ok' => true, 'result' => $c]);
 
         case 'leaveDecide':
             $st = (string) ($body['status'] ?? '');

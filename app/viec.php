@@ -6,7 +6,7 @@ declare(strict_types=1);
  */
 
 const QV_STATUS = ['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành', 'Cần làm lại', 'Đã hủy', 'Tạm cất'];
-const QV_FIELDS = ['Bộ phận', 'Công việc', 'Kết quả cần đạt', 'Người làm', 'Hạn', 'Ghi chú', 'Mã dự án', 'Loại khách', 'Mã khách'];
+const QV_FIELDS = ['Bộ phận', 'Công việc', 'Kết quả cần đạt', 'Người làm', 'Hạn', 'Ghi chú', 'Mã dự án', 'Loại khách', 'Mã khách', 'Chu kỳ'];
 const QV_LEAVE_NOTICE_DAYS = 7;
 
 /** Giống taskFields_ trong Apps Script, để báo lỗi ngay lúc bấm chứ không phải 30 phút sau. */
@@ -19,6 +19,10 @@ function qv_fields(array $f): array
     if (($o['Mã dự án'] ?? '') !== '' && !preg_match('/^\d{4}-[CS]\d{2,3}$/', $o['Mã dự án'])) throw new RuntimeException('Mã dự án không đúng');
     if (($o['Loại khách'] ?? '') !== '' && !in_array($o['Loại khách'], ['Đoàn trường', 'Đoàn khách', 'Khách lẻ'], true))
         throw new RuntimeException('Loại khách chỉ là Đoàn trường, Đoàn khách hoặc Khách lẻ');
+    if (isset($o['Chu kỳ'])) {
+        if (kp_period($o['Chu kỳ']) === 0) throw new RuntimeException('Chọn việc này lặp lại theo ngày, tuần, tháng hay quý');
+        $o['Loại'] = kp_period($o['Chu kỳ']) === 1 ? 'Hằng ngày' : 'Định kỳ';
+    }
     return $o;
 }
 
@@ -31,11 +35,12 @@ function qv_add(array $fields, string $by): array
     if (mb_strlen($f['Công việc'] ?? '') < 4) throw new RuntimeException('Ghi tên việc rõ ràng giúp nha');
     if (($f['Bộ phận'] ?? '') === '') throw new RuntimeException('Chọn bộ phận');
     if (($f['Người làm'] ?? '') === '') throw new RuntimeException('Chọn người làm');
-    $code = ob_next_task_code();
+    $rec = isset($f['Chu kỳ']); // việc định kỳ vào tab Định kỳ, mã REC-xxxx
+    $code = $rec ? ob_next_rec_code() : ob_next_task_code();
     $row = array_fill_keys(['Chu kỳ', 'Báo cáo kết quả', 'Bằng chứng', 'Cần chị duyệt', 'Mã dự án', 'Loại khách', 'Mã khách', 'Ghi chú', 'Hạn', 'Kết quả cần đạt'], '');
-    $row = array_merge($row, $f, ['Mã' => $code, 'Loại' => 'Việc giao', 'Trạng thái' => 'Chưa làm', 'Người giao' => $by,
+    $row = array_merge($row, $f, ['Mã' => $code, 'Loại' => $f['Loại'] ?? 'Việc giao', 'Trạng thái' => $rec ? 'Đang áp dụng' : 'Chưa làm', 'Người giao' => $by,
         'Cập nhật lúc' => ob_stamp() . ' · ' . $by . ' giao việc']);
-    ob_push('viec', ['action' => 'addTask', 'code' => $code, 'fields' => $f, 'by' => $by],
+    ob_push('viec', ['action' => $rec ? 'addRec' : 'addTask', 'code' => $code, 'fields' => $f, 'by' => $by],
         [['op' => 'add', 'list' => 'tasks', 'key' => 'Mã', 'id' => $code, 'row' => $row]], $by);
     return ['code' => $code, 'queued' => true];
 }
@@ -254,6 +259,48 @@ function qv_ns_code(string $name): string
     $hit = array_values(array_filter($all, fn($s) => $norm($s['Họ và tên'] ?? '') === $norm($name)));
     if (count($hit) !== 1) $hit = array_values(array_filter($all, fn($s) => person_key((string) ($s['Họ và tên'] ?? '')) === person_key($name) && !preg_match('/nghỉ|thôi/iu', (string) ($s['Trạng thái'] ?? ''))));
     return count($hit) === 1 ? (string) ($hit[0]['Mã nhân sự'] ?? '') : '';
+}
+
+/** Luật nghỉ sát ngày (chị dặn 23/12): dưới mấy ngày là sát ngày, mỗi người được mấy lần một năm. Chị đổi ở trang Lịch nghỉ. */
+const QV_LATE_FROM = '2026-12-24'; // đơn gửi trước ngày này không tính vào số lần
+function qv_leave_cfg(): array { $c = jload('nghi_cfg', []); return ['days' => (int) ($c['days'] ?? QV_LEAVE_NOTICE_DAYS), 'max' => (int) ($c['max'] ?? 3)]; }
+function qv_leave_late(string $sent, string $from): bool
+{
+    $a = kp_iso($sent); $b = kp_iso($from);
+    return $a !== '' && $b !== '' && (int) kp_day($a)->diff(kp_day($b))->format('%r%a') < qv_leave_cfg()['days'];
+}
+/** Số lần đã nghỉ sát ngày trong năm nay của từng người; đơn đã hủy, không duyệt thì không tính. */
+function qv_late_used(array $leaves, string $skip = ''): array
+{
+    $n = []; $y = ob_now()->format('Y');
+    foreach ($leaves as $l) {
+        $s = kp_iso((string) ($l['Gửi lúc'] ?? ''));
+        if (($l['Mã'] ?? '') === $skip || $s < QV_LATE_FROM || substr($s, 0, 4) !== $y || !in_array($l['Trạng thái'] ?? '', ['Chờ duyệt', 'Đã duyệt'], true)) continue;
+        if (($l['Ghi chú duyệt'] ?? '') === 'Chị ghi hộ' || !qv_leave_late((string) $l['Gửi lúc'], (string) ($l['Từ ngày'] ?? ''))) continue;
+        $k = trim((string) ($l['Người nghỉ'] ?? '')); $n[$k] = ($n[$k] ?? 0) + 1;
+    }
+    return $n;
+}
+/** Gửi ra web: chị thấy số lần của mọi người, nhân viên chỉ thấy của mình. */
+function qv_leave_view(array $u): array
+{
+    $n = qv_late_used(sheet_data(false)['leaves'] ?? []);
+    return qv_leave_cfg() + ['used' => (object) (($u['role'] ?? '') === 'chi' ? $n : array_intersect_key($n, [$u['name'] => 1]))];
+}
+/** Mấy ngày gần đây có phiếu xuất kho (nhắc Vận hành khi có đoàn): ["23/12/2026", …]. */
+function kho_out_days(): array
+{
+    $o = [];
+    foreach (array_slice(jload('pos_stock', [])['log'] ?? [], -300) as $l) if (($l['k'] ?? '') === 'out') $o[substr((string) ($l['at'] ?? ''), 0, 10)] = 1;
+    return array_keys($o);
+}
+/** Nhân viên tự gửi đơn sát ngày khi đã hết số lần: chặn. */
+function qv_late_guard(array $b, string $who, string $skip = ''): void
+{
+    $c = qv_leave_cfg();
+    if (!qv_leave_late(ob_stamp(), (string) ($b['from'] ?? ''))) return;
+    if ((qv_late_used(sheet_data(false)['leaves'] ?? [], $skip)[$who] ?? 0) >= $c['max'])
+        throw new RuntimeException('Đã hết ' . $c['max'] . ' lần nghỉ sát ngày trong năm nay. Chọn ngày xa hơn, hoặc gọi thẳng cho chị.');
 }
 
 /** Đăng ký nghỉ (giống addLeave_): NÊN báo trước 7 ngày (chỉ nhắc, chị chốt 19/12), vẫn nhận đơn gần ngày; không lùi về quá khứ, tối đa 31 ngày, có lý do. */

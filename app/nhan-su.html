@@ -257,6 +257,18 @@ function render() {
     <div id="body">${(V[S.tab] || V.toi)()}</div>`;
   $('#rf').onclick = () => load(true);
   (B[S.tab] || (() => {}))();
+  kpthLoad();
+}
+/** Thưởng theo KPI tháng trước, chị duyệt ở đây (23/12 chị dặn: trang KPI chỉ để tỷ lệ, không để thưởng). Máy chủ chỉ gửi tiền cho chị. */
+async function kpthLoad() {
+  const box = $('#kpth'); if (!box) return;
+  let k; try { k = (await api('kpi&ky=t', null, 'api.php')).kpi; } catch (e) { return; }
+  const rows = ((k && k.rows) || []).filter((r) => r.th && !r.th.thu && (r.th.duyet || r.th.amt)); if (!rows.length || !k.boss) return;
+  box.innerHTML = `<div class="sec">📊 Thưởng KPI tháng trước</div><div class="box list" style="margin-bottom:12px">${rows.map((r) => `<div class="li"><div class="b"><b>${esc(r.p)}</b><small>Tỷ lệ đạt ${r.score === null ? 'chưa có' : r.score + '%'}</small></div><b>${money(r.th.duyet ? r.th.duyet.amt : r.th.amt)}</b> ${r.th.duyet ? pill('Đã duyệt') : `<button class="btn sm" data-kpduyet="${esc(r.p)}">Duyệt</button>`}</div>`).join('')}</div>`;
+  box.querySelectorAll('[data-kpduyet]').forEach((b) => (b.onclick = async () => {
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Bấm lần nữa để duyệt'; return; }
+    b.disabled = true; try { await api('kpiThuong', { p: b.dataset.kpduyet, ky: 't' }, 'api.php'); toast('Đã duyệt, ghi vào People OS'); load(true); } catch (e) { toast(e.message, 1); b.disabled = false; }
+  }));
 }
 window.addEventListener('hashchange', () => { if (D) render(); });
 function badge(k) {
@@ -1358,7 +1370,7 @@ V.luong = () => {
   const g = S.ld;
   const top = `<div class="chips" style="margin:4px 0 6px">${gs.map((x) => `<button class="${x === g ? 'on' : ''}" data-ld="${esc(x)}">${esc(x)}${x === 'Chung' ? ' (cả vườn)' : ` · ${pplOfDept(x).length}`}</button>`).join('')}</div>
     <div class="chips" style="margin:0 0 12px">${subs.map(([k, n]) => `<button class="${S.ls === k ? 'on' : ''}" data-ls="${k}" style="font-size:13px">${n}</button>`).join('')}</div>`;
-  return top + (LV[S.ls] || LV.cv)(g);
+  return top + (S.ls === 'thuong' ? '<div id="kpth"></div>' : '') + (LV[S.ls] || LV.cv)(g);
 };
 const LV = {};
 LV.cv = (g) => {

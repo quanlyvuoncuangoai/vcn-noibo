@@ -77,6 +77,7 @@ function doPost(e) {
     const body = JSON.parse(e.postData.contents || '{}');
     if (body.action === 'updateTask') return updateTask_(body);
     if (body.action === 'addTask') return addTask_(body);
+    if (body.action === 'addRec') return addRec_(body);
     if (body.action === 'editTask') return editTask_(body);
     if (body.action === 'quickEntry') return quickEntry_(body);
     if (body.action === 'aiSync') return aiSync_(body); // Phòng AI: yêu cầu từ noibo → Task OS tab Yêu cầu AI
@@ -431,7 +432,7 @@ function decideLeave_(b) {
 
 /* ---------- thêm, sửa việc giao (chỉ người có quyền giao việc; máy chủ web đã kiểm quyền) ---------- */
 
-const TASK_EDIT_FIELDS = ['Bộ phận', 'Công việc', 'Kết quả cần đạt', 'Người làm', 'Hạn', 'Ghi chú', 'Mã dự án', 'Loại khách', 'Mã khách'];
+const TASK_EDIT_FIELDS = ['Bộ phận', 'Công việc', 'Kết quả cần đạt', 'Người làm', 'Hạn', 'Ghi chú', 'Mã dự án', 'Loại khách', 'Mã khách', 'Chu kỳ', 'Loại'];
 const TASK_CUST_KINDS = ['Đoàn trường', 'Đoàn khách', 'Khách lẻ'];
 function taskFields_(f) {
   const o = {};
@@ -479,6 +480,36 @@ function addTask_(b) {
     // Việc mới chèn lên đầu bảng (dòng 2) cho dễ thấy
     sh.insertRowBefore(2);
     sh.getRange(2, 1, 1, row.length).setValues([row]);
+    return { code };
+  } finally { lock.releaseLock(); }
+}
+
+/** Thêm việc định kỳ (23/12): ghi cuối tab Định kỳ, mã REC-xxxx. */
+function addRec_(b) {
+  const f = taskFields_(b.fields);
+  if (!f['Công việc'] || !f['Bộ phận'] || !f['Người làm'] || !f['Chu kỳ']) throw new Error('Việc định kỳ thiếu tên việc, bộ phận, người làm hoặc chu kỳ');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = SpreadsheetApp.openById(IDS.TASK), sh = ss.getSheetByName(REC_TAB), idx = headerIndex_(sh, 1);
+    let n = 0;
+    [REC_TAB, 'Lưu trữ'].forEach((tab) => {
+      const s = ss.getSheetByName(tab);
+      if (!s || s.getLastRow() < 2) return;
+      s.getRange(2, 1, s.getLastRow() - 1, 1).getDisplayValues().forEach((v) => { const m = String(v[0]).match(/^REC-(\d+)$/); if (m) n = Math.max(n, Number(m[1])); });
+    });
+    const want = String(b.code || '').match(/^REC-(\d+)$/);
+    if (want) { // đợt trước đã ghi rồi thì không ghi lần nữa
+      const r = rowByCode_(sh, idx, 0, b.code);
+      if (r && sh.getRange(r, idx['Công việc']).getDisplayValue() === f['Công việc']) return { code: b.code, dup: true };
+    }
+    const code = want && Number(want[1]) > n ? b.code : 'REC-' + String(n + 1).padStart(4, '0');
+    const row = new Array(sh.getLastColumn()).fill('');
+    const set = (k, v) => { if (idx[k]) row[idx[k] - 1] = v; };
+    set('Mã', code); set('Loại', 'Định kỳ'); set('Trạng thái', 'Đang áp dụng');
+    Object.keys(f).forEach((k) => set(k, f[k]));
+    set('Người giao', b.by || ''); set('Cập nhật lúc', stampOf_(b) + ' · ' + (b.by || 'noibo') + ' giao việc');
+    sh.appendRow(row);
     return { code };
   } finally { lock.releaseLock(); }
 }

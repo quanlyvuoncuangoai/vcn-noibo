@@ -63,6 +63,11 @@ function kp_plan(string $c, string $day): bool
 {
     $p = kp_period($c); $ds = kp_dows($c); $d = kp_day($day); $w = (int) $d->format('N');
     if (is_int($p) && $p >= 1 && $p <= 3) return !$ds || in_array($w, $ds, true);
+    if (($p === 'm' || $p === 'q') && preg_match('/(?:^|, *)ngay (\d{1,2})/', kp_in($c), $m)) {
+        if ((int) $d->format('j') !== min((int) $m[1], (int) $d->format('t'))) return false;
+        $in = kp_in($c);
+        return $p === 'm' || ((int) $d->format('n') - 1) % 3 === (str_contains($in, 'dau quy') ? 0 : (str_contains($in, 'giua quy') ? 1 : 2));
+    }
     if ($p === 0 || !in_array($w, $ds, true)) return false;
     if ($p === 'w') return true;
     if ($p === 14) return (((int) kp_day(KP_BLK)->diff($d)->format('%r%a') % 14) + 14) % 14 >= 7;
