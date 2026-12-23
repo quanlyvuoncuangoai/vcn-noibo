@@ -11,7 +11,7 @@ declare(strict_types=1);
  * Lưu ở data/kpi.json (đã chốt tới ngày nào, việc lặp lại chạy từ ngày nào) và data/kpi-YYYY-MM.json (các lượt của tháng).
  */
 
-const KP_START = '2026-12-24';
+const KP_START = '2026-12-28'; // chị dời 23/12: tuần này mọi người tập báo cáo, chưa chấm
 const KP_BLK = '2026-12-21'; // thứ Hai, mốc đếm việc hai tuần một lần (làm ở tuần sau của mỗi cặp tuần)
 const KP_PAY = '2027-01'; // tháng đầu tiên tính thưởng theo điểm, trước đó chỉ xem
 const KP_EVERY = 300; // tối đa 5 phút mới dò lại một lần
@@ -145,6 +145,7 @@ function kp_run(bool $force = false): void
     if (!$tasks) return;
     ob_locked(function () use ($data, $tasks, $force) {
         $m = jload('kpi', []) + ['closed' => kp_add(KP_START, -1), 'seen' => [], 'ran' => 0];
+        $m['closed'] = max((string) $m['closed'], kp_add(KP_START, -1)); // dời ngày bắt đầu thì các ngày trước đó không chấm
         $today = ob_now()->format('Y-m-d'); $y = kp_add($today, -1);
         if (!$force && $m['closed'] >= $y && time() - (int) $m['ran'] < KP_EVERY) return;
         $vx = jload('viec_xong', []); $leaves = $data['leaves'] ?? []; $mon = []; $orig = [];
