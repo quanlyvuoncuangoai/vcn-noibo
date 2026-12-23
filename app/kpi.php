@@ -12,6 +12,7 @@ declare(strict_types=1);
  */
 
 const KP_START = '2026-12-24';
+const KP_BLK = '2026-12-21'; // thứ Hai, mốc đếm việc hai tuần một lần (làm ở tuần sau của mỗi cặp tuần)
 const KP_EVERY = 300; // tối đa 5 phút mới dò lại một lần
 
 function kp_day(string $d): DateTimeImmutable { return new DateTimeImmutable($d . ' 00:00:00', new DateTimeZone('Asia/Ho_Chi_Minh')); }
@@ -35,14 +36,51 @@ function kp_period(string $c): int|string
     return 0;
 }
 
+/** Phần trong ngoặc của Chu kỳ, bỏ dấu: "Hằng tháng (tuần 2, thứ Ba)" → "tuan 2, thu ba". */
+function kp_in(string $c): string
+{
+    if (!preg_match('/\(([^)]*)\)/u', $c, $m)) return '';
+    $x = mb_strtolower($m[1]);
+    if (class_exists('Normalizer')) $x = (string) preg_replace('/\p{Mn}/u', '', Normalizer::normalize($x, Normalizer::FORM_D));
+    return str_replace('đ', 'd', $x);
+}
+
+/** Các thứ đã hẹn, giống cycDays() ở assets/app.js: 1 = thứ Hai … 7 = Chủ nhật. */
+function kp_dows(string $c): array
+{
+    $out = [];
+    foreach (preg_split('/,| va /', kp_in($c)) as $x) {
+        $x = trim($x);
+        if (str_contains($x, 'chu nhat')) $out[] = 7;
+        elseif (preg_match('/(?:^|thu )(hai|ba|tu|nam|sau|bay)$/', $x, $m)) $out[] = ['hai' => 1, 'ba' => 2, 'tu' => 3, 'nam' => 4, 'sau' => 5, 'bay' => 6][$m[1]];
+    }
+    return $out;
+}
+
+/** Việc lặp lại có hẹn làm đúng ngày $day không, giống planned() ở assets/app.js. */
+function kp_plan(string $c, string $day): bool
+{
+    $p = kp_period($c); $ds = kp_dows($c); $d = kp_day($day); $w = (int) $d->format('N');
+    if (is_int($p) && $p >= 1 && $p <= 3) return !$ds || in_array($w, $ds, true);
+    if ($p === 0 || !in_array($w, $ds, true)) return false;
+    if ($p === 'w') return true;
+    if ($p === 14) return (((int) kp_day(KP_BLK)->diff($d)->format('%r%a') % 14) + 14) % 14 >= 7;
+    $in = kp_in($c); if (!preg_match('/tuan (\d)/', $in, $m) || (int) ceil((int) $d->format('j') / 7) !== (int) $m[1]) return false;
+    if ($p === 'm') return true;
+    $q = str_contains($in, 'dau quy') ? 0 : (str_contains($in, 'giua quy') ? 1 : (str_contains($in, 'cuoi quy') ? 2 : -1));
+    return $p === 'q' && ((int) $d->format('n') - 1) % 3 === $q;
+}
+
 /** Kỳ của việc lặp lại kết thúc đúng ngày $day thì trả ngày đầu kỳ; chưa hết kỳ thì ''. */
-function kp_block(int|string $p, string $day): string
+function kp_block(int|string $p, string $day, array $dow = []): string
 {
     $d = kp_day($day);
     if ($p === 'w') return $d->format('N') === '7' ? kp_add($day, -6) : '';
     if ($p === 'm') return $d->format('j') === $d->format('t') ? $d->format('Y-m-01') : '';
     if ($p === 'q') return $d->format('j') === $d->format('t') && (int) $d->format('n') % 3 === 0 ? $d->modify('first day of -2 months')->format('Y-m-d') : '';
     if (!is_int($p) || $p < 1) return '';
+    if ($p === 14 && $dow) return ((int) kp_day(KP_BLK)->diff($d)->format('%r%a') % 14 + 14) % 14 === 13 ? kp_add($day, -13) : '';
+    if ($p === 1 && $dow && !in_array((int) $d->format('N'), $dow, true)) return '';
     $i = (int) kp_day(KP_START)->diff($d)->format('%r%a');
     return $i >= 0 && $i % $p === $p - 1 ? kp_add($day, 1 - $p) : '';
 }
@@ -127,9 +165,16 @@ function kp_run(bool $force = false): void
                 if ($giao && kp_iso((string) ($t['Hạn'] ?? '')) !== $day) continue;
                 $who = kp_people((string) ($t['Người làm'] ?? ''), (string) ($t['Bộ phận'] ?? '')); if (!$who) continue;
                 if ($giao) { $r = kp_giao($vx[$c] ?? null, $t, $day); foreach ($who as $p) $put($day, $p, $t, 'giao', $r); continue; }
-                $per = kp_period((string) ($t['Chu kỳ'] ?? '')); $from = kp_block($per, $day);
+                $per = kp_period((string) ($t['Chu kỳ'] ?? '')); $dow = kp_dows((string) ($t['Chu kỳ'] ?? '')); $from = kp_block($per, $day, $dow);
                 if ($from === '' || $from < KP_START || $seen[$c] > $from) continue;
                 $x = kp_done($vx, $c, $from, $day); $r = !$x ? 'bo' : (kp_redo($x) ? 'lai' : 'dat');
+                // Việc tuần và hai tuần có hẹn thứ: làm sau thứ cuối đã hẹn là trễ
+                if ($dow && ($per === 'w' || $per === 14)) {
+                    $due = kp_add($day, max($dow) - 7);
+                    if ($r === 'dat' && !kp_done($vx, $c, $from, $due)) $r = 'tre';
+                    foreach ($who as $p) { $off = kp_off($p, $due, $leaves); if ($r !== 'bo' || !$off) $put($day, $p, $t, 'ky', $r === 'tre' && $off ? 'dat' : $r); }
+                    continue;
+                }
                 foreach ($who as $p) if (!($from === $day && kp_off($p, $day, $leaves))) $put($day, $p, $t, is_int($per) && $per <= 3 ? 'ngay' : 'ky', $r);
             }
             $m['closed'] = $day;
@@ -146,7 +191,7 @@ function kp_run(bool $force = false): void
                 }
                 if ($t || $x) $mon[$f][$id]['r'] = kp_giao($x, $t ?? [], $i['d']);
             } elseif ($i['r'] === 'dat') {
-                $from = kp_block(kp_period((string) (($byCode[$i['c']] ?? [])['Chu kỳ'] ?? '')), $i['d']) ?: $i['d'];
+                $from = kp_block(kp_period((string) (($byCode[$i['c']] ?? [])['Chu kỳ'] ?? '')), $i['d'], kp_dows((string) (($byCode[$i['c']] ?? [])['Chu kỳ'] ?? ''))) ?: $i['d'];
                 if (kp_redo(kp_done($vx, $i['c'], $from, $i['d']))) $mon[$f][$id]['r'] = 'lai';
             }
         }
@@ -190,12 +235,13 @@ function kp_view(array $u, string $ky): array
         if ($i['r'] !== 'dat') $r['miss'][] = ['id' => (string) $id] + $i;
         unset($r);
     }
-    // Hôm nay: chưa chốt điểm, chỉ đếm đã báo cáo mấy việc hằng ngày
+    // Hôm nay: chưa chốt điểm, chỉ đếm đã báo cáo mấy việc hẹn làm hôm nay
     $vx = jload('viec_xong', []);
     foreach ($data['tasks'] ?? [] as $t) {
-        if (($t['Loại'] ?? '') !== 'Hằng ngày' || ($t['Trạng thái'] ?? '') !== 'Đang áp dụng') continue;
-        $per = kp_period((string) ($t['Chu kỳ'] ?? '')); if (!is_int($per) || $per < 1) continue;
-        $ok = kp_done($vx, (string) $t['Mã'], kp_add($today, 1 - $per), $today) ? 1 : 0;
+        if (($t['Loại'] ?? '') === 'Việc giao' || ($t['Trạng thái'] ?? '') !== 'Đang áp dụng' || !kp_plan((string) ($t['Chu kỳ'] ?? ''), $today)) continue;
+        $per = kp_period((string) $t['Chu kỳ']);
+        $back = is_int($per) && $per <= 3 ? $per - 1 : ($per === 'w' ? (int) $d->format('N') - 1 : ($per === 'm' ? (int) $d->format('j') - 1 : ($per === 14 ? 13 : 91)));
+        $ok = kp_done($vx, (string) $t['Mã'], kp_add($today, -$back), $today) ? 1 : 0;
         foreach (kp_people((string) ($t['Người làm'] ?? ''), (string) ($t['Bộ phận'] ?? '')) as $p) if (isset($rows[$p])) { $rows[$p]['today'][0] += $ok; $rows[$p]['today'][1]++; }
     }
     foreach ($rows as &$r) {
