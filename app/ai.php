@@ -104,7 +104,7 @@ function ai_sync(bool $force = false): void
             unset($d['pushErr']); if (($d['jobsDirty'] ?? 0) === $jr) $d['jobsDirty'] = 0;
             foreach ($d['req'] as &$r) if (isset($rev[$r['Mã']]) && $rev[$r['Mã']] === ($r['_rev'] ?? 0)) { $r['_sync'] = 1; $r['_ket'] = 0; }
         });
-    }
+    } elseif (isset($d['pushErr'])) ai_tx(function (&$d) { unset($d['pushErr']); }); // không còn gì chờ gửi: lỗi cũ hết ý nghĩa
     if (!$force && time() - (int) $d['pullAt'] < AI_PULL_EVERY) return;
     ai_tx(function (&$d) { $d['pullAt'] = time(); });
     try {
