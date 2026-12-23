@@ -46,7 +46,7 @@ const LS_SKIP = ['me', 'data', 'state', 'list', 'read', 'day', 'links', 'offers'
 /** Tên dễ đọc cho từng lệnh (trang chính api.php và các phòng). Lệnh chưa có tên thì ghi đúng tên lệnh. */
 const LS_API = [
     // [phòng, tên]
-    'task' => ['kehoach', 'Cập nhật việc'], 'taskAdd' => ['kehoach', 'Thêm việc'], 'taskEdit' => ['kehoach', 'Sửa việc'], 'taskDecide' => ['kehoach', 'Duyệt việc'],
+    'task' => ['kehoach', 'Cập nhật việc'], 'taskAdd' => ['kehoach', 'Thêm việc'], 'taskEdit' => ['kehoach', 'Sửa việc'], 'taskDecide' => ['kehoach', 'Duyệt việc'], 'kpiMien' => ['kehoach', 'Bỏ tính KPI'],
     'leave' => ['kehoach', 'Xin nghỉ'], 'leaveEdit' => ['kehoach', 'Sửa đơn nghỉ'], 'leaveDel' => ['kehoach', 'Xoá đơn nghỉ'], 'leaveDecide' => ['kehoach', 'Duyệt đơn nghỉ'],
     'area' => ['vanhanh', 'Cập nhật khu vườn'], 'incident' => ['vanhanh', 'Báo sự cố'], 'incidentUpdate' => ['vanhanh', 'Cập nhật sự cố'],
     'care' => ['sale', 'Chăm khách'], 'salePerms' => ['sale', 'Phân quyền Sale'], 'quoteSave' => ['sale', 'Lưu báo giá'], 'custLog' => ['sale', 'Ghi lịch sử tư vấn'],
