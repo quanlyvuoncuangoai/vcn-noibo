@@ -141,7 +141,7 @@ function ve_kpi(array $u, string $ky): ?array
     $k = kp_view($u, $ky); $none = [];
     foreach ($k['rows'] as $r) if ($r['p'] === $u['name']) {
         foreach ($r['miss'] as &$m) $m['title'] = ve_pair(ve_strip((string) $m['t']), $none);
-        unset($m);
+        unset($m, $r['th']); // chỉ điểm, không gửi tiền thưởng (chị dặn 23/12)
         return ['start' => $k['start'], 'row' => $r];
     }
     return ['start' => $k['start'], 'row' => null];
