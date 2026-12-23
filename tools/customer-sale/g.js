@@ -78,5 +78,6 @@ function dupOf(name, phone) {
   const p = phone.replace(/\D/g, '');
   // Khách lấy từ Booking Calendar (BKC-…) có thể không có SĐT: coi như rỗng, không để lỗi chặn nút Tạo
   return S.data.customers.filter((c) => { const cp = String(c.phone || '').replace(/\D/g, '');
-    return (p.length >= 3 && cp.length >= 3 && cp.slice(-3) === p.slice(-3) && cp.slice(0, 3) === p.slice(0, 3)) || (fold(name).length > 3 && fold(c.name).includes(fold(name))); });
+    // Đủ số thì so đủ 9 số cuối; 3 số đầu + 3 số cuối chỉ dùng cho số bị che (chạy thử 23/12)
+    return (p.length >= 9 && cp.length >= 9 ? cp.slice(-9) === p.slice(-9) : p.length >= 3 && cp.length >= 3 && cp.slice(-3) === p.slice(-3) && cp.slice(0, 3) === p.slice(0, 3)) || (fold(name).length > 3 && fold(c.name).includes(fold(name))); });
 }

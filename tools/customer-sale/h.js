@@ -75,7 +75,7 @@ document.addEventListener('click', (e) => {
   if (d.bgg !== undefined) { S.bgG = d.bgg; render(); return; }
   if (d.kst !== undefined) { S.kst = d.kst; render(); return; }
   if (d.hhp) { S.hhP = d.hhp; render(); return; }
-  if (d.asback) { S.as = ''; render(); toast('Đã về xem như chị'); return; }
+  if (d.asback) { if (typeof LIVE !== 'undefined' && LIVE.user && LIVE.user.role !== 'chi') return; S.as = ''; render(); toast('Đã về xem như chị'); return; }
   if (d.kall !== undefined) { document.querySelectorAll('details[data-kopen]').forEach((x) => { if (!x.dataset.kopen.startsWith('up|')) { x.open = d.kall === '1'; S.kOpen[x.dataset.kopen] = x.open; } }); return; }
   if (d.och !== undefined) { S.ochF = d.och; render(); return; }
   if (d.qeditc) { const v = $('#qcust')?.value; if (!v) { toast('Chọn khách trước'); return; } editCust(v); return; }

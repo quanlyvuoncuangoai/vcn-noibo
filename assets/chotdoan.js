@@ -241,7 +241,7 @@
     dat: ['Phiếu đặt nguyên vật liệu', (r) => { const L = (D(r, 'cb').mat || []).map((y) => ({ ...y, need: Math.max(0, Math.round(((+y.q || 0) - (y.have == null ? 0 : +y.have)) * 100) / 100) })).filter((y) => y.need > 0);
       return L.length ? '<table><tr><th>Mã</th><th>Nguyên vật liệu</th><th>Cho hoạt động</th><th>Cần</th><th>Kho có</th><th>Cần đặt</th></tr>' + L.map((y) => `<tr><td>${esc(y.m || '')}</td><td>${esc(y.n)}</td><td>${esc(y.a)}</td><td>${esc(y.q)} ${esc(y.u)}</td><td>${esc(y.have ?? 0)}</td><td><b>${esc(y.need)} ${esc(y.u)}</b></td></tr>`).join('') + '</table><p>Hàng về thì Vận hành lập phiếu nhập ở Phòng Vận hành › Kho › Nhập để kho cộng số.</p>' : '<p>Kho đủ nguyên vật liệu cho đoàn, không cần đặt thêm.</p>'; }],
     nvl: ['Phiếu xuất nguyên vật liệu', (r) => { const L = D(r, 'cb').mat || []; return L.length ? '<table><tr><th>Hoạt động</th><th>Nguyên vật liệu</th><th>Số lượng</th></tr>' + L.map((x) => `<tr><td>${esc(x.a || '')}</td><td>${esc(x.n || '')}</td><td>${esc(x.q || '')} ${esc(x.u || '')}</td></tr>`).join('') + '</table>' : '<p>Chưa có danh sách nguyên vật liệu.</p>'; }],
-    bb: ['Biên bản nhận đoàn', (r) => { const d = D(r, 'ngay'), k = r.ky || {}; return `<table><tr><td>Số bé thực tế</td><td><b>${esc(d.kids || '')}</b></td></tr><tr><td>Thầy cô</td><td><b>${esc((r.meta || {}).teachers || '')}</b></td></tr><tr><td>Thức ăn niêm phong lúc</td><td><b>${esc(d.niem || '')}</b></td></tr><tr><td>Số suất đã giao</td><td><b>${esc(d.por || '')}</b></td></tr></table>` + (k.done ? `<p>Đại diện nhà trường: <b>${esc((k.d || {}).name || '')}</b> · ký lúc ${esc(at(k.at))} · ${esc((k.d || {}).ver || '')}</p><img alt="Chữ ký" style="max-width:240px" src="${location.origin + location.pathname.replace(/[^/]*$/, '')}ky.php?img=1&c=${encodeURIComponent(r._cid)}">` : '<p>Chờ cô ký.</p>'); }],
+    bb: ['Biên bản nhận đoàn', (r) => { const d = D(r, 'ngay'), k = r.ky || {}; return `<table><tr><td>Số bé thực tế</td><td><b>${esc(k.kids || d.kids || (r.meta || {}).kids || '')}</b></td></tr><tr><td>Thầy cô</td><td><b>${esc((r.meta || {}).teachers || '')}</b></td></tr><tr><td>Thức ăn niêm phong lúc</td><td><b>${esc(d.niem || '')}</b></td></tr><tr><td>Số suất đã giao</td><td><b>${esc(d.por || '')}</b></td></tr></table>` + (k.done ? `<p>Đại diện nhà trường: <b>${esc((k.d || {}).name || '')}</b> · ký lúc ${esc(at(k.at))} · ${esc((k.d || {}).ver || '')}</p><img alt="Chữ ký" style="max-width:240px" src="${location.origin + location.pathname.replace(/[^/]*$/, '')}ky.php?img=1&c=${encodeURIComponent(r._cid)}">` : '<p>Chờ cô ký.</p>'); }],
     thu: ['Phiếu thu · mã QR chuyển khoản', (r) => { const x = money(r); return `<p>Tổng theo ${x.kids} bé: <b>${vnd(x.rev)}</b> · đã cọc ${vnd(x.dep)} · còn lại <b>${vnd(Math.max(0, x.rev - x.dep))}</b></p>` + vietqr(Math.max(0, x.rev - x.dep), memoOf(r._cid, 'CON LAI')); }],
     pt: ['Phiếu thanh toán', (r) => { const x = money(r), cid = r._cid, m = r.meta || {}, need = Math.max(0, x.rev - x.dep - (x.paid && D(r, 'tt').rep ? x.paid : 0));
       const way = (document.getElementById('cdPw-' + cid) || {}).value || D(r, 'tt').way || 'Chuyển khoản', amt = +((document.getElementById('cdPa-' + cid) || {}).value ?? need) || 0, left = Math.max(0, x.rev - x.dep - amt);
@@ -265,12 +265,12 @@
     return `<div style="display:flex;justify-content:space-between;align-items:center;gap:14px;padding-bottom:10px;border-bottom:3px solid #6e2b2b">${logo ? `<img src="${logo}" style="width:72px;height:auto">` : '<span></span>'}<div style="text-align:right;line-height:1.4"><b style="font-size:20px;color:#6e2b2b">Vườn Của Ngoại</b><div style="font-size:13px;color:#7a6b63">Khu trải nghiệm giáo dục<br>${esc(web)}${v.hot ? ' · ' + esc(v.hot) : ''}</div></div></div>
       <h4 style="margin:14px 0 4px;font-size:21px;color:#6b3f1d;text-align:center">${esc(title)}</h4>${sub ? `<p style="margin:0 0 10px;text-align:center;font-size:13px;color:#7a6b63">${esc(sub)}</p>` : ''}`; }
   // Ảnh phiếu cọc mới nhất luôn hiện sẵn ở bước 1 (chị dặn 21:58); số cọc hay báo giá đổi thì tự vẽ lại
-  st.coc = {}; const cocKey = (r) => { const x = money(r); return [x.dep, x.total, JSON.stringify((r.meta || {}).money || '')].join('|'); };
+  st.zero = {}; st.coc = {}; const cocKey = (r) => { const x = money(r), m = r.meta || {}; return [x.dep, x.total, x.plan, m.date, m.from, m.to, m.teachers, m.prog, m.name, m.contact, m.phone, JSON.stringify(m.money || '')].join('|'); };
   function cocShow(cid, r) { const c = st.coc[cid];
     if (!c || c.key !== cocKey(r)) { if (!(c && c.busy)) { st.coc[cid] = { key: cocKey(r), busy: 1 }; setTimeout(() => cocImg(cid).catch(() => {}).then(() => { const z = st.coc[cid]; if (z && z.busy) { st.coc[cid] = { key: z.key, html: '' }; const o = document.getElementById('cdCi-' + cid); if (o) o.innerHTML = ''; } }), 0); } return '<div class="cd-empty">Đang tạo ảnh phiếu cọc mới nhất…</div>'; }
     return c.html || ''; }
   async function cocImg(cid) {
-    const r = Object.assign({ _cid: cid }, st.rows[cid] || {}), m = r.meta || {}, x = money(r), v = st.vuon || {};
+    const r = Object.assign({ _cid: cid }, st.rows[cid] || {}), m = r.meta || {}, x = money(r), v = st.vuon || {}, key = cocKey(r);
     const dep = x.dep || depHint(x), acc = String(v.acc || '').replace(/\D/g, '');
     if (!acc) return flash('Chưa có số tài khoản của vườn, nhờ chị điền ở “Thông tin vườn”', true);
     await qrReady(); const logo = await logoData();
@@ -293,7 +293,8 @@
     let url; try { url = await toPng(body, W); } catch (e) { return flash('Máy này chưa tạo được ảnh', true); }
     const name = 'Phieu-coc-' + String(m.name || cid).replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40) + '.png';
     const html = `<div class="cd-panel"><p class="cd-sm"><b>Ảnh phiếu cọc mới nhất</b> (lập lúc ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}) · bấm giữ để lưu, hoặc tải về rồi gửi Zalo cho trường${x.dep ? '' : '. Chưa ghi số cọc nên đang lấy 30% tạm tính'}.</p><img src="${url}" alt="Ảnh phiếu cọc" style="max-width:100%;border:1px solid #eadfcd;border-radius:8px"><p><a class="cd-btn" href="${url}" download="${esc(name)}">⬇ Tải ảnh</a> <button class="cd-btn ghost" data-cd="cocSave" data-c="${esc(cid)}">📁 Lưu vào hồ sơ trường, Drive</button></p></div>`;
-    st.coc[cid] = { key: cocKey(Object.assign({}, st.rows[cid] || {})), html, url }; const out = document.getElementById('cdCi-' + cid); if (out) out.innerHTML = html;
+    st.coc[cid] = { key, html, url }; const out = document.getElementById('cdCi-' + cid); if (out) out.innerHTML = html;
+    if (cocKey(st.rows[cid] || {}) !== key) paint(); // ngày, sĩ số vừa đổi trong lúc vẽ thì vẽ lại
   }
   const printBtns = (cid, keys) => '<div class="cd-tools">' + keys.map((k) => `<button class="cd-btn ghost" data-cd="print" data-p="${k}" data-c="${esc(cid)}">📄 Xuất file ${esc(PRINTS[k][0].toLowerCase())}</button>`).join('') + '</div>';
 
@@ -422,7 +423,7 @@
       if (!isCur) return '';
       const d = D(r, 'tt');
       const need = Math.max(0, x.est - x.dep), way0 = d.way || 'Chuyển khoản', amt0 = +(d.paid ?? need);
-      if (!d.rep && has('vh')) return `<p>Đã cọc <b>${vnd(x.dep)}</b> · ước theo ${x.kids} bé thực tế <b>${vnd(x.est)}</b> · còn phải thu <b>${vnd(need)}</b></p>`
+      if (!d.rep && has('vh')) return `<p>Đã cọc <b>${vnd(x.dep)}</b> · ước theo ${x.kids} bé thực tế <b>${vnd(x.est)}</b> · còn phải thu <b>${vnd(need)}</b></p>${x.est ? '' : '<p class="cd-sm cd-red">Đoàn chưa có báo giá trên noibo nên chưa biết tổng tiền. Hỏi Sale rồi ghi số tiền đã thu bên dưới.</p>'}`
         + `<div class="cd-f cd-g3"><label>Cô thanh toán<select id="cdPw-${esc(cid)}" data-cd="pw" data-c="${esc(cid)}">${['Chuyển khoản', 'Tiền mặt', 'Chưa thu'].map((w) => `<option${way0 === w ? ' selected' : ''}>${w}</option>`).join('')}</select></label><label>Số tiền thu<input id="cdPa-${esc(cid)}" data-cd="pa" data-c="${esc(cid)}" type="number" step="1000" value="${esc(amt0)}"></label></div>`
         + `<div id="cdQr-${esc(cid)}">${ttQr(cid, way0, amt0)}</div><p><button class="cd-btn ghost" data-cd="print" data-p="pt" data-c="${esc(cid)}">📄 Tạo phiếu thanh toán còn lại</button></p>`
         + tick(cid, 'tt', 'Đã thu như trên, báo Tài chính', false, 'vh');
@@ -513,6 +514,8 @@
       el.innerHTML = !st.loaded ? '<div class="cd-empty">Đang lấy khung chốt đoàn…</div>' : st.err ? `<div class="cd-empty">${esc(st.err)}</div>` : el.dataset.chotdoan != null ? khung(el.dataset.chotdoan, el.dataset.steps) : list(el);
       // Vẽ lại không làm mất chữ đang gõ dở, ô đang xổ (lỗi 19/12: Vận hành gõ tên hoạt náo viên mới thì trang vẽ lại, ô trống, không thêm được)
       el.querySelectorAll('input[id]:not([type=checkbox]),textarea[id]').forEach((x) => { if (st.inp[x.id] != null && !x.value) x.value = st.inp[x.id]; });
+      // Số tiền thu, cách trả có sẵn giá trị gợi ý nên phải ghi đè lại bằng cái vừa gõ (23/12: gõ 9 triệu, trang vẽ lại thành 0đ)
+      el.querySelectorAll('[id^="cdPa-"],[id^="cdPw-"]').forEach((x) => { if (st.inp[x.id] != null && x.value !== st.inp[x.id]) { x.value = st.inp[x.id]; const c = x.dataset.c, q = document.getElementById('cdQr-' + c); if (q) q.innerHTML = ttQr(c, (document.getElementById('cdPw-' + c) || {}).value, +((document.getElementById('cdPa-' + c) || {}).value || 0)); } });
       el.querySelectorAll('details[data-keep]').forEach((x) => { if (st.keep[x.dataset.keep]) x.open = true; });
       if (fid) { const f = el.querySelector('#' + CSS.escape(fid)); if (f) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) { /* */ } } }
       window.scrollTo(0, y); sc.forEach(([p, t]) => { p.scrollTop = t; }); }
@@ -614,6 +617,11 @@
     e.stopPropagation();
     if (a === 'photo') { const f = t.files && t.files[0]; if (!f) return; flash('Đang gửi ảnh…'); try { const img = await shrink(f); await act({ op: 'photo', cid, step: t.dataset.k, key: t.dataset.key, img }, 'Đã lưu ảnh vào tủ hồ sơ trường'); } catch (x) { flash('Chưa lưu được ảnh, chị thử lại', true); } return; }
     if (a === 'done' && t.checked && t.dataset.k === 'cb' && clash(st.rows[cid] || {}).length) { t.checked = false; return flash('Hai nhóm đang trùng hoạt động cùng giờ. Xếp lịch xen kẽ hoặc đổi lịch rồi tích lại.', true); }
+    // Đoàn chưa có báo giá thì tổng tiền là 0đ: nhắc ghi số thật một lần, tích lần nữa mới cho qua
+    if (a === 'done' && t.checked && t.dataset.k === 'tt' && !st.zero['tt:' + cid + (t.dataset.part || '')]) { const r = st.rows[cid] || {}, vh = t.dataset.part === 'vh';
+      const thu = vh ? +((document.getElementById('cdPa-' + cid) || {}).value || 0) : money(r).rev, way = (document.getElementById('cdPw-' + cid) || {}).value;
+      if (!(thu > 0) && !money(r).est && way !== 'Chưa thu') { st.zero['tt:' + cid + (t.dataset.part || '')] = 1; t.checked = false;
+        return flash(vh ? 'Đoàn này chưa có báo giá nên đang là 0đ. Ghi số tiền đã thu, hoặc chọn “Chưa thu”. Đúng là 0đ thì tích lại lần nữa.' : 'Doanh thu thực tế đang là 0đ vì đoàn chưa có báo giá. Ghi số thật ở ô trên. Đúng là 0đ thì tích lại lần nữa.', true); } }
     if (a === 'done') { if (!t.checked) return; t.disabled = true; const k = t.dataset.k, part = t.dataset.part || '';
       let d = {};
       if (k === 'tt' && part === 'vh') d = { way: (document.getElementById('cdPw-' + cid) || {}).value, paid: +((document.getElementById('cdPa-' + cid) || {}).value || 0) };
