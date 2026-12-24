@@ -22,6 +22,7 @@
     phong: svg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
     kho: svg('<path d="M21 8 12 3 3 8v13h18z"/><path d="M7 21v-8h10v8M7 17h10"/>'),
     quet: svg('<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><path d="M13 7h4v4M7 13h4v4M13 13h4v4h-4z"/>'),
+    noiquy: svg('<path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M8 9h6M8 13h6"/>'),
     daotaosale: svg('<path d="m2 9 10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5M22 9v6"/>'),
     toi: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 14 0v1"/>'),
     quantri: svg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'),
@@ -37,6 +38,7 @@
     { id: 'quay', name: 'Quầy bán hàng', perm: 'quay_ban' },
     { id: 'kho', name: 'Kho (Supply)', perm: ['quay_kho', 'phong_vanhanh'] }, // 19/12: Quầy và Vận hành nhập, xuất, huỷ, kiểm chung một kho
     { id: 'thuchi', name: 'Thu chi', perm: ['thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan'] },
+    { id: 'noiquy', name: 'Nội quy' }, // 24/12 chị dặn: ai cũng đọc được, xem noi-quy.php
     { id: 'suco', name: 'Sự cố', perm: ['suco', 'suco_all'] },
     { id: 'gopy', name: 'Góp ý', perm: ['gopy', 'gopy_all'] },
     { id: 'daotaosale', name: 'Đào tạo Sale', perm: ['phong_sale', 'phong_vanhanh'], nav: false }, // 22/12 chị dặn: nằm trong Phòng Nhân sự › Đào tạo và Của tôi › Học & thưởng, không ở menu trái; giữ đường #daotaosale cho link cũ
@@ -166,6 +168,7 @@
         ${d && d._stale ? `<div class="banner">Chưa lấy được dữ liệu mới (${esc(d._stale)}). Đang hiện bản gần nhất.</div>` : ''}
         ${S.err ? `<div class="msg err">${esc(S.err)}</div>` : ''}
         ${route() === 'quantri' ? obLine() : ''}
+        ${S.user.noiquy && ['homnay', 'viec'].includes(route()) ? '<div class="banner"><b>Bạn chưa xác nhận nội quy của Vườn.</b> <a href="#noiquy">Mở ra đọc, khoảng 5 phút</a></div>' : ''}
         ${content}
         <p class="small muted monly" style="margin-top:22px;text-align:center"><button id="out2" class="btn ghost" style="min-height:0;padding:6px 14px;font-weight:500">Đăng xuất</button></p>
       </main>
@@ -1572,6 +1575,11 @@
       return `<div class="crumb csbar"><span class="muted small">Xem clip, làm bài tập, tập báo giá. Quản lý vận hành chấm bài ở đây.</span><a href="dao-tao-sale.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="dao-tao-sale.php" data-hash="#daotaosale" allowfullscreen title="Đào tạo Sale"></iframe>`;
     },
 
+    // Nội quy nhân sự: nội dung ở app/noi-quy.json
+    noiquy() {
+      return `<iframe class="csframe" src="noi-quy.php" data-hash="${esc(location.hash)}" title="Nội quy"></iframe>`;
+    },
+
     // Của tôi: phần của mình trong Phòng Nhân sự (hồ sơ, đánh giá, lương đã duyệt, chấm công, đào tạo, đơn nghỉ việc)
     toi() {
       return `<div class="crumb csbar"><span class="muted small">Hồ sơ, đánh giá, lương đã duyệt, chấm công, đào tạo, xin nghỉ việc</span><a href="nhansu.php#toi" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="nhansu.php#toi" data-hash="${esc(location.hash)}" title="Của tôi"></iframe>`;
@@ -1703,6 +1711,7 @@
   // Số báo ở menu trái (chị dặn 19/12): sự cố đang mở, góp ý chưa xem
   function topBadge(id) {
     try {
+      if (id === 'noiquy') return S.user.noiquy ? 1 : 0;
       if (id === 'suco') return D.incOpen().length;
       if (id === 'gopy') return !can('gopy_all') ? 0 : (S.data.feedback || []).filter((x) => (x['Trạng thái'] || 'Mới') === 'Mới').length;
     } catch (e) { /* */ }
@@ -4958,6 +4967,7 @@
     } catch (e) { if (!S.user) renderLogin(); }
   }
   // Không tự làm mới theo giờ (trang tự nhảy khi đang xem). Số mới lấy khi chị bấm chuyển trang, chuyển tab, hoặc bấm ↻ Làm mới.
+  window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data === 'noiquy-ok' && S.user) S.user.noiquy = false; });
   window.addEventListener('hashchange', () => { S.q = ''; render(); if (S.user && !S.loading && Date.now() - (S.loadedAt || 0) > 15000) load(false, 'nav'); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.user && !S.loading && Date.now() - (S.loadedAt || 0) > 60000) load(false, 'bg'); });
   boot();

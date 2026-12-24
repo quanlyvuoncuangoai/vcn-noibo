@@ -7,6 +7,7 @@ require __DIR__ . '/app/phong-khac.php';
 require __DIR__ . '/app/suathuchi.php';
 require __DIR__ . '/app/chienluoc.php';
 require __DIR__ . '/app/viec-en.php';
+require __DIR__ . '/app/noiquy.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -79,7 +80,7 @@ try {
 
     switch ($action) {
         case 'me':
-            out(['ok' => true, 'user' => ['name' => $u['name'], 'role' => $u['role'], 'roleName' => ROLES[$u['role']], 'perms' => perms_of($u), 'nhansu' => (function () use ($u) { require_once __DIR__ . '/app/nhansu.php'; return ns_vao($u); })(), 'depts' => depts_of($u), 'limit' => ($u['role'] ?? '') === 'chi' ? null : qy_limit((string) $u['phone']), 'spendLimit' => qy_spend_limit(), 'lang' => empty($_SESSION['vi']) ? (string) ($u['lang'] ?? '') : ''], 'csrf' => $_SESSION['csrf']]);
+            out(['ok' => true, 'user' => ['name' => $u['name'], 'role' => $u['role'], 'roleName' => ROLES[$u['role']], 'perms' => perms_of($u), 'nhansu' => (function () use ($u) { require_once __DIR__ . '/app/nhansu.php'; return ns_vao($u); })(), 'depts' => depts_of($u), 'limit' => ($u['role'] ?? '') === 'chi' ? null : qy_limit((string) $u['phone']), 'spendLimit' => qy_spend_limit(), 'noiquy' => nq_can_doc($u), 'lang' => empty($_SESSION['vi']) ? (string) ($u['lang'] ?? '') : ''], 'csrf' => $_SESSION['csrf']]);
 
         case 'data':
             $force = !empty($_GET['refresh']);
@@ -184,6 +185,12 @@ try {
         case 'lang':
             if ($_SERVER['REQUEST_METHOD'] !== 'POST') break;
             ve_set_lang((string) $u['phone'], (string) ($body['lang'] ?? ''));
+            out(['ok' => true]);
+
+        // Nội quy (noi-quy.php): người làm xác nhận đã đọc và đồng ý
+        case 'noiquyOk':
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') break;
+            nq_dong_y($u, (string) ($body['ver'] ?? ''));
             out(['ok' => true]);
 
         case 'taskDecide':

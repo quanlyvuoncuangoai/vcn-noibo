@@ -1,0 +1,309 @@
+{
+ "ver": "1",
+ "title": [
+  "Nội quy Vườn Của Ngoại",
+  "Garden rules"
+ ],
+ "lead": [
+  "Áp dụng cho mọi người làm ở Vườn: chính thức, thử việc, bán thời gian, thời vụ. Đọc hết một lần khoảng 5 phút, chỗ nào chưa rõ thì hỏi quản lý vận hành.",
+  "For everyone who works at the garden: permanent, trial, part-time or seasonal. It takes about 5 minutes to read. Ask the garden manager if anything is unclear."
+ ],
+ "top": [
+  "Năm điều nhớ trước",
+  "Five things to remember first"
+ ],
+ "five": [
+  [
+   "Đồ của mình mang về. Đồ của Vườn ở lại Vườn.",
+   "Take your own things home. The garden’s things stay."
+  ],
+  [
+   "Bé an toàn trước, mọi việc khác sau.",
+   "Children’s safety comes before everything."
+  ],
+  [
+   "Tiền khách chỉ thu ở quầy.",
+   "Guest money is taken only at the counter."
+  ],
+  [
+   "Trễ hay nghỉ thì báo trước.",
+   "Late or absent? Tell us beforehand."
+  ],
+  [
+   "Có sai thì nói thật, nói sớm.",
+   "Made a mistake? Say so, and say it early."
+  ]
+ ],
+ "sections": [
+  {
+   "t": [
+    "Đồ dùng, đồ mặc và khu để đồ",
+    "Your things, work clothes and the staff corner"
+   ],
+   "r": [
+    [
+     "Tới Vườn thì cất túi, áo khoác, đồ riêng vào khu để đồ nhân sự. Không để ở quầy, bếp, bàn khách.",
+     "When you arrive, leave your bag, jacket and personal things in the staff corner. Not at the counter, in the kitchen or on guest tables."
+    ],
+    [
+     "Thay đồ ở đúng chỗ thay đồ, trước giờ vào ca. Đóng cửa khi thay, gõ cửa trước khi vào.",
+     "Change in the changing place before your shift starts. Close the door, and knock before you go in."
+    ],
+    [
+     "Hết ca thì thay đồ của Vườn ra, bỏ vào giỏ đồ dơ. Vườn gom lại giặt chung, bạn không mang về nhà giặt.",
+     "At the end of the shift, change out of the garden’s clothes and put them in the laundry basket. The garden washes them. Do not take them home."
+    ],
+    [
+     "Đồ của mình thì mang về hết trong ngày, không để qua đêm.",
+     "Take all your own things home the same day."
+    ],
+    [
+     "Đồ của Vườn thì ở lại Vườn: quần áo, áo bà ba, nón, dụng cụ, hàng bán, đồ ăn, nước uống, rau, trái cây. Muốn lấy hay mượn món gì, dù nhỏ, dù là đồ thừa, phải hỏi và được chị Thương đồng ý trước.",
+     "The garden’s things stay at the garden: clothes, ba ba outfits, hats, tools, goods, food, drinks, vegetables, fruit. To take or borrow anything, even small or left over, ask first and wait until Ms. Thuong says yes."
+    ],
+    [
+     "Làm rách, làm hư, làm mất thì báo liền. Báo thật thì cùng tìm cách sửa, giấu mới là lỗi nặng.",
+     "If you tear, break or lose something, say so right away. Telling the truth is fine. Hiding it is the serious mistake."
+    ]
+   ],
+   "flow": [
+    [
+     "Tới Vườn: cất đồ riêng",
+     "Arrive: store your things"
+    ],
+    [
+     "Thay đồ làm việc",
+     "Change into work clothes"
+    ],
+    [
+     "Hết ca: bỏ đồ Vườn vào giỏ giặt",
+     "End: garden clothes in the basket"
+    ],
+    [
+     "Mang đồ của mình về",
+     "Take your own things home"
+    ]
+   ]
+  },
+  {
+   "t": [
+    "Giờ làm và xin nghỉ",
+    "Working hours and days off"
+   ],
+   "r": [
+    [
+     "Có mặt, thay đồ xong trước giờ vào ca 10 phút. Giờ ca do quản lý vận hành báo.",
+     "Be here and changed 10 minutes before your shift. The garden manager tells you your hours."
+    ],
+    [
+     "Lỡ trễ thì gọi quản lý vận hành trước giờ vào ca, nói rõ mấy giờ tới.",
+     "Running late? Call the garden manager before the shift starts and say what time you will arrive."
+    ],
+    [
+     "Muốn nghỉ thì gửi đơn trên web, mục Lịch nghỉ, trước ít nhất {days} ngày. Chị Thương duyệt rồi mới tính là được nghỉ.",
+     "For a day off, send a request on the website (Lịch nghỉ) at least {days} days before. It counts only after Ms. Thuong approves it."
+    ],
+    [
+     "Nghỉ sát ngày tối đa {max} lần một năm. Bệnh hay việc nhà gấp thì gọi điện liền, đừng chỉ nhắn tin.",
+     "Late requests: at most {max} times a year. If you are sick or have a family emergency, call right away. Do not only text."
+    ],
+    [
+     "Không tự đổi ca, không về sớm, không rời khu của mình khi chưa có người thay.",
+     "Do not swap shifts, leave early or leave your area until someone has taken over."
+    ]
+   ]
+  },
+  {
+   "t": [
+    "Làm việc và báo cáo",
+    "Doing and reporting your work"
+   ],
+   "r": [
+    [
+     "Đầu ngày mở trang Việc trên web nội bộ, coi hôm nay mình làm gì.",
+     "Start the day by opening your work page on the website to see today’s tasks."
+    ],
+    [
+     "Làm xong việc nào thì tích việc đó rồi bấm Báo cáo trong ngày.",
+     "When a task is done, tick it and send the report the same day."
+    ],
+    [
+     "Chưa hiểu thì hỏi. Chưa được dạy thì chưa làm một mình, nhất là máy móc, thuốc, điện và gas.",
+     "Not sure? Ask. If nobody has taught you, do not do it alone, above all machines, chemicals, electricity and gas."
+    ],
+    [
+     "Làm chưa kịp hoặc làm sai thì nói thật. Không báo xong khi chưa xong.",
+     "If you are behind or made a mistake, say so. Never report a task as done when it is not."
+    ],
+    [
+     "Hết ca thì dọn sạch chỗ mình làm, trả dụng cụ, bàn giao việc còn dở.",
+     "At the end of the shift, clean your area, return tools and hand over unfinished work."
+    ]
+   ]
+  },
+  {
+   "t": [
+    "Với khách",
+    "With guests"
+   ],
+   "r": [
+    [
+     "Mặc đồ gọn gàng, sạch sẽ, tóc gọn, mang giày dép chống trượt.",
+     "Wear clean, neat clothes, tie back long hair and wear non-slip shoes."
+    ],
+    [
+     "Gặp khách thì cười và chào trước. Khách hỏi mà mình không biết thì nói “để em hỏi rồi trả lời liền”, không đoán.",
+     "Smile and greet guests first. If you do not know the answer, say you will ask. Do not guess."
+    ],
+    [
+     "Không cãi với khách. Khách không vui thì xin lỗi, nghe hết rồi gọi quản lý vận hành.",
+     "Never argue with a guest. If a guest is unhappy, say sorry, listen, then call the garden manager."
+    ],
+    [
+     "Không tự giảm giá, tặng thêm hay hứa điều gì với khách.",
+     "Do not give discounts or gifts, or promise anything to guests on your own."
+    ],
+    [
+     "Điện thoại chỉ dùng cho công việc khi đang có khách. Việc riêng thì để giờ nghỉ.",
+     "While guests are here, use your phone for work only. Personal use is for break time."
+    ]
+   ]
+  },
+  {
+   "t": [
+    "An toàn, nhất là với trẻ em",
+    "Safety, above all for children"
+   ],
+   "r": [
+    [
+     "Thấy bé đứng một mình gần hồ, mương nước thì tới bên bé liền, rồi mới gọi người.",
+     "If you see a child alone near water, go to the child first, then call for help."
+    ],
+    [
+     "Không giao bé cho người mà cô giáo hoặc quản lý chưa xác nhận.",
+     "Never hand a child to someone the teacher or manager has not confirmed."
+    ],
+    [
+     "Thấy chỗ trơn, dây điện hở, cành gãy, rào hư thì chặn lại và báo liền.",
+     "Slippery floor, open wire, broken branch or fence: block it and report it at once."
+    ],
+    [
+     "Có người bị nặng thì gọi 115, cháy thì gọi 114, rồi mới báo quản lý vận hành.",
+     "Someone badly hurt: call 115. Fire: call 114. Then tell the garden manager."
+    ],
+    [
+     "Dao, kéo, thuốc, hoá chất dùng xong cất tủ khoá, ngoài tầm tay bé.",
+     "Knives, scissors, medicine and chemicals go back in the locked cupboard, away from children."
+    ],
+    [
+     "Không uống rượu bia trước và trong ca. Không hút thuốc ở khu có khách, bếp và kho.",
+     "No alcohol before or during a shift. No smoking near guests, the kitchen or the store room."
+    ]
+   ]
+  },
+  {
+   "t": [
+    "Tiền, hình ảnh và thông tin",
+    "Money, photos and information"
+   ],
+   "r": [
+    [
+     "Chỉ người đứng quầy được thu tiền. Khách đưa tiền cho bạn thì mời khách qua quầy.",
+     "Only counter staff take money. If a guest gives you money, take them to the counter."
+    ],
+    [
+     "Tiền khách không bao giờ vào tài khoản riêng của nhân viên.",
+     "Guest money never goes into a staff member’s own account."
+    ],
+    [
+     "Không đăng ảnh, clip có mặt các bé lên trang cá nhân.",
+     "Never post photos or videos that show children on your own pages."
+    ],
+    [
+     "Không gửi ra ngoài số điện thoại khách, giá vốn, doanh thu, lương của mọi người.",
+     "Do not share guests’ phone numbers, costs, sales or anyone’s pay outside the garden."
+    ],
+    [
+     "Tài khoản web và mã PIN của ai người đó dùng.",
+     "Use only your own website account and PIN."
+    ],
+    [
+     "Nhặt được đồ khách quên thì đem ra quầy, ghi giờ và chỗ nhặt.",
+     "Bring lost items to the counter and write down when and where you found them."
+    ]
+   ]
+  },
+  {
+   "t": [
+    "Ăn uống và giữ sạch",
+    "Meals and keeping clean"
+   ],
+   "r": [
+    [
+     "Ăn ở chỗ dành cho nhân sự, đúng giờ nghỉ. Không ăn ở quầy hay trước mặt khách.",
+     "Eat in the staff area at break time. Not at the counter or in front of guests."
+    ],
+    [
+     "Không tự lấy đồ ăn, nước uống bán cho khách. Phần của nhân sự thì quản lý vận hành sẽ chỉ.",
+     "Do not take food or drinks meant for guests. The garden manager will show you what is for staff."
+    ],
+    [
+     "Ăn xong tự rửa chén, lau chỗ ngồi. Thấy rác thì nhặt, dù không phải khu của mình.",
+     "Wash your dishes and wipe your place. If you see rubbish, pick it up, even outside your area."
+    ],
+    [
+     "Rửa tay trước khi đụng đồ ăn, sau khi chăm con vật và sau khi đi vệ sinh.",
+     "Wash your hands before touching food, after the animals and after the toilet."
+    ]
+   ]
+  },
+  {
+   "t": [
+    "Tôn trọng nhau",
+    "Respect each other"
+   ],
+   "r": [
+    [
+     "Nói chuyện tử tế. Không chửi, không nói xấu, không lớn tiếng trước mặt khách.",
+     "Speak kindly. No swearing, gossip or shouting in front of guests."
+    ],
+    [
+     "Không đụng chạm, nói lời hay nhắn tin gợi dục, dù là đùa. Không nhìn trộm, quay phim, chụp hình ở chỗ thay đồ và nhà vệ sinh.",
+     "No sexual touching, words or messages, not even as a joke. No peeking, filming or photos in the changing place or toilets."
+    ],
+    [
+     "Ai bị làm phiền thì nói thẳng với chị Thương. Chị giữ kín, tìm hiểu trong 3 ngày và không để người nói ra bị thiệt.",
+     "If anyone bothers you, tell Ms. Thuong directly. She keeps it private, looks into it within 3 days and protects the person who spoke up."
+    ],
+    [
+     "Có chuyện không vui với nhau thì nói với quản lý vận hành, không để tới lúc cãi nhau.",
+     "If there is a problem between you, tell the garden manager before it becomes a fight."
+    ]
+   ]
+  },
+  {
+   "t": [
+    "Làm sai thì sao",
+    "What happens if a rule is broken"
+   ],
+   "r": [
+    [
+     "Lần đầu, lỗi nhẹ: quản lý vận hành nhắc riêng và chỉ lại cách làm đúng.",
+     "First time, small mistake: the garden manager talks to you in private and shows you the right way."
+    ],
+    [
+     "Lặp lại: ghi lại bằng chữ, chị Thương nói chuyện trực tiếp với bạn.",
+     "Again: it is written down and Ms. Thuong talks with you in person."
+    ],
+    [
+     "Lỗi nặng thì báo chị Thương liền trong ngày: lấy đồ hoặc tiền của Vườn, của khách; làm bé gặp nguy hiểm; quấy rối; đánh nhau; uống rượu bia trong ca. Chị nghe bạn nói rồi mới quyết, nặng nhất là cho nghỉ việc theo đúng luật.",
+     "Serious: Ms. Thuong is told the same day. This means taking things or money from the garden or guests, putting a child in danger, harassment, fighting, or drinking on shift. She hears your side first, then decides. The most serious result is losing the job, following the law."
+    ],
+    [
+     "Vườn không phạt tiền, không trừ lương để phạt. Làm hư, làm mất do cố ý hoặc bất cẩn thì nói chuyện đền bù theo luật.",
+     "The garden does not fine you or cut pay as a punishment. Damage or loss caused on purpose or by carelessness is settled as the law allows."
+    ]
+   ]
+  }
+ ]
+}
