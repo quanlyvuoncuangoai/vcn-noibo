@@ -74,7 +74,8 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 - Kỳ lặp và lịch tuần trong `assets/work.js` (`period`, `planned`, `missed`, `isDone`) phải khớp `assets/app.js` và `app/kpi.php`.
 
 ## Nội quy (noi-quy.php, chị dặn 24/12/2026)
-- Mục Nội quy ở menu, ai đăng nhập cũng đọc được; `noi-quy?lang=en` là bản tiếng Anh. Nội dung hai thứ tiếng ở `app/noi-quy.json`, `{days}` và `{max}` lấy theo cài đặt Lịch nghỉ.
+- Thêm người ở Quản trị thì bắt buộc chọn Tiếng Việt hay English (`lang`); chọn English thì vào thẳng work.php và nội quy tiếng Anh.
+- Mục Nội quy là tab cuối cùng ở menu, ai đăng nhập cũng đọc được; `noi-quy?lang=en` là bản tiếng Anh. Nội dung hai thứ tiếng ở `app/noi-quy.json`, `{days}` và `{max}` lấy theo cài đặt Lịch nghỉ.
 - Người làm bấm xác nhận, lưu `data/noiquy.json`. Chưa xác nhận thì Hôm nay, Việc và work.php có dòng nhắc. Tăng `ver` trong file nội dung thì mọi người được nhắc đọc lại.
 - Chị và người có quyền `viec_kiem` thấy ai đã đọc. Bạn chưa có tài khoản thì in ra cho đọc; chị không cần ký.
 

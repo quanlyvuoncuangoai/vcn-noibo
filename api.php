@@ -934,6 +934,8 @@ try {
             if (norm_phone((string) $body['phone']) === $u['phone'] && (($body['role'] ?? '') !== 'chi' || empty($body['active']))) {
                 out(['ok' => false, 'error' => 'Không tự khoá hoặc hạ quyền tài khoản của chị'], 400);
             }
+            // Chị dặn 24/12: người mới phải chọn rõ Tiếng Việt hay English
+            if (!isset(users()[norm_phone((string) $body['phone'])]) && !in_array($body['lang'] ?? '', ['vi', 'en'], true)) out(['ok' => false, 'error' => 'Chọn ngôn ngữ cho người mới: Tiếng Việt hay English'], 400);
             save_user((string) $body['phone'], (string) $body['name'], (string) $body['role'], $body['pin'] ?? null, !empty($body['active']),
                 isset($body['perms']) && is_array($body['perms']) ? array_map('strval', $body['perms']) : null,
                 isset($body['depts']) && is_array($body['depts']) ? array_map('strval', $body['depts']) : null);

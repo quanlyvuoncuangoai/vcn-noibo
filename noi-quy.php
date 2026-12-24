@@ -32,7 +32,7 @@ $v = @filemtime(__DIR__ . '/assets/noi-quy.css') ?: 1;
 <body>
 <main class="nq">
 <div class="nq-bar"><a href="<?= $w('./', 'work.php') ?>" target="_top"><?= $w('‹ Về web nội bộ', '‹ Back to my work') ?></a><span></span>
-<a href="?lang=<?= $w('en', 'vi') ?>"><?= $w('English', 'Tiếng Việt') ?></a><button type="button" id="nqin"><?= $w('In ra', 'Print') ?></button></div>
+<nav class="nq-lang"><a href="?lang=vi"<?= $L ? '' : ' aria-current="page"' ?>>Tiếng Việt</a><a href="?lang=en"<?= $L ? ' aria-current="page"' : '' ?>>English</a></nav><button type="button" id="nqin"><?= $w('In ra', 'Print') ?></button></div>
 <h1><?= $e($D['title']) ?></h1>
 <p class="nq-lead"><?= $e($D['lead']) ?></p>
 <section class="nq-five"><h2><?= $e($D['top']) ?></h2><ol><?php foreach ($D['five'] as $x) echo '<li>', $e($x), '</li>'; ?></ol></section>

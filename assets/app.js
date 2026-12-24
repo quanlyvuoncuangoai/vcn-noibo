@@ -38,13 +38,13 @@
     { id: 'quay', name: 'Quầy bán hàng', perm: 'quay_ban' },
     { id: 'kho', name: 'Kho (Supply)', perm: ['quay_kho', 'phong_vanhanh'] }, // 19/12: Quầy và Vận hành nhập, xuất, huỷ, kiểm chung một kho
     { id: 'thuchi', name: 'Thu chi', perm: ['thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan'] },
-    { id: 'noiquy', name: 'Nội quy' }, // 24/12 chị dặn: ai cũng đọc được, xem noi-quy.php
     { id: 'suco', name: 'Sự cố', perm: ['suco', 'suco_all'] },
     { id: 'gopy', name: 'Góp ý', perm: ['gopy', 'gopy_all'] },
     { id: 'daotaosale', name: 'Đào tạo Sale', perm: ['phong_sale', 'phong_vanhanh'], nav: false }, // 22/12 chị dặn: nằm trong Phòng Nhân sự › Đào tạo và Của tôi › Học & thưởng, không ở menu trái; giữ đường #daotaosale cho link cũ
     { id: 'toi', name: 'Của tôi', nhansu: 1 }, // chỉ ai vào được Phòng Nhân sự (ns_vao); hồ sơ, đánh giá, lương đã duyệt, đào tạo, xin nghỉ việc (Phòng Nhân sự, phần của mình)
     { id: 'phong', name: 'Các phòng', perm: ['phong_sale', 'phong_vanhanh', 'phongban', 'chienluoc', 'sanpham', 'marketing', 'taichinh', 'phong_nhansu', 'nhansu_hnv'] },
     { id: 'quantri', name: 'Quản trị', perm: 'quantri' },
+    { id: 'noiquy', name: 'Nội quy' }, // 24/12 chị dặn: tab cuối cùng, ai cũng đọc được, xem noi-quy.php
   ];
   let ADMIN = null; // danh mục quyền, vai trò: lấy từ máy chủ khi mở Quản trị
 
@@ -3791,7 +3791,7 @@
       <label>Số điện thoại<input name="phone" inputmode="tel" value="${esc(u.phone)}" ${isNew ? '' : 'readonly'} required></label>
       <label>Tên<input name="name" value="${esc(u.name)}" required></label>
       <label>Vai trò<select name="role">${Object.entries(ADMIN.roles).filter(([k]) => k !== 'chi' || S.user.role === 'chi').map(([k, n]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
-      <label>Ngôn ngữ<select name="lang"><option value="">Tiếng Việt</option><option value="en" ${u.lang === 'en' ? 'selected' : ''}>Tiếng Anh (chỉ phần làm việc)</option></select></label>
+      <label>Ngôn ngữ<select name="lang" required>${isNew ? '<option value="">Chọn Tiếng Việt hay English</option>' : ''}<option value="vi" ${!isNew && u.lang !== 'en' ? 'selected' : ''}>Tiếng Việt</option><option value="en" ${u.lang === 'en' ? 'selected' : ''}>English</option></select><span class="small muted">Chọn English thì người này vào là thấy trang việc và nội quy bằng tiếng Anh.</span></label>
       <div><b class="small">Bộ phận</b><p class="small muted" style="margin:2px 0 6px">Người này nhận và giao việc của bộ phận nào. Chọn Sale thì nhớ tick thêm "Vào Phòng Sale" ở phần Quyền.</p>
         <div class="perms" id="db">${deptBoxes(u.depts || ADMIN.roleDepts[u.role] || [], u.role)}</div></div>
       <div><div class="row"><b class="small">Quyền</b><button type="button" class="btn ghost" id="rp" style="min-height:0;padding:4px 10px;font-size:12px;margin-left:auto">Đặt lại theo vai trò</button></div>
