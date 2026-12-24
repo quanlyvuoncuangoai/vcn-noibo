@@ -1,0 +1,40 @@
+/* Trang Nội quy (noi-quy.php), dùng chung màu với app.css */
+.nq{max-width:760px;margin:0 auto;padding:14px 16px 80px;font-size:16px;line-height:1.6}
+.nq-bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-height:44px;font-size:14px}
+.nq-bar span{flex:1}
+.nq-bar a,.nq-bar button{display:inline-flex;align-items:center;min-height:44px;color:var(--brand-2);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
+.nq .nq-lang{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.nq .nq-lang a{padding:0 12px;text-decoration:none;font-weight:600}
+.nq .nq-lang a[aria-current]{background:var(--brand);color:#fff}
+.nq h1{font-size:clamp(26px,6vw,34px);line-height:1.2;color:var(--brand);margin:10px 0 8px;letter-spacing:-.01em}
+.nq h2{font-size:20px;line-height:1.3;color:var(--brand);margin:0 0 10px}
+.nq-lead{margin:0 0 20px}
+.nq-five{background:var(--sun);border-radius:16px;padding:18px 20px;color:#3a1717}
+.nq-five h2{color:#3a1717}
+.nq-five ol{margin:0;padding-left:22px;font-weight:600}
+.nq-five li{margin:6px 0}
+.nq-s{padding:26px 0 6px}
+.nq-s+.nq-s{border-top:1px solid var(--line);margin-top:18px}
+.nq-s dl{display:grid;grid-template-columns:auto 1fr;gap:10px 12px;margin:0}
+.nq-s dt{font-weight:700;color:var(--brand-2);font-variant-numeric:tabular-nums}
+.nq-s dd{margin:0}
+.nq-flow{list-style:none;counter-reset:b;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 16px;padding:0}
+.nq-flow li{counter-increment:b;background:var(--green-2);color:#24502f;border-radius:12px;padding:10px 12px;font-size:14.5px;font-weight:600;line-height:1.4}
+.nq-flow li::before{content:"Bước " counter(b);display:block;font-size:13px;font-weight:500}
+:lang(en) .nq-flow li::before{content:"Step " counter(b)}
+.nq-ok{background:var(--card);box-shadow:var(--sh);border-radius:16px;padding:18px;margin-top:30px}
+.nq-ok label{display:flex;gap:12px;align-items:flex-start;font-weight:600;cursor:pointer;margin-bottom:14px}
+.nq-ok input{width:26px;height:26px;flex-shrink:0;margin:0;accent-color:var(--green)}
+.nq-ok .btn{width:100%}
+.nq-ok p{margin:0}.nq-ok #nqm{color:var(--red);margin-top:8px}
+.nq-who{margin-top:34px}
+.nq-who ul{list-style:none;margin:0 0 10px;padding:0}
+.nq-who li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.nq-who .y{color:var(--green)}.nq-who .n{color:var(--red)}
+@media(max-width:560px){#nqin{display:none}.nq-flow{grid-template-columns:1fr 1fr}}
+@media print{
+  body{background:#fff}.nq{max-width:none;padding:0;font-size:11.5pt;line-height:1.45}
+  .nq-bar,.nq-ok,.nq-who{display:none}
+  .nq-five,.nq-flow li{border:1px solid #999;background:none}
+  .nq-s{padding-top:14px}.nq-s h2{break-after:avoid}.nq-s dd,.nq-flow{break-inside:avoid}
+}

@@ -10,5 +10,6 @@ RedirectMatch 404 ^/(app|data|apps-script|tools|\.git)(/|$)
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
   RewriteRule ^lichnhansu/?$ lichnhansu.php [L]
   RewriteRule ^dao-tao-sale$ dao-tao-sale.php [L]
+  RewriteRule ^noi-quy$ noi-quy.php [L]
   RewriteRule ^dao-tao-vuon$ dao-tao-vuon.php [L]
 </IfModule>

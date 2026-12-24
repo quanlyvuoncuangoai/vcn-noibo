@@ -174,8 +174,9 @@
     const n = picked().length, bar = S.tab === 'day' || (S.tab === 'rec' && rec.length);
     $app.innerHTML = `<main class="w"><div class="w-top"><img src="assets/logo.png" alt=""><h1>Hi ${esc(S.user.name)}<small>${fmt(today())}</small></h1><button class="btn ghost" id="wr">Refresh</button></div>
       <div class="w-tabs">${tabs.map(([k, t, c]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}" aria-pressed="${S.tab === k}">${t}<b>${c === null ? '' : c + ' left'}</b></button>`).join('')}</div>
+      ${S.user.noiquy ? '<div class="banner"><b>Please read the garden rules.</b> <a href="noi-quy.php?lang=en">Open, about 7 minutes</a></div>' : ''}
       ${bar ? '<p class="small muted" style="margin:0 0 10px">Tick what you have done, then press <b>Send report</b> before 9 pm. To add a photo, open the task.</p>' : ''}${visit}${body}
-      <div class="w-foot">${S.user.lang === 'en' ? '' : '<button id="wdef">Always open in English</button>'}<button id="wvi">Vietnamese version</button><button id="wout">Sign out</button></div></main>
+      <div class="w-foot">${S.user.lang === 'en' ? '' : '<button id="wdef">Always open in English</button>'}<button id="wnq">Garden rules</button><button id="wvi">Vietnamese version</button><button id="wout">Sign out</button></div></main>
       ${bar && n ? `<div class="w-bar"><button class="btn sun" id="wsend">Send report · ${n} ${n === 1 ? 'task' : 'tasks'}</button></div>` : ''}`;
     bind();
   }
@@ -189,6 +190,7 @@
     on('[data-open]', (b) => openTask(b.dataset.open));
     on('#wr', (b) => { b.disabled = true; b.textContent = 'Loading…'; load(true); });
     on('#wout', async () => { try { await api('logout', {}); } catch (_) {} S.user = null; login(); });
+    on('#wnq', () => { location.href = 'noi-quy.php?lang=en'; });
     on('#wvi', () => { location.href = './?vi=1'; });
     on('#wdef', async () => { try { await api('lang', { lang: 'en' }); S.user.lang = 'en'; toast('Saved. The site will open in English.'); render(); } catch (e) { toast(e.message); } });
     on('#wsend', sendTicks);
