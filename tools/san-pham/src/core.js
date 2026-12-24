@@ -3,6 +3,7 @@ const TH={days:30,count:2,star:4.5};
 const INC=[];
 const PROJ={'CHUA-MA-MOCUA':'CD-MOCUA · Ra mắt cửa hàng 27/12','CHUA-MA-BOX':'CD-TRUONG · Bộ quà gửi trường','CHUA-MA-MCS':'CD-MANGCUTSAY · Măng cụt sấy'};
 const COMP={
+'VCN-KIT-COMBO':[['VCN-KIT-CAY','Kit trồng rau'],['VCN-KIT-GOM','Kit nặn gốm']],
 'VCN-MA-018':['Canh','Rau','Món mặn','Cơm','Trái cây (Vườn lo)'],
 'VCN-MA-019':['1 canh','1 rau','2 món mặn khác nhau','2 phần cơm','Trái cây (Vườn lo)'],
 'VCN-DV-027':[['VCN-DV-020','2 vé tham quan người lớn'],['VCN-DV-021','1 vé bé, giá trong combo 159.000đ'],'1 workshop người lớn tặng kèm'],
