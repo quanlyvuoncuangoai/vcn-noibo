@@ -2,7 +2,7 @@
 declare(strict_types=1);
 /**
  * Nội quy nhân sự (chị dặn 24/12/2026). Nội dung hai thứ tiếng ở app/noi-quy.json, trang đọc: noi-quy.php.
- * Ai đã đọc và đồng ý: data/noiquy.json {số điện thoại: {ver, at, name}}. Tăng "ver" trong noi-quy.json thì mọi người được nhắc đọc lại.
+ * Ai đã đọc hết: data/noiquy.json {số điện thoại: {ver, at, name}}. Tăng "ver" trong noi-quy.json thì mọi người được nhắc đọc lại.
  */
 function nq_doc(): array
 {

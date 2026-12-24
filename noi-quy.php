@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// Nội quy nhân sự: đọc trên điện thoại, bấm đồng ý, in ra ký. Dữ liệu: app/noiquy.php
+// Nội quy nhân sự: đọc trên điện thoại, bấm đã đọc hết, in ra được. Dữ liệu: app/noiquy.php
 require __DIR__ . '/app/lib.php';
 require __DIR__ . '/app/noiquy.php';
 header('X-Frame-Options: SAMEORIGIN');
@@ -42,14 +42,13 @@ $v = @filemtime(__DIR__ . '/assets/noi-quy.css') ?: 1;
 <dl><?php foreach ($s['r'] as $k => $r) echo '<dt>', $i + 1, '.', $k + 1, '</dt><dd>', $e($r), '</dd>'; ?></dl></section>
 <?php endforeach ?>
 <?php if (!$boss): ?><section class="nq-ok" id="nqok"><?php if ($todo): ?>
-<label><input type="checkbox" id="nqc"> <span><?= $w('Em đã đọc hết, đã hiểu và đồng ý làm theo nội quy này.', 'I have read and understood these rules, and I agree to follow them.') ?></span></label>
-<button class="btn sun" id="nqb" disabled><?= $w('Gửi xác nhận', 'Send confirmation') ?></button><p id="nqm" role="status"></p>
-<?php else: ?><p><b><?= $w('Bạn đã xác nhận', 'You confirmed on'), ' ', $e($mine['at'] ?? '') ?></b></p><?php endif ?></section><?php endif ?>
+<label><input type="checkbox" id="nqc"> <span><?= $w('Em đã đọc hết và đã hiểu nội quy này.', 'I have read all of these rules and I understand them.') ?></span></label>
+<button class="btn sun" id="nqb" disabled><?= $w('Em đọc xong rồi', 'I have read it') ?></button><p id="nqm" role="status"></p>
+<?php else: ?><p><b><?= $w('Bạn đã đọc xong lúc', 'You finished reading on'), ' ', $e($mine['at'] ?? '') ?></b></p><?php endif ?></section><?php endif ?>
 <?php if ($list): $n = count(array_filter($list, fn($x) => $x['at'] !== '')); ?>
 <section class="nq-who"><h2><?= $w('Ai đã đọc', 'Who has read this'), ': ', $n, '/', count($list) ?></h2>
 <ul><?php foreach ($list as $x) echo '<li><span>', $e($x['name']), '</span><b class="', $x['at'] ? 'y' : 'n', '">', $x['at'] ? $e($x['at']) : $w('Chưa đọc', 'Not yet'), '</b></li>'; ?></ul>
-<p class="small muted"><?= $w('Bạn nào chưa có tài khoản thì bấm In ra, cho đọc rồi ký ở cuối trang.', 'For people without an account, print this page and have them sign at the end.') ?></p></section><?php endif ?>
-<section class="nq-sign"><p><?= $w('Tôi đã đọc hết, đã hiểu và đồng ý làm theo nội quy này.', 'I have read and understood these rules, and I agree to follow them.') ?></p><div><p><?= $w('Họ tên', 'Full name') ?></p><p><?= $w('Ngày', 'Date') ?></p><p><?= $w('Ký tên', 'Signature') ?></p></div></section>
+<p class="small muted"><?= $w('Bạn nào chưa có tài khoản thì bấm In ra cho đọc hết.', 'For people without an account, print this page for them to read.') ?></p></section><?php endif ?>
 </main>
 <script>
 document.getElementById('nqin').onclick = () => print();

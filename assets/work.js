@@ -174,7 +174,7 @@
     const n = picked().length, bar = S.tab === 'day' || (S.tab === 'rec' && rec.length);
     $app.innerHTML = `<main class="w"><div class="w-top"><img src="assets/logo.png" alt=""><h1>Hi ${esc(S.user.name)}<small>${fmt(today())}</small></h1><button class="btn ghost" id="wr">Refresh</button></div>
       <div class="w-tabs">${tabs.map(([k, t, c]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}" aria-pressed="${S.tab === k}">${t}<b>${c === null ? '' : c + ' left'}</b></button>`).join('')}</div>
-      ${S.user.noiquy ? '<div class="banner"><b>Please read the garden rules.</b> <a href="noi-quy.php?lang=en">Open, about 5 minutes</a></div>' : ''}
+      ${S.user.noiquy ? '<div class="banner"><b>Please read the garden rules.</b> <a href="noi-quy.php?lang=en">Open, about 7 minutes</a></div>' : ''}
       ${bar ? '<p class="small muted" style="margin:0 0 10px">Tick what you have done, then press <b>Send report</b> before 9 pm. To add a photo, open the task.</p>' : ''}${visit}${body}
       <div class="w-foot">${S.user.lang === 'en' ? '' : '<button id="wdef">Always open in English</button>'}<button id="wnq">Garden rules</button><button id="wvi">Vietnamese version</button><button id="wout">Sign out</button></div></main>
       ${bar && n ? `<div class="w-bar"><button class="btn sun" id="wsend">Send report · ${n} ${n === 1 ? 'task' : 'tasks'}</button></div>` : ''}`;

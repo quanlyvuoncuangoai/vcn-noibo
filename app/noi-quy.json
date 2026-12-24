@@ -5,8 +5,8 @@
   "Garden rules"
  ],
  "lead": [
-  "Áp dụng cho mọi người làm ở Vườn: chính thức, thử việc, bán thời gian, thời vụ. Đọc hết một lần khoảng 5 phút, chỗ nào chưa rõ thì hỏi quản lý vận hành.",
-  "For everyone who works at the garden: permanent, trial, part-time or seasonal. It takes about 5 minutes to read. Ask the garden manager if anything is unclear."
+  "Áp dụng cho mọi người làm ở Vườn: chính thức, thử việc, bán thời gian, thời vụ. Đọc hết một lần khoảng 7 phút, chỗ nào chưa rõ thì hỏi quản lý vận hành.",
+  "For everyone who works at the garden: permanent, trial, part-time or seasonal. It takes about 7 minutes to read. Ask the garden manager if anything is unclear."
  ],
  "top": [
   "Năm điều nhớ trước",
@@ -26,8 +26,8 @@
    "Guest money is taken only at the counter."
   ],
   [
-   "Trễ hay nghỉ thì báo trước.",
-   "Late or absent? Tell us beforehand."
+   "Việc hôm nay làm xong hôm nay. Nghỉ thì xin trước.",
+   "Finish today’s work today. Ask early for days off."
   ],
   [
    "Có sai thì nói thật, nói sớm.",
@@ -42,8 +42,12 @@
    ],
    "r": [
     [
-     "Tới Vườn thì cất túi, áo khoác, đồ riêng vào khu để đồ nhân sự. Không để ở quầy, bếp, bàn khách.",
-     "When you arrive, leave your bag, jacket and personal things in the staff corner. Not at the counter, in the kitchen or on guest tables."
+     "Mỗi bạn có một tủ locker riêng. Tới Vườn thì cất túi, áo khoác, đồ riêng vào tủ của mình. Không để ở quầy, bếp, bàn khách.",
+     "Each person has their own locker. When you arrive, put your bag, jacket and personal things in it. Not at the counter, in the kitchen or on guest tables."
+    ],
+    [
+     "Tự giữ tủ của mình sạch và gọn. Không mở tủ, không đụng vào đồ cá nhân của người khác.",
+     "Keep your own locker clean and tidy. Do not open other people’s lockers or touch their personal things."
     ],
     [
      "Thay đồ ở đúng chỗ thay đồ, trước giờ vào ca. Đóng cửa khi thay, gõ cửa trước khi vào.",
@@ -54,8 +58,8 @@
      "At the end of the shift, change out of the garden’s clothes and put them in the laundry basket. The garden washes them. Do not take them home."
     ],
     [
-     "Đồ của mình thì mang về hết trong ngày, không để qua đêm.",
-     "Take all your own things home the same day."
+     "Đồ của mình thì mang về hoặc cất vào tủ, không để lung tung qua đêm.",
+     "Take your own things home or lock them in your locker. Do not leave them lying around overnight."
     ],
     [
      "Đồ của Vườn thì ở lại Vườn: quần áo, áo bà ba, nón, dụng cụ, hàng bán, đồ ăn, nước uống, rau, trái cây. Muốn lấy hay mượn món gì, dù nhỏ, dù là đồ thừa, phải hỏi và được chị Thương đồng ý trước.",
@@ -115,8 +119,8 @@
   },
   {
    "t": [
-    "Làm việc và báo cáo",
-    "Doing and reporting your work"
+    "Việc trong ngày, điểm và tiền",
+    "Daily work, score and pay"
    ],
    "r": [
     [
@@ -124,8 +128,24 @@
      "Start the day by opening your work page on the website to see today’s tasks."
     ],
     [
-     "Làm xong việc nào thì tích việc đó rồi bấm Báo cáo trong ngày.",
-     "When a task is done, tick it and send the report the same day."
+     "Việc của ngày nào làm xong ngày đó. Xong việc nào thì tích việc đó rồi bấm Báo cáo trước 21:00.",
+     "Finish each day’s work the same day. Tick each finished task and send the report before 9 pm."
+    ],
+    [
+     "Không làm hoặc không báo cáo thì việc đó 0 điểm KPI. Báo trễ hoặc phải làm lại thì chỉ được nửa điểm.",
+     "A task not done or not reported gets 0 KPI points. Late or redone work gets half."
+    ],
+    [
+     "Điểm KPI thấp thì phần tiền tính theo KPI ít đi, hoặc không có.",
+     "A low KPI score means less KPI money, or none."
+    ],
+    [
+     "Nghỉ không báo, hoặc nghỉ khi chưa được duyệt, thì ngày đó không có lương và việc của ngày đó 0 điểm.",
+     "If you are absent without telling us or without approval, that day is not paid and its tasks get 0 points."
+    ],
+    [
+     "Xin nghỉ sát ngày mà không được duyệt thì cũng tính như vậy. Vì thế nhớ gửi đơn sớm.",
+     "A late request that is not approved counts the same way. So send your request early."
     ],
     [
      "Chưa hiểu thì hỏi. Chưa được dạy thì chưa làm một mình, nhất là máy móc, thuốc, điện và gas.",
@@ -154,6 +174,10 @@
     [
      "Gặp khách thì cười và chào trước. Khách hỏi mà mình không biết thì nói “để em hỏi rồi trả lời liền”, không đoán.",
      "Smile and greet guests first. If you do not know the answer, say you will ask. Do not guess."
+    ],
+    [
+     "Nói năng đàng hoàng. Không chửi thề, bằng bất cứ tiếng nào, nhất là trước mặt phụ huynh và các bé.",
+     "Speak politely. No swearing in any language, above all in front of parents and children."
     ],
     [
      "Không cãi với khách. Khách không vui thì xin lỗi, nghe hết rồi gọi quản lý vận hành.",
@@ -235,8 +259,8 @@
   },
   {
    "t": [
-    "Ăn uống và giữ sạch",
-    "Meals and keeping clean"
+    "Bếp, ăn uống và giữ sạch",
+    "Kitchen, meals and keeping clean"
    ],
    "r": [
     [
@@ -248,8 +272,8 @@
      "Do not take food or drinks meant for guests. The garden manager will show you what is for staff."
     ],
     [
-     "Ăn xong tự rửa chén, lau chỗ ngồi. Thấy rác thì nhặt, dù không phải khu của mình.",
-     "Wash your dishes and wipe your place. If you see rubbish, pick it up, even outside your area."
+     "Ăn uống xong phải dọn bếp sạch liền: rửa chén, lau bàn và chỗ nấu, đổ rác. Bếp là chỗ dùng chung.",
+     "Clean the kitchen right after you eat: wash dishes, wipe the table and cooking area, take out the rubbish. Everyone shares this kitchen."
     ],
     [
      "Rửa tay trước khi đụng đồ ăn, sau khi chăm con vật và sau khi đi vệ sinh.",
@@ -264,20 +288,68 @@
    ],
    "r": [
     [
-     "Nói chuyện tử tế. Không chửi, không nói xấu, không lớn tiếng trước mặt khách.",
-     "Speak kindly. No swearing, gossip or shouting in front of guests."
+     "Nói chuyện tử tế với nhau. Vườn có nhiều bạn nước ngoài, nói chậm, rõ, không chọc giọng nói hay thói quen của nhau.",
+     "Be kind to each other. We come from different countries: speak slowly and clearly, and do not make fun of anyone’s accent or habits."
     ],
     [
      "Không đụng chạm, nói lời hay nhắn tin gợi dục, dù là đùa. Không nhìn trộm, quay phim, chụp hình ở chỗ thay đồ và nhà vệ sinh.",
      "No sexual touching, words or messages, not even as a joke. No peeking, filming or photos in the changing place or toilets."
     ],
     [
-     "Ai bị làm phiền thì nói thẳng với chị Thương. Chị giữ kín, tìm hiểu trong 3 ngày và không để người nói ra bị thiệt.",
-     "If anyone bothers you, tell Ms. Thuong directly. She keeps it private, looks into it within 3 days and protects the person who spoke up."
+     "Thấy ai làm mình hay người khác gặp nguy hiểm hoặc khó chịu thì báo chị Thương ngay, giờ nào cũng được. Chị giữ kín, tìm hiểu trong 3 ngày và không để người nói ra bị thiệt.",
+     "If anyone makes you or someone else unsafe or uncomfortable, tell Ms. Thuong right away, at any hour. She keeps it private, looks into it within 3 days and protects the person who spoke up."
     ],
     [
      "Có chuyện không vui với nhau thì nói với quản lý vận hành, không để tới lúc cãi nhau.",
      "If there is a problem between you, tell the garden manager before it becomes a fight."
+    ]
+   ]
+  },
+  {
+   "t": [
+    "Ai ở lại Vườn hoặc ở nhà chị Thương",
+    "If you stay at the garden or at Ms. Thuong’s house"
+   ],
+   "r": [
+    [
+     "Bắt buộc có mặt ở chỗ ở trước 9:30 tối (21:30) để giữ an toàn. Có việc phải về trễ thì xin chị Thương trước.",
+     "You must be back before 9:30 pm, for safety. If you need to be later, ask Ms. Thuong first."
+    ],
+    [
+     "Các bạn nữ nên về sớm hơn giờ đó. Đi đâu thì nhắn cho người ở chung hoặc chị Thương biết. Thấy không an toàn thì gọi liền.",
+     "Women should come back a bit earlier than that. Tell a housemate or Ms. Thuong where you are going. If you feel unsafe, call at once."
+    ],
+    [
+     "Phòng mình thì mình dọn, ít nhất mỗi tuần một lần.",
+     "Clean your own room at least once a week."
+    ],
+    [
+     "Khoá cửa, tắt bếp, tắt điện trước khi ngủ và trước khi ra ngoài.",
+     "Lock the door and turn off the stove and lights before you sleep or go out."
+    ]
+   ]
+  },
+  {
+   "t": [
+    "Thêm cho bạn ở nhà chị Thương",
+    "More for people staying at Ms. Thuong’s house"
+   ],
+   "r": [
+    [
+     "Rác của mình thì mình lo: bỏ đúng chỗ để rác riêng và tự đem đổ.",
+     "Your rubbish is your job: use the separate rubbish spot and take it out yourself."
+    ],
+    [
+     "Được dùng bếp và tủ lạnh của nhà. Đồ ăn, đồ cá nhân để đúng góc riêng chị đã chuẩn bị.",
+     "You may use the kitchen and fridge. Keep your food and personal things in the corner prepared for you."
+    ],
+    [
+     "Cũng có thể nấu ở bếp bên Vườn và ăn chung với mọi người.",
+     "You can also cook in the garden kitchen and eat with the team."
+    ],
+    [
+     "Dùng bếp xong thì dọn sạch liền.",
+     "Clean the kitchen right after you use it."
     ]
    ]
   },
@@ -300,8 +372,8 @@
      "Serious: Ms. Thuong is told the same day. This means taking things or money from the garden or guests, putting a child in danger, harassment, fighting, or drinking on shift. She hears your side first, then decides. The most serious result is losing the job, following the law."
     ],
     [
-     "Vườn không phạt tiền, không trừ lương để phạt. Làm hư, làm mất do cố ý hoặc bất cẩn thì nói chuyện đền bù theo luật.",
-     "The garden does not fine you or cut pay as a punishment. Damage or loss caused on purpose or by carelessness is settled as the law allows."
+     "Làm hư, làm mất đồ do cố ý hoặc bất cẩn thì phải đền bù theo luật.",
+     "Damage or loss caused on purpose or by carelessness must be paid for, as the law allows."
     ]
    ]
   }

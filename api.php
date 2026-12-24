@@ -187,7 +187,7 @@ try {
             ve_set_lang((string) $u['phone'], (string) ($body['lang'] ?? ''));
             out(['ok' => true]);
 
-        // Nội quy (noi-quy.php): người làm xác nhận đã đọc và đồng ý
+        // Nội quy (noi-quy.php): người làm xác nhận đã đọc hết
         case 'noiquyOk':
             if ($_SERVER['REQUEST_METHOD'] !== 'POST') break;
             nq_dong_y($u, (string) ($body['ver'] ?? ''));

@@ -76,7 +76,7 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 ## Nội quy (noi-quy.php, chị dặn 24/12/2026)
 - Mục Nội quy ở menu, ai đăng nhập cũng đọc được; `noi-quy?lang=en` là bản tiếng Anh. Nội dung hai thứ tiếng ở `app/noi-quy.json`, `{days}` và `{max}` lấy theo cài đặt Lịch nghỉ.
 - Người làm bấm xác nhận, lưu `data/noiquy.json`. Chưa xác nhận thì Hôm nay, Việc và work.php có dòng nhắc. Tăng `ver` trong file nội dung thì mọi người được nhắc đọc lại.
-- Chị và người có quyền `viec_kiem` thấy ai đã đọc. Bạn chưa có tài khoản thì in ra ký.
+- Chị và người có quyền `viec_kiem` thấy ai đã đọc. Bạn chưa có tài khoản thì in ra cho đọc; chị không cần ký.
 
 ## Lịch sử sửa (app/lichsu.php, chị dặn 19/12)
 - Mọi lệnh POST lưu, sửa, xoá, duyệt trả lời thành công tự ghi một dòng (`ls_hook()` cuối lib.php, không cần sửa từng trang): lúc, ai, phòng, sửa gì, chi tiết (bỏ PIN, khoá, ảnh, file). Lưu `data/lichsu/<nhóm>.json`, mỗi nhóm giữ 4.000 dòng mới nhất. Lệnh chỉ đọc nằm trong `LS_SKIP`; trang mới có file `*-api.php` thì thêm vào `LS_SCRIPT`.

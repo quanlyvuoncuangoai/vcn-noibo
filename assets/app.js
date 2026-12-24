@@ -168,7 +168,7 @@
         ${d && d._stale ? `<div class="banner">Chưa lấy được dữ liệu mới (${esc(d._stale)}). Đang hiện bản gần nhất.</div>` : ''}
         ${S.err ? `<div class="msg err">${esc(S.err)}</div>` : ''}
         ${route() === 'quantri' ? obLine() : ''}
-        ${S.user.noiquy && ['homnay', 'viec'].includes(route()) ? '<div class="banner"><b>Bạn chưa xác nhận nội quy của Vườn.</b> <a href="#noiquy">Mở ra đọc, khoảng 5 phút</a></div>' : ''}
+        ${S.user.noiquy && ['homnay', 'viec'].includes(route()) ? '<div class="banner"><b>Bạn chưa đọc nội quy của Vườn.</b> <a href="#noiquy">Mở ra đọc, khoảng 7 phút</a></div>' : ''}
         ${content}
         <p class="small muted monly" style="margin-top:22px;text-align:center"><button id="out2" class="btn ghost" style="min-height:0;padding:6px 14px;font-weight:500">Đăng xuất</button></p>
       </main>
