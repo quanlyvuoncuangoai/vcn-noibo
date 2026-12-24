@@ -1383,7 +1383,10 @@
         const isVH = dsel === 'Quản lý vận hành' && (boss || can('giao_viec'));
         const hand = isVH && vw === 'd' ? handOver() : '';
         const wkBar = !S.wkN && rec.concat(daily).some((t) => !t._done && forToday(t)) ? `<div class="card rbar"><button class="btn sun" id="recrep" ${nW ? '' : 'disabled'}>📤 Báo cáo${nW ? ' · ' + nW + ' việc' : ''}</button><span class="small muted">Tích ô của hôm nay rồi bấm Báo cáo. Bấm tên việc để gửi ảnh.</span></div>` : '';
-        body = sw + (vw === 'w' ? weekPlan(all.filter((t) => t['Loại'] !== 'Việc giao'), psel, true) + wkBar : (solo && todo.length ? recCard('', todo) : byDept(todo).map(([d, a]) => recCard(d, a)).join('')) + hand + (todo.length
+        // Việc được giao tới hạn hôm nay (hoặc trễ) nằm trên cùng, để mở trang là thấy, khỏi qua mục Việc giao
+        const due = solo && vw === 'd' ? open.filter((t) => t._d && days(t._d) <= 0 && !/Chờ kiểm tra/.test(t['Trạng thái'])) : [];
+        const giaoBox = due.length ? `<div class="card" style="margin-bottom:12px"><h2>📌 Việc được giao hôm nay · ${due.length}</h2><ul class="list">${due.map((t) => `<li class="click" data-task="${esc(t['Mã'])}"><div class="body"><div class="t">${esc(t['Công việc'])}</div>${days(t._d) < 0 ? `<div class="s"><b class="late">Trễ hạn ${ddmm(t._d)}</b></div>` : ''}</div></li>`).join('')}</ul><p class="small muted" style="margin:8px 0 0">Bấm vào việc để gửi ảnh và báo xong.</p></div>` : '';
+        body = sw + giaoBox + (vw === 'w' ? weekPlan(all.filter((t) => t['Loại'] !== 'Việc giao'), psel, true) + wkBar : (solo && todo.length ? recCard('', todo) : byDept(todo).map(([d, a]) => recCard(d, a)).join('')) + hand + (todo.length
           ? `<div class="card rbar"><button class="btn sun" id="recrep" ${nT ? '' : 'disabled'}>📤 Báo cáo${nT ? ' · ' + nT + ' việc' : ''}</button><span class="small muted">Tích việc đã làm rồi bấm Báo cáo, trước 21 giờ. Muốn gửi ảnh thì bấm vào tên việc.</span></div>`
           : `<div class="card"><div class="empty">${daily.length ? 'Xong hết việc hôm nay rồi. 👏' : 'Hôm nay không có việc nào.'}</div></div>`)
           + (fin.length ? `<details class="card" style="margin-top:10px"><summary>Đã báo cáo hôm nay · ${fin.length}</summary><div class="tscroll"><table class="ttable rtab"><tbody>${fin.map(recRow).join('')}</tbody></table></div></details>` : ''));
