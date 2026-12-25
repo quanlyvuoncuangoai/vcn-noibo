@@ -239,8 +239,8 @@ const pill = (t) => { t = t || ''; const c = /Đã duyệt|Đạt|Đang làm|Đa
 /* ---------- khung ---------- */
 const TABS = () => [
   (CAN.full || CAN.hnv) && ['tongquan', '📅 Tổng quan & lịch'], (CAN.full || CAN.hnv) && ['hoso', '👥 Hồ sơ'], CAN.full && ['congdg', '🕒 Chấm công & đánh giá'],
-  (CAN.full || CAN.hnv) && ['tuyen', '📢 Tuyển dụng'], (CAN.full || CAN.luong) && ['luong', '💰 Lương & chế độ'], (CAN.full || CAN.hnv) && ['daotao', '🎓 Đào tạo'],
-  CAN.full && ['nghiviec', '🚪 Nghỉ việc'], !CAN.full && ['toi', 'Của tôi'], !CAN.full && ['hoc', 'Học & thưởng'], CAN.chi && ['quyen', '🔑 Trao quyền'],
+  (CAN.full || CAN.hnv) && ['tuyen', '📢 Tuyển dụng'], (CAN.full || CAN.luong) && ['luong', '💰 Lương & chế độ'], (CAN.full || CAN.hnv) && ['daotao', CAN.full ? '🎓 Đào tạo' : '🎓 Đào tạo cả đội'],
+  CAN.full && ['nghiviec', '🚪 Nghỉ việc'], !CAN.full && ['toi', 'Của tôi'], !CAN.full && ['hoc', '🎓 Đào tạo & thưởng của tôi'], CAN.chi && ['quyen', '🔑 Trao quyền'],
 ].filter(Boolean);
 function render() {
   const tabs = TABS();
@@ -1056,7 +1056,7 @@ V.daotao = () => {
   return sw + `<div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${ppl.map((p) => { const tp = CAN.full || isHnv(p) ? trainPct(p) : null, bc = baiCnt(p); return `<div class="pc" data-who="${esc(p['Mã nhân sự'])}" style="cursor:pointer;${p['Mã nhân sự'] === S.who ? 'border-color:var(--brand);border-width:2px' : ''}"><b>${esc(p['Họ và tên'])}</b><div class="sub">${esc(posOf(p))} ${esc(posName(posOf(p)))}</div>
     ${tp ? `<div class="sm" style="margin-top:4px">${tp.ok}/${tp.n} chặng đạt${tp.wait ? ` · <span class="red">${tp.wait} chờ xác nhận</span>` : ''}</div><div class="bar"><i style="width:${tp.ok / tp.n * 100}%"></i></div>` : bc ? '' : '<div class="sm muted">Chưa có lộ trình</div>'}${bc ? `<div class="sm" style="margin-top:4px">🎬 ${bc.ok}/${bc.n} phần đạt${bc.wait ? ` · <span class="red">${bc.wait} chờ chấm</span>` : ''}</div>` : ''}</div>`; }).join('')}</div>
     ${s ? `<div class="box" style="margin-top:12px"><div class="sec" style="margin-top:0">🎓 Lộ trình của ${esc(s['Họ và tên'])} · ${esc(posName(posOf(s)))}</div>${trainList(s, null, { self: CAN.full, coach: true })}</div>` : ''}
-    <p class="muted sm">Nhân viên tự tích "Em đã học" ở Của tôi; người kèm hoặc Phòng Nhân sự bấm Đạt sau khi quan sát thực hành. Đạt đào tạo không tự cấp quyền. Lưu ở People OS · tab Tiến độ đào tạo.</p>`;
+    <p class="muted sm">Nhân viên tự tích "Em đã học" ở mục Đào tạo; người kèm hoặc Phòng Nhân sự bấm Đạt sau khi quan sát thực hành. Đạt đào tạo không tự cấp quyền. Lưu ở People OS · tab Tiến độ đào tạo.</p>`;
 };
 B.daotao = () => {
   $$('[data-who]').forEach((c) => (c.onclick = () => { S.who = c.dataset.who; S.d7 = {}; render(); }));
@@ -1541,7 +1541,7 @@ V.toi = () => {
       <div class="sub">${esc(me['Mã nhân sự'])} · ${esc(me['Tên vị trí'] || posName(posOf(me)))} · từ ${esc(me['Ngày bắt đầu'] || '?')}</div></div>${pill(me['Trạng thái'])}</div>
       ${a ? `<div class="ctx">🕒 Chấm công tháng này: <b>${esc(a['Ca quy đổi'] || 0)}</b> ca · nghỉ phép ${esc(a['Nghỉ phép'] || 0)} · ${pill(a['Duyệt tháng'] || 'Chờ xác nhận')}</div>` : ''}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><a class="btn sm gh" href="./#nghi" target="_top">🗓️ Xin nghỉ phép</a><button class="btn sm gh" id="myQuit">🚪 Xin nghỉ việc</button></div></div>
-    <div class="sec">🎓 Đào tạo, thưởng của em<span class="sp"></span><a class="btn sm" href="#hoc">Mở Học & thưởng →</a></div>
+    <div class="sec">🎓 Đào tạo, thưởng của em<span class="sp"></span><a class="btn sm" href="#hoc">Mở bài học →</a></div>
     <div class="sec">⭐ Đánh giá tháng (chị đã duyệt)</div>
     ${ev.length ? `<div class="cards">${ev.map((e) => `<div class="pc"><div style="display:flex"><h3 style="flex:1">Tháng ${esc(e['Tháng'])}</h3><span class="score">${esc(e['Điểm /100'] || '—')}</span></div>${tc(e)}
       ${e['Minh chứng / link'] ? `<div class="ctx">📝 ${esc(e['Minh chứng / link'])}</div>` : ''}${e['Hành động tháng tới'] ? `<div class="note">➡️ Tháng tới: ${esc(e['Hành động tháng tới'])}</div>` : ''}
@@ -1577,7 +1577,7 @@ V.hoc = () => {
   const next = todo.slice(0, 3);
   const ex = (my.extra || []).slice().reverse();
   const pays = (my.pay || []).filter((p) => nz(p['Bonus cao điểm (đ)']) + nz(p['Thưởng kết quả duyệt (đ)']) + nz(p['Phụ cấp / bổ sung duyệt (đ)'])).slice().reverse();
-  return `${kpiBox(my.kpi)}${ps.filter((v) => BAI[v]).map((v) => baiBox(v, id)).join('')}${posOf(me) === 'VT01' ? baiBox('VT04', id) : ''}${ngoai ? baiBox('VT03', id) : ''}<div class="kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:4px 0 12px">
+  return `${ps.filter((v) => BAI[v]).map((v) => baiBox(v, id)).join('')}${posOf(me) === 'VT01' ? baiBox('VT04', id) : ''}${ngoai ? baiBox('VT03', id) : ''}${kpiBox(my.kpi)}<div class="kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:4px 0 12px">
       <div class="pc"><div class="sub">Đào tạo</div><h3>${done.length}/${steps.length} chặng đạt · ${pct}%</h3></div>
       <div class="pc"><div class="sub">Chờ người kèm xác nhận</div><h3>${wait.length}</h3></div>
       <div class="pc"><div class="sub">Còn phải học</div><h3>${todo.length} chặng</h3></div>
