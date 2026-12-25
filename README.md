@@ -92,7 +92,7 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 ## Đào tạo Sale (dao-tao-sale.php, chị dặn 22/12)
 - `noibo.vuoncuangoai.com/dao-tao-sale`: 7 mục (clip, bài tập), sơ đồ tình huống, tra câu trả lời, tập báo giá bằng mã trường tập (xong thì xoá mã), trang chấm. Cần đăng nhập và quyền `phong_sale` (học) hoặc `phong_vanhanh` (học và chấm).
 - Nội dung khoá ở `app/dts/*.bin` vì kho mã công khai. Chị dán mã mở một lần (`data/dts_key.json`). Đóng gói lại bằng `tools/dao-tao-sale/pack.php`, dùng đúng khoá cũ.
-- Không có mục riêng ở menu trái (chị dặn 22/12). 7 phần nằm trong Phòng Nhân sự › Đào tạo: lộ trình Sales và từng người (vị trí VT03 hoặc gán thêm lộ trình VT03), kèm tình trạng từng phần; người học vào Của tôi › Học & thưởng. Bộ phận khác có bộ bài mới thì thêm vào `BAI` trong `app/nhan-su.html`. Tình trạng ghép tài khoản với hồ sơ ở `dts_by_ns` (`app/dts.php`). Chị mở khoá bằng link `dao-tao-sale#mo=<mã>`, khỏi dán.
+- Đào tạo Sale không có mục riêng ở menu trái (chị dặn 22/12); nhân viên học ở mục Đào tạo, chỉ có bài của vị trí mình (25/12). 7 phần nằm trong Phòng Nhân sự › Đào tạo: lộ trình Sales và từng người (vị trí VT03 hoặc gán thêm lộ trình VT03), kèm tình trạng từng phần; người học vào Của tôi › Học & thưởng. Bộ phận khác có bộ bài mới thì thêm vào `BAI` trong `app/nhan-su.html`. Tình trạng ghép tài khoản với hồ sơ ở `dts_by_ns` (`app/dts.php`). Chị mở khoá bằng link `dao-tao-sale#mo=<mã>`, khỏi dán.
 - Bài làm lưu `data/dts.json`, chưa gửi về Sheets. Mã trường tập không tạo khách trong Sales OS.
 
 ## Đăng ký ca làm (lichnhansu.php, chị dặn 22/12)

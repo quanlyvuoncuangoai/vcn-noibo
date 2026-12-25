@@ -24,6 +24,7 @@
     quet: svg('<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><path d="M13 7h4v4M7 13h4v4M13 13h4v4h-4z"/>'),
     noiquy: svg('<path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M8 9h6M8 13h6"/>'),
     daotaosale: svg('<path d="m2 9 10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5M22 9v6"/>'),
+    daotao: svg('<path d="m2 9 10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5M22 9v6"/>'),
     toi: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 14 0v1"/>'),
     quantri: svg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'),
   };
@@ -33,6 +34,7 @@
     { id: 'lich', name: 'Lịch khách', perm: ['lich_doan', 'lich_le', 'khach', 'cham_khach', 'quet_don'] },
     { id: 'vuon', name: 'Khu vườn', perm: 'vuon' },
     { id: 'viec', name: 'Việc', perm: 'viec' },
+    { id: 'daotao', name: 'Đào tạo', nhansu: 1 }, // 25/12 chị dặn: bạn Duy không thấy chỗ đào tạo. Bài học của vị trí mình; chị xem cả nhà ở Phòng Nhân sự › Đào tạo
     { id: 'nghi', name: 'Lịch nghỉ' },
     { id: 'taichinh', name: 'Phòng Tài chính', perm: 'taichinh', nav: false }, // nằm trong Các phòng (menu xổ), giữ đường #taichinh
     { id: 'quay', name: 'Quầy bán hàng', perm: 'quay_ban' },
@@ -40,7 +42,7 @@
     { id: 'thuchi', name: 'Thu chi', perm: ['thuchi', 'thuchi_all', 'denghi', 'denghi_all', 'duyetchi', 'thanhtoan'] },
     { id: 'suco', name: 'Sự cố', perm: ['suco', 'suco_all'] },
     { id: 'gopy', name: 'Góp ý', perm: ['gopy', 'gopy_all'] },
-    { id: 'daotaosale', name: 'Đào tạo Sale', perm: ['phong_sale', 'phong_vanhanh'], nav: false }, // 22/12 chị dặn: nằm trong Phòng Nhân sự › Đào tạo và Của tôi › Học & thưởng, không ở menu trái; giữ đường #daotaosale cho link cũ
+    { id: 'daotaosale', name: 'Đào tạo Sale', perm: ['phong_sale', 'phong_vanhanh'], nav: false }, // 22/12 chị dặn: nằm trong Phòng Nhân sự › Đào tạo và Đào tạo, không ở menu trái; giữ đường #daotaosale cho link cũ
     { id: 'toi', name: 'Của tôi', nhansu: 1 }, // chỉ ai vào được Phòng Nhân sự (ns_vao); hồ sơ, đánh giá, lương đã duyệt, đào tạo, xin nghỉ việc (Phòng Nhân sự, phần của mình)
     { id: 'phong', name: 'Các phòng', perm: ['phong_sale', 'phong_vanhanh', 'phongban', 'chienluoc', 'sanpham', 'marketing', 'taichinh', 'phong_nhansu', 'nhansu_hnv'] },
     { id: 'quantri', name: 'Quản trị', perm: 'quantri' },
@@ -144,10 +146,10 @@
 
   function frame(title, content) {
     const cur = route();
-    const nav = pagesFor().filter((p) => p.nav !== false && !(p.id === 'toi' && S.user?.role === 'chi')).map((p) => `<a href="#${p.id}" class="${p.id === cur ? 'on' : ''}"><span class="ic">${IC[p.id]}</span>${p.name}</a>`).join('');
+    const nav = pagesFor().filter((p) => p.nav !== false && !(['toi', 'daotao'].includes(p.id) && S.user?.role === 'chi')).map((p) => `<a href="#${p.id}" class="${p.id === cur ? 'on' : ''}"><span class="ic">${IC[p.id]}</span>${p.name}</a>`).join('');
     // 19/12 14:04 chị dặn: menu Của tôi chị không cần (nhân viên vẫn có)
     // Menu trái: "Các phòng" xổ xuống danh sách phòng người này được vào, mỗi phòng có số việc cần xử lý
-    const sideNav = pagesFor().filter((p) => p.nav !== false && !(p.id === 'toi' && S.user?.role === 'chi')).map((p) => {
+    const sideNav = pagesFor().filter((p) => p.nav !== false && !(['toi', 'daotao'].includes(p.id) && S.user?.role === 'chi')).map((p) => {
       if (p.id !== 'phong') { const n = topBadge(p.id); return `<a href="#${p.id}" class="${p.id === cur ? 'on' : ''}"><span class="ic">${IC[p.id]}</span>${p.name}${n ? `<span class="navn">${n}</span>` : ''}</a>`; }
       const open = S.navPhong !== undefined ? S.navPhong : cur === 'phong';
       const sub = location.hash.slice(1).split('-')[1] || '';
@@ -1573,6 +1575,11 @@
     // Đào tạo Sale (chị dặn 22/12). Link gửi nhân viên: noibo.vuoncuangoai.com/dao-tao-sale
     daotaosale() {
       return `<div class="crumb csbar"><span class="muted small">Xem clip, làm bài tập, tập báo giá. Quản lý vận hành chấm bài ở đây.</span><a href="dao-tao-sale.php" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="dao-tao-sale.php" data-hash="#daotaosale" allowfullscreen title="Đào tạo Sale"></iframe>`;
+    },
+
+    // Đào tạo: bài học, bài test, lộ trình của vị trí mình (Phòng Nhân sự, tab Đào tạo & thưởng của người đang đăng nhập)
+    daotao() {
+      return `<div class="crumb csbar"><span class="muted small">Bài học, bài test và lộ trình của vị trí mình</span><a href="nhansu.php#hoc" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe class="csframe" src="nhansu.php#hoc" data-hash="${esc(location.hash)}" allowfullscreen title="Đào tạo"></iframe>`;
     },
 
     // Nội quy nhân sự: nội dung ở app/noi-quy.json
