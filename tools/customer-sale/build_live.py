@@ -1,5 +1,5 @@
 # Bản chạy trên noibo: thêm live.js trước h.js, ghi ra vcn-noibo/app/customer-sale.html
-order=['a.js','b.js','c.js','d.js','e.js','f.js','g.js','g2.js','i.js','j.js','k.js','l.js','m.js','n.js','o.js','p.js','q.js','r.js','s.js','t.js','u.js','v.js','live.js','w.js','x.js','y.js','z.js','za.js','zb.js','zc.js','zd.js','ze.js','zf.js','h.js']
+order=['a.js','b.js','c.js','d.js','e.js','f.js','g.js','g2.js','i.js','j.js','k.js','l.js','m.js','n.js','o.js','p.js','q.js','r.js','s.js','t.js','u.js','v.js','live.js','w.js','x.js','y.js','z.js','za.js','zb.js','zc.js','zd.js','ze.js','zf.js','zg.js','h.js']
 h=open('head.html',encoding='utf-8').read()
 h=h.replace('%%TITLE%%','Customer Sale').replace('%%OTHER%%','#').replace('%%OTHERNAME%%','')
 css='''.livebar{background:#fff7e0;border-bottom:1px solid #f0d58a;color:#5b4200;font-size:13px;padding:8px 16px;position:relative;z-index:50}.livebar.err{background:#fde8e8;border-color:#f3b4b4;color:#8a1c1c}.livebar a{margin-left:8px;font-weight:700;color:inherit}
@@ -66,6 +66,11 @@ td .yrq{min-width:150px;display:block}@media(min-width:901px){.drop9 ul.list>li.
 .hrow .segs{flex:1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.segs button{white-space:nowrap;padding:7px 14px;min-height:38px;flex:none}
 .viewas{display:none!important}.editbtn{white-space:nowrap;padding:7px 12px;min-height:38px}
 @media (max-width:600px){.hrow{flex-wrap:wrap}.hrow .segs{flex-basis:100%}}
+/* cột số điện thoại (25/12) */
+@media(max-width:900px){.zgph{flex:1 1 100%}}
+.zgph{display:flex;flex-direction:column;gap:2px;font-weight:600;white-space:nowrap}.zgph a{color:inherit;text-decoration:none}.zgph a:hover{text-decoration:underline}.zgph .muted{font-weight:400}
+@media(min-width:901px){.drop9 ul.list>li.click:has(.zgph){display:grid;grid-template-columns:minmax(0,1fr) 135px 170px 180px 190px;gap:10px;align-items:center}.drop9 ul.list>li.click:has(.zgph)>*{min-width:0;margin:0}}
+@media(min-width:1200px){.drop9 ul.list>li.click:has(.zgph){grid-template-columns:minmax(0,1fr) 140px 200px 190px 250px}}
 main>section,main>.segcards,main>.tiles9{margin-bottom:14px}
 .kpis{grid-template-columns:repeat(6,1fr)}
 .segcards{grid-template-columns:repeat(3,1fr)}
