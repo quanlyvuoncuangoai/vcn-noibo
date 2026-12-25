@@ -325,6 +325,11 @@ td .yrq{min-width:150px;display:block}@media(min-width:901px){.drop9 ul.list>li.
 .hrow .segs{flex:1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.segs button{white-space:nowrap;padding:7px 14px;min-height:38px;flex:none}
 .viewas{display:none!important}.editbtn{white-space:nowrap;padding:7px 12px;min-height:38px}
 @media (max-width:600px){.hrow{flex-wrap:wrap}.hrow .segs{flex-basis:100%}}
+/* cột số điện thoại (25/12) */
+@media(max-width:900px){.zgph{flex:1 1 100%}}
+.zgph{display:flex;flex-direction:column;gap:2px;font-weight:600;white-space:nowrap}.zgph a{color:inherit;text-decoration:none}.zgph a:hover{text-decoration:underline}.zgph .muted{font-weight:400}
+@media(min-width:901px){.drop9 ul.list>li.click:has(.zgph){display:grid;grid-template-columns:minmax(0,1fr) 135px 170px 180px 190px;gap:10px;align-items:center}.drop9 ul.list>li.click:has(.zgph)>*{min-width:0;margin:0}}
+@media(min-width:1200px){.drop9 ul.list>li.click:has(.zgph){grid-template-columns:minmax(0,1fr) 140px 200px 190px 250px}}
 main>section,main>.segcards,main>.tiles9{margin-bottom:14px}
 .kpis{grid-template-columns:repeat(6,1fr)}
 .segcards{grid-template-columns:repeat(3,1fr)}
@@ -4050,6 +4055,14 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-wf
   if (j !== xWfLast) { xWfLast = j; liveApi('workflows', { list: S.cfg.workflows }).then((x) => { if (Array.isArray(x.list)) { S.cfg.workflows = x.list; xWfLast = JSON.stringify(x.list); render(); } toast('Đã lưu quy trình lên web'); }).catch((err) => toast('Quy trình chưa lưu lên web: ' + err.message)); } } return r; }; }
 // Thêm việc: bỏ quy trình đang tạm dừng khỏi ô chọn
 { const _m = addTaskModal; addTaskModal = function (...a) { const r = _m.apply(this, a); const s = $('#at-wf'); if (s) (S.cfg.workflows || []).filter((w) => w.off).forEach((w) => { const o = s.querySelector(`option[value="${CSS.escape(w.id)}"]`); if (o) o.remove(); }); return r; }; }
+/* ===== 25/12: cột số điện thoại ở ô Khách mới phụ trách và Cần liên hệ hôm nay ===== */
+const ZG_TILES = ['mnew', 'lienhe'];
+// Một ô có thể ghi nhiều số ("0901… | 0274…"); Sheets hay rụng số 0 đầu của số di động
+function zgPhones(raw) { return (String(raw || '').match(/\+?\d[\d .-]{7,}\d/g) || []).map((s) => { let n = s.replace(/[^\d+]/g, ''); if (/^[35789]\d{8}$/.test(n)) n = '0' + n; return n; }); }
+function zgPhoneCell(c) { const raw = String(c.phone || '').trim(), ps = [...new Set(zgPhones(raw))];
+  return `<span class="zgph xstop">${ps.length ? ps.map((n) => `<a href="tel:${esc(n)}" title="Bấm để gọi">📞 ${esc(n.replace(/^(\d{4})(\d{3})(\d{3,4})$/, '$1 $2 $3'))}</a>`).join('') : raw ? esc(raw) : '<span class="muted">Chưa có số</span>'}</span>`; }
+{ const _li = itemLi; itemLi = (x) => { const h = _li(x); if (x[0] !== 'c' || S.view !== 'homnay' || !ZG_TILES.includes(S.tile)) return h;
+  return h.replace('</div></div>', () => '</div></div>' + zgPhoneCell(x[1])); }; }
 /* ---------- Báo giá: hành động ---------- */
 function qStore(state) {
   const q = S.q, k = calc(q); q.state = state || q.state;
