@@ -38,7 +38,7 @@ function dtv_by_ns(array $staff): array
     $d = jload('dtv', []); $o = [];
     foreach (users() as $phone => $x) {
         if (empty($x['active'])) continue;
-        $id = (string) (ns_me($x, $staff)['Mã nhân sự'] ?? ''); if ($id === '') continue;
+        $id = (string) (ns_me(['phone' => (string) $phone] + $x, $staff)['Mã nhân sự'] ?? ''); if ($id === '') continue;
         $o[$id] = (object) ($d[dts_uid(['phone' => (string) $phone] + $x)]['kq'] ?? []);
     }
     return $o;
@@ -53,21 +53,16 @@ function dts_uid(array $u): string { return substr(hash('sha256', 'dts|' . $u['p
 /**
  * Tình trạng 7 phần theo mã nhân sự, để Phòng Nhân sự thấy từng người học tới đâu (chị dặn 22/12).
  * Người chưa có tài khoản thì không có dòng. Trả {mã NS: {quyen: mở được bài, muc: {1..7: dat | lai | cho}}}.
- * Ghép tài khoản với hồ sơ theo tên; tên không ghép được thì theo số điện thoại đăng nhập.
+ * Ghép tài khoản với hồ sơ: ns_me() trong app/nhansu.php.
  */
 function dts_by_ns(array $staff): array
 {
-    $tel = fn($p) => ltrim(norm_phone((string) $p), '0');
     $d = jload('dts', []);
     $o = [];
     foreach (users() as $phone => $x) {
         if (empty($x['active'])) continue;
         $x['phone'] = (string) $phone;
         $s = ns_me($x, $staff);
-        if (!$s && $tel($phone) !== '') {
-            $hit = array_values(array_filter($staff, fn($r) => $tel($r['Số điện thoại'] ?? '') === $tel($phone)));
-            if (count($hit) === 1) $s = $hit[0];
-        }
         $id = (string) ($s['Mã nhân sự'] ?? '');
         if ($id === '') continue;
         $uid = dts_uid($x);

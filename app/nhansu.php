@@ -148,13 +148,23 @@ function ns_save(string $kind, array $key, array $cols, string $by, bool $mustEx
     return ['id' => $id, 'k' => $kk, 'queued' => true];
 }
 
-/** Mã nhân sự của người đăng nhập: khớp tên (cả tên hoặc tên gọi cuối) với cột Họ và tên. */
+/**
+ * Hồ sơ People OS của một tài khoản. Lần lượt: đúng họ tên; số điện thoại đăng nhập; đủ mọi chữ trong tên tài khoản dù viết ngược
+ * ("Duy Lê" là Lê Thành Duy, "Duy Huỳnh" là Huỳnh Thành Duy); tên gọi cuối. Trùng từ hai người trở lên thì bỏ qua, không đoán.
+ */
 function ns_me(array $u, array $staff): ?array
 {
-    $n = mb_strtolower(trim((string) ($u['name'] ?? '')));
+    $name = trim((string) ($u['name'] ?? '')); $n = mb_strtolower($name);
+    if ($n === '') return null;
     foreach ($staff as $s) if (mb_strtolower(trim((string) ($s['Họ và tên'] ?? ''))) === $n) return $s;
-    $hit = array_values(array_filter($staff, fn($s) => person_key((string) ($s['Họ và tên'] ?? '')) === person_key((string) ($u['name'] ?? ''))));
-    return count($hit) === 1 ? $hit[0] : null;
+    $one = function (callable $f) use ($staff): ?array { $h = array_values(array_filter($staff, $f)); return count($h) === 1 ? $h[0] : null; };
+    $tel = fn($p) => ltrim(norm_phone((string) $p), '0'); // Sheets hay bỏ số 0 đầu
+    $t = $tel($u['phone'] ?? '');
+    if ($t !== '' && ($s = $one(fn($s) => $tel($s['Số điện thoại'] ?? '') === $t))) return $s;
+    $chu = fn($x) => array_values(array_unique(array_map('person_key', preg_split('/\s+/u', trim((string) $x), -1, PREG_SPLIT_NO_EMPTY))));
+    $w = $chu($name);
+    if (count($w) > 1 && ($s = $one(fn($s) => !array_diff($w, $chu($s['Họ và tên'] ?? ''))))) return $s;
+    return $one(fn($s) => person_key((string) ($s['Họ và tên'] ?? '')) === person_key($name));
 }
 
 /** Mã mới cho người mới: NS-007 (nhân viên), HNV-001 (hoạt náo viên), TV-001 (thời vụ / tăng cường). */
