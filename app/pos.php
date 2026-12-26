@@ -13,7 +13,9 @@ require_once __DIR__ . '/kho.php';
 
 const POS_SHIP_VIA = ['Nhân viên vườn giao', 'Grab, Be', 'Ahamove', 'Giao hàng nhanh', 'Viettel Post', 'Khách tự lấy'];
 const POS_SHIP_ST = ['Chờ chuẩn bị', 'Đã đóng gói', 'Đang giao', 'Đã giao', 'Giao không được'];
-const POS_CATS = ['Vé & combo', 'Món ăn', 'Nước uống', 'Kem, ăn vặt', 'Nông sản', 'Workshop', 'Bộ kit, quà', 'Dịch vụ thêm', 'Khác'];
+const POS_CATS = ['Vé & combo', 'Món ăn', 'Nước uống', 'Kem, ăn vặt', 'Nông sản', 'Workshop', 'Workshop tặng', 'Bộ kit, quà', 'Dịch vụ thêm', 'Khác'];
+/** Nhóm món tặng khách: được bán giá 0đ (27/12 chị dặn). Quầy tự chọn, máy không đặt điều kiện tặng ai. */
+const POS_CAT_TANG = 'Workshop tặng';
 
 function pos_lock(callable $fn)
 {
@@ -60,6 +62,15 @@ function pos_menu(): array
         $m[] = ['id' => 'M' . str_pad((string) ($max + 1), 3, '0', STR_PAD_LEFT), 'cat' => 'Bộ kit, quà', 'name' => 'Bộ kit làm gốm', 'price' => 0, 'on' => false, 'pcode' => '', 'bar' => '', 'own' => 0];
         jsave('pos_menu', $m);
     }
+    // 27/12 chị dặn thêm mục workshop tặng 0đ (gốm hoặc bánh xèo): thêm một lần, sau đó chị sửa, tắt ở Thực đơn
+    if (empty(jload('pos_menu_tang', [])['at'])) {
+        if (!in_array(POS_CAT_TANG, array_column($m, 'cat'), true)) {
+            $max = 0; foreach ($m as $x) $max = max($max, (int) substr((string) $x['id'], 1));
+            foreach (['Tặng workshop làm gốm', 'Tặng workshop làm bánh xèo'] as $n) $m[] = ['id' => 'M' . str_pad((string) ++$max, 3, '0', STR_PAD_LEFT), 'cat' => POS_CAT_TANG, 'name' => $n, 'price' => 0, 'on' => true, 'pcode' => '', 'bar' => '', 'own' => 0];
+            jsave('pos_menu', $m);
+        }
+        jsave('pos_menu_tang', ['at' => pos_now()->format('d/m/Y H:i')]);
+    }
     // 19/12 chị dặn quầy thiếu nhiều món: một lần tự cho đủ món bán lẻ theo Product OS và ghi thành phần combo
     if ((int) (jload('pos_menu_v', [])['v'] ?? 0) < 1 && pos_products()) {
         try { pos_menu_sync('Tự động'); jsave('pos_menu_v', ['v' => 1, 'at' => pos_now()->format('d/m/Y H:i')]); $m = jload('pos_menu', $m); } catch (Throwable $e) { /* thử lại lần sau */ }
@@ -103,7 +114,7 @@ function pos_menu_save(array $items, string $by): array
             $pcode = mb_substr(trim((string) ($it['pcode'] ?? '')), 0, 40); $bar = mb_substr(preg_replace('/[^\x20-\x7E]/', '', trim((string) ($it['bar'] ?? ''))), 0, 40);
             $pp = $pcode !== '' ? (pos_products()[$pcode] ?? null) : null;
             if ($pp && $pp['price'] > 0) $price = $pp['price'];
-            $row = ['cat' => $cat, 'name' => $name, 'price' => $price, 'on' => !empty($it['on']) && $price > 0, 'pcode' => $pcode, 'bar' => $bar, 'own' => $pp && $name !== $pp['name'] ? 1 : 0, 'parts' => pos_parts_clean($it['parts'] ?? [])];
+            $row = ['cat' => $cat, 'name' => $name, 'price' => $price, 'on' => !empty($it['on']) && ($price > 0 || $cat === POS_CAT_TANG), 'pcode' => $pcode, 'bar' => $bar, 'own' => $pp && $name !== $pp['name'] ? 1 : 0, 'parts' => pos_parts_clean($it['parts'] ?? [])];
             if (!$row['parts']) unset($row['parts']);
             if ($id !== '' && isset($byId[$id]) && !empty($cur[$byId[$id]]['add'])) $row['add'] = $cur[$byId[$id]]['add'];
             if ($id !== '' && isset($byId[$id])) { if ($name === '') continue; $cur[$byId[$id]] = ['id' => $id] + $row; }
@@ -1076,7 +1087,7 @@ function pos_rent_in($r, string $phone, string $name): ?array
         $n = mb_substr(trim($n), 0, 60); if ($n !== '' && $q > 0 && $q <= 200) $items[] = ['n' => $n, 'q' => $q]; }
     if (!$items) return null;
     $dep = (int) preg_replace('/\D/', '', (string) ($r['dep'] ?? '0'));
-    if ($dep <= 0) throw new RuntimeException('Cọc đồ: ghi số tiền cọc (hoặc bỏ cọc khỏi đơn)');
+    // 27/12 chị dặn: cọc không bắt buộc có tiền, 0đ vẫn ghi phiếu để biết khách nào đang giữ đồ
     if ($dep > 50000000) throw new RuntimeException('Tiền cọc không đúng');
     $ph = preg_replace('/\D/', '', (string) ($r['phone'] ?? '')) ?: $phone;
     if (strlen($ph) < 9 || strlen($ph) > 11) throw new RuntimeException('Cọc đồ: ghi số điện thoại khách để gọi khi khách chưa trả đồ');
