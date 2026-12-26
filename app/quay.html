@@ -275,7 +275,7 @@ function kitchenOf(items) {
     else if (FOOD.test(own.cat || '')) add(x.name, q); });
   return Object.entries(out).map(([n, q]) => [n, +q.toFixed(2)]).sort((a, b) => b[1] - a[1]);
 }
-const kidTxt = (k) => (k && (k.n || k.bb) ? '👶 ' + [k.n ? k.n + ' bé' : '', k.bb ? k.bb + ' bộ bà ba (cọc)' : ''].filter(Boolean).join(', ') : '');
+const kidTxt = (k) => (k && (k.n || k.bb) ? '👶 ' + [k.n ? k.n + ' bé' : '', k.bb ? k.bb + ' bộ bà ba' : ''].filter(Boolean).join(', ') : '');
 const kTxt = (L) => L.map(([n, q]) => q + ' ' + n).join(', ');
 /** Bảng bếp theo giờ lên món, từ các hoá đơn chưa tích "đã lên món" */
 function serveBoard(bills, title) {
@@ -298,6 +298,8 @@ function rentSuggest(c) {
   if (Object.keys(g).length && !why.length) why.push('Khách thuê đồ');
   return Object.keys(g).length ? { items: g, why: why.join(', ') } : null;
 }
+/* 27/12 chị dặn: cọc không bắt buộc có tiền, nhân viên tự nhập mức nào cũng được, kể cả 0đ. */
+const depTxt = (v) => (num(v) ? 'cọc ' + vnd(v) : 'không thu cọc');
 const rentRate = (n) => +(((D.cfg || {}).rentDep || {})[n] || 0);
 /* Đơn có bé (chị dặn 21/12): biết có bé để chuẩn bị cho bé. Bé có vé được mặc bà ba, không cọc; bé không mua vé (vd dưới 3 tuổi) muốn mặc thì phải cọc. */
 const kidAuto = (c) => kidsOf(c.lines) + (c.cust && c.lines.some((l) => l.wk) ? +c.cust.kid || 0 : 0);
@@ -307,7 +309,7 @@ const kidBB = (c) => (c.kids && c.kids.bb) || 0;
 function kidLine(c) {
   const n = kidN(c), bb = kidBB(c), baby = c.cust && c.lines.some((l) => l.wk) ? +c.cust.baby || 0 : 0;
   if (!n && !bb && !baby) return '';
-  const txt = [n ? n + ' bé' : '', bb ? bb + ' bộ bà ba (cọc)' : baby || n ? 'chưa ghi bộ bà ba' : '', baby ? baby + ' bé dưới 3 tuổi' : ''].filter(Boolean).join(' · ');
+  const txt = [n ? n + ' bé' : '', bb ? bb + ' bộ bà ba' : baby || n ? 'chưa ghi bộ bà ba' : '', baby ? baby + ' bé dưới 3 tuổi' : ''].filter(Boolean).join(' · ');
   return `<button class="kline" data-rentcart>👶 <span>${esc(txt)}</span><u>sửa</u></button>`;
 }
 /** Số bé không vé mặc bà ba → dòng "Đồ bà ba" trong cọc đồ của đơn (tiền cọc tự tính theo mức chị đặt). */
@@ -326,16 +328,19 @@ function rentCartModal(pre) {
   modal(`<h2>👶 Bé, cọc đồ trong đơn này</h2>
     <div class="kids" style="margin:0 0 10px"><div class="r" style="margin:0"><span><b>Số bé trong đơn</b> <span class="sm muted">· để chuẩn bị cho bé${kidAuto(c) ? ' · máy đếm ' + kidAuto(c) : ''}</span></span><input id="rk" type="number" min="0" inputmode="numeric" value="${kidN(c) || ''}" placeholder="0" style="width:80px;text-align:right"></div>
       ${baby ? `<div class="sm" style="color:var(--amber);margin-top:4px">Vé web có thêm ${baby} bé dưới 3 tuổi.</div>` : ''}</div>
-    <p class="sm muted" style="margin:0 0 8px"><b>Cọc đồ:</b> đưa mấy bộ bà ba (bé nào mặc cũng cọc), võng, giường… thì ghi số bộ, máy tự tính tiền cọc. Tiền cọc cộng vào tiền khách trả, không tính doanh thu; khách trả đồ thì hoàn ở tab Cọc đồ.</p>
+    <p class="sm muted" style="margin:0 0 8px"><b>Cọc đồ:</b> đưa mấy bộ bà ba, võng, giường… thì ghi số bộ. Tiền cọc nhập được tuỳ khách, để 0 nếu không thu. Tiền cọc cộng vào tiền khách trả, không tính doanh thu; khách trả đồ thì hoàn ở tab Cọc đồ.</p>
     <div class="row2"><label>Số điện thoại khách <b class="red">*</b><input id="rp" inputmode="tel" value="${esc(cur.phone || (c.cust && c.cust.phone) || '')}"></label><label>Tên khách<input id="rn" value="${esc(cur.name || (c.cust && c.cust.name) || c.label || '')}"></label></div>
     ${list.map((n, i) => `<div class="row2" style="align-items:center;margin-top:4px"><div><b>${esc(n)}</b>${n === 'Đồ bà ba' ? ' <span class="sm muted">· số bộ</span>' : ''}${rentRate(n) ? ` <span class="sm muted">cọc ${vnd(rentRate(n))}/bộ</span>` : ''}</div><input data-rq="${i}" data-n="${esc(n)}" type="number" min="0" inputmode="numeric" value="${got[n] || ''}" placeholder="0"></div>`).join('')}
     <div class="row2" style="align-items:center;margin-top:4px"><input id="rxn" placeholder="Phụ kiện khác (ghi rõ)" value=""><input id="rxq" type="number" min="0" inputmode="numeric" placeholder="0"></div>
-    <label style="margin-top:8px">Tiền cọc (đ)<input id="rd" inputmode="numeric" value="${esc(cur.dep || '')}" placeholder="${Object.values((D.cfg || {}).rentDep || {}).length ? 'máy tự tính theo mức chị đặt' : 'gõ số tiền cọc'}"></label>${rentRate('Đồ bà ba') ? '' : `<div class="sm" style="color:var(--amber)">Chưa có mức cọc mỗi bộ bà ba nên máy chưa tự tính.${D.may.chi ? ' Chị đặt ở tab Cọc đồ › Mức cọc mỗi bộ.' : ' Gõ tay số tiền cọc.'}</div>`}
+    <label style="margin-top:8px">Tiền cọc (đ)<input id="rd" inputmode="numeric" value="${esc(cur.dep || '')}" placeholder="0 = không thu cọc"></label><div class="quick"><button type="button" data-rset="0">Không thu cọc</button><button type="button" data-rset="a" hidden></button></div>
     <div class="acts"><button class="btn gh" data-x>Huỷ</button><button class="btn" id="ok">Lưu vào đơn</button></div>`, (ov) => {
-    let typed = !!cur.dep;
+    const auto = (o) => Object.entries(o).reduce((t, [n, q]) => t + rentRate(n) * q, 0);
+    /* mức nhân viên tự gõ thì giữ nguyên, chỉ tự tính lại khi đang để theo mức chị đặt */
+    let typed = cur.dep != null && cur.dep !== '' && num(cur.dep) !== auto(cur.items || {});
     const read = () => { const o = {}; ov.querySelectorAll('[data-rq]').forEach((x) => { if (+x.value > 0) o[x.dataset.n] = +x.value; }); const xn = $('#rxn', ov).value.trim(); if (xn && +$('#rxq', ov).value > 0) o[xn] = +$('#rxq', ov).value; return o; };
-    const calc = () => { if (typed) return; const o = read(), v = Object.entries(o).reduce((t, [n, q]) => t + rentRate(n) * q, 0); if (v) $('#rd', ov).value = v; };
-    ov.addEventListener('input', (e) => { if (e.target.id === 'rd') typed = !!e.target.value; else if (e.target.id !== 'rk') { typed = false; calc(); } }); calc();
+    const calc = () => { const v = auto(read()), el = $('#rd', ov), b = ov.querySelector('[data-rset="a"]'); if (!typed) el.value = v || ''; b.hidden = !v || num(el.value) === v; b.textContent = 'Theo mức chị đặt ' + vnd(v); };
+    ov.addEventListener('click', (e) => { const b = e.target.closest('[data-rset]'); if (!b) return; typed = b.dataset.rset === '0'; if (typed) $('#rd', ov).value = '0'; calc(); });
+    ov.addEventListener('input', (e) => { if (e.target.id === 'rd') typed = true; calc(); }); calc();
     $('#ok', ov).onclick = () => { const o = read(), ph = $('#rp', ov).value.replace(/\D/g, '');
       c.kids = { n: Math.max(0, +$('#rk', ov).value || 0), bb: o['Đồ bà ba'] || 0 };
       if (!Object.keys(o).length) {
@@ -344,7 +349,6 @@ function rentCartModal(pre) {
         c.rent = null; keep(); ov.remove(); return render();
       }
       if (ph.length < 9) return toast('Ghi số điện thoại khách để gọi khi khách chưa trả đồ', 1);
-      if (!num($('#rd', ov).value)) return toast('Ghi số tiền cọc', 1);
       c.rent = { items: o, dep: String(num($('#rd', ov).value)), phone: ph, name: $('#rn', ov).value.trim() }; c.rentNo = 0; keep(); ov.remove(); render(); };
   });
 }
@@ -382,11 +386,13 @@ const bankName = () => (BANKS.find((b) => b[0] === (D.vuon || {}).bank) || [, ''
 
 /* ---------- khung trang ---------- */
 const route = () => { const v = location.hash.slice(1); return ['ban', 'hd', 'khach', 'giao', 'bep', 'coc', 'chot', 'bc', 'kho', 'menu'].includes(v) ? v : 'ban'; };
+/* 27/12 chị dặn: nhóm Workshop tặng bán giá 0đ, quầy tự chọn khi order. */
+const TANG = 'Workshop tặng', sellable = (x) => x.on && (x.price > 0 || x.cat === TANG), priceTxt = (x) => (x.cat === TANG && !x.price ? 'Tặng · 0đ' : vnd(x.price));
 const catPic = (x) => { const c = String(x.cat || ''), n = String(x.name || '');
   if (/vé|combo/i.test(c)) return [/cá/i.test(n) ? '🎣' : /tết/i.test(n) ? '🧧' : '🎟️', 1];
   if (/món/i.test(c)) return [/gà/i.test(n) ? '🍗' : /cơm|mâm/i.test(n) ? '🍚' : /bánh/i.test(n) ? '🥮' : '🍲', 2];
   if (/uống|nước/i.test(c)) return [/cà phê|cafe/i.test(n) ? '☕' : /dừa/i.test(n) ? '🥥' : /trà/i.test(n) ? '🍵' : '🥤', 3];
-  if (/workshop/i.test(c)) return [/gốm/i.test(n) ? '🏺' : /vẽ|sơn/i.test(n) ? '🎨' : '🧑‍🌾', 4];
+  if (/workshop/i.test(c)) return [/gốm/i.test(n) ? '🏺' : /bánh/i.test(n) ? '🥞' : /vẽ|sơn/i.test(n) ? '🎨' : '🧑‍🌾', 4];
   if (/kit|quà/i.test(c)) return ['🎁', 5];
   return ['🌿', 0]; };
 /** Kho ở quầy (chị dặn 21/12): nhân viên quầy chỉ cần hàng bán tại quầy (nước, bánh kẹo, kem…); kho nguyên liệu đầy đủ chỉ chị và người không bán (Tài chính). */
@@ -428,13 +434,13 @@ function vSell() {
   const noAcc = noKiem + (!accOf() ? `<div class="warn" style="margin:0 0 10px">Chưa có số tài khoản của vườn nên chưa hiện được mã QR chuyển khoản.${D.may.chi ? ' <button class="btn sm" data-vuon>Điền thông tin vườn</button>' : ' Nhờ chị điền.'}</div>` : '');
   if (PHONE()) return noAcc + vSellPhone();
   const f = fold(UI.q), cnt = {}; cart().lines.forEach((l) => (cnt[l.id] = (cnt[l.id] || 0) + l.qty));
-  const items = hourSort((D.menu || []).filter((x) => x.on && x.price > 0).filter((x) => f ? fold(x.name).includes(f) : !UI.cat || x.cat === UI.cat));
-  const cats = D.cats.filter((c) => (D.menu || []).some((x) => x.on && x.price > 0 && x.cat === c));
+  const items = hourSort((D.menu || []).filter(sellable).filter((x) => f ? fold(x.name).includes(f) : !UI.cat || x.cat === UI.cat));
+  const cats = D.cats.filter((c) => (D.menu || []).some((x) => sellable(x) && x.cat === c));
   return `${noAcc}<div class="sell"><div class="box">
       <div class="srch"><input id="q" placeholder="Tìm món (F2), hoặc quét mã món / mã vé / mã ưu đãi rồi Enter" value="${esc(UI.q)}" autocomplete="off"><button class="btn gh" data-custom title="Thêm sản phẩm mới vào danh sách, hoặc món bán một lần">＋ Món mới</button></div>
       ${vBookStrip()}
       <div class="chips"><button data-cat="" class="${!UI.cat ? 'on' : ''}" title="${esc(hourHint())}">Tất cả · ${esc(hourHint())}</button>${cats.map((c) => `<button data-cat="${esc(c)}" class="${UI.cat === c ? 'on' : ''}">${esc(c)}</button>`).join('')}</div>
-      <div class="grid">${items.map((x) => `<button class="it${cnt[x.id] ? ' has' : ''}" data-add="${esc(x.id)}" data-c="${catPic(x)[1]}"><div class="pic" aria-hidden="true">${catPic(x)[0]}</div><b>${esc(x.name)}</b>${(x.parts || []).length ? `<small class="muted">gồm ${esc(partsTxt(x.parts))}</small>` : ''}<span>${vnd(x.price)}</span>${cnt[x.id] ? `<i class="q">× ${cnt[x.id]}</i>` : ''}</button>`).join('') || '<div class="empty">Không có món khớp.</div>'}</div>
+      <div class="grid">${items.map((x) => `<button class="it${cnt[x.id] ? ' has' : ''}" data-add="${esc(x.id)}" data-c="${catPic(x)[1]}"><div class="pic" aria-hidden="true">${catPic(x)[0]}</div><b>${esc(x.name)}</b>${(x.parts || []).length ? `<small class="muted">gồm ${esc(partsTxt(x.parts))}</small>` : ''}<span>${priceTxt(x)}</span>${cnt[x.id] ? `<i class="q">× ${cnt[x.id]}</i>` : ''}</button>`).join('') || '<div class="empty">Không có món khớp.</div>'}</div>
     </div>${vCart()}</div>`;
 }
 /* Món xếp theo giờ trong ngày (chị duyệt 21/12): sáng vé, combo lên đầu; 10h–13h món ăn, nước; chiều nước, đồ thuê, workshop. */
@@ -465,11 +471,11 @@ function vSellPhone() {
   if (st === 3) return bar + vCart() + '<button class="btn gh" data-step="2" style="width:100%;margin-top:10px">← Thêm món</button>';
   if (st === 2) {
     const f = fold(UI.q), cnt = {}; c.lines.forEach((l) => (cnt[l.id] = (cnt[l.id] || 0) + l.qty));
-    const items = (D.menu || []).filter((x) => x.on && x.price > 0).filter((x) => f ? fold(x.name).includes(f) : !UI.cat || x.cat === UI.cat);
-    const cats = D.cats.filter((k) => (D.menu || []).some((x) => x.on && x.price > 0 && x.cat === k));
+    const items = (D.menu || []).filter(sellable).filter((x) => f ? fold(x.name).includes(f) : !UI.cat || x.cat === UI.cat);
+    const cats = D.cats.filter((k) => (D.menu || []).some((x) => sellable(x) && x.cat === k));
     return ordBar() + bar + custLine(c) + `<div class="box"><div class="srch"><input id="q" placeholder="Tìm món, hoặc gõ mã rồi Enter" value="${esc(UI.q)}" autocomplete="off"><button class="btn gh" data-custom title="Thêm sản phẩm">＋</button></div>
       <div class="chips"><button data-cat="" class="${!UI.cat ? 'on' : ''}">Tất cả</button>${cats.map((k) => `<button data-cat="${esc(k)}" class="${UI.cat === k ? 'on' : ''}">${esc(k)}</button>`).join('')}</div>
-      <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">${items.map((x) => `<button class="it" data-add="${esc(x.id)}" data-c="${catPic(x)[1]}"><div class="pic" aria-hidden="true">${catPic(x)[0]}</div><b>${esc(x.name)}</b>${(x.parts || []).length ? `<small class="muted">gồm ${esc(partsTxt(x.parts))}</small>` : ''}<span>${vnd(x.price)}</span>${cnt[x.id] ? `<i class="q">× ${cnt[x.id]}</i>` : ''}</button>`).join('') || '<div class="empty">Không có món khớp.</div>'}</div>
+      <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">${items.map((x) => `<button class="it" data-add="${esc(x.id)}" data-c="${catPic(x)[1]}"><div class="pic" aria-hidden="true">${catPic(x)[0]}</div><b>${esc(x.name)}</b>${(x.parts || []).length ? `<small class="muted">gồm ${esc(partsTxt(x.parts))}</small>` : ''}<span>${priceTxt(x)}</span>${cnt[x.id] ? `<i class="q">× ${cnt[x.id]}</i>` : ''}</button>`).join('') || '<div class="empty">Không có món khớp.</div>'}</div>
       <div class="pbar"><div class="t"><span class="sm muted">${n ? n + ' món' : 'Chưa chọn món'}</span><b>${vnd(t.sub)}</b></div><button class="btn" data-step="3" ${n ? '' : 'disabled'}>Tính tiền →</button></div></div>`;
   }
   const P = UI.p1 || (UI.p1 = { name: '', table: '', phone: '' }), W = D.walkins || [], G = D.groups || [];
@@ -515,10 +521,10 @@ function vCart() {
     ${c.ship && c.ship.on ? `<div class="note" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><div style="flex:1">🛵 <b>Đơn giao · ${esc(c.ship.via)}</b><div class="sm">${esc(c.ship.name)} · ${esc(c.ship.phone)}<br>${esc(c.ship.addr)}${c.ship.note ? '<br>' + esc(c.ship.note) : ''}</div></div><button class="btn gh sm" data-ship>Sửa</button><button class="btn gh sm" data-unship>Bỏ</button></div>` : ''}
     <div class="lines">${c.lines.map((l, i) => `<div class="ln"><div class="click" data-note="${i}" title="Bấm để ghi chú món"><b>${esc(lineN(l))}</b>${partsOf(l).length ? `<small>gồm ${esc(partsTxt(partsOf(l)))}</small>` : ''}<small>${vnd(lineP(l))}${l.note ? ` · <b style="color:var(--amber)">${esc(l.note)}</b>` : ' · <u>ghi chú</u>'}${(l.sent || 0) >= l.qty ? ' · ✓ đã báo bếp' : (l.sent ? ` · đã báo bếp ${l.sent}` : '')}</small></div><div class="qty"><button data-qm="${i}">−</button><span>${l.qty}</span><button data-qp="${i}">+</button></div><b>${vnd(lineP(l) * l.qty)}</b></div>`).join('') || '<div class="empty">Bấm món bên trái để thêm.</div>'}</div>
     ${c.lines.length ? kidLine(c) : ''}
-    ${c.rent ? `<div class="note" style="display:flex;gap:8px;align-items:center"><div style="flex:1">🧺 <b>Cọc đồ:</b> ${esc(Object.entries(c.rent.items || {}).filter(([, q]) => q > 0).map(([n, q]) => q + ' ' + n).join(', '))} · <b>${num(c.rent.dep) ? vnd(c.rent.dep) : '<span class="red">chưa ghi tiền cọc</span>'}</b>${c.rent.phone || (c.cust && c.cust.phone) ? ' · ' + esc(c.rent.phone || c.cust.phone) : ' · <span class="red">thiếu SĐT</span>'}<div class="sm muted">Cộng vào tiền khách trả, hoàn lại khi khách trả đồ.</div></div><button class="btn gh sm" data-rentcart>Sửa</button><button class="btn gh sm" data-rentcartx>Bỏ</button></div>`
+    ${c.rent ? `<div class="note" style="display:flex;gap:8px;align-items:center"><div style="flex:1">🧺 <b>Cọc đồ:</b> ${esc(Object.entries(c.rent.items || {}).filter(([, q]) => q > 0).map(([n, q]) => q + ' ' + n).join(', '))} · <b>${num(c.rent.dep) ? vnd(c.rent.dep) : 'không thu cọc'}</b>${c.rent.phone || (c.cust && c.cust.phone) ? ' · ' + esc(c.rent.phone || c.cust.phone) : ' · <span class="red">thiếu SĐT</span>'}<div class="sm muted">${num(c.rent.dep) ? 'Cộng vào tiền khách trả, hoàn lại khi khách trả đồ.' : 'Vẫn ghi phiếu để nhớ khách đang giữ đồ.'}</div></div><button class="btn gh sm" data-rentcart>Sửa</button><button class="btn gh sm" data-rentcartx>Bỏ</button></div>`
       : rentSuggest(c) ? `<div class="note" style="display:flex;gap:8px;align-items:center"><div style="flex:1">🧺 ${esc(rentSuggest(c).why)}: cọc ${esc(Object.entries(rentSuggest(c).items).map(([n, q]) => q + ' ' + n).join(', '))}?</div><button class="btn sm" data-rentcart="s">Thêm cọc</button><button class="btn gh sm" data-rentno>Không</button></div>` : ''}
     </div>
-    <div class="tools"><button data-bep ${c.lines.some((l) => l.qty > (l.sent || 0)) ? '' : 'disabled'}>🍳 Báo bếp${c.lines.some((l) => l.qty > (l.sent || 0)) && c.lines.some((l) => l.sent) ? '<small>món mới</small>' : ''}</button><button data-srvbox class="${c.serve ? 'set' : ''}" ${c.lines.length ? '' : 'disabled'}>⏰ Lên món<small>${esc(c.serve || 'lên ngay')}</small></button><button data-rentcart class="${c.rent || kidN(c) ? 'set' : ''}" ${c.lines.length ? '' : 'disabled'}>👶 Bé, cọc đồ<small>${c.rent && num(c.rent.dep) ? 'cọc ' + vnd(c.rent.dep) : kidN(c) ? kidN(c) + ' bé' : '&nbsp;'}</small></button><button data-ship class="${c.ship && c.ship.on ? 'set' : ''}">🛵 Giao<small>${c.ship && c.ship.on ? esc(c.ship.via) : '&nbsp;'}</small></button><button data-tamtinh ${c.lines.length ? '' : 'disabled'}>🖨 Tạm tính</button><button data-clear ${c.lines.length || c.cust ? '' : 'disabled'}>🗑 Xoá đơn</button></div>
+    <div class="tools"><button data-bep ${c.lines.some((l) => l.qty > (l.sent || 0)) ? '' : 'disabled'}>🍳 Báo bếp${c.lines.some((l) => l.qty > (l.sent || 0)) && c.lines.some((l) => l.sent) ? '<small>món mới</small>' : ''}</button><button data-srvbox class="${c.serve ? 'set' : ''}" ${c.lines.length ? '' : 'disabled'}>⏰ Lên món<small>${esc(c.serve || 'lên ngay')}</small></button><button data-rentcart class="${c.rent || kidN(c) ? 'set' : ''}" ${c.lines.length ? '' : 'disabled'}>👶 Bé, cọc đồ<small>${c.rent ? depTxt(c.rent.dep) : kidN(c) ? kidN(c) + ' bé' : '&nbsp;'}</small></button><button data-ship class="${c.ship && c.ship.on ? 'set' : ''}">🛵 Giao<small>${c.ship && c.ship.on ? esc(c.ship.via) : '&nbsp;'}</small></button><button data-tamtinh ${c.lines.length ? '' : 'disabled'}>🖨 Tạm tính</button><button data-clear ${c.lines.length || c.cust ? '' : 'disabled'}>🗑 Xoá đơn</button></div>
     <div class="foot"><div class="tot sm"><span>${c.lines.reduce((a, l) => a + l.qty, 0)} món · tạm tính ${vnd(t.sub)}</span><span>${t.disc ? 'giảm −' + vnd(t.disc) : ''}${t.pre ? ' · trả trước −' + vnd(t.pre) : ''}${t.ptsV ? ' · điểm −' + vnd(t.ptsV) : ''}${t.coc ? ' · cọc +' + vnd(t.coc) : ''}</span></div>
       <div class="tot big"><span>Khách cần trả</span><span>${vnd(t.grand)}</span></div>
       <button class="paybig" data-hub ${c.lines.length ? '' : 'disabled'}>Thanh toán<kbd>F9</kbd></button></div></div>`;
@@ -564,7 +570,7 @@ function vBills() {
     ${UI.bitems ? `<table style="margin-bottom:14px"><thead><tr><th>Món, vé</th><th class="r">Số lượng</th><th class="r">Tiền</th></tr></thead><tbody>${items.map(([n, x]) => `<tr><td>${esc(n)}</td><td class="r"><b>${x.q.toLocaleString('vi-VN')}</b></td><td class="r">${vnd(x.v)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Chưa bán món nào.</td></tr>'}</tbody></table>` : ''}
     ${bills.length ? `<table><thead><tr><th>Giờ · số</th><th>Món</th><th class="r">Tiền</th><th></th></tr></thead><tbody>${bills.map((b) => `<tr class="${b.st === 'void' ? 'void' : srvState(b)}"><td><b>${esc(b.at)}</b> ${esc(b.no)}${b.serve && b.st !== 'void' ? `<div><span class="tag ${srvState(b) === 'late' ? 'r' : srvState(b) === 'soon' ? 'a' : srvState(b) === 'done' ? 'g' : 'b'}">🍽 lên món ${esc(b.serve)}${srvState(b) === 'late' ? ' · quá giờ' : srvState(b) === 'soon' ? ' · sắp tới' : ''}</span></div>` : ''}${b.kids ? `<div class="sm" style="color:var(--brand)">${esc(kidTxt(b.kids))}</div>` : ''}${b.served ? `<div class="sm" style="color:var(--green)">✓ đã lên ${esc(b.served.at)} · ${esc(b.served.by)}</div>` : ''}<div class="sm muted">${esc(b.sell || b.by)}${b.table ? ' · ' + esc(b.table) : ''}${b.cust && b.cust.name ? ' · ' + esc(b.cust.name) : ''}</div></td>
       <td class="sm">${b.items.map((x) => `<div>${esc(x.name)} × <b>${x.qty}</b>${x.note ? ` <i style="color:var(--amber)">(${esc(x.note)})</i>` : ''}${(x.parts || []).length ? `<div class="muted" style="padding-left:10px">gồm ${esc(x.parts.map((p) => +((+p.q || 1) * x.qty).toFixed(2) + ' ' + p.n).join(', '))}</div>` : ''}</div>`).join('')}${b.disc ? `<div class="muted">giảm ${vnd(b.disc)}: ${esc(b.discWhy)}</div>` : ''}${(b.ret || []).map((r) => `<div class="red">↩ Trả ${esc(r.items.map((x) => x.name + ' × ' + x.qty).join('; '))} · hoàn ${vnd(r.amt)} · ${esc(r.why)} · ${esc(r.by)} ${esc(r.at)}</div>`).join('')}</td>
-      <td class="r"><b>${vnd(b.total)}</b><div class="sm">${payTag(b)}</div>${b.coc ? `<div class="sm" style="color:var(--brand)">🧺 + cọc ${vnd(b.coc.dep)}</div>` : ''}${b.memo ? `<div class="sm muted">ND: ${esc(b.memo)}</div>` : ''}</td>
+      <td class="r"><b>${vnd(b.total)}</b><div class="sm">${payTag(b)}</div>${b.coc ? `<div class="sm" style="color:var(--brand)">🧺 ${b.coc.dep ? '+ cọc ' + vnd(b.coc.dep) : 'giữ đồ, không cọc'}</div>` : ''}${b.memo ? `<div class="sm muted">ND: ${esc(b.memo)}</div>` : ''}</td>
       <td class="r keep">${b.st === 'void' ? `<span class="tag r">Đã huỷ</span><div class="sm muted" style="white-space:normal;max-width:180px">${esc(b.void.by)} · ${esc(b.void.at)}<br>${esc(b.void.why)}</div>` : `${D.may.ban && kitchenOf(b.items).length ? `<button class="btn ${b.served ? 'gh' : 'gr'} sm" data-served="${esc(b.no)}" data-off="${b.served ? 1 : ''}">${b.served ? 'Bỏ tích lên món' : '✓ Đã lên món'}</button> ` : ''}<button class="btn gh sm" data-reprint="${esc(b.no)}">In lại</button> ${D.may.huy || D.may.chi ? `<button class="btn gh sm" data-ret="${esc(b.no)}">Trả hàng</button> <button class="btn gh sm" data-void="${esc(b.no)}">Huỷ</button>` : ''}`}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Chưa có hoá đơn.</div>'}
     <p class="muted sm">Hoá đơn đã lưu không sửa, không xoá được. Huỷ phải ghi lý do; ai huỷ, lúc nào đều lưu và Phòng Tài chính thấy ngay.</p></div>`;
 }
@@ -616,7 +622,7 @@ function vMenuView() {
   return `<div class="box"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;font-size:18px;flex:1">Thực đơn, giá bán</h2>${D.may.menu ? '<button class="btn sm" data-medit="1">✏️ Sửa thực đơn</button>' : ''}</div>
     <p class="muted sm" style="margin:6px 0 10px">Chỉ để xem giá và combo gồm những gì.${D.may.menu ? '' : ' Cần đổi giá, thêm món thì báo chị.'}</p>
     <div class="srch"><input id="mq" placeholder="Tìm món…" value="${esc(UI.mq || '')}" autocomplete="off"></div>
-    <table><thead><tr><th>Món</th><th class="r">Giá</th><th>Gồm</th></tr></thead><tbody>${cats.map((c) => { const R = L.filter((x) => x.cat === c); return R.length ? `<tr><td colspan="3" style="background:var(--sun-2);font-weight:800;color:var(--brand)">${esc(c)} · ${R.length}</td></tr>` + R.map((x) => `<tr><td><b>${esc(x.name)}</b></td><td class="r" style="white-space:nowrap"><b>${vnd(x.price)}</b></td><td class="sm">${(x.parts || []).length ? esc(partsTxt(x.parts)) : '<span class="muted">—</span>'}</td></tr>`).join('') : ''; }).join('') || '<tr><td colspan="3" class="muted">Không thấy món nào.</td></tr>'}</tbody></table></div>`;
+    <table><thead><tr><th>Món</th><th class="r">Giá</th><th>Gồm</th></tr></thead><tbody>${cats.map((c) => { const R = L.filter((x) => x.cat === c); return R.length ? `<tr><td colspan="3" style="background:var(--sun-2);font-weight:800;color:var(--brand)">${esc(c)} · ${R.length}</td></tr>` + R.map((x) => `<tr><td><b>${esc(x.name)}</b></td><td class="r" style="white-space:nowrap"><b>${priceTxt(x)}</b></td><td class="sm">${(x.parts || []).length ? esc(partsTxt(x.parts)) : '<span class="muted">—</span>'}</td></tr>`).join('') : ''; }).join('') || '<tr><td colspan="3" class="muted">Không thấy món nào.</td></tr>'}</tbody></table></div>`;
 }
 function vMenu() {
   /* 21/12 21:14 chị chỉ lỗi: ở quầy thực đơn chỉ để xem, không sửa. Mặc định xem; chỉ chị bấm "Sửa thực đơn" mới ra ô sửa. */
@@ -735,7 +741,7 @@ function modal(html, bind) {
 }
 function payModal(kind) {
   const c = cart(), t0 = totals(), t = Object.assign({}, t0, { total: t0.grand });
-  if (c.rent && (!num(c.rent.dep) || String(c.rent.phone || '').replace(/\D/g, '').length < 9)) { toast('Cọc đồ: ghi số điện thoại khách và tiền cọc trước khi thu', 1); return rentCartModal(c.rent.items); }
+  if (c.rent && String(c.rent.phone || '').replace(/\D/g, '').length < 9) { toast('Cọc đồ: ghi số điện thoại khách trước khi thu', 1); return rentCartModal(c.rent.items); }
   if (t.disc && !c.promo && !String(c.discWhy || '').trim()) return toast('Giảm giá phải ghi lý do', 1);
   if (kind === 'TM') {
     const sugg = [t.total, 50000, 100000, 200000, 500000].map((v) => v < t.total ? Math.ceil(t.total / v) * v : v).filter((v, i, a) => v >= t.total && a.indexOf(v) === i).slice(0, 5);
@@ -782,7 +788,7 @@ async function save(pay, got, ov, cash = 0) {
   const c = cart(), btn = $('#ok', ov); if (btn) { btn.disabled = true; btn.textContent = 'Đang lưu…'; }
   let body = null;
   try {
-    const j = await api('bill', body = { key: c.key, sell: seller(), cash, items: c.lines.map((l) => l.id === 'X' ? { id: 'X', name: l.name, price: l.price, qty: l.qty, note: l.note || '' } : { id: l.id, qty: l.qty, note: l.note || '' }), disc: c.promo ? '' : c.disc, discWhy: c.promo ? '' : c.discWhy, promo: c.promo || '', ptsUse: totals(c).use, prepaid: c.pre, pay, got, cust: c.cust ? { code: c.cust.code || '', name: c.cust.name, phone: c.cust.phone || '' } : {}, table: c.label, serve: c.serve || '', kids: kidN(c) || kidBB(c) ? { n: kidN(c), bb: kidBB(c) } : null, rent: c.rent && num(c.rent.dep) ? { items: c.rent.items, dep: c.rent.dep, phone: c.rent.phone || '', name: c.rent.name || '' } : null, ship: c.ship && c.ship.on ? c.ship : null, memo: pay === 'TM' ? '' : memoOf(c) });
+    const j = await api('bill', body = { key: c.key, sell: seller(), cash, items: c.lines.map((l) => l.id === 'X' ? { id: 'X', name: l.name, price: l.price, qty: l.qty, note: l.note || '' } : { id: l.id, qty: l.qty, note: l.note || '' }), disc: c.promo ? '' : c.disc, discWhy: c.promo ? '' : c.discWhy, promo: c.promo || '', ptsUse: totals(c).use, prepaid: c.pre, pay, got, cust: c.cust ? { code: c.cust.code || '', name: c.cust.name, phone: c.cust.phone || '' } : {}, table: c.label, serve: c.serve || '', kids: kidN(c) || kidBB(c) ? { n: kidN(c), bb: kidBB(c) } : null, rent: c.rent ? { items: c.rent.items, dep: c.rent.dep || '0', phone: c.rent.phone || '', name: c.rent.name || '' } : null, ship: c.ship && c.ship.on ? c.ship : null, memo: pay === 'TM' ? '' : memoOf(c) });
     ov.remove();
     const b = j.bill; D.bills.push(b); D.sum = sumOf(D.bills); if (b.ship) shipLoad(true);
     if (autoPrint()) printBill(b);
@@ -790,7 +796,7 @@ async function save(pay, got, ov, cash = 0) {
     doneCart();
     const cashPart = pay === 'HH' ? b.tmA : b.total;
     const payAll = cashPart + (b.coc ? b.coc.tm : 0);
-    toast(`Đã lưu ${b.no} · ${vnd(b.total + (b.coc ? b.coc.dep : 0))}${b.coc ? ' (gồm cọc ' + vnd(b.coc.dep) + ')' : ''}${pay !== 'CK' && b.got > payAll ? ' · thối ' + vnd(b.got - payAll) : ''}`); render();
+    toast(`Đã lưu ${b.no} · ${vnd(b.total + (b.coc ? b.coc.dep : 0))}${b.coc && b.coc.dep ? ' (gồm cọc ' + vnd(b.coc.dep) + ')' : ''}${pay !== 'CK' && b.got > payAll ? ' · thối ' + vnd(b.got - payAll) : ''}`); render();
   } catch (err) {
     if (err.net && body) {
       // mất mạng: giữ hoá đơn trên máy này, có mạng tự gửi
@@ -828,7 +834,7 @@ function printBill(b) {
   printHtml(`<h1>HOÁ ĐƠN BÁN HÀNG</h1><div>Số: <b>${esc(b.no)}</b> · ${dmy(b.day)} ${esc(b.at)}</div><div>Thu ngân: ${esc(b.sell || b.by)}${b.table ? ' · ' + esc(b.table) : ''}</div>${b.serve ? `<div style="font-size:15px"><b>Lên món lúc ${esc(b.serve)}</b></div>` : ''}${b.kids ? `<div>${esc(kidTxt(b.kids).replace('👶 ', 'Bé: '))}</div>` : ''}${b.cust && b.cust.name ? `<div>Khách: ${esc(b.cust.name)}${b.cust.code ? ' (' + esc(b.cust.code) + ')' : ''}</div>` : ''}${b.ship ? `<div><b>GIAO HÀNG · ${esc(b.ship.via)}</b><br>${esc(b.ship.name)} · ${esc(b.ship.phone)}<br>${esc(b.ship.addr)}${b.ship.note ? '<br>Ghi chú: ' + esc(b.ship.note) : ''}</div>` : ''}<hr>
     ${rows(b.items)}<hr><table><tr><td>Tạm tính</td><td class="r">${vnd(b.sub)}</td></tr>${b.disc ? `<tr><td>Giảm giá${b.promo ? ' (' + esc(b.promo) + ')' : ''}</td><td class="r">−${vnd(b.disc)}</td></tr>` : ''}${b.pre ? `<tr><td>Đã trả trước</td><td class="r">−${vnd(b.pre)}</td></tr>` : ''}
     ${b.ptsV ? `<tr><td>Dùng ${b.ptsUse} điểm</td><td class="r">−${vnd(b.ptsV)}</td></tr>` : ''}
-    ${b.coc ? `<tr><td>Tiền hàng</td><td class="r">${vnd(b.total)}</td></tr><tr><td>Cọc đồ (hoàn khi trả đồ)</td><td class="r">+${vnd(b.coc.dep)}</td></tr>` : ''}<tr class="t"><td>THANH TOÁN</td><td class="r">${vnd(b.total + (b.coc ? b.coc.dep : 0))}</td></tr>${b.pay === 'HH' ? `<tr><td>Tiền mặt (khách đưa ${vnd(b.got)})</td><td class="r">${vnd(b.tmA + (b.coc ? b.coc.tm : 0))}</td></tr><tr><td>Chuyển khoản</td><td class="r">${vnd(b.ckA + (b.coc ? b.coc.dep - b.coc.tm : 0))}</td></tr>${b.got > b.tmA + (b.coc ? b.coc.tm : 0) ? `<tr><td>Tiền thối</td><td class="r">${vnd(b.got - b.tmA - (b.coc ? b.coc.tm : 0))}</td></tr>` : ''}`
+    ${b.coc && b.coc.dep ? `<tr><td>Tiền hàng</td><td class="r">${vnd(b.total)}</td></tr><tr><td>Cọc đồ (hoàn khi trả đồ)</td><td class="r">+${vnd(b.coc.dep)}</td></tr>` : ''}<tr class="t"><td>THANH TOÁN</td><td class="r">${vnd(b.total + (b.coc ? b.coc.dep : 0))}</td></tr>${b.pay === 'HH' ? `<tr><td>Tiền mặt (khách đưa ${vnd(b.got)})</td><td class="r">${vnd(b.tmA + (b.coc ? b.coc.tm : 0))}</td></tr><tr><td>Chuyển khoản</td><td class="r">${vnd(b.ckA + (b.coc ? b.coc.dep - b.coc.tm : 0))}</td></tr>${b.got > b.tmA + (b.coc ? b.coc.tm : 0) ? `<tr><td>Tiền thối</td><td class="r">${vnd(b.got - b.tmA - (b.coc ? b.coc.tm : 0))}</td></tr>` : ''}`
       : `<tr><td>${b.pay === 'CK' ? 'Chuyển khoản' : 'Tiền mặt'}</td><td class="r">${vnd(b.pay === 'TM' ? b.got : b.total + (b.coc ? b.coc.dep : 0))}</td></tr>${b.pay === 'TM' && b.got > b.total + (b.coc ? b.coc.dep : 0) ? `<tr><td>Tiền thối</td><td class="r">${vnd(b.got - b.total - (b.coc ? b.coc.dep : 0))}</td></tr>` : ''}`}</table>${b.memo ? `<div>Nội dung chuyển khoản: ${esc(b.memo)}</div>` : ''}${String(b.no).startsWith('CHỜ-') ? '<div class="c" style="font-size:11px">Lưu lúc mất mạng, số hoá đơn có khi gửi lên máy chủ</div>' : ''}
     ${b.cust && b.cust.phone ? `<div style="margin-top:4px">Điểm tích luỹ: +${b.ptsEarn || 0} · còn ${b.ptsAfter ?? ''} điểm</div>` : ''}
     ${(b.ret || []).map((r) => `<hr><div>Trả hàng ${esc(r.at)}: ${esc(r.items.map((x) => x.name + ' × ' + x.qty).join('; '))}</div><table><tr><td>Hoàn tiền (${esc(r.why)})</td><td class="r">−${vnd(r.amt)}</td></tr></table>`).join('')}
@@ -994,9 +1000,9 @@ async function rentLoad(quiet) { try { const j = await api('rent'); D.rent = j.l
 function rentRow(r) {
   const old = r.day < D.today, tel = String(r.phone || '');
   return `<div class="rent${!r.back && old ? ' old' : ''}"><div style="flex:1;min-width:200px"><a class="ph" href="tel:${esc(tel)}">📞 ${esc(tel.replace(/(\d{4})(\d{3})(\d+)/, '$1 $2 $3'))}</a>${r.name ? ` · <b>${esc(r.name)}</b>` : ''}
-    <div><b>${esc(rentTxt(r))}</b> · cọc <b>${vnd(r.dep)}</b> ${r.pay === 'CK' ? '(chuyển khoản)' : '(tiền mặt)'}</div>
+    <div><b>${esc(rentTxt(r))}</b> · ${r.dep ? `cọc <b>${vnd(r.dep)}</b> ${r.pay === 'CK' ? '(chuyển khoản)' : '(tiền mặt)'}` : '<b>không thu cọc</b>'}</div>
     <div class="sm muted">${esc(r.id)} · ${dmy(r.day)} ${esc(r.at)} · ${esc(r.by)}${r.bill ? ' · ' + esc(r.bill) : ''}${r.note ? ' · ' + esc(r.note) : ''}</div>
-    ${r.back ? `<div class="sm" style="color:var(--green)">✓ Đã trả ${dmy(r.back.day)} ${esc(r.back.at)} · hoàn ${vnd(r.back.amt)} · ${esc(r.back.by)}${r.back.note ? ' · ' + esc(r.back.note) : ''}</div>` : old ? '<div class="sm red"><b>Khách chưa trả từ hôm trước: gọi ngay</b></div>' : ''}</div>
+    ${r.back ? `<div class="sm" style="color:var(--green)">✓ Đã trả ${dmy(r.back.day)} ${esc(r.back.at)}${r.dep ? ' · hoàn ' + vnd(r.back.amt) : ''} · ${esc(r.back.by)}${r.back.note ? ' · ' + esc(r.back.note) : ''}</div>` : old ? '<div class="sm red"><b>Khách chưa trả từ hôm trước: gọi ngay</b></div>' : ''}</div>
     ${D.may.ban ? (r.back ? `<button class="btn gh sm" data-rentundo="${esc(r.id)}">Bỏ tích</button>` : `<button class="btn gr" data-rentback="${esc(r.id)}">✓ Khách đã trả đồ</button>`) : ''}</div>`;
 }
 function vRent() {
@@ -1010,7 +1016,7 @@ function vRent() {
 }
 function rentBlockClose() {
   const open = rentOpen(); if (!open.length && !D.rentCash) return '';
-  return `<div class="${open.length ? 'warn' : 'note'}">${open.length ? `<b>🧺 Còn ${open.length} khách chưa trả đồ: gọi ngay trước khi về.</b>${open.map((r) => `<div style="margin-top:4px"><a href="tel:${esc(r.phone)}" style="color:inherit;font-weight:800">📞 ${esc(r.phone)}</a>${r.name ? ' · ' + esc(r.name) : ''} · ${esc(rentTxt(r))} · cọc ${vnd(r.dep)}${r.day < D.today ? ' · <b>từ ' + dmy(r.day) + '</b>' : ''}</div>`).join('')}<div style="margin-top:6px"><a href="#coc" class="btn gh sm">Mở Cọc đồ</a></div>` : ''}
+  return `<div class="${open.length ? 'warn' : 'note'}">${open.length ? `<b>🧺 Còn ${open.length} khách chưa trả đồ: gọi ngay trước khi về.</b>${open.map((r) => `<div style="margin-top:4px"><a href="tel:${esc(r.phone)}" style="color:inherit;font-weight:800">📞 ${esc(r.phone)}</a>${r.name ? ' · ' + esc(r.name) : ''} · ${esc(rentTxt(r))} · ${depTxt(r.dep)}${r.day < D.today ? ' · <b>từ ' + dmy(r.day) + '</b>' : ''}</div>`).join('')}<div style="margin-top:6px"><a href="#coc" class="btn gh sm">Mở Cọc đồ</a></div>` : ''}
     ${D.rentCash ? `<div style="margin-top:4px">Cọc đồ tiền mặt đang nằm trong két hôm nay: <b>${vnd(D.rentCash)}</b> (không phải doanh thu, máy đã trừ khi tính lệch).</div>` : ''}</div>`;
 }
 function rentModal(pre = {}) {
@@ -1020,7 +1026,7 @@ function rentModal(pre = {}) {
     <div class="row2"><label>Số điện thoại khách <b class="red">*</b><input id="rp" inputmode="tel" value="${esc(pre.phone || '')}" placeholder="để gọi khi khách chưa trả"></label><label>Tên khách<input id="rn" value="${esc(pre.name || '')}"></label></div>
     <div class="sm" style="margin-top:8px"><b>Khách cầm đồ gì, mấy bộ</b></div>
     ${items.concat(extra).map((n, i) => `<div class="row2" style="align-items:center;margin-top:4px"><div>${n === 'Phụ kiện' ? `<input data-rin="${i}" value="" placeholder="Phụ kiện (ghi rõ: nón lá, khăn…)">` : `<b data-rin="${i}" data-n="${esc(n)}">${esc(n)}</b>`}</div><input data-rq="${i}" type="number" min="0" inputmode="numeric" value="${got[n] || ''}" placeholder="0"></div>`).join('')}
-    <div class="row2" style="margin-top:8px"><label>Tiền cọc (đ)<input id="rd" inputmode="numeric" placeholder="vd: 100000"></label><label>Khách đưa cọc bằng<select id="rpay"><option value="TM">Tiền mặt</option><option value="CK">Chuyển khoản</option></select></label></div>
+    <div class="row2" style="margin-top:8px"><label>Tiền cọc (đ)<input id="rd" inputmode="numeric" placeholder="0 = không thu cọc"></label><label>Khách đưa cọc bằng<select id="rpay"><option value="TM">Tiền mặt</option><option value="CK">Chuyển khoản</option></select></label></div>
     <label>Ghi chú<input id="rnote" placeholder="vd: giữ CCCD, bàn số 5"></label>
     <div class="acts"><button class="btn gh" data-x>${pre.bill ? 'Khách không thuê đồ cọc' : 'Huỷ'}</button><button class="btn" id="ok">Lưu phiếu cọc</button></div>`, (ov) => {
     $('#rp', ov).focus();
@@ -1035,12 +1041,12 @@ function rentModal(pre = {}) {
 }
 function rentBackModal(id) {
   const r = (D.rent || []).find((x) => x.id === id); if (!r) return;
-  modal(`<h2>Khách trả đồ</h2><div class="note"><b>${esc(r.phone)}</b>${r.name ? ' · ' + esc(r.name) : ''}<br>${esc(rentTxt(r))} · cọc ${vnd(r.dep)}</div>
-    <p class="sm">Kiểm đủ đồ rồi hoàn cọc cho khách. Hoàn cọc <b>không ghi vào thu chi</b>.</p>
-    <label>Tiền cọc hoàn cho khách (đ)<input id="ra" inputmode="numeric" value="${r.dep}"></label><label>Ghi chú (bắt buộc nếu hoàn thiếu: thiếu đồ, hư đồ…)<input id="rbn"></label>
-    <div class="acts"><button class="btn gh" data-x>Quay lại</button><button class="btn gr" id="ok">✓ Đã nhận đủ đồ, đã hoàn cọc</button></div>`, (ov) => {
+  modal(`<h2>Khách trả đồ</h2><div class="note"><b>${esc(r.phone)}</b>${r.name ? ' · ' + esc(r.name) : ''}<br>${esc(rentTxt(r))} · ${depTxt(r.dep)}</div>
+    ${r.dep ? `<p class="sm">Kiểm đủ đồ rồi hoàn cọc cho khách. Hoàn cọc <b>không ghi vào thu chi</b>.</p>
+    <label>Tiền cọc hoàn cho khách (đ)<input id="ra" inputmode="numeric" value="${r.dep}"></label>` : '<p class="sm">Khách này không cọc tiền: chỉ cần kiểm đủ đồ.</p>'}<label>Ghi chú${r.dep ? ' (bắt buộc nếu hoàn thiếu: thiếu đồ, hư đồ…)' : ' (nếu thiếu đồ, hư đồ…)'}<input id="rbn"></label>
+    <div class="acts"><button class="btn gh" data-x>Quay lại</button><button class="btn gr" id="ok">✓ Đã nhận đủ đồ${r.dep ? ', đã hoàn cọc' : ''}</button></div>`, (ov) => {
     $('#ok', ov).onclick = async () => { const btn = $('#ok', ov); btn.disabled = true;
-      try { const j = await api('rentBack', { id, amt: $('#ra', ov).value, note: $('#rbn', ov).value }); D.rent = j.list; D.rentCash = j.cash; ov.remove(); toast('Đã tích khách trả đồ'); render(); }
+      try { const j = await api('rentBack', { id, amt: r.dep ? $('#ra', ov).value : 0, note: $('#rbn', ov).value }); D.rent = j.list; D.rentCash = j.cash; ov.remove(); toast('Đã tích khách trả đồ'); render(); }
       catch (err) { toast(err.message, 1); btn.disabled = false; } };
   });
 }
@@ -1221,7 +1227,7 @@ function vuonModal() {
 function customModal() {
   modal(`<h2>Thêm sản phẩm</h2><label>Tên sản phẩm<input id="xn" placeholder="vd: Bộ kit làm gốm"></label><div class="row2"><label>Giá bán (đ)<input id="xp" inputmode="numeric"></label><label>Số lượng vào đơn này<input id="xq" inputmode="numeric" value="1"></label></div>
     <label style="display:${D.may.menu ? 'flex' : 'none'};gap:8px;align-items:center;margin-top:10px;color:var(--ink)"><input type="checkbox" id="xs" style="width:auto" ${D.may.menu ? 'checked' : ''}> Lưu vào danh sách sản phẩm của quầy (lần sau bấm chọn nhanh)</label>
-    <label id="xcw" style="${D.may.menu ? '' : 'display:none'}">Nhóm<select id="xc">${D.cats.map((k) => `<option ${k === (UI.cat || 'Khác') ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
+    <label id="xcw" style="${D.may.menu ? '' : 'display:none'}">Nhóm<select id="xc">${D.cats.filter((k) => k !== TANG).map((k) => `<option ${k === (UI.cat && UI.cat !== TANG ? UI.cat : 'Khác') ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
     <p class="muted sm">Sản phẩm mới lưu kèm tên bạn và giờ thêm; chị, Tài chính sửa giá hoặc tắt bán ở tab Thực đơn. Bỏ tick nếu chỉ bán một lần.</p><div class="acts"><button class="btn gh" data-x>Huỷ</button><button class="btn" id="ok">Thêm vào đơn</button></div>`, (ov) => {
     $('#xn', ov).focus();
     $('#xs', ov).onchange = () => ($('#xcw', ov).style.display = $('#xs', ov).checked ? '' : 'none');
