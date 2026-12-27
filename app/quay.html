@@ -804,7 +804,7 @@ async function save(pay, got, ov, cash = 0) {
       if (!q.some((x) => x.body.key === body.key)) q.push({ body, off: now.getTime(), at: now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }), tmp, label: c.label, total: t.grand });
       qSet(q); ov.remove();
       if (autoPrint()) printBill({ no: tmp + ' (chờ gửi)', day: now.toISOString().slice(0, 10), at: now.toTimeString().slice(0, 5), by: D.by, sell: body.sell, table: c.label, serve: c.serve || '', cust: body.cust, ship: body.ship, items: c.lines.map((l) => ({ name: lineN(l), qty: l.qty, price: lineP(l), note: l.note })),
-        sub: t.sub, disc: t.disc, promo: c.promo, pre: t.pre, ptsV: t.ptsV, ptsUse: t.use, total: t.total, coc: t.coc ? { dep: t.coc, tm: pay === 'CK' ? 0 : pay === 'HH' ? Math.min(t.coc, cash) : t.coc } : null, pay, tmA: pay === 'CK' ? 0 : pay === 'HH' ? cash - Math.min(t.coc, cash) : t.total, ckA: pay === 'CK' ? t.total : pay === 'HH' ? t.total - cash : 0, got: got || t.total });
+        sub: t.sub, disc: t.disc, promo: c.promo, pre: t.pre, ptsV: t.ptsV, ptsUse: t.use, total: t.total, coc: t.coc ? { dep: t.coc, tm: pay === 'CK' ? 0 : pay === 'HH' ? Math.min(t.coc, cash) : t.coc } : null, pay, tmA: pay === 'CK' ? 0 : pay === 'HH' ? cash - Math.min(t.coc, cash) : t.total, ckA: pay === 'CK' ? t.total : pay === 'HH' ? t.total - cash : 0, got: got || t.total, memo: body.memo || memoOf(c) });
       doneCart(); showNet(); render(); toast('Mất mạng: đã giữ hoá đơn trên máy này, có mạng sẽ tự gửi. Bán tiếp được.');
     } else { toast(err.message, 1); if (btn) { btn.disabled = false; btn.textContent = pay === 'TM' ? 'Đã thu · lưu hoá đơn' : pay === 'HH' ? 'Đã nhận đủ · lưu hoá đơn' : 'Đã nhận tiền · lưu hoá đơn'; } }
   }
@@ -830,22 +830,30 @@ function printHtml(body) {
   const img = d.querySelector('img'); if (img && !img.complete) { img.onload = img.onerror = go; setTimeout(go, 1500); } else setTimeout(go, 50);
 }
 const rows = (items) => `<table>${items.map((x) => `<tr><td colspan="2">${esc(x.name)}${x.note ? ' <i>(' + esc(x.note) + ')</i>' : ''}${(x.parts || []).length ? `<div style="font-size:11px;padding-left:8px">gồm ${esc(x.parts.map((p) => +((+p.q || 1) * x.qty).toFixed(2) + ' ' + p.n).join(', '))}</div>` : ''}</td></tr><tr><td>&nbsp; ${x.qty} × ${vnd(x.price)}</td><td class="r">${vnd(x.price * x.qty)}</td></tr>`).join('')}</table>`;
+const qrBlock = (amt, memo, head) => accOf() && amt > 0 ? `<hr><div class="c qr">${head}<br>${qrSvg(qrText(amt, memo), 3)}<br>${esc(bankName())} · ${esc(accOf())}${D.vuon.own ? '<br>' + esc(D.vuon.own) : ''}<br>Số tiền: <b>${vnd(amt)}</b><br>Nội dung: <b>${esc(memo)}</b></div>` : '';
+/** Mã QR chuyển khoản trên hoá đơn (chị dặn 27/12: hoá đơn nào in ra cũng có QR). Trả hai cách thì QR chỉ ghi phần chuyển khoản; đơn có trả hàng thì không in để khỏi chuyển sai số. */
+function billQr(b) {
+  if ((b.ret || []).length) return '';
+  const c = b.coc || { dep: 0, tm: 0 }, amt = b.pay === 'HH' ? b.ckA + c.dep - c.tm : b.total + c.dep;
+  const m = String(b.no).match(/^HD-(\d{6})-(\d+)$/), memo = b.memo || 'VCN HD' + (m ? m[1] + m[2] : String(b.no).replace(/\W/g, ''));
+  return qrBlock(amt, memo, b.pay === 'TM' ? 'Mã QR chuyển khoản<br><b>Đơn này đã trả tiền mặt, không cần quét</b>' : 'Quét để chuyển khoản');
+}
 function printBill(b) {
   printHtml(`<h1>HOÁ ĐƠN BÁN HÀNG</h1><div>Số: <b>${esc(b.no)}</b> · ${dmy(b.day)} ${esc(b.at)}</div><div>Thu ngân: ${esc(b.sell || b.by)}${b.table ? ' · ' + esc(b.table) : ''}</div>${b.serve ? `<div style="font-size:15px"><b>Lên món lúc ${esc(b.serve)}</b></div>` : ''}${b.kids ? `<div>${esc(kidTxt(b.kids).replace('👶 ', 'Bé: '))}</div>` : ''}${b.cust && b.cust.name ? `<div>Khách: ${esc(b.cust.name)}${b.cust.code ? ' (' + esc(b.cust.code) + ')' : ''}</div>` : ''}${b.ship ? `<div><b>GIAO HÀNG · ${esc(b.ship.via)}</b><br>${esc(b.ship.name)} · ${esc(b.ship.phone)}<br>${esc(b.ship.addr)}${b.ship.note ? '<br>Ghi chú: ' + esc(b.ship.note) : ''}</div>` : ''}<hr>
     ${rows(b.items)}<hr><table><tr><td>Tạm tính</td><td class="r">${vnd(b.sub)}</td></tr>${b.disc ? `<tr><td>Giảm giá${b.promo ? ' (' + esc(b.promo) + ')' : ''}</td><td class="r">−${vnd(b.disc)}</td></tr>` : ''}${b.pre ? `<tr><td>Đã trả trước</td><td class="r">−${vnd(b.pre)}</td></tr>` : ''}
     ${b.ptsV ? `<tr><td>Dùng ${b.ptsUse} điểm</td><td class="r">−${vnd(b.ptsV)}</td></tr>` : ''}
     ${b.coc && b.coc.dep ? `<tr><td>Tiền hàng</td><td class="r">${vnd(b.total)}</td></tr><tr><td>Cọc đồ (hoàn khi trả đồ)</td><td class="r">+${vnd(b.coc.dep)}</td></tr>` : ''}<tr class="t"><td>THANH TOÁN</td><td class="r">${vnd(b.total + (b.coc ? b.coc.dep : 0))}</td></tr>${b.pay === 'HH' ? `<tr><td>Tiền mặt (khách đưa ${vnd(b.got)})</td><td class="r">${vnd(b.tmA + (b.coc ? b.coc.tm : 0))}</td></tr><tr><td>Chuyển khoản</td><td class="r">${vnd(b.ckA + (b.coc ? b.coc.dep - b.coc.tm : 0))}</td></tr>${b.got > b.tmA + (b.coc ? b.coc.tm : 0) ? `<tr><td>Tiền thối</td><td class="r">${vnd(b.got - b.tmA - (b.coc ? b.coc.tm : 0))}</td></tr>` : ''}`
-      : `<tr><td>${b.pay === 'CK' ? 'Chuyển khoản' : 'Tiền mặt'}</td><td class="r">${vnd(b.pay === 'TM' ? b.got : b.total + (b.coc ? b.coc.dep : 0))}</td></tr>${b.pay === 'TM' && b.got > b.total + (b.coc ? b.coc.dep : 0) ? `<tr><td>Tiền thối</td><td class="r">${vnd(b.got - b.total - (b.coc ? b.coc.dep : 0))}</td></tr>` : ''}`}</table>${b.memo ? `<div>Nội dung chuyển khoản: ${esc(b.memo)}</div>` : ''}${String(b.no).startsWith('CHỜ-') ? '<div class="c" style="font-size:11px">Lưu lúc mất mạng, số hoá đơn có khi gửi lên máy chủ</div>' : ''}
+      : `<tr><td>${b.pay === 'CK' ? 'Chuyển khoản' : 'Tiền mặt'}</td><td class="r">${vnd(b.pay === 'TM' ? b.got : b.total + (b.coc ? b.coc.dep : 0))}</td></tr>${b.pay === 'TM' && b.got > b.total + (b.coc ? b.coc.dep : 0) ? `<tr><td>Tiền thối</td><td class="r">${vnd(b.got - b.total - (b.coc ? b.coc.dep : 0))}</td></tr>` : ''}`}</table>${String(b.no).startsWith('CHỜ-') ? '<div class="c" style="font-size:11px">Lưu lúc mất mạng, số hoá đơn có khi gửi lên máy chủ</div>' : ''}
     ${b.cust && b.cust.phone ? `<div style="margin-top:4px">Điểm tích luỹ: +${b.ptsEarn || 0} · còn ${b.ptsAfter ?? ''} điểm</div>` : ''}
     ${(b.ret || []).map((r) => `<hr><div>Trả hàng ${esc(r.at)}: ${esc(r.items.map((x) => x.name + ' × ' + x.qty).join('; '))}</div><table><tr><td>Hoàn tiền (${esc(r.why)})</td><td class="r">−${vnd(r.amt)}</td></tr></table>`).join('')}
-    ${b.st === 'void' ? `<h1>ĐÃ HUỶ</h1>` : ''}`);
+    ${b.st === 'void' ? `<h1>ĐÃ HUỶ</h1>` : billQr(b)}`);
 }
 function printDraft() {
   const c = cart(), t = totals(), memo = memoOf(c);
   const items = c.lines.map((l) => ({ name: lineN(l), qty: l.qty, price: lineP(l), note: l.note, parts: partsOf(l) }));
   printHtml(`<h1>PHIẾU TẠM TÍNH</h1><div>${new Date().toLocaleString('vi-VN')}${c.label ? ' · ' + esc(c.label) : ''}</div><hr>${rows(items)}<hr>
     <table><tr><td>Tạm tính</td><td class="r">${vnd(t.sub)}</td></tr>${t.disc ? `<tr><td>Giảm giá${t.offer ? ' (' + esc(t.offer.code) + ')' : ''}</td><td class="r">−${vnd(t.disc)}</td></tr>` : ''}${t.pre ? `<tr><td>Đã trả trước</td><td class="r">−${vnd(t.pre)}</td></tr>` : ''}${t.ptsV ? `<tr><td>Dùng ${t.use} điểm</td><td class="r">−${vnd(t.ptsV)}</td></tr>` : ''}${t.coc ? `<tr><td>Cọc đồ (hoàn khi trả đồ)</td><td class="r">+${vnd(t.coc)}</td></tr>` : ''}<tr class="t"><td>CẦN TRẢ</td><td class="r">${vnd(t.grand)}</td></tr></table>
-    ${accOf() && t.grand > 0 ? `<hr><div class="c qr">Quét để chuyển khoản<br>${qrSvg(qrText(t.grand, memo), 3)}<br>${esc(bankName())} · ${esc(accOf())}<br>Nội dung: <b>${esc(memo)}</b></div>` : ''}<div class="c" style="font-size:11px;margin-top:4px">Phiếu tạm tính, chưa phải hoá đơn</div>`);
+    ${qrBlock(t.grand, memo, 'Quét để chuyển khoản')}<div class="c" style="font-size:11px;margin-top:4px">Phiếu tạm tính, chưa phải hoá đơn</div>`);
 }
 
 /* ---------- thao tác ---------- */
