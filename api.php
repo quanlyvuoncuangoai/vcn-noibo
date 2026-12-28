@@ -115,8 +115,10 @@ try {
 
         case 'taskAdd':
         case 'taskEdit':
-            if (!can($u, 'giao_viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền giao việc'], 403);
+            $tu = $action === 'taskAdd' && !can($u, 'giao_viec') && ve_can_report($u) && can($u, 'viec'); // tài khoản English tự thêm việc cho mình (28/12)
+            if (!$tu && !can($u, 'giao_viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền giao việc'], 403);
             $in = is_array($body['fields'] ?? null) ? $body['fields'] : [];
+            if ($tu) $in = ve_self_task($u, $in);
             $fields = [];
             foreach (['Bộ phận' => 40, 'Công việc' => 300, 'Kết quả cần đạt' => 1000, 'Người làm' => 120, 'Hạn' => 10, 'Ghi chú' => 3000, 'Mã dự án' => 12, 'Loại khách' => 20, 'Mã khách' => 40, 'Chu kỳ' => 80] as $k => $n)
                 if (isset($in[$k])) $fields[$k] = mb_substr(trim((string) $in[$k]), 0, $n);

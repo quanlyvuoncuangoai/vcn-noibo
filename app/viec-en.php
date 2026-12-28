@@ -126,6 +126,16 @@ const VE_MARK = '— Gửi từ trang tiếng Anh';
 /** Tài khoản đặt tiếng Anh luôn gửi được góp ý và sự cố, không cần tick quyền (chị dặn 28/12). */
 function ve_can_report(array $u): bool { return ($u['lang'] ?? '') === 'en'; }
 
+/** Việc tự thêm: chỉ cho chính mình, một lần hoặc lặp theo ngày, tuần (chị dặn 28/12: các bạn không có việc tháng). */
+function ve_self_task(array $u, array $in): array
+{
+    $o = array_intersect_key($in, array_flip(['Công việc', 'Hạn', 'Ghi chú', 'Chu kỳ'])) + ['Người làm' => (string) $u['name']];
+    if (($o['Chu kỳ'] ?? '') !== '' && !in_array(kp_period((string) $o['Chu kỳ']), [1, 'w'], true)) out(['ok' => false, 'error' => 'Chỉ thêm được việc theo ngày hoặc theo tuần'], 400);
+    $d = depts_of($u);
+    $o['Bộ phận'] = in_array('Chăm vườn', $d, true) ? 'Chăm vườn' : ($d[0] ?? 'Chăm vườn');
+    return $o;
+}
+
 /** Góp ý và sự cố do chính người này gửi, mới nhất trước, kèm trả lời đã dịch. */
 function ve_reports(array $u, array &$miss): array
 {
