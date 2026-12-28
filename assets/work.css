@@ -52,3 +52,5 @@
 .w-re{background:var(--sun-2);border-radius:12px;padding:10px;margin-top:8px}
 /* Xin nghỉ */
 .w-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.w-two label{display:block;min-width:0}.w-two .w-in{margin-top:4px;font-weight:400;color:var(--ink);min-width:0}
+/* Tự thêm việc */
+.w-add{display:block;width:100%;margin-bottom:12px}.w-st7{grid-template-columns:repeat(7,1fr);gap:4px}.w-st7 button{padding:10px 0;font-size:13px}

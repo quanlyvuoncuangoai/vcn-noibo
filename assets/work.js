@@ -163,6 +163,7 @@
   function render() {
     if (!S.user) return;
     if (S.open === '!inc' || S.open === '!fb') return reportForm(S.open.slice(1));
+    if (S.open === '!add') return addForm();
     if (S.open === '!off') return leaveForm();
     if (S.open) return detail();
     const day = todays(), job = by('job'), rec = by('rec'), left = (a) => a.filter((t) => !isDone(t)).length;
@@ -171,7 +172,7 @@
     const jobs = job.slice().sort((a, b) => (pdate(a.due) || 9e15) - (pdate(b.due) || 9e15));
     const body = S.tab === 'day' ? (left(job) ? `<div class="banner" style="margin:0 0 10px">You also have <b>${left(job)}</b> assigned ${left(job) === 1 ? 'task' : 'tasks'}. <a href="#" data-tab="job">Open</a></div>` : '') + repeatList(day, false, 'No tasks planned for today.')
       : S.tab === 'job' ? card('To do', jobs.filter((t) => !isDone(t))) + (left(job) ? '' : empty('No assigned tasks left. 👏')) + doneBox('Finished', jobs.filter(isDone))
-      : S.tab === 'rec' ? weekView(S.tasks.filter((t) => t.kind !== 'job')) + (rec.length ? '<p class="w-lab" style="margin:18px 0 8px">All weekly and monthly tasks</p>' + repeatList(rec, true, '') : '') : kpiView();
+      : S.tab === 'rec' ? weekView(S.tasks.filter((t) => t.kind !== 'job')) + (rec.length ? '<p class="w-lab" style="margin:18px 0 8px">My other repeating tasks</p>' + repeatList(rec, true, '') : '') : kpiView();
     const g = S.tab === 'day' && Array.isArray(S.guests) ? S.guests : null, sum = (a) => a.reduce((t, x) => t + (+x.n || 0), 0), walk = g ? g.filter((x) => x.k === 'le') : [];
     const visit = !g ? '' : `<div class="card"><p class="w-lab">Visitors today</p>${g.length ? g.filter((x) => x.k === 'doan').map((x) => `<p style="margin:4px 0">Group: <b>${+x.n || '?'} people</b>${x.at ? `, arriving at <b>${esc(x.at)}</b>` : ', time not set'}</p>`).join('') + (walk.length ? `<p style="margin:4px 0">Families: <b>${sum(walk)} people</b> in ${walk.length} booking${walk.length === 1 ? '' : 's'}</p>` : '') : '<p style="margin:0">No visitors booked today.</p>'}</div>`;
     const n = picked().length, bar = S.tab === 'day' || (S.tab === 'rec' && rec.length);
@@ -179,7 +180,7 @@
       <div class="w-tabs">${tabs.map(([k, t, c]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}" aria-pressed="${S.tab === k}">${t}<b>${c === null ? '' : c + ' left'}</b></button>`).join('')}</div>
       ${canSend('inc') || canSend('fb') || S.leave ? `<div class="w-say">${canSend('inc') ? '<button data-open="!inc">⚠️ Report a problem</button>' : ''}${canSend('fb') ? '<button data-open="!fb">💬 Send feedback</button>' : ''}${S.leave ? '<button data-open="!off">🌴 Ask for a day off</button>' : ''}</div>` : ''}
       ${S.user.noiquy ? '<div class="banner"><b>Please read the garden rules.</b> <a href="noi-quy.php?lang=en">Open, about 7 minutes</a></div>' : ''}
-      ${bar ? '<p class="small muted" style="margin:0 0 10px">Tick what you have done, then press <b>Send report</b> before 9 pm. To add a photo, open the task.</p>' : ''}${visit}${body}
+      ${bar ? '<p class="small muted" style="margin:0 0 10px">Tick what you have done, then press <b>Send report</b> before 9 pm. To add a photo, open the task.</p>' : ''}${visit}${S.tab !== 'kpi' && canAdd() ? '<button class="btn ghost w-add" data-open="!add">＋ Add a task</button>' : ''}${body}
       <div class="w-foot">${S.user.lang === 'en' ? '' : '<button id="wdef">Always open in English</button>'}<button id="wnq">Garden rules</button><button id="wvi">Vietnamese version</button><button id="wout">Sign out</button></div></main>
       ${bar && n ? `<div class="w-bar"><button class="btn sun" id="wsend">Send report · ${n} ${n === 1 ? 'task' : 'tasks'}</button></div>` : ''}`;
     bind();
@@ -269,6 +270,42 @@
         else await api('feedback', { ...body, level: 'Bình thường', system: v.system });
         history.back(); toast(inc ? 'Problem reported. Thank you!' : 'Feedback sent. Thank you!'); load();
       } catch (err) { fail(err.message); }
+    };
+  }
+
+  /* ---------- tự thêm việc cho mình (chị dặn 28/12): một lần, hằng ngày, theo tuần. Chữ Chu kỳ viết giống cycBind() ở app.js ---------- */
+  const canAdd = () => S.user.lang === 'en' || can('giao_viec');
+  const cycText = (k, days) => {
+    if (k === 'day' || days.length === 7) return 'Hằng ngày';
+    const a = days.slice().sort(), w = a.filter((n) => n < 7).map((n) => ['', 'Hai', 'Ba', 'Tư', 'Năm', 'Sáu', 'Bảy'][n]).join(', ');
+    return `${a.length === 1 ? 'Hằng tuần' : 'Hằng ngày'} (${[w ? 'thứ ' + w : '', a.includes(7) ? 'Chủ nhật' : ''].filter(Boolean).join(', ')})`;
+  };
+  function addForm() {
+    let k = 'one', days = [];
+    $app.innerHTML = `<main class="w w-det"><button class="w-back" id="wb">‹ Back</button>
+      <div class="card"><h2>＋ Add a task</h2><p class="small muted" style="margin:8px 0 0">This task is for you. The owner and Duy can see it too. To change or stop it later, tell Duy.</p></div>
+      <form id="wf"><div class="card">
+        <label class="w-lab" for="wtx">What will you do?</label><input id="wtx" class="w-in" maxlength="250" placeholder="For example: Water the new seedlings">
+        <p class="w-lab" style="margin-top:14px">How often?</p><div class="w-st w-st3" role="group">${[['one', 'One time'], ['day', 'Every day'], ['week', 'Every week']].map(([v, n]) => `<button type="button" data-k="${v}" class="${v === k ? 'on' : ''}" aria-pressed="${v === k}">${n}</button>`).join('')}</div>
+        <div id="wdays" hidden><p class="w-lab" style="margin-top:12px">Which days?</p><div class="w-st w-st7" role="group">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button type="button" data-d="${n}" aria-pressed="false" aria-label="${DAY[n]}">${DAY[n].slice(0, 3)}</button>`).join('')}</div></div>
+        <label id="wdue" class="w-lab" style="display:block;margin-top:12px">Finish by<input id="wdt" class="w-in" type="date" min="${isoOf(today())}" value="${isoOf(today())}"></label>
+        <label id="whr" class="w-lab" style="display:block;margin-top:12px" hidden>What time? (optional)<input id="wtm" class="w-in" type="time"></label>
+        <label class="w-lab" for="wnt" style="display:block;margin-top:12px">Notes (optional)</label><textarea id="wnt" maxlength="800"></textarea>
+      </div><div id="wmsg" role="alert"></div><div class="w-bar"><button class="btn sun" id="wsave">Add task</button></div></form></main>`;
+    const $ = (id) => document.getElementById(id);
+    on('#wb', () => history.back());
+    on('[data-k]', (b) => { k = b.dataset.k; document.querySelectorAll('[data-k]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); $('wdays').hidden = k !== 'week'; $('wdue').style.display = k === 'one' ? 'block' : 'none'; $('whr').style.display = k === 'one' ? 'none' : 'block'; });
+    $('whr').style.display = 'none'; $('whr').hidden = false;
+    on('[data-d]', (b) => { const n = +b.dataset.d; days = days.includes(n) ? days.filter((x) => x !== n) : days.concat(n); b.classList.toggle('on', days.includes(n)); b.setAttribute('aria-pressed', days.includes(n)); });
+    $('wf').onsubmit = async (e) => {
+      e.preventDefault(); const b = $('wsave'), m = $('wmsg'), t = $('wtx').value.trim();
+      const fail = (x) => { m.innerHTML = `<div class="msg err">${esc(x)}</div>`; m.scrollIntoView({ block: 'center' }); b.disabled = false; b.textContent = 'Add task'; };
+      m.innerHTML = ''; if (t.length < 4) return fail('Please write what you will do.');
+      if (k === 'week' && !days.length) return fail('Please choose at least one day.');
+      b.disabled = true; b.textContent = 'Adding…';
+      const d = (S.user.depts || []), f = { 'Công việc': (k !== 'one' && $('wtm').value ? $('wtm').value + ' ' : '') + t, 'Người làm': S.user.name, 'Bộ phận': d.includes('Chăm vườn') || !d.length ? 'Chăm vườn' : d[0], 'Ghi chú': $('wnt').value.trim() };
+      if (k === 'one') f['Hạn'] = $('wdt').value.split('-').reverse().join('/'); else f['Chu kỳ'] = cycText(k, days);
+      try { await api('taskAdd', { fields: f }); S.tab = k === 'one' ? 'job' : k === 'day' || days.includes(dowOf(today())) ? 'day' : 'rec'; history.back(); toast('Task added.'); load(); } catch (err) { fail(err.message); }
     };
   }
 
