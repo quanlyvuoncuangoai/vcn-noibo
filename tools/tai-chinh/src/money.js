@@ -383,7 +383,7 @@ function reqQ(r) {
 }
 /** Phiếu "Sửa phiếu" kiểu cũ còn treo (trước 21/12 bấm Đồng ý không đổi phiếu gốc) */
 const suaOld = () => (RAW.requests || []).filter((r) => isSua(r) && !['Đã xoá', 'Hủy', 'Từ chối'].includes(r['Quyết định'] || ''));
-const SXL = { type: 'Loại', amount: 'Số tiền', content: 'Nội dung', due: 'Hạn chi', project: 'Dự án', ref: 'Mã booking', decision: 'Trạng thái', date: 'Ngày', method: 'Hình thức' };
+const SXL = { type: 'Loại', amount: 'Số tiền', content: 'Nội dung', due: 'Hạn chi', project: 'Dự án', ref: 'Mã booking', decision: 'Trạng thái', status: 'Trạng thái', date: 'Ngày', method: 'Hình thức' };
 function sxCard(x) {
   const diff = x.op === 'delete' ? '<b style="color:#c0392b">Xoá khoản này</b>' : Object.entries(x.diff || {}).map(([k, [o, n]]) => `${esc(SXL[k] || k)}: <s>${esc(short(o || '(trống)', 60))}</s> → <b>${esc(short(n || '(trống)', 60))}</b>`).join('<br>');
   return qCard({ key: 's:' + x.id, kind: (x.op === 'delete' ? 'Xin xoá' : 'Xin sửa') + ' · ' + (x.kind === 'req' ? typeN(x.tk || 'phiếu') : 'khoản ' + String(x.tk || '').toLowerCase() + ' đã ghi'), tagc: 'r', cls: 'wait', noDue: true, noLater: true,

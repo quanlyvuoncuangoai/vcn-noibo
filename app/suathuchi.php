@@ -12,7 +12,9 @@ require_once __DIR__ . '/phong-khac.php';
 
 const SX_FILE = 'sua_thuchi';
 const SX_REQ_COLS = ['type' => 'Loại phiếu', 'amount' => 'Số tiền đề nghị', 'content' => 'Nội dung', 'due' => 'Hạn chi', 'project' => 'Mã dự án', 'ref' => 'Mã booking / mua hàng', 'decision' => 'Quyết định'];
-const SX_QUICK_COLS = ['date' => 'Ngày giao dịch', 'type' => 'Thu / Chi', 'amount' => 'Số tiền', 'content' => 'Nội dung', 'method' => 'Hình thức / tài khoản', 'project' => 'Mã dự án'];
+const SX_QUICK_COLS = ['date' => 'Ngày giao dịch', 'type' => 'Thu / Chi', 'amount' => 'Số tiền', 'content' => 'Nội dung', 'method' => 'Hình thức / tài khoản', 'project' => 'Mã dự án', 'status' => 'Trạng thái'];
+/** Trạng thái khoản Nhập nhanh đổi tay được (28/12): tính vào sổ, hoặc loại ra (Tài chính bỏ qua mọi trạng thái "Loại…"). Xoá là nút riêng. */
+const SX_QUICK_ST = ['Chờ đối soát', 'Loại · trùng', 'Loại · ghi nhầm'];
 const SX_LABEL = ['type' => 'Loại', 'amount' => 'Số tiền', 'content' => 'Nội dung', 'due' => 'Hạn chi', 'project' => 'Dự án', 'ref' => 'Mã booking', 'decision' => 'Trạng thái',
     'date' => 'Ngày', 'method' => 'Hình thức'];
 
@@ -30,6 +32,15 @@ function sx_can_touch(array $u, string $kind, array $row): bool
     if (sx_is_chi($u) || can($u, 'taichinh')) return true;
     if ($kind === 'req') return can($u, 'denghi') && trim((string) ($row['Người yêu cầu'] ?? '')) === $u['name'];
     return can($u, 'thuchi') && trim((string) ($row['Người nhập'] ?? '')) === $u['name'];
+}
+
+/** 28/12 chị dặn: bên Vận hành (ai xem được khoản đó) cũng XIN xoá, xin sửa, xin đổi trạng thái được; chỉ là yêu cầu, chị duyệt mới đổi. */
+function sx_can_ask(array $u, string $kind, array $row): bool
+{
+    if (sx_can_touch($u, $kind, $row)) return true;
+    return $kind === 'req'
+        ? can($u, 'denghi_all') || can($u, 'duyetchi') || can($u, 'thanhtoan')
+        : can($u, 'thuchi_all');
 }
 
 /* ---------- áp thay đổi vào khoản Nhập nhanh (chỉ gọi khi chị sửa, hoặc chị duyệt yêu cầu) ---------- */
@@ -70,6 +81,11 @@ function qt_quick_edit(array $a, string $by): array
         }
         if (isset($a['method'])) $set('Hình thức / tài khoản', mb_substr(trim((string) $a['method']), 0, 60), 'hình thức');
         if (isset($a['project'])) $set('Mã dự án', mb_substr(trim((string) $a['project']), 0, 40), 'dự án');
+        if (isset($a['status'])) {
+            if (!in_array($a['status'], SX_QUICK_ST, true)) throw new RuntimeException('Trạng thái không hợp lệ');
+            $set('Trạng thái', $a['status'], 'trạng thái');
+        }
+        if ($inBook && isset($cols['Trạng thái'])) throw new RuntimeException('Khoản này đã vào sổ 06 (' . $q['Mã dòng tiền 06'] . '): đổi trạng thái ở sổ.');
         if ($inBook && array_intersect(array_keys($cols), ['Thu / Chi', 'Số tiền', 'Ngày giao dịch']))
             throw new RuntimeException('Khoản này đã vào sổ 06 (' . $q['Mã dòng tiền 06'] . '): số tiền, ngày, thu/chi sửa ở sổ.');
     }
@@ -96,6 +112,7 @@ function sx_diff(string $kind, array $row, array $in): array
         $old = trim((string) ($row[$col] ?? ''));
         if ($k === 'type' && $kind === 'req' && $old === '') $old = str_starts_with((string) ($row['Mã yêu cầu'] ?? ''), 'TU_') ? 'Tạm ứng' : 'Đề nghị chi';
         if ($k === 'decision' && $old === '') $old = 'Chờ duyệt';
+        if ($k === 'status' && $old === '') $old = 'Chờ đối soát';
         if ($k === 'amount') { if (qt_amount($new) === qt_amount($old)) continue; $new = number_format(qt_amount($new), 0, ',', '.'); $old = number_format(qt_amount($old), 0, ',', '.'); }
         elseif ($new === $old) continue;
         $out[$k] = [$old, $new];
@@ -113,7 +130,7 @@ function sx_submit(array $u, array $in): array
     $code = (string) ($in['code'] ?? '');
     $row = sx_row($kind, $code);
     if (!$row) throw new RuntimeException('Không tìm thấy ' . $code . ', tải lại trang');
-    if (!sx_can_touch($u, $kind, $row)) throw new RuntimeException('Bạn không sửa được khoản này');
+    if (!sx_can_ask($u, $kind, $row)) throw new RuntimeException('Bạn không sửa được khoản này');
     $del = !empty($in['delete']);
     $fields = array_intersect_key($in, $kind === 'req' ? SX_REQ_COLS : SX_QUICK_COLS);
     if ($del && $kind === 'req') $fields = ['decision' => 'Đã xoá'];
@@ -128,7 +145,9 @@ function sx_submit(array $u, array $in): array
     // Kiểm trước như lúc áp, để báo lỗi ngay (vd. phiếu đã trả không đổi số tiền)
     if ($kind === 'req' && ($row['Thanh toán'] ?? '') === 'Đã thanh toán' && (($del && trim((string) ($row['Mã dòng tiền đã chi'] ?? '')) !== '') || isset($diff['amount']) || isset($diff['decision'])))
         throw new RuntimeException('Phiếu đã trả: không đổi số tiền, trạng thái được. Lệch tiền thì lập phiếu thu/chi bù.');
-    if ($kind === 'quick' && trim((string) ($row['Mã dòng tiền 06'] ?? '')) !== '' && ($del || array_intersect(array_keys($diff), ['type', 'amount', 'date'])))
+    if ($kind === 'quick' && isset($diff['status']) && !in_array($diff['status'][1], SX_QUICK_ST, true)) throw new RuntimeException('Trạng thái không hợp lệ');
+    if ($kind === 'req' && isset($diff['decision']) && !in_array($diff['decision'][1], QT_REQ_DEC, true)) throw new RuntimeException('Trạng thái không hợp lệ');
+    if ($kind === 'quick' && trim((string) ($row['Mã dòng tiền 06'] ?? '')) !== '' && ($del || array_intersect(array_keys($diff), ['type', 'amount', 'date', 'status'])))
         throw new RuntimeException('Khoản này đã vào sổ 06: số tiền, ngày, thu/chi, xoá phải sửa ở sổ.');
     if (!$del) $fields = array_map(fn($v) => $v[1], $diff); // chỉ giữ phần đổi, lúc duyệt không ghi đè chỗ người khác đã sửa
     $id = 'SX-' . ob_now()->format('ymd-His') . '-' . substr(bin2hex(random_bytes(2)), 0, 3);
