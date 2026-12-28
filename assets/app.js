@@ -3623,6 +3623,7 @@
       <label>Dự án<select name="project">${projSel(r['Mã dự án'] || '')}</select></label>
       <label>Mã booking / đơn mua<input name="ref" value="${esc(r['Mã booking / mua hàng'] || '')}"></label>
       ${boss ? '' : '<label>Vì sao sửa<input name="why" placeholder="Ví dụ: ghi nhầm số tiền theo hoá đơn"></label>'}
+      <label class="drop">📷 Bổ sung ảnh chứng từ: hoá đơn, ảnh chuyển khoản (không bắt buộc, chọn được nhiều ảnh, tối đa 20)<input type="file" data-max="20" id="repf" multiple accept="image/*,application/pdf"></label>
       <div id="remsg"></div><button class="btn">${boss ? 'Lưu' : 'Gửi chị duyệt'}</button></form>`);
     const f = el.querySelector('#ref');
     let type = reqType(r);
@@ -3633,8 +3634,16 @@
       const b = { code, content: f.content.value, due: vnOfIso(f.due.value), project: f.project.value, ref: f.ref.value, why: f.why ? f.why.value : '' };
       if (!paid) b.amount = f.amount.value;
       if (reqType(r) !== 'Sửa phiếu') b.type = type;
-      try { const j = await api('reqEdit', b); el.remove(); sxAfter(j, code, () => {}); render(); toast(); load(); }
-      catch (err) { el.querySelector('#remsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
+      try {
+        // 28/12 góp ý Duy: xin sửa phiếu kèm bổ sung ảnh. Ảnh gắn thẳng vào phiếu (thêm ảnh không cần chị duyệt), phần sửa vẫn chờ chị.
+        const inp = f.querySelector('#repf');
+        if (inp && inp.files.length) {
+          const files = await packAll(inp, btn);
+          const pj = await api('reqProof', { code, files });
+          if (pj.result) r['Chứng từ'] = pj.result.proof;
+        }
+        const j = await api('reqEdit', b); el.remove(); sxAfter(j, code, () => {}); render(); toast(); load();
+      } catch (err) { el.querySelector('#remsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = boss ? 'Lưu' : 'Gửi chị duyệt'; }
     };
   }
   /** Sửa khoản thu chi đã ghi (Nhập nhanh). Chị: lưu ngay. Người khác: gửi chị duyệt. */
@@ -4471,6 +4480,18 @@
       '<label class="lo-ck w4"><input type="checkbox" data-lf="open"'+(f.open===false?'':' checked')+'><span>Mở đăng ký ở trang lichnhansu<small class="muted">Bỏ tích thì chỉ Vận hành tự xếp người, các bạn không thấy ca này.</small></span></label>'+
       '<button type="button" class="btn" data-losave="1">'+(o?'Lưu ca':'Đặt người')+'</button>'+(o?'<button type="button" class="btn ghost" data-loedit="">Thôi</button>':'')+'</div>';
   }
+  // Chị báo 24/12: phải thấy lịch của các bạn đã nhận ca. Bảng 14 ngày tới: ngày nào, ca nào, ai làm (bạn mới chưa gọi xác nhận ghi riêng).
+  function loRoster(all){
+    const now=vhIso(today()),end=vhIso(vhDay(today(),13)),L=all.filter(o=>o.date>=now&&o.date<=end&&((o.names||[]).length||(o.reg||[]).some(r=>r.st==='hold'))).sort((a,b)=>(a.date+(a.from||'')).localeCompare(b.date+(b.from||'')));
+    const ppl=new Set();L.forEach(o=>(o.names||[]).forEach(n=>ppl.add(n)));
+    const wd=k=>{const d=new Date(k+'T00:00:00');return WD[d.getDay()]+' '+k.slice(8,10)+'/'+k.slice(5,7);};
+    const rows=L.map(o=>{const ok=o.names||[],hold=(o.reg||[]).filter(r=>r.st==='hold').map(r=>r.sys||r.n);
+      return '<tr><td><button type="button" class="btn ghost sm" data-logo="'+esc(o.date)+'">'+esc(wd(o.date))+'</button></td><td><b>'+esc(o.title||o.role)+'</b><div class="small muted">'+esc(o.from?o.from+(o.to?'–'+o.to:''):'')+(o.doan?' · '+esc(o.doan):'')+'</div></td>'+
+        '<td>'+(ok.map(n=>'<span class="chip green">'+esc(n)+'</span>').join(' ')||'<span class="small muted">chưa ai</span>')+(hold.length?' '+hold.map(n=>'<span class="chip red">'+esc(n)+' · chờ gọi</span>').join(' '):'')+'</td><td class="num">'+ok.length+'/'+o.qty+'</td></tr>';}).join('');
+    return '<details class="vb-slip"'+(vb.loRos===false?'':' open')+' data-loros="1"><summary class="click"><b>📋 Lịch các bạn đã nhận ca · 14 ngày tới</b> · '+L.length+' ca · '+ppl.size+' người</summary>'+
+      (L.length?'<div class="scroll"><table class="vbt"><thead><tr><th>Ngày</th><th>Ca</th><th>Ai làm</th><th class="num">Đủ</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty">14 ngày tới chưa có bạn nào nhận ca.</div>')+'</details>';
+  }
+  document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.loros)vb.loRos=d.open;},true);
   function vbOrderCard(){
     const iso=vbIso(),all=(vb.data?.orders||[]).filter(o=>o.st!=='Huỷ'),day=all.filter(o=>o.date===iso),past=iso<vhIso(today());
     const st=vb.data?.staff||[],hnv=vbHnv(),pool=[...new Set([...hnv,...st.map(p=>p.name)])].filter(n=>!vbOff(n,iso));
@@ -4490,7 +4511,7 @@
     return '<div class="card" id="loCard"><div class="vh-row" style="justify-content:space-between"><h2 style="margin:0">🧑‍🌾 Đặt người</h2><div class="vh-row" style="gap:6px"><button type="button" class="btn ghost sm" data-locopy="1">Chép link gửi các bạn</button><a class="btn ghost sm" href="lichnhansu.php" target="_blank" rel="noopener">Xem trang đăng ký</a></div></div>'+
       '<p class="small muted">Bấm vào ngày rồi đặt cần mấy bạn. Ca mở đăng ký hiện ở '+LNS_URL.replace('https://','')+', ai đăng ký trước được trước.</p>'+
       (holds.length?'<div class="vb-box" style="border-color:#e2a29b;background:#fff6f5"><b>'+new Set(holds.map(([,r])=>r.p)).size+' bạn mới chờ gọi xác nhận</b>'+holds.map(([o,r])=>'<div class="lo-p"><span><b>'+esc(r.sys||r.n)+'</b> '+tel(r.p)+' <span class="small muted">'+esc(o.title||o.role)+', '+o.date.slice(8,10)+'/'+o.date.slice(5,7)+'</span></span><button type="button" class="btn ghost sm" data-logo="'+esc(o.date)+'">Mở ngày</button></div>').join('')+'</div>':'')+
-      '<datalist id="loPL">'+pool.map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'+loCal(all)+
+      '<datalist id="loPL">'+pool.map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'+loCal(all)+loRoster(all)+
       '<div class="sec">'+esc(fdate(vbDate()))+'</div>'+(day.length?day.map(card).join(''):'<div class="empty">Ngày này chưa đặt người.</div>')+
       (past?'':'<details class="vb-slip"'+(vb.loOpen?' open':'')+' data-lonew="1"><summary class="click"><b>＋ Đặt người cho '+esc(fdate(vbDate()))+'</b></summary>'+loForm(f)+'</details>')+'</div>';
   }

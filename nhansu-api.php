@@ -153,7 +153,10 @@ try {
                     break;
                 case 'pv':
                     $need($full, 'Chỉ Phòng Nhân sự nhập lịch phỏng vấn');
-                    $need(preg_match('/^PV-\d{4}-\d{2,}$/', (string) ($key['Mã'] ?? '')) === 1, 'Mã dạng PV-2612-01');
+                    // Mã mới dạng PV-2612-01; dòng chị ghi tay trên People OS (vd PV-001) đã có sẵn thì vẫn cho cập nhật (lỗi chị báo 24/12)
+                    $pvMa = (string) ($key['Mã'] ?? '');
+                    $pvCo = in_array($pvMa, array_map(fn($r) => (string) ($r['Mã'] ?? ''), $d['pv'] ?? []), true);
+                    $need(preg_match('/^PV-\d{4}-\d{2,}$/', $pvMa) === 1 || ($pvCo && preg_match('/^PV-[\w-]{1,20}$/u', $pvMa) === 1), 'Mã dạng PV-2612-01');
                     $need(trim((string) ($in['Họ và tên'] ?? '')) !== '', 'Ghi họ tên ứng viên');
                     if (isset($in['Trạng thái'])) $need(in_array($in['Trạng thái'], NS_PV_ST, true), 'Trạng thái không đúng');
                     foreach (['Ngày PV', 'Ngày liên hệ', 'Ngày làm thử', 'Thử từ', 'Thử đến'] as $c)
