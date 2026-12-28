@@ -60,20 +60,22 @@ if (!in_array($a, ['supply', 'kho', 'item', 'itemDel', 'kkNew', 'kkDel', 'kkRot'
 $glob = fn() => jload('vhb_glob', []) + ['camps' => [], 'reports' => []];
 // Mọi hoạt náo viên (web + People OS), kể cả bạn đã nghỉ để Vận hành sửa, dùng lại
 $hnv = fn() => array_values(array_map(fn($x) => ['id' => (string) ($x['id'] ?? ''), 'name' => (string) ($x['name'] ?? ''), 'skill' => (string) ($x['skill'] ?? ''),
-    'phone' => (string) ($x['phone'] ?? ''), 'active' => ($x['active'] ?? true) !== false, 'src' => (string) ($x['src'] ?? 'web')],
+    'phone' => (string) ($x['phone'] ?? ''), 'active' => ($x['active'] ?? true) !== false, 'src' => (string) ($x['src'] ?? 'web'), 'telOk' => cd_tel_ok((string) ($x['phone'] ?? ''))],
     array_filter(cd_hnv_all(), fn($x) => !empty($x['name']))));
 // Mọi nhân sự vườn (Vận hành điều phối): chỉ tên và bộ phận
 $staff = function () {
-    $o = [];
+    require_once __DIR__ . '/app/nhansu.php';
+    $o = []; $ns = jload('nhansu-cache', [])['d']['staff'] ?? [];
     foreach (users() as $u) {
         if (empty($u['active']) || ($u['role'] ?? '') === 'chi' || empty($u['name'])) continue;
-        $o[] = ['name' => (string) $u['name'], 'depts' => depts_of($u)];
+        $o[] = ['name' => (string) $u['name'], 'depts' => depts_of($u), 'off' => (string) (ns_me($u, $ns)['Ngày nghỉ cố định'] ?? '')];
     }
     return $o;
 };
 // Lịch nghỉ quanh ngày đang xem (chỉ tên, ngày, tình trạng) để điều phối
 $leaves = function (string $date) {
-    $t0 = strtotime($date . ' -1 day'); $t1 = strtotime($date . ' +8 day'); $o = [];
+    // Cả tháng đang xem (lịch nhân sự), cộng vài ngày hai đầu
+    $t0 = min(strtotime($date . ' -7 day'), strtotime(substr($date, 0, 7) . '-01 -6 day')); $t1 = max(strtotime($date . ' +8 day'), strtotime(date('Y-m-t', strtotime($date)) . ' +6 day')); $o = [];
     $p = function ($v) { if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})/', (string) $v, $m)) return mktime(0, 0, 0, (int) $m[2], (int) $m[1], (int) $m[3]); $t = strtotime((string) $v); return $t ?: 0; };
     foreach ((sheet_data(false)['leaves'] ?? []) as $l) {
         $f = $p($l['Từ ngày'] ?? ''); $t = $p($l['Đến ngày'] ?? '') ?: $f;
@@ -85,7 +87,7 @@ $leaves = function (string $date) {
 $reply = function (array $d) use ($glob, $hnv, $staff, $leaves, $date) {
     $g = $glob();
     vb_out(['ok' => true, 'day' => vb_view($d), 'camps' => $g['camps'], 'reports' => array_slice(array_reverse($g['reports']), 0, 60),
-        'doneLog' => array_slice(array_reverse($g['doneLog'] ?? []), 0, 60), 'orders' => vb_orders($g), 'tpl' => ($g['tpl'] ?? []) ?: new stdClass(), 'hnv' => $hnv(), 'staff' => $staff(), 'leaves' => $leaves($date)]);
+        'doneLog' => array_slice(array_reverse($g['doneLog'] ?? []), 0, 60), 'orders' => vb_orders($g), 'tpl' => ($g['tpl'] ?? []) ?: new stdClass(), 'hnv' => $hnv(), 'hnvLog' => cd_hnv_log(), 'staff' => $staff(), 'month' => cd_staff_month(substr($date, 0, 7)) ?: new stdClass(), 'leaves' => $leaves($date)]);
 };
 $supply = function () use ($chi, $khoOnly) {
     require_once __DIR__ . '/app/pos.php';
