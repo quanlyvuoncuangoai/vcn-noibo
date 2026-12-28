@@ -4063,6 +4063,28 @@ function zgPhoneCell(c) { const raw = String(c.phone || '').trim(), ps = [...new
   return `<span class="zgph xstop">${ps.length ? ps.map((n) => `<a href="tel:${esc(n)}" title="Bấm để gọi">📞 ${esc(n.replace(/^(\d{4})(\d{3})(\d{3,4})$/, '$1 $2 $3'))}</a>`).join('') : raw ? esc(raw) : '<span class="muted">Chưa có số</span>'}</span>`; }
 { const _li = itemLi; itemLi = (x) => { const h = _li(x); if (x[0] !== 'c' || S.view !== 'homnay' || !ZG_TILES.includes(S.tile)) return h;
   return h.replace('</div></div>', () => '</div></div>' + zgPhoneCell(x[1])); }; }
+/* ===== 28/12 góp ý Duy Huỳnh: 3 ô Khách mới phụ trách, Khách cũ cần chăm lại, Cần liên hệ hôm nay không trùng trường; ô tìm tên trường ===== */
+// Mỗi trường chỉ nằm một ô: có hẹn liên hệ hôm nay hoặc trễ thì ở "Cần liên hệ hôm nay", còn lại ở Khách mới / Khách cũ.
+// Cùng một trường có hai mã (Sales Pipeline và Customer OS) thì chỉ hiện một dòng.
+const NQ_TILES = ['mnew', 'mold', 'lienhe'];
+const nqKey = (c) => fold(c.name) || c.id;
+const nqUniq = (r) => { const seen = new Set(); return r.filter(([, c]) => { const k = nqKey(c); if (seen.has(k)) return false; seen.add(k); return true; }); };
+{ const _m = metric; metric = function (k) { const r = _m(k); if (!NQ_TILES.includes(k) || !Array.isArray(r)) return r;
+  if (k === 'lienhe') return nqUniq(r);
+  const today = new Set(nqUniq(_m('lienhe') || []).map(([, c]) => nqKey(c)));
+  return nqUniq(r.filter(([, c]) => !today.has(nqKey(c)))); }; }
+for (const m of W_METRICS) { if (m.k === 'mnew') m.d = 'Khách Sale đang theo, chưa từng đến Vườn, chưa tới hẹn liên hệ (khách tới hẹn nằm ở Cần liên hệ hôm nay)';
+  if (m.k === 'mold') m.d = 'Khách đã đi Vườn, cần mời quay lại, chưa tới hẹn liên hệ (khách tới hẹn nằm ở Cần liên hệ hôm nay)'; }
+// Ô tìm tên trường (hoặc số điện thoại) trong danh sách của 3 ô trên; gõ tới đâu lọc tới đó, không vẽ lại trang
+function nqApply() { const q = fold(S.tq || ''), box = document.querySelector('.drop9'); if (!box) return;
+  let n = 0; box.querySelectorAll('li[data-c]').forEach((li) => { const c = cust(li.dataset.c) || {}, hit = !q || fold(c.name).includes(q) || fold(c.contact).includes(q) || String(c.phone || '').replace(/\D/g, '').includes(q);
+    li.style.display = hit ? '' : 'none'; if (hit) n++; });
+  const o = box.querySelector('.nq-n'); if (o) o.textContent = q ? (n ? `Thấy ${n} trường` : 'Không thấy trường nào') : ''; }
+{ const _hn = V.homnay; V.homnay = () => { const h = _hn(); if (!NQ_TILES.includes(S.tile)) return h;
+  const box = `<div class="row" style="gap:8px;align-items:center;margin:0 0 8px"><input type="search" class="nq-q" placeholder="🔍 Tìm tên trường, người liên hệ, số điện thoại" value="${esc(S.tq || '')}" style="flex:1;min-width:200px" aria-label="Tìm tên trường"><span class="sm muted nq-n"></span></div>`;
+  return h.replace(/(<div class="card drop9 sec">[^]*?<p class="sm muted" style="margin-top:-6px">[^]*?<\/p>)/, (x) => x + box); }; }
+{ const _r = render; render = function (...a) { const r = _r.apply(this, a); if (S.view === 'homnay' && NQ_TILES.includes(S.tile)) nqApply(); return r; }; }
+document.addEventListener('input', (e) => { if (e.target.classList && e.target.classList.contains('nq-q')) { S.tq = e.target.value; nqApply(); } });
 /* ---------- Báo giá: hành động ---------- */
 function qStore(state) {
   const q = S.q, k = calc(q); q.state = state || q.state;
