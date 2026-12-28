@@ -5,7 +5,6 @@ require __DIR__ . '/app/viec.php';
 require __DIR__ . '/app/sale.php';
 require __DIR__ . '/app/phong-khac.php';
 require __DIR__ . '/app/suathuchi.php';
-require __DIR__ . '/app/xin-doi.php';
 require __DIR__ . '/app/chienluoc.php';
 require __DIR__ . '/app/viec-en.php';
 require __DIR__ . '/app/noiquy.php';
@@ -86,7 +85,7 @@ try {
         case 'data':
             $force = !empty($_GET['refresh']);
             // Phòng Chiến lược, Định hướng: phần chờ gửi nằm ở hàng chờ riêng (data/chienluoc.json), ghép vào trước khi trả
-            out(['ok' => true, 'data' => data_for($u, cl_overlay(sheet_data($force))) + ['sx' => sx_list_for($u), 'xd' => xd_list_for($u), 'nghi' => qv_leave_view($u), 'khoOut' => can($u, 'phong_vanhanh') ? kho_out_days() : []], 'outbox' => ob_status($u['role'] === 'chi')]);
+            out(['ok' => true, 'data' => data_for($u, cl_overlay(sheet_data($force))) + ['sx' => sx_list_for($u), 'nghi' => qv_leave_view($u), 'khoOut' => can($u, 'phong_vanhanh') ? kho_out_days() : []], 'outbox' => ob_status($u['role'] === 'chi')]);
 
         case 'task':
             if (!can($u, 'viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền cập nhật việc'], 403);
@@ -850,13 +849,6 @@ try {
             $r = cfg('api_url') ? api_call('POST', [], $args) : ['code' => $body['code'] ?? '', 'demo' => true];
             cache_stale();
             out(['ok' => true, 'result' => $r]);
-
-        // 28/12 chị dặn: xin xoá, xin đổi trạng thái góp ý, sự cố; chỉ thành yêu cầu chờ chị (app/xin-doi.php)
-        case 'xinDoi':
-        case 'xdDecide':
-            if ($_SERVER['REQUEST_METHOD'] !== 'POST') break;
-            try { out(['ok' => true, 'result' => $action === 'xinDoi' ? xd_submit($u, $body) : xd_decide($u, (string) ($body['id'] ?? ''), !empty($body['ok']), (string) ($body['note'] ?? ''))]); }
-            catch (RuntimeException $e) { out(['ok' => false, 'error' => $e->getMessage()], 400); }
 
         // Lịch sử sửa (19/12): tab 🕘 Lịch sử của mỗi phòng. Chị dặn 19/12 13:22: chỉ chị thấy tab này.
         case 'lichsu':

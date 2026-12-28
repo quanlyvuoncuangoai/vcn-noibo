@@ -49,4 +49,3 @@
 .w-st3{grid-template-columns:repeat(3,1fr)}
 .w-in{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff}
 .w-re{background:var(--sun-2);border-radius:12px;padding:10px;margin-top:8px}
-.w-ask{margin-top:6px}.w-ask summary{color:var(--brand-2);font-size:13px;text-decoration:underline}.w-ask .w-st{margin-top:6px}.w-ask .w-in{margin:8px 0}.w-ask .btn{width:100%}.w-ask p{margin:6px 0 0}

@@ -783,7 +783,6 @@
       <div class="row"><span class="chip ${x['Loại'] === 'Khách phàn nàn' ? 'blue' : x['Loại'] === 'An toàn' ? 'red' : 'sun'}">${esc(x['Loại'])}</span>${x['Mức độ'] && x['Mức độ'] !== 'Thường' ? `<span class="chip ${LVL[x['Mức độ']] || ''}">${esc(x['Mức độ'])}</span>` : ''}<span class="small muted">${esc(x['Thời điểm'])} · ${esc(x['Người ghi'])}${x['Khu / hạng mục'] ? ' · ' + esc(x['Khu / hạng mục']) : ''}</span></div>
       <div class="t" style="margin-top:3px;white-space:pre-line">${esc(x['Chuyện gì xảy ra'])}</div>${enLink(x['Chuyện gì xảy ra'])}
       ${x['Cách xử lý / kết quả'] ? `<div class="s" style="white-space:pre-line">💬 ${esc(String(x['Cách xử lý / kết quả']).split('\n').slice(-1)[0])}</div>` : x['Đã xử lý tại chỗ'] ? `<div class="s">Tại chỗ: ${esc(x['Đã xử lý tại chỗ'])}</div>` : ''}
-      ${xdChip(x['Mã sự cố'])}
     </div>${chip(x['Trạng thái'] || 'Mới')}</li>`;
 
   function reqStatus(r) {
@@ -856,17 +855,6 @@
       ${x.op === 'delete' ? '' : Object.entries(x.diff || {}).map(([k, [o, n]]) => `<div class="s">${esc(SXL[k] || k)}: <s>${esc(String(o || '(trống)').slice(0, 80))}</s> → <b>${esc(String(n || '(trống)').slice(0, 80))}</b></div>`).join('')}
       ${x.why ? `<div class="s">💬 ${esc(x.why)}</div>` : ''}</div>
       <div style="text-align:right;display:flex;flex-direction:column;gap:6px;align-items:flex-end">${x.st === 'wait' && S.user.role === 'chi' ? `<button class="btn" style="min-height:34px;padding:5px 12px" data-sxok="${esc(x.id)}">Đồng ý</button><button class="btn ghost" style="min-height:34px;padding:5px 12px" data-sxno="${esc(x.id)}">Không</button>` : chip(x.st === 'wait' ? 'Chờ chị duyệt' : x.st === 'ok' ? 'Chị đã đồng ý' : 'Chị không duyệt')}</div></li>`;
-  /** Xin xoá, xin đổi trạng thái góp ý, sự cố (28/12, app/xin-doi.php): người gửi xin, chị đồng ý thì mới đổi. */
-  const XDK = { inc: 'Sự cố', fb: 'Góp ý' };
-  const xdSt = (k, s) => (k === 'fb' && { 'Mới': 'Chưa xem', 'Đã nghiệm thu': 'Đã xong' }[s]) || s;
-  const xdWait = (code) => (S.data.xd || []).filter((x) => x.st === 'wait' && x.code === code);
-  const xdWhat = (x) => x.op === 'del' ? '🗑 Xin xoá' : '✏️ Xin đổi sang ' + xdSt(x.kind, x.to);
-  const xdChip = (code) => xdWait(code).map((x) => `<span class="chip red">⏳ ${esc(xdWhat(x))}</span>`).join('');
-  const xdLi = (x) => `<li><div class="body"><div class="row"><span class="chip ${x.op === 'del' ? 'red' : 'sun'}">${esc(xdWhat(x))}</span><span class="small muted">${XDK[x.kind]} · ${esc(x.by)} · ${esc(x.at)}</span></div>
-      <div class="t" style="margin-top:3px;white-space:pre-line">${esc(x.title)}</div>${enLink(x.title)}
-      <div class="s">Đang là ${esc(xdSt(x.kind, x.from))}${x.who && x.who !== x.by ? ' · tin của ' + esc(x.who) : ''}</div>${x.why ? `<div class="s">💬 ${esc(x.why)}</div>` : ''}</div>
-      <div style="text-align:right;display:flex;flex-direction:column;gap:6px;align-items:flex-end">${S.user.role === 'chi' ? `<button type="button" class="btn" style="min-height:34px;padding:5px 12px" data-sxok="${esc(x.id)}">Đồng ý</button><button type="button" class="btn ghost" style="min-height:34px;padding:5px 12px" data-sxno="${esc(x.id)}">Không</button>` : chip('Chờ chị duyệt')}</div></li>`;
-  const xdLast = (code) => { const x = (S.data.xd || []).filter((o) => o.code === code).slice(-1)[0]; return x && x.st === 'no' ? `<div class="s small">Chị không duyệt yêu cầu ${x.op === 'del' ? 'xoá' : 'đổi sang ' + esc(xdSt(x.kind, x.to))}${x.note ? ': ' + esc(x.note) : ''}</div>` : ''; };
   const suaOld = (r) => `<li><div class="body"><div class="row"><span class="chip red">Yêu cầu sửa kiểu cũ</span><span class="small muted">${esc(r['Mã yêu cầu'])} · ${esc(r['Người yêu cầu'])} · ${esc(r['Ngày yêu cầu'])}</span></div>
       <div class="t" style="margin-top:3px">${esc(r['Nội dung'])}</div><div class="s">Lần trước bấm Đồng ý chưa đổi phiếu gốc. Mở phiếu gốc sửa tay, xong bấm Đã xử lý.</div></div>
       <div style="text-align:right;display:flex;flex-direction:column;gap:6px;align-items:flex-end">${r['Phiếu gốc'] ? `<button class="btn ghost" style="min-height:34px;padding:5px 12px" data-req="${esc(r['Phiếu gốc'])}">Mở phiếu gốc</button>` : ''}<button class="btn" style="min-height:34px;padding:5px 12px" data-suadone="${esc(r['Mã yêu cầu'])}">Đã xử lý</button></div></li>`;
@@ -912,8 +900,7 @@
     const leaves = (S.data.leaves || []).filter((l) => l['Trạng thái'] === 'Chờ duyệt');
     const reqs = can('duyetchi') ? D.requests().filter((r) => r._st === 'Chờ duyệt' && !myOver(r)) : [];
     const sx = S.user.role === 'chi' ? (S.data.sx || []).filter((x) => x.st === 'wait') : []; // yêu cầu sửa, xoá thu chi (21/12)
-    const xd = S.user.role === 'chi' ? (S.data.xd || []).filter((x) => x.st === 'wait') : []; // xin xoá, đổi trạng thái góp ý, sự cố (28/12)
-    return { dec, check, leaves, reqs, sx, xd, n: dec.length + check.length + leaves.length + reqs.length + sx.length + xd.length };
+    return { dec, check, leaves, reqs, sx, n: dec.length + check.length + leaves.length + reqs.length + sx.length };
   }
   const decLi = (t) => `<li class="click" data-dec="${esc(t['Mã'])}"><div class="body">
       <div class="t">${esc(t['Công việc'])}</div>
@@ -1054,8 +1041,8 @@
   function apCard(ap) {
     apMkt(); apFin();
     const rooms = ROOMS.map((r) => [r.key, r, apRoomCount(r.key, ap)]);
-    const roomN = rooms.reduce((a, x) => a + x[2], 0) - ap.dec.length - ap.check.length - ap.reqs.length - ap.leaves.length - ap.sx.length - ap.xd.length;
-    const tabs = [['dec', 'Cần chị quyết', ap.dec.length], ['check', 'Việc đã nộp', ap.check.length], ['leave', 'Đơn nghỉ', ap.leaves.length], ['req', 'Đề nghị chi', ap.reqs.length]].concat(ap.sx.length ? [['sx', 'Xin sửa thu chi', ap.sx.length]] : []).concat(ap.xd.length ? [['xd', 'Xin xoá, đổi góp ý, sự cố', ap.xd.length]] : []).concat([['room', 'Các phòng', rooms.reduce((a, x) => a + x[2], 0)]]);
+    const roomN = rooms.reduce((a, x) => a + x[2], 0) - ap.dec.length - ap.check.length - ap.reqs.length - ap.leaves.length - ap.sx.length;
+    const tabs = [['dec', 'Cần chị quyết', ap.dec.length], ['check', 'Việc đã nộp', ap.check.length], ['leave', 'Đơn nghỉ', ap.leaves.length], ['req', 'Đề nghị chi', ap.reqs.length]].concat(ap.sx.length ? [['sx', 'Xin sửa thu chi', ap.sx.length]] : []).concat([['room', 'Các phòng', rooms.reduce((a, x) => a + x[2], 0)]]);
     if (!S.apTab || !tabs.some((t) => t[0] === S.apTab)) S.apTab = (tabs.find((t) => t[2]) || tabs[tabs.length - 1])[0];
     const total = ap.n + Math.max(0, roomN);
     const seg = `<div class="seg apseg">${tabs.map(([k, l, n]) => `<button data-aptab="${k}" class="${S.apTab === k ? 'on' : ''}">${l}${n ? ` <b class="cnt">${n}</b>` : ''}</button>`).join('')}</div>`;
@@ -1064,7 +1051,6 @@
     else if (S.apTab === 'check') body = list(ap.check, checkLi, 'Không có việc nào đã nộp chờ chị xem.');
     else if (S.apTab === 'leave') body = list(ap.leaves, leaveLi, 'Không có đơn nghỉ chờ duyệt.');
     else if (S.apTab === 'req') body = list(ap.reqs, reqLi, 'Không có đề nghị chi chờ duyệt.');
-    else if (S.apTab === 'xd') body = list(ap.xd, xdLi, 'Không có yêu cầu nào.');
     else if (S.apTab === 'sx') body = list(ap.sx, sxLi, 'Không có yêu cầu sửa, xoá thu chi.');
     else {
       if (!S.apRoom) S.apRoom = (rooms.find((x) => x[2]) || rooms[0])[0];
@@ -1577,7 +1563,6 @@
           <div style="margin-top:4px;white-space:pre-line">${esc(x['Nội dung'])}</div>${enLink(x['Nội dung'])}
           ${evidence(x['File đính kèm'])}
           ${x['Phản hồi / cách xử lý'] ? `<div class="fbre">💬 ${esc(x['Phản hồi / cách xử lý'])}</div>` : ''}
-          ${boss ? xdChip(x['Mã góp ý']) : xdBox('fb', x['Mã góp ý'], x['Người gửi'], false)}
           </div><span class="chip ${tone[st(x)] || ''}">${esc(label[st(x)] || st(x))}</span></li>`;
       return `<div class="filters"><span class="muted" style="flex:1">Thấy chỗ nào thiếu sót, khó dùng, sai ở noibo, các file OS, Drive, website… thì ghi lại đây. Góp ý có ích sẽ được thưởng.</span>${can('gopy') ? '<button class="btn sun" id="addf">＋ Gửi góp ý</button>' : ''}</div>
         <div class="dtabs">${Object.entries(groups).map(([k, [l, fn]]) => `<button data-fbv="${k}" class="${v === k ? 'on' : ''}">${l} · ${all.filter(fn).length}</button>`).join('')}</div>
@@ -3476,34 +3461,6 @@
     document.body.appendChild(t); setTimeout(() => t.remove(), 4500);
   }
 
-  /** Yêu cầu đang chờ của một tin và nút xin xoá, xin đổi trạng thái. fix = người này tự đổi trạng thái được rồi, chỉ cần nút xoá. */
-  function xdBox(kind, code, who, fix) {
-    const w = xdWait(code), boss = S.user.role === 'chi', mine = boss || who === S.user.name || (kind === 'inc' && fix);
-    return (w.length ? `<ul class="list">${w.map(xdLi).join('')}</ul>` : '') + xdLast(code)
-      + (mine ? `<div style="margin-top:8px"><button type="button" class="btn ghost" style="min-height:34px;padding:5px 12px" data-xd="${kind}|${esc(code)}|${fix ? 1 : ''}">${boss ? '🗑 Xoá' : fix ? '🗑 Xin xoá' : 'Xin xoá, đổi trạng thái'}</button></div>` : '');
-  }
-  function xdBind(root) {
-    root.querySelectorAll('[data-xd]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const [k, c, fix] = b.dataset.xd.split('|'); if (root !== document) root.remove(); openXinDoi(k, c, !!fix); }));
-    if (root !== document) sxBind(root);
-  }
-  function openXinDoi(kind, code, fix) {
-    const x = ((kind === 'inc' ? S.data.incidents : S.data.feedback) || []).find((r) => r[kind === 'inc' ? 'Mã sự cố' : 'Mã góp ý'] === code); if (!x) return;
-    const boss = S.user.role === 'chi', cur = x['Trạng thái'] || 'Mới', name = XDK[kind].toLowerCase();
-    const sts = fix || boss ? [] : (kind === 'inc' ? ['Mới', 'Đang xử lý', 'Theo dõi thêm', 'Đã xong'] : ['Mới', 'Đang xử lý', 'Đã nghiệm thu', 'Không áp dụng']).filter((s) => s !== cur);
-    const el = sheet(`<form class="form" id="xdf"><h2>${boss ? 'Xoá ' + name : sts.length ? 'Xin xoá, đổi trạng thái ' + name : 'Xin xoá ' + name}</h2>
-      <div class="banner" style="margin:0;white-space:pre-line">${esc(kind === 'inc' ? x['Chuyện gì xảy ra'] : x['Nội dung'])}</div>
-      ${sts.length ? `<label>Muốn làm gì<select name="to"><option value="del">Xoá ${name} này</option>${sts.map((s) => `<option value="${esc(s)}">Đổi trạng thái sang: ${esc(xdSt(kind, s))}</option>`).join('')}</select></label>` : ''}
-      <label>Lý do (không bắt buộc)<input name="why" maxlength="300" placeholder="Ví dụ: ghi nhầm, đã sửa xong"></label>
-      <div class="s small muted">${boss ? 'Tin biến mất trên noibo ngay. Dòng trong Google Sheets vẫn giữ, ghi chú Đã xoá.' : 'Chị đồng ý thì mới đổi.'}</div>
-      <div id="xdm"></div><button class="btn">${boss ? 'Xoá' : 'Gửi yêu cầu'}</button></form>`);
-    const f = el.querySelector('#xdf');
-    f.onsubmit = async (e) => {
-      e.preventDefault(); const btn = f.querySelector('.btn'); btn.disabled = true; const to = f.to ? f.to.value : 'del';
-      try { await api('xinDoi', { kind, code, op: to === 'del' ? 'del' : 'st', to: to === 'del' ? '' : to, why: f.why.value }); el.remove(); S.toast = boss ? 'Đã xoá ' + name : 'Đã gửi yêu cầu, chờ chị duyệt'; toast(); load(); }
-      catch (err) { el.querySelector('#xdm').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
-    };
-  }
-
   function openInc(code) {
     const x = D.incidents().find((i) => i['Mã sự cố'] === code); if (!x) return;
     const ed = can('suco_xuly');
@@ -3520,8 +3477,7 @@
       ${ed ? `<div class="sec">Cập nhật xử lý</div>
         <div class="tt" style="grid-template-columns:repeat(4,1fr)">${['Mới', 'Đang xử lý', 'Theo dõi thêm', 'Đã xong'].map((k) => `<button type="button" data-s="${k}" class="thu ${(x['Trạng thái'] || 'Mới') === k ? 'on' : ''}">${k}</button>`).join('')}</div>
         <label>Đã làm gì, kết quả<textarea name="result" placeholder="Ví dụ: đã thay bóng đèn, khách đồng ý, đã kiểm lại 13/12"></textarea></label>
-        ${fileBox()}<div id="xmsg"></div><button class="btn">Lưu</button>` : ''}</form>${xdBox('inc', code, x['Người ghi'], ed)}`);
-    xdBind(el);
+        ${fileBox()}<div id="xmsg"></div><button class="btn">Lưu</button>` : ''}</form>`);
     if (!ed) return;
     const f = el.querySelector('#xf');
     let st = x['Trạng thái'] || 'Mới';
@@ -3550,8 +3506,7 @@
       <label>Tình trạng<select name="status">${FB_ST.map((t) => `<option value="${t}" ${t === (x['Trạng thái'] || 'Mới') ? 'selected' : ''}>${{ 'Mới': 'Chưa xem', 'Đã nghiệm thu': 'Đã xong (nghiệm thu)' }[t] || t}</option>`).join('')}</select></label>
       <label>Trả lời, cách xử lý (người gửi đọc được)<textarea name="reply" placeholder="Ví dụ: đã sửa, từ mai bấm nút Lưu là ghi luôn">${esc(x['Phản hồi / cách xử lý'] || '')}</textarea></label>
       <label>Có thưởng không<select name="reward"><option value="" ${cur === '' ? 'selected' : ''}>Chưa chấm</option>${FB_TIERS.map(([k]) => `<option value="${k}" ${cur === String(k) ? 'selected' : ''}>${k ? k + '.000 đ' : 'Không thưởng'}</option>`).join('')}</select></label>
-      <div id="fbm"></div><button class="btn">Lưu</button></form>${xdBox('fb', code, x['Người gửi'], true)}`);
-    xdBind(el);
+      <div id="fbm"></div><button class="btn">Lưu</button></form>`);
     const f = el.querySelector('#fbf');
     f.onsubmit = async (e) => {
       e.preventDefault(); const btn = f.querySelector('.btn'); btn.disabled = true;
@@ -3635,11 +3590,9 @@
       if (!ok) { note = await askText('Không duyệt yêu cầu này. Ghi lý do (không bắt buộc)', 'Không duyệt'); if (note === null) return; }
       root.querySelectorAll('[data-sxok],[data-sxno]').forEach((x) => (x.disabled = true)); b.textContent = '⏳';
       // Đổi ngay trên màn hình: trước đây vẽ lại bằng danh sách cũ, nút Đồng ý hiện lại y như chưa bấm
-      const xd = /^XD-/.test(id); // xin xoá, đổi trạng thái góp ý, sự cố
-      const mark = (st) => { const x = (S.data[xd ? 'xd' : 'sx'] || []).find((o) => o.id === id); if (x) x.st = st; };
-      const shut = () => { if (root !== document) root.remove(); };
-      try { await api(xd ? 'xdDecide' : 'sxDecide', { id, ok: ok ? 1 : 0, note }); mark(ok ? 'ok' : 'no'); S.toast = (ok ? 'Đã đồng ý, ' : 'Đã không duyệt, ') + (xd ? 'tin ' : 'khoản ') + (ok ? 'đã đổi' : 'giữ nguyên'); shut(); render(); toast(); load(); }
-      catch (err) { if (/đã xử lý rồi/.test(err.message)) mark('ok'); shut(); render(); alertMsg(err.message); load(); }
+      const mark = (st) => { const x = (S.data.sx || []).find((o) => o.id === id); if (x) x.st = st; };
+      try { await api('sxDecide', { id, ok: ok ? 1 : 0, note }); mark(ok ? 'ok' : 'no'); S.toast = ok ? 'Đã đồng ý, khoản đã đổi' : 'Đã không duyệt, khoản giữ nguyên'; render(); toast(); load(); }
+      catch (err) { if (/đã xử lý rồi/.test(err.message)) mark('ok'); render(); alertMsg(err.message); load(); }
     }));
     root.querySelectorAll('[data-suadone]').forEach((b) => (b.onclick = async (e) => {
       e.stopPropagation(); if (b.disabled) return; b.disabled = true;
@@ -3989,7 +3942,6 @@
     },
     gopy() {
       const f = document.getElementById('addf'); if (f) f.onclick = openFeedback;
-      xdBind(document);
       document.querySelectorAll('[data-fbv]').forEach((b) => (b.onclick = () => { S.fbView = b.dataset.fbv; render(); }));
       document.querySelectorAll('[data-fbx]').forEach((b) => (b.onclick = (e) => { if (!e.target.closest('a')) openFbFix(b.dataset.fbx); }));
     },

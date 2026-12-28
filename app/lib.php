@@ -356,10 +356,6 @@ function sheet_data(bool $force = false): array
 /** Dự án chị đã xoá trên web (data/chienluoc.json · state.pdel): ẩn khỏi mọi phòng ngay, không chờ Sheets. */
 function proj_gone(array $d): array
 {
-    // Góp ý, sự cố chị đã cho xoá (app/xin-doi.php): Sheets giữ dòng, web ẩn theo mã
-    if ($gone = jload('xin_doi', [])['del'] ?? [])
-        foreach (['incidents' => 'Mã sự cố', 'feedback' => 'Mã góp ý'] as $l => $k)
-            if (!empty($d[$l])) $d[$l] = array_values(array_filter($d[$l], fn($r) => !isset($gone[(string) ($r[$k] ?? '')])));
     $st = jload('chienluoc', [])['state'] ?? [];
     // Chiến lược chị xoá (23/12): Sheets giữ dòng, tên thêm "[Đã xoá]" để lấy lại được; web ẩn theo mã hoặc theo tên
     if (!empty($d['strategy']['years'])) {
