@@ -3020,7 +3020,7 @@
     const canEd = (boss || mine) && !l._other && l['Trạng thái'] !== 'Đã hủy';
     const el = sheet(`<h2>Đơn nghỉ · ${esc(l['Người nghỉ'])}</h2>
       <div class="s">${esc(l['Từ ngày'])}${l['Đến ngày'] && l['Đến ngày'] !== l['Từ ngày'] ? ' – ' + esc(l['Đến ngày']) : ''} · ${esc(l['Số ngày'])} ngày · ${esc(l['Buổi'])}</div>
-      ${l['Lý do'] ? `<p>${esc(l['Lý do'])}</p>` : ''}<div class="s">${l['Gửi lúc'] ? 'Gửi lúc ' + esc(l['Gửi lúc']) + ' · ' : ''}${lateChip(l)}${chip(l['Trạng thái'])}${l['Người duyệt'] ? ' · ' + esc(l['Người duyệt']) : ''}</div>
+      ${l['Lý do'] ? `<p>${esc(l['Lý do'])}${boss && /^[\x00-\x7F]{4,}$/.test(l['Lý do']) ? ` <a class="small" target="_blank" rel="noopener" href="${esc('https://translate.google.com/?sl=auto&tl=vi&op=translate&text=' + encodeURIComponent(l['Lý do']))}">🌐 Dịch sang tiếng Việt</a>` : ''}</p>` : ''}<div class="s">${l['Gửi lúc'] ? 'Gửi lúc ' + esc(l['Gửi lúc']) + ' · ' : ''}${lateChip(l)}${chip(l['Trạng thái'])}${l['Người duyệt'] ? ' · ' + esc(l['Người duyệt']) : ''}</div>
       ${boss && !/Đã hủy/.test(l['Trạng thái']) ? `<label class="form" style="margin-top:12px">Ghi chú (không bắt buộc)<input id="lnote" maxlength="300"></label>
         <div class="row" style="margin-top:12px"><button class="btn" data-ld="Đã duyệt">✓ Duyệt</button><button class="btn ghost" data-ld="Không duyệt">Không duyệt</button></div>` : ''}
       ${canEd ? '<div class="row" style="margin-top:12px"><button class="btn ghost" data-led="1">✏️ Sửa đơn</button><button class="btn ghost" data-ldel="1">🗑 Xoá đơn</button></div>' : ''}
