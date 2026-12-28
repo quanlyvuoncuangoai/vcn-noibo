@@ -132,6 +132,7 @@ kbd{font:600 11px/1 ui-monospace,Menlo,monospace;background:rgba(0,0,0,.12);bord
 @media (min-width:701px) and (max-width:1300px){.top{flex-wrap:wrap;row-gap:6px}.top .tabs{order:9;flex:1 1 100%;margin-left:0!important;flex-wrap:nowrap}.tact{margin-left:auto}}
 @media (min-width:701px) and (max-width:1300px){.top{gap:6px;padding:6px 8px}.top>div:nth-child(2) small{display:none}.top h1{font-size:15px}.top .tabs{margin-left:2px}.top .tabs a,.more>summary{padding:6px 8px;font-size:13px}.top .scanb{padding:0 9px;font-size:13px}.top .scanb kbd{display:none}}
 .hq{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.hq .kc.low{border-color:var(--red);background:var(--red-2)}
+.it .preo{display:inline-block;margin:2px 0;padding:1px 8px;border-radius:999px;background:#fde7c2;color:#8a4b00;font-weight:700;font-size:11px}
 </style></head><body>
 <div class="wrap" id="app"><div class="box"><p class="muted">Đang mở quầy…</p></div></div>
 <iframe id="pf" title="In bill" style="position:absolute;width:0;height:0;border:0;left:-9999px"></iframe>
@@ -440,7 +441,7 @@ function vSell() {
       <div class="srch"><input id="q" placeholder="Tìm món (F2), hoặc quét mã món / mã vé / mã ưu đãi rồi Enter" value="${esc(UI.q)}" autocomplete="off"><button class="btn gh" data-custom title="Thêm sản phẩm mới vào danh sách, hoặc món bán một lần">＋ Món mới</button></div>
       ${vBookStrip()}
       <div class="chips"><button data-cat="" class="${!UI.cat ? 'on' : ''}" title="${esc(hourHint())}">Tất cả · ${esc(hourHint())}</button>${cats.map((c) => `<button data-cat="${esc(c)}" class="${UI.cat === c ? 'on' : ''}">${esc(c)}</button>`).join('')}</div>
-      <div class="grid">${items.map((x) => `<button class="it${cnt[x.id] ? ' has' : ''}" data-add="${esc(x.id)}" data-c="${catPic(x)[1]}"><div class="pic" aria-hidden="true">${catPic(x)[0]}</div><b>${esc(x.name)}</b>${(x.parts || []).length ? `<small class="muted">gồm ${esc(partsTxt(x.parts))}</small>` : ''}<span>${priceTxt(x)}</span>${cnt[x.id] ? `<i class="q">× ${cnt[x.id]}</i>` : ''}</button>`).join('') || '<div class="empty">Không có món khớp.</div>'}</div>
+      <div class="grid">${items.map((x) => `<button class="it${cnt[x.id] ? ' has' : ''}" data-add="${esc(x.id)}" data-c="${catPic(x)[1]}"><div class="pic" aria-hidden="true">${catPic(x)[0]}</div><b>${esc(x.name)}</b>${preOrder(x) ? '<small class="preo">⏰ Đặt trước</small>' : ''}${(x.parts || []).length ? `<small class="muted">gồm ${esc(partsTxt(x.parts))}</small>` : ''}<span>${priceTxt(x)}</span>${cnt[x.id] ? `<i class="q">× ${cnt[x.id]}</i>` : ''}</button>`).join('') || '<div class="empty">Không có món khớp.</div>'}</div>
     </div>${vCart()}</div>`;
 }
 /* Món xếp theo giờ trong ngày (chị duyệt 21/12): sáng vé, combo lên đầu; 10h–13h món ăn, nước; chiều nước, đồ thuê, workshop. */
@@ -475,7 +476,7 @@ function vSellPhone() {
     const cats = D.cats.filter((k) => (D.menu || []).some((x) => sellable(x) && x.cat === k));
     return ordBar() + bar + custLine(c) + `<div class="box"><div class="srch"><input id="q" placeholder="Tìm món, hoặc gõ mã rồi Enter" value="${esc(UI.q)}" autocomplete="off"><button class="btn gh" data-custom title="Thêm sản phẩm">＋</button></div>
       <div class="chips"><button data-cat="" class="${!UI.cat ? 'on' : ''}">Tất cả</button>${cats.map((k) => `<button data-cat="${esc(k)}" class="${UI.cat === k ? 'on' : ''}">${esc(k)}</button>`).join('')}</div>
-      <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">${items.map((x) => `<button class="it" data-add="${esc(x.id)}" data-c="${catPic(x)[1]}"><div class="pic" aria-hidden="true">${catPic(x)[0]}</div><b>${esc(x.name)}</b>${(x.parts || []).length ? `<small class="muted">gồm ${esc(partsTxt(x.parts))}</small>` : ''}<span>${priceTxt(x)}</span>${cnt[x.id] ? `<i class="q">× ${cnt[x.id]}</i>` : ''}</button>`).join('') || '<div class="empty">Không có món khớp.</div>'}</div>
+      <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">${items.map((x) => `<button class="it" data-add="${esc(x.id)}" data-c="${catPic(x)[1]}"><div class="pic" aria-hidden="true">${catPic(x)[0]}</div><b>${esc(x.name)}</b>${preOrder(x) ? '<small class="preo">⏰ Đặt trước</small>' : ''}${(x.parts || []).length ? `<small class="muted">gồm ${esc(partsTxt(x.parts))}</small>` : ''}<span>${priceTxt(x)}</span>${cnt[x.id] ? `<i class="q">× ${cnt[x.id]}</i>` : ''}</button>`).join('') || '<div class="empty">Không có món khớp.</div>'}</div>
       <div class="pbar"><div class="t"><span class="sm muted">${n ? n + ' món' : 'Chưa chọn món'}</span><b>${vnd(t.sub)}</b></div><button class="btn" data-step="3" ${n ? '' : 'disabled'}>Tính tiền →</button></div></div>`;
   }
   const P = UI.p1 || (UI.p1 = { name: '', table: '', phone: '' }), W = D.walkins || [], G = D.groups || [];
@@ -857,7 +858,10 @@ function printDraft() {
 }
 
 /* ---------- thao tác ---------- */
-function addItem(id) { const c = cart(), l = c.lines.find((x) => x.id === id && !x.note); if (l) l.qty++; else c.lines.push({ id, qty: 1 }); keep(); render(); }
+/* 28/12 góp ý Duy: món, combo có gà nướng chỉ nhận đặt trước. Quầy vẫn bán được trong ngày, nhưng nhắc hỏi giờ lấy và báo bếp xem còn gà. */
+const preOrder = (x) => !!x && /ga nuong/.test(fold([x.name].concat((x.parts || []).map((p) => p.n)).join(' ')));
+function addItem(id) { const c = cart(), l = c.lines.find((x) => x.id === id && !x.note); if (l) l.qty++; else c.lines.push({ id, qty: 1 }); keep(); render();
+  if (preOrder(MENU()[id]) && !c.serve) { toast('Gà nướng nhận đặt trước: hỏi khách giờ lấy. Bán trong ngày thì hỏi bếp còn gà không.', 1); setTimeout(() => { const b = document.querySelector('[data-srvbox]'); if (b && !document.querySelector('.ov')) b.click(); }, 50); } }
 document.addEventListener('click', (e) => { document.querySelectorAll('details.more[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }); });
 document.addEventListener('click', async (e) => {
   const t = e.target.closest('button,[data-ord],[data-note]'); if (!t) return;
