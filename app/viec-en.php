@@ -143,6 +143,23 @@ function ve_reports(array $u, array &$miss): array
     return $out;
 }
 
+/** Xin nghỉ (chị giao 28/12): đơn của chính người này, luật nghỉ sát ngày, và ai khác đã xin nghỉ (chỉ tên, ngày). Gửi, huỷ đơn qua api.php a=leave, leaveDel như trang tiếng Việt. */
+function ve_leave(array $u, array &$miss): array
+{
+    $mine = []; $off = []; $today = ob_now()->format('Y-m-d');
+    foreach (sheet_data(false)['leaves'] ?? [] as $l) {
+        $st = (string) ($l['Trạng thái'] ?? ''); $a = kp_iso((string) ($l['Từ ngày'] ?? '')); $b = kp_iso((string) ($l['Đến ngày'] ?? '')) ?: $a;
+        if ($a === '' || $st === 'Đã hủy') continue;
+        $x = ['from' => $a, 'to' => $b, 'half' => (string) ($l['Buổi'] ?? '')]; $name = trim((string) ($l['Người nghỉ'] ?? ''));
+        if ($name !== $u['name']) { if ($b >= $today && in_array($st, ['Đã duyệt', 'Chờ duyệt'], true)) $off[] = $x + ['name' => $name]; continue; }
+        $note = trim((string) ($l['Ghi chú duyệt'] ?? '')); if ($note === 'Chị ghi hộ') $note = '';
+        $mine[] = $x + ['code' => (string) ($l['Mã'] ?? ''), 'status' => $st, 'reason' => (string) ($l['Lý do'] ?? ''), 'note' => $note === '' ? null : ve_pair($note, $miss)];
+    }
+    usort($mine, fn($p, $q) => $q['from'] <=> $p['from']);
+    $c = qv_leave_view($u);
+    return ['mine' => array_slice($mine, 0, 15), 'off' => $off, 'days' => $c['days'], 'max' => $c['max'], 'used' => (int) (((array) $c['used'])[$u['name']] ?? 0)];
+}
+
 /** Dữ liệu cho work.php. $ai: nhờ AI dịch câu còn thiếu trước khi trả (chậm, trang gọi lần hai ở nền). */
 function ve_view(array $u, bool $ai, bool $force): array
 {
@@ -154,10 +171,10 @@ function ve_view(array $u, bool $ai, bool $force): array
     // Việc hằng ngày có khung giờ ở đầu tên ("07:00 …") thì xếp theo giờ (chị dặn 23/12)
     $hour = fn($t) => preg_match('/^\s*(\d{1,2}):(\d{2})/', (string) ($t['Công việc'] ?? ''), $m) ? sprintf('%02d:%s', $m[1], $m[2]) : '99';
     usort($src, fn($a, $b) => strcmp($hour($a), $hour($b)));
-    $build = function () use ($src, $u): array { $miss = []; $l = array_map(function ($t) use (&$miss) { return ve_task($t, $miss); }, $src); $r = ve_reports($u, $miss); return [$l, $r, array_keys($miss)]; };
-    [$list, $reps, $miss] = $build();
-    if ($ai && $miss && ve_translate($miss)) [$list, $reps, $miss] = $build();
-    return ['tasks' => $list, 'missing' => count($miss), 'reports' => $reps, 'guests' => guests_today($u, sheet_data(false)), 'doan' => doan_days(sheet_data(false))];
+    $build = function () use ($src, $u): array { $miss = []; $l = array_map(function ($t) use (&$miss) { return ve_task($t, $miss); }, $src); $r = ve_reports($u, $miss); $n = ve_leave($u, $miss); return [$l, $r, $n, array_keys($miss)]; };
+    [$list, $reps, $leave, $miss] = $build();
+    if ($ai && $miss && ve_translate($miss)) [$list, $reps, $leave, $miss] = $build();
+    return ['tasks' => $list, 'missing' => count($miss), 'reports' => $reps, 'leave' => $leave, 'guests' => guests_today($u, sheet_data(false)), 'doan' => doan_days(sheet_data(false))];
 }
 
 /** Điểm KPI của chính người này. */

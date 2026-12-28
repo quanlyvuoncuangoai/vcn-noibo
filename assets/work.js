@@ -2,7 +2,7 @@
    Báo cáo ghi qua api.php a=task, giống trang tiếng Việt, nên chị và Duy xem như bình thường. */
 (() => {
   const $app = document.getElementById('app');
-  const S = { user: null, csrf: '', tasks: [], reports: [], missing: 0, tab: '', tick: {}, open: '', kpi: null, ky: 'm' };
+  const S = { user: null, csrf: '', tasks: [], reports: [], leave: null, missing: 0, tab: '', tick: {}, open: '', kpi: null, ky: 'm' };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const today = () => { const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date()).split('-'); return new Date(+p[0], p[1] - 1, +p[2]); };
   const pdate = (s) => { const m = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; };
@@ -12,7 +12,8 @@
   /* ---------- máy chủ ---------- */
   const ERR = [[/Số điện thoại hoặc mã PIN/, 'Wrong phone number or PIN.'], [/Nhập sai nhiều lần/, 'Too many wrong tries. Please wait 15 minutes.'], [/Phiên đã cũ/, 'Please reload the page and try again.'],
     [/Cần đăng nhập/, 'Please sign in again.'], [/Không tìm thấy việc/, 'This task has changed. Please reload the page.'], [/quá 10MB/, 'This file is too big (over 10 MB).'],
-    [/Loại file/, 'This file type cannot be sent. Please send a photo.'], [/đính kèm/, 'Your account cannot send photos yet. Please tell Duy.'], [/chưa có quyền|bộ phận khác/, 'Your account cannot do this. Please tell Duy.']];
+    [/Loại file/, 'This file type cannot be sent. Please send a photo.'], [/đính kèm/, 'Your account cannot send photos yet. Please tell Duy.'], [/lần nghỉ sát ngày/, 'You have used all your short-notice days off this year. Pick a later date, or call the owner.'], [/Ngày nghỉ đã qua/, 'This date has passed. Please pick another day.'], [/tối đa 31 ngày/, 'You can ask for up to 31 days at a time.'], [/Không tìm thấy đơn nghỉ|Đơn này đã huỷ/, 'This request has changed. Please reload the page.'],
+    [/chưa có quyền|bộ phận khác/, 'Your account cannot do this. Please tell Duy.']];
   const enErr = (m) => { const x = ERR.find(([r]) => r.test(m || '')); return x ? x[1] : 'It did not work. Please try again, or tell Duy.'; };
   async function api(a, body, q = '') {
     let r, j;
@@ -162,6 +163,7 @@
   function render() {
     if (!S.user) return;
     if (S.open === '!inc' || S.open === '!fb') return reportForm(S.open.slice(1));
+    if (S.open === '!off') return leaveForm();
     if (S.open) return detail();
     const day = todays(), job = by('job'), rec = by('rec'), left = (a) => a.filter((t) => !isDone(t)).length;
     if (!S.tab) S.tab = day.length || !job.length ? 'day' : 'job';
@@ -175,7 +177,7 @@
     const n = picked().length, bar = S.tab === 'day' || (S.tab === 'rec' && rec.length);
     $app.innerHTML = `<main class="w"><div class="w-top"><img src="assets/logo.png" alt=""><h1>Hi ${esc(S.user.name)}<small>${fmt(today())}</small></h1><button class="btn ghost" id="wr">Refresh</button></div>
       <div class="w-tabs">${tabs.map(([k, t, c]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}" aria-pressed="${S.tab === k}">${t}<b>${c === null ? '' : c + ' left'}</b></button>`).join('')}</div>
-      ${canSend('inc') || canSend('fb') ? `<div class="w-say">${canSend('inc') ? '<button data-open="!inc">⚠️ Report a problem</button>' : ''}${canSend('fb') ? '<button data-open="!fb">💬 Send feedback</button>' : ''}</div>` : ''}
+      ${canSend('inc') || canSend('fb') || S.leave ? `<div class="w-say">${canSend('inc') ? '<button data-open="!inc">⚠️ Report a problem</button>' : ''}${canSend('fb') ? '<button data-open="!fb">💬 Send feedback</button>' : ''}${S.leave ? '<button data-open="!off">🌴 Ask for a day off</button>' : ''}</div>` : ''}
       ${S.user.noiquy ? '<div class="banner"><b>Please read the garden rules.</b> <a href="noi-quy.php?lang=en">Open, about 7 minutes</a></div>' : ''}
       ${bar ? '<p class="small muted" style="margin:0 0 10px">Tick what you have done, then press <b>Send report</b> before 9 pm. To add a photo, open the task.</p>' : ''}${visit}${body}
       <div class="w-foot">${S.user.lang === 'en' ? '' : '<button id="wdef">Always open in English</button>'}<button id="wnq">Garden rules</button><button id="wvi">Vietnamese version</button><button id="wout">Sign out</button></div></main>
@@ -270,6 +272,52 @@
     };
   }
 
+  /* ---------- xin nghỉ (chị giao 28/12). Luật giống openLeaveForm() ở app.js; máy chủ chặn ở qv_late_guard, qv_leave ---------- */
+  const HALF = [['Cả ngày', 'All day'], ['Sáng', 'Morning'], ['Chiều', 'Afternoon']];
+  const LST = { 'Chờ duyệt': ['Waiting for approval', 'amber'], 'Đã duyệt': ['Approved', 'green'], 'Không duyệt': ['Not approved', 'red'] };
+  const dIso = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; };
+  const span = (x) => fmt(dIso(x.from)) + (x.to > x.from ? ' – ' + fmt(dIso(x.to)) : '') + (x.half && x.half !== 'Cả ngày' ? ', ' + ((HALF.find(([v]) => v === x.half) || [])[1] || x.half).toLowerCase() : '');
+  const times = (n) => n === 1 ? '1 time' : n + ' times';
+  function leaveForm() {
+    const L = S.leave || { mine: [], off: [], days: 7, max: 3, used: 0 }, t0 = today(), soon = isoOf(addD(t0, L.days)), now = isoOf(t0); let half = 'Cả ngày';
+    $app.innerHTML = `<main class="w w-det"><button class="w-back" id="wb">‹ Back</button>
+      <div class="card"><h2>🌴 Ask for a day off</h2><p class="small muted" style="margin:8px 0 0">Please ask at least ${L.days} days before. If you ask later, it is short notice: you can do that ${times(L.max)} a year, and you have used ${L.used}.</p></div>
+      <form id="wf"><div class="card">
+        <div class="w-two"><label class="w-lab">First day<input id="wfr" class="w-in" type="date" required min="${now}" value="${soon}"></label>
+        <label class="w-lab">Last day<input id="wto" class="w-in" type="date" required min="${soon}" value="${soon}"></label></div>
+        <div id="wwarn" role="status"></div>
+        <p class="w-lab" style="margin-top:12px">How long each day?</p><div class="w-st w-st3" role="group">${HALF.map(([v, n]) => `<button type="button" data-half="${v}" class="${v === half ? 'on' : ''}" aria-pressed="${v === half}">${n}</button>`).join('')}</div>
+        <label class="w-lab" for="wtx" style="display:block;margin-top:14px">Why?</label><textarea id="wtx" maxlength="500" placeholder="For example: I need to see a doctor"></textarea>
+      </div><div id="wmsg" role="alert"></div>
+      <div class="w-bar"><button class="btn sun" id="wsave">Send request</button></div></form>
+      ${L.mine.length ? `<div class="card"><h2>My days off</h2><ul class="w-list">${L.mine.map((x) => { const s = LST[x.status] || [x.status, '']; return `<li><div class="w-t" style="cursor:default"><b>${esc(span(x))}</b><span class="small">${chip(s[0], s[1])}</span><div class="small">${esc(x.reason)}</div>${x.note ? `<div class="w-re"><p class="w-lab">Reply</p>${two(x.note, true)}</div>` : ''}</div>${x.to >= now && x.status !== 'Không duyệt' ? `<button class="w-more" data-cancel="${esc(x.code)}">Cancel</button>` : ''}</li>`; }).join('')}</ul></div>` : ''}</main>`;
+    const fr = document.getElementById('wfr'), to = document.getElementById('wto'), save = document.getElementById('wsave');
+    /** Báo nghỉ sát ngày và ai đã xin nghỉ trùng; trả true nếu không gửi được. */
+    const check = () => {
+      const n = fr.value ? dayN(dIso(fr.value), t0) : 99, late = n < L.days, left = L.max - L.used, end = to.value || fr.value;
+      const same = [...new Set(L.off.filter((x) => x.from <= end && x.to >= fr.value).map((x) => x.name))];
+      document.getElementById('wwarn').innerHTML = (late ? `<div class="msg err">${n <= 0 ? 'This is today' : n === 1 ? 'This is tomorrow' : `This is only ${n} days away`}, so it is short notice. ${left > 0 ? `After this you have <b>${times(left - 1)}</b> left this year.` : 'You have none left this year. Pick a later date, or call the owner.'}</div>` : '')
+        + (same.length ? `<p class="small" style="margin:8px 0 0">👥 Also off on these days: <b>${esc(same.join(', '))}</b></p>` : '');
+      save.disabled = late && left <= 0; return save.disabled;
+    };
+    fr.onchange = () => { to.min = fr.value; if (to.value < fr.value) to.value = fr.value; check(); };
+    to.onchange = check; check();
+    on('#wb', () => history.back());
+    on('[data-half]', (b) => { half = b.dataset.half; document.querySelectorAll('[data-half]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); });
+    on('[data-cancel]', async (b) => {
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to cancel'; return; }
+      b.disabled = true; b.textContent = 'Cancelling…';
+      try { await api('leaveDel', { code: b.dataset.cancel }); history.back(); toast('Your day off was cancelled.'); load(); } catch (e) { b.disabled = false; b.textContent = 'Cancel'; delete b.dataset.sure; toast(e.message); }
+    });
+    document.getElementById('wf').onsubmit = async (e) => {
+      e.preventDefault(); if (check()) return; const m = document.getElementById('wmsg'), reason = document.getElementById('wtx').value.trim(), dmy = (v) => v.split('-').reverse().join('/');
+      const fail = (t) => { m.innerHTML = `<div class="msg err">${esc(t)}</div>`; m.scrollIntoView({ block: 'center' }); save.disabled = false; save.textContent = 'Send request'; };
+      m.innerHTML = ''; if (reason.length < 3) return fail('Please write why you need the day off.');
+      save.disabled = true; save.textContent = 'Sending…';
+      try { await api('leave', { from: dmy(fr.value), to: dmy(to.value), half, reason }); history.back(); toast('Request sent. Please wait for approval.'); load(); } catch (err) { fail(err.message); }
+    };
+  }
+
   /* ---------- một việc ---------- */
   function detail() {
     const t = S.tasks.find((x) => x.code === S.open); if (!t) { S.open = ''; return render(); }
@@ -331,10 +379,10 @@
   /* ---------- tải ---------- */
   async function load(force) {
     try {
-      const d = await api('viecEn', null, force ? '&refresh=1' : ''); S.tasks = d.tasks; S.reports = d.reports || []; S.guests = d.guests; S.doan = d.doan; S.missing = d.missing; S.at = Date.now();
+      const d = await api('viecEn', null, force ? '&refresh=1' : ''); S.tasks = d.tasks; S.reports = d.reports || []; S.leave = d.leave; S.guests = d.guests; S.doan = d.doan; S.missing = d.missing; S.at = Date.now();
       if (!S.open) render();
       // Câu chưa có tiếng Anh: nhờ máy chủ dịch ở nền, xong thì hiện lại
-      if (S.missing && !S.asked) { S.asked = 1; const e = await api('viecEn', null, '&ai=1'); if (e.missing < S.missing) { S.tasks = e.tasks; S.reports = e.reports || []; S.missing = e.missing; if (!S.open) render(); } }
+      if (S.missing && !S.asked) { S.asked = 1; const e = await api('viecEn', null, '&ai=1'); if (e.missing < S.missing) { S.tasks = e.tasks; S.reports = e.reports || []; S.leave = e.leave; S.missing = e.missing; if (!S.open) render(); } }
     } catch (e) { if (S.user) { if (!S.tasks.length) $app.innerHTML = `<main class="w">${empty(esc(e.message))}<button class="btn" id="wr">Try again</button></main>`, on('#wr', () => load()); else { render(); toast(e.message); } } }
   }
   async function loadKpi() {
@@ -343,7 +391,7 @@
     if (S.tab === 'kpi' && !S.open) render();
   }
   function login(msg) {
-    S.open = ''; S.tasks = []; S.reports = []; S.kpi = null; S.tick = {}; S.asked = 0; S.tab = '';
+    S.open = ''; S.tasks = []; S.reports = []; S.leave = null; S.kpi = null; S.tick = {}; S.asked = 0; S.tab = '';
     $app.innerHTML = `<div class="login"><form class="card form" id="lf"><img src="assets/logo.png" alt="Vườn Của Ngoại"><h1>Staff sign in</h1>
       <label>Phone number<input name="phone" type="tel" autocomplete="username" required></label><label>PIN<input name="pin" class="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label>
       ${msg ? `<div class="msg err" role="alert">${esc(msg)}</div>` : ''}<button class="btn">Sign in</button></form></div>`;
