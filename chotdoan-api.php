@@ -488,19 +488,26 @@ try {
             if (!$chi && !in_array('vh', $roles, true)) cd_fail('Vận hành thêm hoạt náo viên', 403);
             $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 80);
             if (mb_strlen($name) < 2) cd_fail('Ghi tên hoạt náo viên');
+            $b['phone'] = preg_replace('/[^\d+ ]/', '', (string) ($b['phone'] ?? ''));
+            if ($b['phone'] !== '') {
+                if (!cd_tel_ok($b['phone'])) cd_fail('Số điện thoại chưa đúng: cần đủ 10 số, bắt đầu bằng 0');
+                $b['phone'] = norm_phone($b['phone']);
+                foreach (cd_hnv_all() as $y) if (norm_phone((string) ($y['phone'] ?? '')) === $b['phone']) cd_fail('Số này đang là của ' . $y['name'] . ' (' . $y['id'] . ')');
+            }
             $row = ob_locked(function () use ($b, $name, $by) {
                 $d = jload('hnv', []); $d['rows'] = $d['rows'] ?? [];
                 // Mã mới lớn hơn mọi mã đang có, cả mã HNV trong People OS (trước đây trùng mã People OS thì bạn mới che mất bạn cũ)
                 $n = 0; foreach (cd_hnv_all() as $x) if (preg_match('/^HNV-(\d+)$/', $x['id'] ?? '', $m)) $n = max($n, (int) $m[1]);
                 $x = ['id' => sprintf('HNV-%03d', $n + 1), 'name' => $name, 'phone' => preg_replace('/[^\d+ ]/', '', mb_substr((string) ($b['phone'] ?? ''), 0, 20)),
                     'skill' => mb_substr(trim((string) ($b['skill'] ?? '')), 0, 120), 'by' => $by, 'at' => ob_now()->format('Y-m-d H:i'), 'active' => true];
-                $d['rows'][] = $x; jsave('hnv', $d); return $x;
+                $d['rows'][] = $x; $d['log'][] = ['id' => $x['id'], 'name' => $name, 'by' => $by, 'at' => $x['at'], 't' => 'Thêm mới' . ($x['phone'] !== '' ? ' · ' . $x['phone'] : '')]; $d['log'] = array_slice($d['log'], -300);
+                jsave('hnv', $d); return $x;
             });
             // Ghi luôn vào People OS › Hoạt náo viên để Phòng Nhân sự và Vận hành dùng chung một danh sách
             require_once __DIR__ . '/app/nhansu.php';
             try { ns_save('hnv', ['Mã nhân sự' => $row['id']], ['Họ và tên' => $row['name'], 'Số điện thoại' => $row['phone'], 'Ngày bắt đầu' => ob_now()->format('d/m/Y'),
                 'Trạng thái' => 'Đang làm', 'Ghi chú cần thiết' => $row['skill'], 'Cập nhật lúc' => ob_stamp()], $by); } catch (Throwable $e) { /* People OS ghi sau */ }
-            cd_out(['ok' => true, 'h' => $row, 'hnv' => cd_hnv_all()]);
+            cd_out(['ok' => true, 'h' => $row, 'hnv' => cd_hnv_all(), 'hnvLog' => cd_hnv_log()]);
 
         // Chị chọn người nhận thưởng Vận hành và % (mặc định 1%); ghi luôn chính sách vào People OS › Thưởng theo bộ phận
         case 'vhbCfg':
@@ -606,20 +613,52 @@ try {
             if (!preg_match('/^[A-Za-z0-9_-]{1,30}$/', $id)) cd_fail('Thiếu mã hoạt náo viên');
             $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 80);
             if (mb_strlen($name) < 2) cd_fail('Ghi tên hoạt náo viên');
-            $f = ['name' => $name, 'phone' => preg_replace('/[^\d+ ]/', '', mb_substr((string) ($b['phone'] ?? ''), 0, 20)),
-                'skill' => mb_substr(trim((string) ($b['skill'] ?? '')), 0, 120), 'active' => !empty($b['active'])];
-            ob_locked(function () use ($id, $f, $by) {
-                $d = jload('hnv', []); $d['rows'] = $d['rows'] ?? []; $hit = false;
-                foreach ($d['rows'] as &$x) if (($x['id'] ?? '') === $id) { $x = array_merge($x, $f, ['eby' => $by, 'eat' => ob_now()->format('Y-m-d H:i')]); $hit = true; }
-                unset($x);
-                if (!$hit) {
-                    $known = false; foreach (cd_hnv_all() as $y) if (($y['id'] ?? '') === $id) $known = true;
-                    if (!$known) cd_fail('Không thấy hoạt náo viên ' . $id);
-                    $d['ov'][$id] = $f + ['eby' => $by, 'eat' => ob_now()->format('Y-m-d H:i')];
-                }
+            $phone = preg_replace('/[^\d+ ]/', '', mb_substr((string) ($b['phone'] ?? ''), 0, 20));
+            if ($phone !== '' && cd_tel_ok($phone)) $phone = norm_phone($phone);
+            $f = ['name' => $name, 'phone' => $phone, 'skill' => mb_substr(trim((string) ($b['skill'] ?? '')), 0, 120), 'active' => !empty($b['active'])];
+            $old = null; foreach (cd_hnv_all() as $y) if (($y['id'] ?? '') === $id) $old = $y;
+            if (!$old) cd_fail('Không thấy hoạt náo viên ' . $id);
+            if ($phone !== '' && $phone !== ($old['phone'] ?? '')) {
+                if (!cd_tel_ok($phone)) cd_fail('Số điện thoại chưa đúng: cần đủ 10 số, bắt đầu bằng 0');
+                foreach (cd_hnv_all() as $y) if ($y['id'] !== $id && norm_phone((string) ($y['phone'] ?? '')) === $phone) cd_fail('Số này đang là của ' . $y['name'] . ' (' . $y['id'] . ')');
+            }
+            $LB = ['name' => 'Tên', 'phone' => 'Số điện thoại', 'skill' => 'Ghi chú', 'active' => 'Trạng thái']; $chg = []; $txt = [];
+            $say = fn($k, $v) => $k === 'active' ? ($v ? 'Đang làm' : 'Đã nghỉ') : ((string) $v === '' ? '(trống)' : (string) $v);
+            foreach ($LB as $k => $l) { $was = $k === 'active' ? ($old[$k] ?? true) !== false : (string) ($old[$k] ?? ''); if ($was !== $f[$k]) { $chg[$k] = $f[$k]; $txt[] = $l . ': ' . $say($k, $was) . ' → ' . $say($k, $f[$k]); } }
+            if (!$chg) cd_out(['ok' => true, 'same' => true, 'hnv' => cd_hnv_all(), 'hnvLog' => cd_hnv_log()]);
+            // Ghi về People OS để đăng ký ca, Phòng Nhân sự và danh sách này là một (trước 28/12 bản sửa chỉ nằm trên web)
+            require_once __DIR__ . '/app/nhansu.php'; require_once __DIR__ . '/app/lichtv.php';
+            $kind = ns_pkind($id); $cols = [];
+            foreach (['name' => 'Họ và tên', 'phone' => 'Số điện thoại', 'skill' => 'Ghi chú cần thiết'] as $k => $c) if (isset($chg[$k])) $cols[$c] = $chg[$k];
+            if (isset($chg['active']) && $kind === 'hnv') $cols['Trạng thái'] = $f['active'] ? 'Đang làm' : 'Đã nghỉ';
+            if ($cols && $kind === 'hnv') $cols['Cập nhật lúc'] = ob_stamp();
+            $pid = ''; $warn = '';
+            if ($cols) try { $pid = (string) ns_save($kind, ['Mã nhân sự' => $id], $cols, $by)['id']; } catch (Throwable $e) { $warn = 'Đã lưu trên web, chưa gửi được People OS: ' . $e->getMessage(); }
+            ob_locked(function () use ($id, $f, $by, $old, $chg, $txt, $pid) {
+                $d = jload('hnv', []); $e = ['eby' => $by, 'eat' => ob_now()->format('Y-m-d H:i'), 'ts' => time(), 'pid' => $pid];
+                foreach ($d['rows'] ?? [] as $i => $x) if (($x['id'] ?? '') === $id) $d['rows'][$i] = array_merge($x, $f, $e);
+                $d['ov'][$id] = $f + $e;
+                $d['log'][] = ['id' => $id, 'name' => $f['name'], 'by' => $by, 'at' => $e['eat'], 't' => implode(' · ', $txt)]; $d['log'] = array_slice($d['log'], -300);
                 jsave('hnv', $d);
+                if (!isset($chg['name'])) return;
+                // Đổi tên thì các ca và vai trò từ hôm nay trở đi đổi theo
+                $was = (string) $old['name']; $now = ob_now()->format('Y-m-d'); $sw = fn($L) => array_values(array_unique(array_map(fn($n) => $n === $was ? $f['name'] : $n, (array) $L)));
+                $g = jload('vhb_glob', []); $hit = false;
+                foreach ($g['orders'] ?? [] as $i => $o) {
+                    if (($o['date'] ?? '') < $now || !in_array($was, $o['names'] ?? [], true)) continue;
+                    $o['names'] = $sw($o['names']); foreach ($o['reg'] ?? [] as $j => $r) if (($r['sys'] ?? '') === $was) $o['reg'][$j]['sys'] = $f['name'];
+                    $g['orders'][$i] = $o; $hit = true;
+                    if (($o['st'] ?? '') !== 'Huỷ') { ltv_later($o, $was, 'Đã bỏ', $by); ltv_later($o, $f['name'], 'Đã xếp', $by); }
+                }
+                if ($hit) jsave('vhb_glob', $g);
+                foreach (glob(DATA . '/vhb_20*.json') ?: [] as $p) {
+                    $n = basename($p, '.json'); if (substr($n, 4) < $now) continue;
+                    $v = jload($n, []); $nv = array_map($sw, (array) ($v['slot'] ?? []));
+                    if ($nv !== ($v['slot'] ?? [])) { $v['slot'] = $nv; jsave($n, $v); }
+                }
             });
-            cd_out(['ok' => true, 'hnv' => cd_hnv_all()]);
+            ltv_flush();
+            cd_out(['ok' => true, 'hnv' => cd_hnv_all(), 'hnvLog' => cd_hnv_log(), 'warn' => $warn]);
 
         // Thông tin vườn in trên mọi phiếu và dùng cho mã QR chuyển khoản (chị điền)
         case 'vuon':

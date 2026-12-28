@@ -300,20 +300,78 @@ function cd_hnv_all(): array
 {
     // 19/12: People OS (Phòng Nhân sự) là danh sách gốc. Trước đây bạn nhập ở web (em A, em B) trùng mã che mất bạn thật Duy đã sửa trong People OS.
     $out = []; $seen = []; $H = jload('hnv', []); $ov = $H['ov'] ?? [];
-    $c = jload('nhansu-cache', [])['d'] ?? [];
+    $nc = jload('nhansu-cache', []); $c = $nc['d'] ?? []; $web = [];
+    foreach ($H['rows'] ?? [] as $x) $web[(string) ($x['id'] ?? '')] = $x;
     foreach (array_merge($c['hnv'] ?? [], $c['staff'] ?? []) as $p) {
         $id = trim((string) ($p['Mã nhân sự'] ?? ''));
         if ($id === '' || isset($seen[$id]) || !(str_starts_with($id, 'HNV-') || ($p['Mã vị trí chính'] ?? '') === 'VT05')) continue;
-        if (preg_match('/nghỉ|thôi/iu', (string) ($p['Trạng thái'] ?? ''))) continue;
+        $gone = preg_match('/nghỉ|thôi/iu', (string) ($p['Trạng thái'] ?? '')) === 1;
+        if ($gone && !str_starts_with($id, 'HNV-')) continue; // hoạt náo viên đã nghỉ vẫn hiện (active = false) để Vận hành cho làm lại
         $seen[$id] = 1;
-        $x = ['id' => $id, 'name' => (string) ($p['Họ và tên'] ?? $id), 'phone' => (string) ($p['Số điện thoại'] ?? ''), 'skill' => (string) ($p['Ghi chú cần thiết'] ?? ''), 'active' => true, 'src' => 'People OS'];
-        // Vận hành sửa bạn People OS trên web: lưu bản sửa riêng (ov), không ghi đè People OS
-        if (isset($ov[$id]) && is_array($ov[$id])) $x = array_merge($x, array_intersect_key($ov[$id], array_flip(['name', 'phone', 'skill', 'active'])));
+        $tel = trim((string) ($p['Số điện thoại'] ?? '')); if (preg_match('/^[1-9]\d{8}$/', $tel)) $tel = '0' . $tel; // Sheets hay bỏ số 0 đầu
+        $x = ['id' => $id, 'name' => (string) ($p['Họ và tên'] ?? $id), 'phone' => $tel, 'skill' => (string) ($p['Ghi chú cần thiết'] ?? ''), 'active' => !$gone, 'src' => 'People OS'];
+        // Bản Vận hành sửa trên web dùng tới khi People OS đọc về đã có (28/12: sửa trên web ghi luôn về People OS)
+        $e = isset($ov[$id]) && is_array($ov[$id]) ? $ov[$id] : null;
+        // Trước 28/12, bạn thêm ở web rồi sửa thì bản sửa nằm trong rows và không hiện ra: lấy lại nếu đúng người đó
+        if (!$e && !empty($web[$id]['eat']) && mb_strtolower(trim((string) $web[$id]['name'])) === mb_strtolower(trim($x['name']))) $e = $web[$id];
+        if ($e && !cd_hnv_synced($e, (int) ($nc['at'] ?? 0))) $x = array_merge($x, array_intersect_key($e, array_flip(['name', 'phone', 'skill', 'active'])));
         $out[] = $x;
     }
     // Bạn mới Vận hành vừa thêm trên web, People OS chưa có (chờ đợt gửi)
     foreach (($H['rows'] ?? []) as $x) { $id = (string) ($x['id'] ?? ''); if ($id === '' || isset($seen[$id])) continue; $seen[$id] = 1; $out[] = $x; }
     return $out;
+}
+/** Bản sửa trên web đã có trong bản People OS vừa đọc chưa (gửi xong rồi mới đọc). Bản sửa cũ chưa từng gửi (không có pid) thì vẫn dùng. */
+function cd_hnv_synced(array $e, int $readAt): bool
+{
+    $pid = (string) ($e['pid'] ?? '');
+    if ($pid === '') return false;
+    $l = jload('outbox-log', [])[$pid] ?? null;
+    if ($l === null) return $readAt > (int) ($e['ts'] ?? 0) + 86400;
+    return !empty($l['sentAt']) && $readAt > (int) $l['sentAt'] + 5;
+}
+/** Lần thêm, sửa hoạt náo viên gần nhất (mới trước). */
+function cd_hnv_log(): array { return array_slice(array_reverse(jload('hnv', [])['log'] ?? []), 0, 40); }
+/** Số di động Việt Nam 10 số bắt đầu bằng 0. */
+function cd_tel_ok(string $p): bool { return preg_match('/^0[35789]\d{8}$/', norm_phone($p)) === 1; }
+/**
+ * Lịch nhân sự một tháng, thêm 6 ngày hai đầu để tuần vắt qua tháng vẫn đủ (chị dặn 28/12: Duy nhìn biết ngày nào có bao nhiêu người, bạn nào làm gì).
+ * Gộp ba nguồn: xếp theo vai trò (vhb_<ngày>.json slot), ca Đặt người (vhb_glob orders), hoạt náo viên xếp cho đoàn (khung chốt đoàn).
+ */
+function cd_staff_month(string $ym): array
+{
+    $D = []; $t0 = strtotime($ym . '-01 -6 day'); $t1 = strtotime(date('Y-m-t', strtotime($ym . '-01')) . ' +6 day');
+    $from = date('Y-m-d', $t0); $to = date('Y-m-d', $t1); $in = fn($d) => $d >= $from && $d <= $to;
+    $put = function (string $iso, string $n, string $r, array $x = []) use (&$D) {
+        if ($n === '') return;
+        $k = $n . '|' . $r; $o = $D[$iso]['p'][$k] ?? ['n' => $n, 'r' => $r, 'f' => '', 't' => '', 'd' => ''];
+        if (($x['f'] ?? '') !== '' && $o['f'] === '') { $o['f'] = $x['f']; $o['t'] = $x['t'] ?? ''; }
+        if (($x['d'] ?? '') !== '' && !str_contains($o['d'], $x['d'])) $o['d'] = trim($o['d'] . ', ' . $x['d'], ', ');
+        $D[$iso]['p'][$k] = $o;
+    };
+    for ($iso = $from; $iso <= $to; $iso = date('Y-m-d', strtotime($iso . ' +1 day'))) {
+        foreach ((array) (jload('vhb_' . $iso, [])['slot'] ?? []) as $z => $L) foreach ((array) $L as $p) $put($iso, (string) $p, (string) $z);
+    }
+    foreach (jload('vhb_glob', [])['orders'] ?? [] as $o) {
+        $iso = (string) ($o['date'] ?? '');
+        if (!$in($iso) || ($o['st'] ?? '') === 'Huỷ') continue;
+        foreach ($o['names'] ?? [] as $p) $put($iso, (string) $p, (string) $o['role'], ['f' => (string) ($o['from'] ?? ''), 't' => (string) ($o['to'] ?? ''), 'd' => (string) ($o['doan'] ?? '')]);
+        $hold = array_values(array_filter($o['reg'] ?? [], fn($r) => ($r['st'] ?? '') === 'hold'));
+        foreach ($hold as $r) $D[$iso]['hold'][] = ['n' => (string) (($r['sys'] ?? '') ?: ($r['n'] ?? '')), 'r' => (string) $o['role']];
+        $lack = (int) ($o['qty'] ?? 0) - count($o['names'] ?? []) - count($hold);
+        if ($lack > 0) $D[$iso]['lack'][(string) $o['role']] = ($D[$iso]['lack'][(string) $o['role']] ?? 0) + $lack;
+    }
+    $F = jload('close_flow', []); $names = []; foreach (cd_hnv_all() as $h) $names[(string) $h['id']] = (string) $h['name'];
+    $R = array_values($F['rows'] ?? []); foreach ($F['arch'] ?? [] as $A) foreach ((array) $A as $r) $R[] = $r;
+    foreach ($R as $r) {
+        if (!is_array($r)) continue;
+        $iso = substr((string) ($r['meta']['date'] ?? ''), 0, 10);
+        if (!$in($iso) || !empty($r['cancel'])) continue;
+        foreach ((array) ($r['cb']['d']['hnv'] ?? []) as $id) if (is_string($id)) $put($iso, $names[$id] ?? $id, 'HNV cho đoàn', ['d' => (string) ($r['meta']['name'] ?? '')]);
+    }
+    foreach ($D as &$x) $x['p'] = array_values($x['p'] ?? []);
+    unset($x); ksort($D);
+    return $D;
 }
 // Lịch hoạt động + phân công hoạt náo viên của đoàn → Operation OS tab "Phân công HNV"
 function cd_plan(string $cid, array $r, string $by): void

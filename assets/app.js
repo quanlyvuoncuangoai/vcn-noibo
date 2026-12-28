@@ -4262,19 +4262,24 @@
   const vbHnv=()=>(vb.data?.hnv||[]).filter(h=>h.active!==false).map(h=>h.name);
   // Danh sách hoạt náo viên: Vận hành thêm, sửa tên/SĐT/kỹ năng, cho nghỉ hoặc dùng lại (chị dặn 19/12)
   function vbHnvCard(){
-    const L=(vb.data?.hnv||[]).slice().sort((a,b)=>(b.active!==false)-(a.active!==false)||String(a.id).localeCompare(String(b.id)));
-    const row=h=>'<details class="vb-slip" data-hnvrow="'+esc(h.id)+'"'+(vb.hnvOpen===h.id?' open':'')+'><summary class="click"><b>'+esc(h.id)+'</b> · '+esc(h.name)+(h.phone?' · '+esc(h.phone):'')+(h.skill?' · <span class="muted">'+esc(h.skill)+'</span>':'')+(h.active===false?' <span class="chip red">đã nghỉ</span>':'')+(h.src==='People OS'?' <span class="chip">People OS</span>':'')+'</summary>'+
-      '<div class="vb-form"><label>Tên<input data-hf="name" value="'+esc(h.name)+'"></label><label>Số điện thoại<input data-hf="phone" inputmode="tel" value="'+esc(h.phone||'')+'"></label><label>Kỹ năng, ghi chú<input data-hf="skill" value="'+esc(h.skill||'')+'" placeholder="vẽ gốm, tiếng Anh…"></label><label class="vb-ck2"><input type="checkbox" data-hf="active" '+(h.active!==false?'checked':'')+'> Đang làm</label><button type="button" class="btn" data-hnvsave="'+esc(h.id)+'">Lưu</button></div></details>';
-    return '<div class="card"><h2>Danh sách hoạt náo viên · '+L.filter(h=>h.active!==false).length+' đang làm</h2><p class="small muted">Bấm tên để sửa. Bỏ tích "Đang làm" khi bạn nghỉ, bạn đó không còn hiện để xếp.</p>'+
+    const L=(vb.data?.hnv||[]).slice().sort((a,b)=>(b.active!==false)-(a.active!==false)||String(a.id).localeCompare(String(b.id))),log=vb.data?.hnvLog||[],bad=h=>h.active!==false&&!h.telOk;
+    // Chữ đang gõ giữ ở vb.hnvF để trang tự vẽ lại không mất
+    const v=(h,k)=>esc((vb.hnvF?.[h.id]||{})[k]??h[k]??''),on=h=>(vb.hnvF?.[h.id]||{}).active??(h.active!==false);
+    const row=h=>'<details class="vb-slip" data-hnvrow="'+esc(h.id)+'"'+(vb.hnvOpen===h.id?' open':'')+'><summary class="click"><b>'+esc(h.id)+'</b> · '+esc(h.name)+(h.phone?' · '+esc(h.phone):'')+(bad(h)?' <span class="chip red">'+(h.phone?'số chưa đúng':'chưa có số')+'</span>':'')+(h.skill?' · <span class="muted">'+esc(h.skill)+'</span>':'')+(h.active===false?' <span class="chip">đã nghỉ</span>':'')+'</summary>'+
+      '<div class="vb-form"><label>Tên<input data-hf="name" value="'+v(h,'name')+'"></label><label>Số điện thoại (10 số)<input data-hf="phone" inputmode="tel" value="'+v(h,'phone')+'"></label><label>Kỹ năng, ghi chú<input data-hf="skill" value="'+v(h,'skill')+'" placeholder="vẽ gốm, tiếng Anh…"></label><label class="vb-ck2"><input type="checkbox" data-hf="active" '+(on(h)?'checked':'')+'> Đang làm</label><button type="button" class="btn" data-hnvsave="'+esc(h.id)+'">Lưu</button></div></details>';
+    const nw={id:'new'},nb=L.filter(bad).length;
+    return '<div class="card" id="hnvCard"><h2>Danh sách hoạt náo viên · '+L.filter(h=>h.active!==false).length+' đang làm</h2><p class="small muted">Bấm tên để sửa rồi bấm Lưu. Bản sửa ghi luôn về People OS. Bỏ tích "Đang làm" khi bạn nghỉ.</p>'+
+      (nb?'<p class="small" style="color:var(--red);font-weight:700">'+nb+' bạn cần sửa số điện thoại. Số sai thì bạn đó đăng ký ca sẽ bị coi là người mới.</p>':'')+
       (L.length?L.map(row).join(''):'<div class="empty">Chưa có hoạt náo viên.</div>')+
-      '<details class="vb-slip"'+(vb.hnvOpen==='new'?' open':'')+' data-hnvrow="new"><summary class="click"><b>＋ Thêm hoạt náo viên</b></summary><div class="vb-form"><label>Tên<input data-hf="name" placeholder="Nguyễn Văn A"></label><label>Số điện thoại<input data-hf="phone" inputmode="tel"></label><label>Kỹ năng, ghi chú<input data-hf="skill"></label><button type="button" class="btn" data-hnvsave="new">Thêm</button></div></details></div>';
+      '<details class="vb-slip"'+(vb.hnvOpen==='new'?' open':'')+' data-hnvrow="new"><summary class="click"><b>＋ Thêm hoạt náo viên</b></summary><div class="vb-form"><label>Tên<input data-hf="name" value="'+v(nw,'name')+'" placeholder="Nguyễn Văn A"></label><label>Số điện thoại (10 số)<input data-hf="phone" inputmode="tel" value="'+v(nw,'phone')+'"></label><label>Kỹ năng, ghi chú<input data-hf="skill" value="'+v(nw,'skill')+'"></label><button type="button" class="btn" data-hnvsave="new">Thêm</button></div></details>'+
+      '<details class="vb-slip" data-hnvlog'+(vb.hnvLogOpen?' open':'')+'><summary class="click"><b>Đã sửa gì, ai sửa · '+log.length+'</b></summary>'+(log.length?log.map(x=>'<div class="vh-line"><b>'+esc(x.name)+'</b> <span class="small muted">'+esc(x.id)+' · '+esc(x.by)+' · '+esc(x.at)+'</span><div class="small">'+esc(x.t)+'</div></div>').join(''):'<div class="empty">Chưa có lần sửa nào được ghi.</div>')+'</details></div>';
   }
   async function vbHnvSave(id,box){
     const g=k=>box.querySelector('[data-hf="'+k+'"]'),name=(g('name')?.value||'').trim();
     if(name.length<2){S.toast='Ghi tên hoạt náo viên';toast();g('name')?.focus();return;}
     const body=id==='new'?{op:'hnvAdd',name,phone:g('phone')?.value||'',skill:g('skill')?.value||''}:{op:'hnvEdit',id,name,phone:g('phone')?.value||'',skill:g('skill')?.value||'',active:g('active')?.checked?1:0};
     try{const r=await fetch('chotdoan-api.php',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF':S.csrf},body:JSON.stringify(body)});const j=await r.json();if(!j.ok)throw Error(j.error||'Chưa lưu được');
-      S.toast=id==='new'?'Đã thêm '+name:'Đã lưu '+name;toast();vb.hnvOpen='';
+      S.toast=j.warn||(id==='new'?'Đã thêm '+name:j.same?'Chưa có gì thay đổi':'Đã lưu '+name);toast();vb.hnvOpen='';if(vb.hnvF)delete vb.hnvF[id];
       if(window.ChotDoan?.reload)try{window.ChotDoan.reload();}catch(e){}
       await vbLoad(true);}catch(e){S.toast=(S.toastBad = 1, e.message);toast();}
   }
@@ -4442,40 +4447,88 @@
     return '<div class="card"><h2>Biên bản cô ký · '+L.filter(x=>x.r.ky&&x.r.ky.done).length+'/'+L.length+'</h2><p class="small muted">Ký xong, ảnh biên bản tự vào tủ hồ sơ của trường và ghi Lịch sử tư vấn ở Customer OS.</p><div class="scroll"><table class="vbt"><thead><tr><th>Đoàn</th><th>Ngày</th><th>Bé dự kiến</th><th>Bé đã xác nhận</th><th>Cô ký</th><th>Ảnh biên bản</th></tr></thead><tbody>'+
       L.map(({cid,r,m})=>{const k=r.ky||{},dn=r.ngay&&r.ngay.done;return '<tr><td><b>'+esc(m.name||cid)+'</b></td><td>'+esc(m.date?ddmm(new Date(m.date)):'')+'</td><td class="num">'+esc(m.kids||'')+'</td><td class="num">'+(k.done?'<b>'+esc(k.kids??'')+'</b>':'')+'</td><td>'+(k.done?'<span class="chip green">✓ '+esc(k.by||'Đã ký')+' · '+esc(k.at||'')+'</span>':dn?'<span class="chip red">Chờ cô ký</span>':'<span class="muted small">Chưa tới ngày đón</span>')+'</td><td>'+(k.doc?'<a href="'+esc(k.doc)+'" target="_blank" rel="noopener">Xem ảnh ↗</a>':'')+'</td></tr>';}).join('')+'</tbody></table></div></div>';
   }
-  function vbStaff(){
-    const iso=vbIso(),day=vb.data?.day||{slot:{}},st=vb.data?.staff||[],hnv=vbHnv();
-    const teams=[...new Set(st.flatMap(p=>p.depts&&p.depts.length?p.depts:['Chưa có bộ phận']))];
-    if(!['Tất cả','Hoạt náo viên',...teams].includes(vb.team))vb.team='Tất cả';
-    const pool=[...st.map(p=>({name:p.name,team:(p.depts||[]).join(', ')||'Chưa có bộ phận'})),...hnv.filter(n=>!st.some(p=>fold(p.name)===fold(n))).map(n=>({name:n,team:'Hoạt náo viên'}))];
-    const show=pool.filter(p=>vb.team==='Tất cả'||p.team.split(', ').includes(vb.team));
-    const zones=[...new Set([...VB_ROLE,...Object.keys(day.slot||{}).filter(z=>(day.slot[z]||[]).length)])];
-    const placed=new Set(zones.flatMap(z=>day.slot[z]||[])),free=show.filter(p=>!placed.has(p.name)&&!vbOff(p.name,iso));
-    const week=vhDay(vbDate(),-((vbDate().getDay()+6)%7)),days=Array.from({length:7},(_,i)=>vhDay(week,i));
-    const offW=pool.filter(p=>days.some(x=>vbOff(p.name,vhIso(x))));
-    const TA=vbTeamTasks().filter(t=>t['Loại']==='Việc giao'),TT=TA.filter(t=>taskGroup(t)!=='Làm vườn'),byP={};TT.forEach(t=>{const k=t['Người làm']||'Chưa có người';(byP[k]=byP[k]||[]).push(t);});
-    const taskCard='<div class="card"><div class="vh-row" style="justify-content:space-between"><h2 style="margin:0">Điều phối việc · '+TT.length+' việc đang mở</h2><button type="button" class="btn" data-vbgiao="1">＋ Giao việc</button></div><p class="small muted">Việc Task OS của đội theo từng người. Việc chị Thương giao có dấu vàng.</p><p style="margin:0 0 8px"><a class="btn ghost" href="#phong-lamvuon">🌱 Mở Phòng Làm vườn · '+(TA.length-TT.length)+' việc giao</a></p>'+
-      (TT.length?Object.entries(byP).sort((a,b)=>b[1].length-a[1].length).map(([n,L])=>'<details class="vb-slip"><summary class="click"><b>'+esc(n)+'</b> · '+L.length+' việc'+(L.some(vbHuong)?' <span class="chip sun">chị Thương giao</span>':'')+(vbOff(n,iso)?' <span class="chip red">nghỉ hôm nay</span>':'')+'</summary>'+list(L,taskLi,'')+'</details>').join(''):'<div class="empty">Đội không còn việc đang mở.</div>')+'</div>';
-    return taskCard+'<div class="vh-row">'+['Tất cả','Hoạt náo viên',...teams].map(x=>'<button type="button" class="btn '+(x===vb.team?'':'ghost')+'" data-vbteam="'+esc(x)+'">'+esc(x)+'</button>').join('')+'<a class="btn ghost" href="'+PEOPLE_URL+'" target="_blank" rel="noopener">Mở People OS</a><a class="btn ghost" href="#nghi">Lịch nghỉ</a></div>'+
-      vbOrderCard()+
-      '<div class="card"><h2>Xếp người theo vai trò · '+esc(fdate(vbDate()))+'</h2><div class="vb-map">'+zones.map(z=>'<div class="vb-zone '+((day.slot[z]||[]).length?'ok':'')+'"><b>'+esc(z)+' <button type="button" class="btn ghost" style="padding:0 8px;min-height:0;font-size:12px" aria-label="Xếp người làm '+esc(z)+'" data-vbzone="'+esc(z)+'">＋</button></b><div>'+((day.slot[z]||[]).map(n=>'<span class="vb-person">'+esc(n)+'<button type="button" aria-label="Bỏ '+esc(n)+'" data-vbun="'+esc(z)+'|'+esc(n)+'">×</button></span>').join('')||'<small class="muted">Chưa có ai</small>')+'</div></div>').join('')+'</div>'+
-      '<div class="vb-form"><label>Người ('+esc(vb.team)+')<input id="vbP" list="vbPL" placeholder="Gõ tên hoặc chọn" autocomplete="off"><datalist id="vbPL">'+free.map(p=>'<option value="'+esc(p.name)+'">'+esc(p.team)+'</option>').join('')+'</datalist></label><label>Làm<select id="vbZ">'+zones.map(z=>'<option>'+esc(z)+'</option>').join('')+'</select></label><button type="button" class="btn" data-vbplace="1">Xếp</button></div>'+
+  /* Điều phối việc (chị dặn 28/12): bỏ thẻ việc đang mở, thay bằng lịch tháng ngày nào có ai; Đặt người, Lịch nhân sự hôm nay,
+     Xếp theo vai trò thành tab cạnh "Tất cả"; các tab bộ phận dùng cùng một danh sách người và cùng một lịch. */
+  const VB_ST=[['Tất cả','Tất cả'],['@dat','Đặt người'],['@ngay','Lịch nhân sự hôm nay'],['@vai','Xếp theo vai trò']];
+  const vbHnvRole=r=>/hnv|hoạt náo/i.test(r),vbRole=r=>vbHnvRole(r)?'Hoạt náo viên':r;
+  const vbMDay=iso=>(vb.data?.month||{})[iso]||{};
+  /** Nghỉ trong ngày: đơn nghỉ hoặc ngày nghỉ cố định trong tuần (People OS). */
+  const vbFix=(p,iso)=>String(p.off||'').toUpperCase().split(/[,;\s]+/).includes(['CN','T2','T3','T4','T5','T6','T7'][new Date(iso+'T00:00:00').getDay()]);
+  const vbOut=(p,iso)=>vbOff(p.name,iso)?'Nghỉ':vbFix(p,iso)?'Nghỉ cố định':'';
+  /** Mọi người Vận hành điều phối, mỗi người một dòng, kèm (các) nhóm: bộ phận gọi như trang Việc, hoạt náo viên, và người chỉ có trong ca là Thời vụ. */
+  function vbPool(){
+    const st=vb.data?.staff||[],hnv=vbHnv(),P=st.map(p=>({name:p.name,off:p.off,teams:[...new Set((p.depts||[]).map(teamName))]}));
+    P.forEach(p=>{if(hnv.some(n=>fold(n)===fold(p.name)))p.teams.push('Hoạt náo viên');if(!p.teams.length)p.teams=['Chưa có bộ phận'];});
+    const has=n=>P.some(p=>fold(p.name)===fold(n));
+    hnv.forEach(n=>{if(!has(n))P.push({name:n,teams:['Hoạt náo viên']});});
+    Object.values(vb.data?.month||{}).forEach(d=>(d.p||[]).forEach(x=>{if(!has(x.n))P.push({name:x.n,teams:[vbHnvRole(x.r)?'Hoạt náo viên':'Thời vụ']});}));
+    return P;
+  }
+  /** Người trong ngày theo vai trò: [[vai trò, [người…]], …], hoạt náo viên lên đầu. */
+  function vbByRole(iso,ok){const o={};(vbMDay(iso).p||[]).filter(x=>!ok||ok(x)).forEach(x=>{const k=vbRole(x.r);(o[k]=o[k]||[]).push(x);});
+    return Object.entries(o).sort((a,b)=>vbHnvRole(b[0])-vbHnvRole(a[0])||LO_ROLE().indexOf(a[0])-LO_ROLE().indexOf(b[0]));}
+  const vbNames=L=>[...new Set(L.map(x=>x.n))];
+  const vbCount=(iso,ok)=>vbNames((vbMDay(iso).p||[]).filter(x=>!ok||ok(x))).length;
+  /** Tên gọi trong ô lịch: chữ cuối; hai bạn trùng tên gọi thì lấy hai chữ. */
+  function vbShort(){const c={};vbPool().forEach(p=>{const k=fold(p.name.trim().split(/\s+/).pop());c[k]=(c[k]||0)+1;});return n=>{const w=n.trim().split(/\s+/);return c[fold(w[w.length-1])]>1?w.slice(-2).join(' '):w[w.length-1];};}
+  function vbMonthCard(ok,label){
+    const sh=vbShort(),now=vhIso(today()),P=vbPool().filter(p=>!label||p.teams.includes(label));
+    return '<div class="card"><h2>Lịch nhân sự'+(label?' · '+esc(label):'')+'</h2><p class="small muted">Mỗi ngày: bao nhiêu người đã xếp, ai làm gì. Gộp cả ca Đặt người, người xếp theo vai trò và hoạt náo viên của đoàn. Bấm vào ngày để xem đủ.</p>'+
+      loGrid(k=>{const R=vbByRole(k,ok),n=vbCount(k,ok),lack=label?0:Object.values(vbMDay(k).lack||{}).reduce((a,x)=>a+x,0),off=P.filter(p=>vbOff(p.name,k));
+        return {t:n+' người'+(lack?', thiếu '+lack:''),h:(n?'<em class="lo-n">'+n+'<u> người</u></em>':'')+R.slice(0,5).map(([r,L])=>'<span class="lo-r" style="border-color:'+loColor(r)+'"><b>'+esc(r)+':</b> '+esc(vbNames(L).map(sh).join(', '))+'</span>').join('')+(R.length>5?'<span class="lo-r">và '+(R.length-5)+' vai trò nữa</span>':'')+
+          (lack?'<span class="lo-r bad"><b>Thiếu '+lack+'</b></span>':'')+(off.length?'<span class="lo-r off"><b>Nghỉ:</b> '+esc(off.map(p=>sh(p.name)).join(', '))+'</span>':'')};},'lo-ns')+'</div>';
+  }
+  /** Danh sách tổng một ngày: vai trò, hai chấm, tên các bạn. */
+  function vbDayCard(ok,label){
+    const iso=vbIso(),m=vbMDay(iso),R=vbByRole(iso,ok),P=vbPool().filter(p=>!label||p.teams.includes(label)),busy=new Set((m.p||[]).map(x=>fold(x.n))),off=P.filter(p=>vbOut(p,iso)),free=P.filter(p=>!busy.has(fold(p.name))&&!vbOut(p,iso)),lack=label?[]:Object.entries(m.lack||{}),hold=label&&label!=='Hoạt náo viên'?[]:(m.hold||[]).filter(h=>!label||vbHnvRole(h.r));
+    const line=(k,c,h)=>'<div class="lo-d" style="border-color:'+c+'"><b>'+k+'</b><div>'+h+'</div></div>';
+    return '<div class="card" id="nsDay"><h2>'+(iso===vhIso(today())?'Hôm nay, ':'')+esc(fdate(vbDate()))+' · '+vbCount(iso,ok)+' người'+(label?' '+esc(label):'')+'</h2>'+
+      (R.length?R.map(([r,L])=>line(esc(r)+': '+vbNames(L).length,loColor(r),vbNames(L).map(n=>{const X=L.filter(x=>x.n===n),d=X.map(x=>[x.r!==r?x.r:'',x.f?x.f+(x.t?' đến '+x.t:''):'',x.d].filter(Boolean).join(', ')).filter(Boolean).join(' · ');return '<span class="lo-who"><b>'+esc(n)+'</b>'+(d?' <small>'+esc(d)+'</small>':'')+(vbOff(n,iso)?' <span class="chip red">có đơn nghỉ</span>':'')+'</span>';}).join(''))).join(''):'<div class="empty">Ngày này chưa xếp ai'+(label?' ở '+esc(label):'')+'.</div>')+
+      (hold.length?line('Bạn mới chờ gọi: '+hold.length,'#e2a29b',esc(hold.map(h=>h.n+' ('+h.r+')').join(', '))):'')+
+      (lack.length?line('Còn thiếu: '+lack.reduce((a,x)=>a+x[1],0),'var(--red)',esc(lack.map(([r,n])=>r+' '+n+' bạn').join(', '))):'')+
+      (off.length?line('Nghỉ: '+off.length,'#c9bfb4',esc(off.map(p=>p.name+(vbFix(p,iso)&&!vbOff(p.name,iso)?' (nghỉ cố định)':'')).join(', '))):'')+
+      (free.length?line('Chưa xếp việc: '+free.length,'#efe7dc','<span class="muted">'+esc(free.map(p=>p.name).join(', '))+'</span>'):'')+
+      '<p class="vh-row" style="margin-bottom:0"><button type="button" class="btn ghost sm" data-vbteam="@dat">Đặt người ngày này</button><button type="button" class="btn ghost sm" data-vbteam="@vai">Xếp theo vai trò</button></p></div>';
+  }
+  function vbWeekCard(){
+    const P=vbPool(),w0=vhDay(vbDate(),-((vbDate().getDay()+6)%7)),days=Array.from({length:7},(_,i)=>vhDay(w0,i)),sel=vbIso(),rows=P.map(p=>({p,c:days.map(x=>{const k=vhIso(x),L=(vbMDay(k).p||[]).filter(y=>fold(y.n)===fold(p.name));return {k,r:[...new Set(L.map(y=>y.r))],o:vbOut(p,k)};})})).filter(x=>x.c.some(y=>y.r.length||y.o));
+    return '<div class="card"><h2>Tuần này · ai làm ngày nào</h2>'+(rows.length?'<div class="scroll"><table class="vbt"><thead><tr><th>Người</th>'+days.map(x=>'<th'+(vhIso(x)===sel?' style="color:var(--brand)"':'')+'>'+WD[x.getDay()]+' '+ddmm(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(({p,c})=>'<tr><td><b>'+esc(p.name)+'</b><div class="small muted">'+esc(p.teams.join(', '))+'</div></td>'+c.map(y=>'<td>'+y.r.map(r=>'<span class="lo-t" style="background:'+loColor(r)+'">'+esc(r)+'</span>').join(' ')+(y.o?'<span class="chip red">'+esc(y.o)+'</span>':'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<div class="empty">Tuần này chưa xếp ai và chưa ai nghỉ.</div>')+'</div>';
+  }
+  function vbPeopleCard(P,label){const iso=vbIso();
+    return '<div class="card"><h2>'+esc(label||'Nhân sự')+' · '+P.length+' người</h2><div class="scroll"><table class="vbt"><thead><tr><th>Tên</th><th>Bộ phận</th><th>'+esc(ddmm(vbDate()))+'</th></tr></thead><tbody>'+P.map(p=>{const L=[...new Set((vbMDay(iso).p||[]).filter(x=>fold(x.n)===fold(p.name)).map(x=>x.r))],o=vbOut(p,iso);return '<tr><td>'+esc(p.name)+'</td><td>'+esc(p.teams.join(', '))+'</td><td>'+(o?'<span class="chip red">'+esc(o)+'</span> ':'')+(L.length?'<span class="chip green">'+esc(L.join(', '))+'</span>':o?'':'<span class="chip">Chưa xếp</span>')+'</td></tr>';}).join('')+'</tbody></table></div></div>';}
+  function vbRoleCard(){
+    const iso=vbIso(),day=vb.data?.day||{slot:{}},zones=[...new Set([...VB_ROLE,...Object.keys(day.slot||{}).filter(z=>(day.slot[z]||[]).length)])],placed=new Set(zones.flatMap(z=>day.slot[z]||[])),free=vbPool().filter(p=>!placed.has(p.name)&&!vbOut(p,iso));
+    return '<div class="card"><h2>Xếp người theo vai trò · '+esc(fdate(vbDate()))+'</h2><div class="vb-map">'+zones.map(z=>'<div class="vb-zone '+((day.slot[z]||[]).length?'ok':'')+'"><b>'+esc(z)+' <button type="button" class="btn ghost" style="padding:0 8px;min-height:0;font-size:12px" aria-label="Xếp người làm '+esc(z)+'" data-vbzone="'+esc(z)+'">＋</button></b><div>'+((day.slot[z]||[]).map(n=>'<span class="vb-person">'+esc(n)+'<button type="button" aria-label="Bỏ '+esc(n)+'" data-vbun="'+esc(z)+'|'+esc(n)+'">×</button></span>').join('')||'<small class="muted">Chưa có ai</small>')+'</div></div>').join('')+'</div>'+
+      '<div class="vb-form"><label>Người<input id="vbP" list="vbPL" placeholder="Gõ tên hoặc chọn" autocomplete="off"><datalist id="vbPL">'+free.map(p=>'<option value="'+esc(p.name)+'">'+esc(p.teams.join(', '))+'</option>').join('')+'</datalist></label><label>Làm<select id="vbZ">'+zones.map(z=>'<option>'+esc(z)+'</option>').join('')+'</select></label><button type="button" class="btn" data-vbplace="1">Xếp</button></div>'+
       (free.length?'<p class="small muted" style="margin:6px 0 0">Chưa xếp (bấm để chọn): '+free.map(p=>'<button type="button" class="chip" style="cursor:pointer;border:0" data-vbpick="'+esc(p.name)+'">'+esc(p.name)+'</button>').join(' ')+'</p>':'')+
-      '<p class="small muted" style="margin:6px 0 0">Xếp theo ngày đang xem. Bấm ＋ ở vai trò, chọn hoặc gõ tên (người ngoài danh sách cũng được), rồi bấm Xếp. Người nghỉ hôm nay không có trong gợi ý.</p></div>'+vbHnvCard()+
-      '<div class="card"><h2>Lịch nghỉ tuần này · '+offW.length+' người</h2>'+(offW.length?'<div class="scroll"><table class="vbt"><thead><tr><th>Người</th>'+days.map(x=>'<th>'+WD[x.getDay()]+' '+ddmm(x)+'</th>').join('')+'</tr></thead><tbody>'+offW.map(p=>'<tr><td>'+esc(p.name)+'<div class="small muted">'+esc(p.team)+'</div></td>'+days.map(x=>'<td>'+(vbOff(p.name,vhIso(x))?'<span class="chip red">Nghỉ</span>':'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<div class="empty">Tuần này chưa ai xin nghỉ.</div>')+'</div>'+
-      '<div class="card"><h2>Nhân sự · '+show.length+'</h2><div class="scroll"><table class="vbt"><thead><tr><th>Tên</th><th>Bộ phận</th><th>Hôm nay</th></tr></thead><tbody>'+show.map(p=>{const z=zones.find(zz=>(day.slot[zz]||[]).includes(p.name));return '<tr><td>'+esc(p.name)+'</td><td>'+esc(p.team)+'</td><td>'+(vbOff(p.name,iso)?'<span class="chip red">Nghỉ</span>':z?'<span class="chip green">'+esc(z)+'</span>':'<span class="chip">Chưa xếp</span>')+'</td></tr>';}).join('')+'</tbody></table></div></div>'+
-      vbCampCard();
+      '<p class="small muted" style="margin:6px 0 0">Xếp theo ngày đang xem. Bấm ＋ ở vai trò, chọn hoặc gõ tên (người ngoài danh sách cũng được), rồi bấm Xếp. Người nghỉ ngày đó không có trong gợi ý.</p></div>';
+  }
+  function vbStaff(){
+    const P=vbPool(),all=P.flatMap(p=>p.teams),teams=['Hoạt náo viên',...teamSort([...new Set(all)].filter(t=>t!=='Hoạt náo viên'))];
+    if(!VB_ST.some(([k])=>k===vb.team)&&!teams.includes(vb.team))vb.team='Tất cả';
+    const t=vb.team,hold=new Set((vb.data?.orders||[]).filter(o=>o.st!=='Huỷ'&&o.date>=vhIso(today())).flatMap(o=>(o.reg||[]).filter(r=>r.st==='hold').map(r=>r.p))).size;
+    const bar='<div class="vb-tabs vb-ks vb-st" role="tablist">'+[...VB_ST,...teams.map(x=>[x,x])].map(([k,l])=>{const n=k==='@dat'?hold:k[0]==='@'||k==='Tất cả'?0:P.filter(p=>p.teams.includes(k)).length;return '<button type="button" role="tab" aria-selected="'+(k===t)+'" class="'+(k===t?'on':'')+'" data-vbteam="'+esc(k)+'">'+esc(l)+(n?' <i>'+n+'</i>':'')+'</button>';}).join('')+'</div>';
+    if(t==='@dat')return bar+vbOrderCard();
+    if(t==='@ngay')return bar+vbDayCard()+vbWeekCard();
+    if(t==='@vai')return bar+vbRoleCard();
+    const links='<div class="vh-row"><a class="btn ghost" href="'+PEOPLE_URL+'" target="_blank" rel="noopener">Mở People OS</a><a class="btn ghost" href="#nghi">Lịch nghỉ</a></div>';
+    if(t==='Tất cả')return bar+vbMonthCard()+vbDayCard()+vbPeopleCard(P)+vbCampCard()+links;
+    const team=P.filter(p=>p.teams.includes(t)),set=new Set(team.map(p=>fold(p.name))),ok=x=>set.has(fold(x.n));
+    return bar+(t==='Hoạt náo viên'?vbHnvCard():'')+vbMonthCard(ok,t)+vbDayCard(ok,t)+vbPeopleCard(team,t)+links;
   }
   // Đặt người (order nhân công 19/12, làm lại 22/12): lịch tháng, đặt cần mấy người kèm lương, thưởng, hỗ trợ, yêu cầu, link train.
   // Mở đăng ký thì ca hiện ở /lichnhansu cho các bạn tự đăng ký (app/dangkyca.php). Xếp tên vào ca là tự vào ô vai trò của ngày.
   const loTaken=o=>(o.names||[]).length+(o.reg||[]).filter(r=>r.st==='hold').length;
-  function loCal(all){
+  /** Lưới một tháng; cell(iso) trả {h: nội dung ô, t: lời đọc cho trình đọc màn hình}. */
+  function loGrid(cell,cls){
     const cur=vbDate(),y=cur.getFullYear(),m=cur.getMonth(),lead=(new Date(y,m,1).getDay()+6)%7,len=new Date(y,m+1,0).getDate(),now=vhIso(today()),sel=vbIso();
     let c='';
     for(let i=0;i<Math.ceil((lead+len)/7)*7;i++){const n=i-lead+1;if(n<1||n>len){c+='<span class="lo-c out"></span>';continue;}
-      const k=vhIso(new Date(y,m,n)),L=all.filter(o=>o.date===k);
-      c+='<button type="button" class="lo-c'+(k===sel?' sel':'')+(k<now?' old':'')+(k===now?' now':'')+'" data-logo="'+k+'" aria-label="Ngày '+n+', '+L.length+' ca"><b>'+n+'</b>'+L.map(o=>{const f=o.qty-loTaken(o);return '<span class="lo-e'+(f>0?'':' no')+'" style="background:'+loColor(o.role)+'"><span>'+esc(o.role)+'</span><i>'+(f>0?'thiếu '+f:'đủ')+'</i></span>';}).join('')+'</button>';}
-    return '<div class="lo-cal"><div class="lo-h"><button type="button" data-lomv="-1" aria-label="Tháng trước">‹</button><b>Tháng '+(m+1)+'/'+y+'</b><button type="button" data-lomv="1" aria-label="Tháng sau">›</button></div><div class="lo-g">'+['T2','T3','T4','T5','T6','T7','CN'].map(t=>'<span class="lo-w">'+t+'</span>').join('')+c+'</div></div>';
+      const k=vhIso(new Date(y,m,n)),x=cell(k);
+      c+='<button type="button" class="lo-c'+(k===sel?' sel':'')+(k<now?' old':'')+(k===now?' now':'')+'" data-logo="'+k+'" aria-label="Ngày '+n+', '+esc(x.t)+'"><b>'+n+'</b>'+x.h+'</button>';}
+    return '<div class="lo-cal '+(cls||'')+'"><div class="lo-h"><button type="button" data-lomv="-1" aria-label="Tháng trước">‹</button><b>Tháng '+(m+1)+'/'+y+'</b><button type="button" data-lomv="1" aria-label="Tháng sau">›</button></div><div class="lo-g">'+['T2','T3','T4','T5','T6','T7','CN'].map(t=>'<span class="lo-w">'+t+'</span>').join('')+c+'</div></div>';
   }
+  const loCal=all=>loGrid(k=>{const L=all.filter(o=>o.date===k);return {t:L.length+' ca',h:L.map(o=>{const f=o.qty-loTaken(o);return '<span class="lo-e'+(f>0?'':' no')+'" style="background:'+loColor(o.role)+'"><span>'+esc(o.role)+'</span><i>'+(f>0?'thiếu '+f:'đủ')+'</i></span>';}).join('')};});
   function loForm(f,o){
     const doan=vbDayEv(vbDate()).filter(e=>e.kind==='doan').map(e=>e.name||''),v=k=>esc(f[k]??''),ta=(k,l,ph)=>'<label class="w2">'+l+'<textarea data-lf="'+k+'" rows="3" placeholder="'+ph+'">'+v(k)+'</textarea></label>';
     return '<div class="vb-form lo-f" data-loform="'+(o?esc(o.id):'')+'">'+
@@ -4800,8 +4853,11 @@
 @media(max-width:640px){#vh .vb-ton,#vh .vb-ton tbody{display:block}#vh .vb-ton thead{display:none}#vh .vb-ton tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}#vh .vb-ton td{display:block;border:0;padding:0}#vh .vb-ton td:nth-child(1){grid-column:1;grid-row:2}#vh .vb-ton td:nth-child(2){grid-column:1;grid-row:1}#vh .vb-ton td:nth-child(3){display:none}#vh .vb-ton td:nth-child(4){grid-column:1;grid-row:3;font-size:13px;color:var(--muted)}#vh .vb-ton td:nth-child(5){grid-column:2;grid-row:1}#vh .vb-ton td:nth-child(6){grid-column:2;grid-row:2}#vh .vb-ton td:nth-child(7){grid-column:2;grid-row:3}#vh .vb-ton td[colspan]{grid-column:1/-1;grid-row:1}#vh .vb-sbox .vb-step{flex-wrap:wrap}#vh .vb-sbox .vb-step>div{flex:1 1 0;min-width:0}#vh .vb-sdone{flex:1 0 100%;margin-left:0;justify-content:center;box-sizing:border-box}}
 #vh{overflow-wrap:anywhere}#vh .vh-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0;font-size:13px}
 #vh .lo-cal{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:10px 0}#vh .lo-h{display:flex;align-items:center;justify-content:space-between;background:var(--sun);color:#2b1d1a;padding:6px 8px}#vh .lo-h b{font-size:17px}#vh .lo-h button{width:44px;height:40px;border:0;border-radius:10px;background:rgba(43,29,26,.12);color:#2b1d1a;font-size:20px;cursor:pointer}
-#vh .lo-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}#vh .lo-w{text-align:center;font-size:13px;font-weight:700;color:var(--muted);padding:6px 0}#vh .lo-c{border:0;border-top:1px solid var(--line);border-left:1px solid var(--line);background:white;color:var(--ink);font:inherit;text-align:left;min-height:78px;padding:5px;display:flex;flex-direction:column;gap:3px;cursor:pointer}#vh .lo-c:nth-child(7n+1){border-left:0}#vh .lo-c b{font-size:14px}#vh .lo-c.old,#vh .lo-c.out{min-height:40px;color:var(--muted);cursor:default}#vh .lo-c.old{cursor:pointer}#vh .lo-c.now b{background:var(--brand);color:white;border-radius:99px;width:26px;height:26px;display:grid;place-items:center}#vh .lo-c.sel{background:#fff2d3;box-shadow:inset 0 0 0 3px var(--sun)}
+#vh .lo-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}#vh .lo-w{text-align:center;font-size:13px;font-weight:700;color:var(--muted);padding:6px 0}#vh .lo-c{border:0;border-top:1px solid var(--line);border-left:1px solid var(--line);background:white;color:var(--ink);font:inherit;text-align:left;min-height:78px;padding:5px;display:flex;flex-direction:column;gap:3px;cursor:pointer}#vh .lo-c:nth-child(7n+1){border-left:0}#vh .lo-c b{font-size:14px}#vh .lo-c.old,#vh .lo-c.out{min-height:40px;color:var(--muted);cursor:default}#vh .lo-c.old{cursor:pointer}#vh .lo-c.now>b{background:var(--brand);color:white;border-radius:99px;width:26px;height:26px;display:grid;place-items:center}#vh .lo-c.sel{background:#fff2d3;box-shadow:inset 0 0 0 3px var(--sun)}
 #vh .lo-e{display:flex;justify-content:space-between;gap:4px;border-radius:6px;padding:2px 5px;font-size:12.5px;font-weight:600;color:#2b1d1a;white-space:nowrap}#vh .lo-e span{overflow:hidden;text-overflow:ellipsis}#vh .lo-e i{font-style:normal;font-weight:800;flex:none}#vh .lo-e.no{background:#efe7dc!important;color:var(--muted)}
+#vh .lo-ns .lo-c{position:relative;min-height:92px}#vh .lo-ns .lo-c.out,#vh .lo-ns .lo-c.old{min-height:44px}#vh .vb-st{flex-wrap:wrap;overflow:visible}#vh .lo-n{position:absolute;top:5px;right:5px;font-style:normal;font-weight:800;font-size:12px;color:var(--brand)}#vh .lo-n u{text-decoration:none}#vh .lo-r{display:block;border-left:4px solid transparent;padding-left:5px;font-size:12px;line-height:1.35;overflow-wrap:anywhere}#vh .lo-c .lo-r b{font-size:12px}#vh .lo-r.bad{color:var(--red);border-color:var(--red)}#vh .lo-r.off{color:var(--muted);border-color:#c9bfb4}
+#vh .lo-d{display:grid;grid-template-columns:minmax(130px,190px) minmax(0,1fr);gap:4px 14px;border-left:6px solid;padding:8px 12px;margin:8px 0}#vh .lo-who{display:inline-block;margin:0 16px 4px 0}#vh .lo-who small{display:inline;color:var(--muted)}#vh .lo-t{display:inline-block;border-radius:6px;padding:2px 7px;font-size:12.5px;font-weight:600;color:#2b1d1a}
+@media(max-width:740px){#vh .vb-tabs.vb-st button{padding:6px 11px;font-size:14px}#vh .lo-ns .lo-c{min-height:58px}#vh .lo-ns .lo-r{display:none}#vh .lo-ns .lo-r.bad{display:block;border:0;padding:0;font-size:11px}#vh .lo-ns .lo-r.bad b{font-size:11px}#vh .lo-n{position:static;font-size:15px}#vh .lo-n u{display:none}#vh .lo-d{grid-template-columns:1fr}}
 #vh .vb-zone>.vb-lb{flex:0 0 auto}
 #vh .lo-p{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:7px 0;margin-top:7px}#vh .lo-p+.lo-p{margin-top:0}#vh .vb-form textarea{font:inherit;font-size:16px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink)}#vh .lo-f{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end;padding:6px 0 10px}#vh .lo-f .w2{grid-column:span 2}#vh .lo-f .w4{grid-column:1/-1}#vh .lo-f .lo-ck{display:flex;gap:10px;align-items:flex-start;cursor:pointer}#vh .lo-f .lo-ck input{width:22px;min-height:22px;height:22px;padding:0;flex:none;accent-color:var(--green)}#vh .lo-ck small{display:block}#vh .lo-ck input:checked+span{color:inherit;text-decoration:none}#vh .lo-in{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink)}#vh a.btn.sm{display:inline-flex;align-items:center;text-decoration:none}
 @media(max-width:740px){#vh .lo-f{grid-template-columns:repeat(2,minmax(0,1fr))}#vh .lo-c{padding:4px 2px;align-items:center}#vh .lo-e{width:100%;justify-content:center;padding:2px 0;font-size:11.5px}#vh .lo-e span{display:none}}
@@ -4842,7 +4898,7 @@
     on('[data-vbdtab]',el=>{vb.dtab=el.dataset.vbdtab;render();});
     on('[data-vbtick]',el=>vbSend('tick',{k:el.dataset.vbtick,done:el.checked}).then(ok=>{if(!ok)el.checked=!el.checked;}),'onchange');
     on('[data-vbgend]',el=>vbSend('tick',{list:'gend',k:el.dataset.vbgend,done:el.checked}),'onchange');
-    on('[data-vbteam]',el=>{vb.team=el.dataset.vbteam;render();});
+    on('[data-vbteam]',el=>{const t=el.dataset.vbteam;vb.team=t;if(t==='@ngay'&&vbIso()!==vhIso(today())){vh.day=today();vb.date='';vbLoad(true);}render();});
     const vbPlace=()=>{const p=root.querySelector('#vbP'),n=(p?.value||'').trim(),z=root.querySelector('#vbZ')?.value;if(!n){S.toast='Gõ hoặc chọn tên người trước.';toast();p?.focus();return;}if(z)vbSend('slot',{z,n,add:1});};
     on('[data-vbplace]',vbPlace);
     const cdPost=async body=>{const r=await fetch('chotdoan-api.php',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF':S.csrf},body:JSON.stringify(body)});const j=await r.json();if(!j.ok)throw Error(j.error||'Chưa lưu được');return j;};
@@ -4870,6 +4926,8 @@
     on('[data-logo]',el=>{vb.loEdit='';const [y,m,d]=el.dataset.logo.split('-').map(Number);vh.day=new Date(y,m-1,d);vb.date='';vbLoad(true);});
     on('[data-hnvsave]',el=>vbHnvSave(el.dataset.hnvsave,el.closest('[data-hnvrow]')));
     root.querySelectorAll('[data-hnvrow]').forEach(d=>d.ontoggle=()=>{if(d.open)vb.hnvOpen=d.dataset.hnvrow;else if(vb.hnvOpen===d.dataset.hnvrow)vb.hnvOpen='';});
+    root.querySelectorAll('[data-hnvrow]').forEach(d=>d.oninput=e=>{const k=e.target.dataset.hf;if(!k)return;vb.hnvF=vb.hnvF||{};(vb.hnvF[d.dataset.hnvrow]=vb.hnvF[d.dataset.hnvrow]||{})[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;});
+    root.querySelectorAll('[data-hnvlog]').forEach(d=>d.ontoggle=()=>{vb.hnvLogOpen=d.open;});
     on('[data-vbzone]',el=>{const s=root.querySelector('#vbZ');if(s)s.value=el.dataset.vbzone;const p=root.querySelector('#vbP');if(p){p.scrollIntoView({block:'center',behavior:'smooth'});p.focus();}});
     on('[data-vbpick]',el=>{const p=root.querySelector('#vbP');if(p){p.value=el.dataset.vbpick;root.querySelector('#vbZ')?.focus();}});
     {const pi=root.querySelector('#vbP');if(pi)pi.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();vbPlace();}};}

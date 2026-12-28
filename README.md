@@ -102,6 +102,10 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 - Nhận ca rồi mới thấy link train. Tự bỏ ca trước 24 giờ, chỉ trên máy đã đăng ký (mã máy, máy chủ chỉ lưu bản băm).
 - Mẫu từng vị trí (miêu tả, yêu cầu, lương, thưởng, hỗ trợ, link train) lưu về People OS tab `Mô tả ca theo vị trí` (`nsSave` kind `mota`). Apps Script phải có `mota` trước khi lên web.
 
+## Điều phối việc và danh sách hoạt náo viên (chị dặn 28/12)
+- Tab con: Tất cả (lịch tháng: mỗi ngày bao nhiêu người, vai trò: tên), Đặt người, Lịch nhân sự hôm nay, Xếp theo vai trò, rồi từng bộ phận (tên bộ phận gọi như trang Việc). Mọi tab dùng chung `vbPool()` và `month` do `cd_staff_month()` gộp từ ô vai trò, ca Đặt người và hoạt náo viên của đoàn.
+- Sửa hoạt náo viên (`chotdoan-api.php` op hnvEdit): ghi về People OS qua `ns_save`, bản trên web (`data/hnv.json › ov`) chỉ dùng tới khi People OS đọc về đã có (`cd_hnv_synced`). Ai sửa gì nằm ở `hnv.json › log`. Đổi tên thì ca và vai trò từ hôm nay đổi theo. Số điện thoại phải đủ 10 số và không trùng.
+
 ## Phòng Vận hành (vanhanh-bang-api.php)
 - Chị chốt 18/12: trưởng Vận hành điều phối mọi nhân sự vườn (xem lịch, khu, lịch nghỉ). Hồ sơ đoàn dùng chung với Sale (meta khung chốt đoàn: món bé, suất cô, ăn riêng, phụ huynh, HNV). Supply dùng chung kho quầy (phiếu nhập, xuất, kiểm kho qua `a=kho`). 7 tab: Hôm nay, Lịch & chốt đoàn, Điều phối nhân sự, Supply, Khu & sự cố, Thu chi, Kết ca.
 - Bấm một đoàn (Hôm nay hoặc Lịch) mở trang đoàn: thông tin, Sale bàn giao, hoạt động, định lượng bếp, nguyên vật liệu tự tính (công thức Product OS × sĩ số, so kho quầy), khung chốt đoàn 8 bước, việc Task OS, sự cố.
