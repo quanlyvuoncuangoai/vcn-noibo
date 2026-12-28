@@ -755,7 +755,7 @@ try {
             out(['ok' => true, 'result' => $r]);
 
         case 'feedback':
-            if (!can($u, 'gopy')) out(['ok' => false, 'error' => 'Bạn chưa có quyền gửi góp ý'], 403);
+            if (!can($u, 'gopy') && !ve_can_report($u)) out(['ok' => false, 'error' => 'Bạn chưa có quyền gửi góp ý'], 403);
             $args = ['action' => 'feedback', 'system' => (string) ($body['system'] ?? ''), 'kind' => (string) ($body['kind'] ?? ''),
                     'level' => (string) ($body['level'] ?? ''), 'content' => (string) ($body['content'] ?? ''), 'by' => $u['name'], 'role' => ROLES[$u['role']],
                     'files' => clean_files($body['files'] ?? [])];
@@ -829,7 +829,7 @@ try {
             out(['ok' => true, 'result' => $r]);
 
         case 'incident':
-            if (!can($u, 'suco')) out(['ok' => false, 'error' => 'Bạn chưa có quyền ghi sự cố'], 403);
+            if (!can($u, 'suco') && !ve_can_report($u)) out(['ok' => false, 'error' => 'Bạn chưa có quyền ghi sự cố'], 403);
             $f = fn($k, $n = 300) => mb_substr(trim((string) ($body[$k] ?? '')), 0, $n);
             $args = ['action' => 'incident', 'kind' => $f('kind', 40), 'group' => $f('group', 40), 'source' => $f('source', 40),
                     'area' => $f('area', 40), 'areaName' => $f('areaName', 120), 'booking' => $f('booking', 40), 'content' => $f('content', 3000),

@@ -2,7 +2,7 @@
    Báo cáo ghi qua api.php a=task, giống trang tiếng Việt, nên chị và Duy xem như bình thường. */
 (() => {
   const $app = document.getElementById('app');
-  const S = { user: null, csrf: '', tasks: [], missing: 0, tab: '', tick: {}, open: '', kpi: null, ky: 'm' };
+  const S = { user: null, csrf: '', tasks: [], reports: [], missing: 0, tab: '', tick: {}, open: '', kpi: null, ky: 'm' };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const today = () => { const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date()).split('-'); return new Date(+p[0], p[1] - 1, +p[2]); };
   const pdate = (s) => { const m = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; };
@@ -161,6 +161,7 @@
   }
   function render() {
     if (!S.user) return;
+    if (S.open === '!inc' || S.open === '!fb') return reportForm(S.open.slice(1));
     if (S.open) return detail();
     const day = todays(), job = by('job'), rec = by('rec'), left = (a) => a.filter((t) => !isDone(t)).length;
     if (!S.tab) S.tab = day.length || !job.length ? 'day' : 'job';
@@ -174,6 +175,7 @@
     const n = picked().length, bar = S.tab === 'day' || (S.tab === 'rec' && rec.length);
     $app.innerHTML = `<main class="w"><div class="w-top"><img src="assets/logo.png" alt=""><h1>Hi ${esc(S.user.name)}<small>${fmt(today())}</small></h1><button class="btn ghost" id="wr">Refresh</button></div>
       <div class="w-tabs">${tabs.map(([k, t, c]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}" aria-pressed="${S.tab === k}">${t}<b>${c === null ? '' : c + ' left'}</b></button>`).join('')}</div>
+      ${canSend('inc') || canSend('fb') ? `<div class="w-say">${canSend('inc') ? '<button data-open="!inc">⚠️ Report a problem</button>' : ''}${canSend('fb') ? '<button data-open="!fb">💬 Send feedback</button>' : ''}</div>` : ''}
       ${S.user.noiquy ? '<div class="banner"><b>Please read the garden rules.</b> <a href="noi-quy.php?lang=en">Open, about 7 minutes</a></div>' : ''}
       ${bar ? '<p class="small muted" style="margin:0 0 10px">Tick what you have done, then press <b>Send report</b> before 9 pm. To add a photo, open the task.</p>' : ''}${visit}${body}
       <div class="w-foot">${S.user.lang === 'en' ? '' : '<button id="wdef">Always open in English</button>'}<button id="wnq">Garden rules</button><button id="wvi">Vietnamese version</button><button id="wout">Sign out</button></div></main>
@@ -212,6 +214,62 @@
     render(); toast(err ? `${ok} of ${a.length} sent. ${err}` : 'Report sent. Thank you!'); if (ok) load();
   }
 
+  /* ---------- chọn ảnh ---------- */
+  const photoBox = `<div class="w-pick"><label>📷 Take photo<input type="file" accept="image/*" capture="environment" hidden data-ph></label><label>🖼️ Choose photos<input type="file" accept="image/*" multiple hidden data-ph></label></div>
+        <div class="w-ph" id="wph"></div>`;
+  function bindPhotos(ph, max) {
+    const draw = () => { document.getElementById('wph').innerHTML = ph.map((x, i) => `<div><img src="${x.url}" alt="Photo ${i + 1}"><button type="button" data-rm="${i}" aria-label="Remove photo ${i + 1}">×</button></div>`).join(''); on('[data-rm]', (b) => { URL.revokeObjectURL(ph.splice(+b.dataset.rm, 1)[0].url); draw(); }); };
+    document.querySelectorAll('[data-ph]').forEach((inp) => (inp.onchange = () => { for (const f of inp.files) { if (ph.length >= max) { toast(`You can send up to ${max} photos.`); break; } ph.push({ f, url: URL.createObjectURL(f) }); } inp.value = ''; draw(); }));
+  }
+  const packPhotos = async (ph, b) => { const files = []; for (const x of ph) { b.textContent = `Preparing photo ${files.length + 1} of ${ph.length}…`; files.push(await pack(x.f)); } return files; };
+
+  /* ---------- báo sự cố, góp ý (chị dặn 28/12). Giá trị gửi đi là tiếng Việt, khớp QC_KINDS và form góp ý ở app.js ---------- */
+  const MARK = '\n— Gửi từ trang tiếng Anh'; // khớp VE_MARK ở app/viec-en.php
+  const KIND = { inc: [['An toàn', '🩹 Safety, someone hurt'], ['Cây / khu vườn', '🌳 Plants, garden'], ['Cơ sở vật chất', '🔧 Something broken'], ['Khách phàn nàn', '🙋 Guest complaint'], ['Món / bếp', '🍲 Food, kitchen'], ['Booking / vé', '🎟️ Booking, tickets'], ['Nhân sự / phối hợp', '👥 Team, staff'], ['Khác', 'Other']],
+    fb: [['Đề xuất', '💡 New idea'], ['Khó dùng', '🤔 Hard to use'], ['Lỗi', '🐞 Not working'], ['Khác', 'Other']] };
+  const LEVEL = [['Thường', 'Normal'], ['Cao', 'High'], ['Khẩn', 'Urgent']];
+  const ABOUT = [['SOP / quy trình', 'How we work'], ['Trang noibo', 'This website'], ['Khác', 'Something else']];
+  const RST = { 'Mới': ['Sent', 'amber'], 'Đã xem': ['Seen', 'blue'], 'Đang xử lý': ['In progress', 'blue'], 'Theo dõi thêm': ['Watching', 'blue'], 'Đã xong': ['Fixed', 'green'], 'Đã nghiệm thu': ['Done', 'green'], 'Không áp dụng': ['Not used', ''] };
+  const can = (p) => (S.user.perms || []).includes(p), canSend = (k) => S.user.lang === 'en' || can(k === 'inc' ? 'suco' : 'gopy');
+  const plain = (s) => s.replace(/^[^\w]+/, '');
+  function reportForm(k) {
+    const inc = k === 'inc', ph = [], v = { kind: '', level: 'Thường', system: ABOUT[0][0] }, photos = !inc || can('dinh_kem');
+    const opts = (name, a) => `<div class="w-st" role="group">${a.map(([x, n]) => `<button type="button" data-v="${name}" data-x="${esc(x)}" class="${v[name] === x ? 'on' : ''}" aria-pressed="${v[name] === x}">${n}</button>`).join('')}</div>`;
+    const sent = S.reports.filter((r) => r.k === k);
+    $app.innerHTML = `<main class="w w-det"><button class="w-back" id="wb">‹ Back</button>
+      <div class="card"><h2>${inc ? '⚠️ Report a problem' : '💬 Send feedback'}</h2><p class="small muted" style="margin:8px 0 0">${inc ? 'Tell us what happened in the garden. If someone is hurt, call Duy first.' : 'Tell us what is hard, what is missing, or what we can do better.'} You can write in English. Please do not write phone numbers or children's names.</p></div>
+      <form id="wf"><div class="card">
+        <p class="w-lab">What kind?</p>${opts('kind', KIND[k])}
+        <label class="w-lab" for="wtx" style="display:block;margin-top:14px">${inc ? 'What happened?' : 'Your feedback'}</label>
+        <textarea id="wtx" maxlength="2000" placeholder="${inc ? 'What do you see? When did it start?' : 'What is it about? What should we change?'}"></textarea>
+        ${inc ? `<label class="w-lab" for="wpl" style="display:block;margin-top:12px">Where? (optional)</label><input id="wpl" class="w-in" maxlength="100" placeholder="For example: pond, kitchen, gate">
+        <label class="w-lab" for="wdn" style="display:block;margin-top:12px">What did you do about it? (optional)</label><input id="wdn" class="w-in" maxlength="500" placeholder="For example: closed the path, told Duy">
+        <p class="w-lab" style="margin-top:12px">How urgent?</p>${opts('level', LEVEL).replace('w-st', 'w-st w-st3')}`
+        : `<p class="w-lab" style="margin-top:12px">About</p>${opts('system', ABOUT).replace('w-st', 'w-st w-st3')}`}
+        ${photos ? `<p class="w-lab" style="margin-top:12px">Photos (optional)</p>${photoBox}` : ''}
+      </div><div id="wmsg" role="alert"></div>
+      <div class="w-bar"><button class="btn sun" id="wsave">Send</button></div></form>
+      ${sent.length ? `<div class="card"><h2>What you sent</h2><ul class="w-list">${sent.map((r) => { const s = RST[r.status] || [r.status, '']; return `<li><div class="w-t" style="cursor:default"><span class="small">${chip(s[0], s[1])} <span class="muted">${esc(plain((KIND[k].find(([x]) => x === r.kind) || ['', 'Other'])[1]))} · ${esc(r.at)}</span></span><div style="white-space:pre-line">${esc(r.text)}</div>${r.reply ? `<div class="w-re"><p class="w-lab">Reply</p>${two(r.reply, true)}</div>` : ''}</div></li>`; }).join('')}</ul></div>` : ''}</main>`;
+    on('#wb', () => history.back());
+    on('[data-v]', (b) => { v[b.dataset.v] = b.dataset.x; document.querySelectorAll(`[data-v="${b.dataset.v}"]`).forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); });
+    if (photos) bindPhotos(ph, 10);
+    document.getElementById('wf').onsubmit = async (e) => {
+      e.preventDefault(); const b = document.getElementById('wsave'), val = (id) => document.getElementById(id).value.trim(), text = val('wtx');
+      const fail = (t) => { const m = document.getElementById('wmsg'); if (!m) return; m.innerHTML = `<div class="msg err">${esc(t)}</div>`; m.scrollIntoView({ block: 'center' }); b.disabled = false; b.textContent = 'Send'; };
+      document.getElementById('wmsg').innerHTML = '';
+      if (!v.kind) return fail('Please choose what kind it is.');
+      if (text.length < 5) return fail('Please write a few words first.');
+      b.disabled = true;
+      try {
+        const files = await packPhotos(ph, b); b.textContent = 'Sending…';
+        const body = { kind: v.kind, content: text + MARK, files };
+        if (inc) await api('incident', { ...body, level: v.level, areaName: val('wpl'), done: val('wdn'), source: 'Khác', group: 'Khác' });
+        else await api('feedback', { ...body, level: 'Bình thường', system: v.system });
+        history.back(); toast(inc ? 'Problem reported. Thank you!' : 'Feedback sent. Thank you!'); load();
+      } catch (err) { fail(err.message); }
+    };
+  }
+
   /* ---------- một việc ---------- */
   function detail() {
     const t = S.tasks.find((x) => x.code === S.open); if (!t) { S.open = ''; return render(); }
@@ -232,8 +290,7 @@
         <label class="w-lab" for="wrep" style="display:block;margin-top:${job ? 14 : 0}px">Your report${job ? '' : ' (optional)'}</label>
         <textarea id="wrep" maxlength="1000" placeholder="What did you do? Any problem?">${esc(job ? t.report : '')}</textarea>
         <p class="w-lab" style="margin-top:12px">Photos</p>
-        <div class="w-pick"><label>📷 Take photo<input type="file" accept="image/*" capture="environment" hidden data-ph></label><label>🖼️ Choose photos<input type="file" accept="image/*" multiple hidden data-ph></label></div>
-        <div class="w-ph" id="wph"></div>
+        ${photoBox}
         ${t.files.length ? `<p class="small" style="margin:10px 0 0">Sent before: ${t.files.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">photo ${i + 1}</a>`).join(', ')}</p>` : ''}
       </div>
       ${t.hist.length ? `<details class="card"><summary>Past reports</summary><div class="small" style="white-space:pre-line">${esc(t.hist.join('\n'))}</div></details>` : ''}
@@ -244,12 +301,11 @@
     on('[data-st]', (b) => pick(b.dataset.st));
     const cks = () => [...document.querySelectorAll('[data-ck]')].map((x) => x.checked);
     document.querySelectorAll('[data-ck]').forEach((x) => (x.onchange = () => { const c = cks(); if (c.every(Boolean) && !/Chờ kiểm tra/.test(st)) pick('Hoàn thành'); else if (!c.every(Boolean) && c.some(Boolean) && /Hoàn thành|Chưa làm/.test(st)) pick('Đang làm'); }));
-    const draw = () => { document.getElementById('wph').innerHTML = ph.map((x, i) => `<div><img src="${x.url}" alt="Photo ${i + 1}"><button type="button" data-rm="${i}" aria-label="Remove photo ${i + 1}">×</button></div>`).join(''); on('[data-rm]', (b) => { URL.revokeObjectURL(ph.splice(+b.dataset.rm, 1)[0].url); draw(); }); };
-    document.querySelectorAll('[data-ph]').forEach((inp) => (inp.onchange = () => { for (const f of inp.files) { if (ph.length >= 20) { toast('You can send up to 20 photos.'); break; } ph.push({ f, url: URL.createObjectURL(f) }); } inp.value = ''; draw(); }));
+    bindPhotos(ph, 20);
     document.getElementById('wf').onsubmit = async (e) => {
       e.preventDefault(); const b = document.getElementById('wsave'), rep = document.getElementById('wrep').value.trim(); b.disabled = true;
       try {
-        const files = []; for (const x of ph) { b.textContent = `Preparing photo ${files.length + 1} of ${ph.length}…`; files.push(await pack(x.f)); }
+        const files = await packPhotos(ph, b);
         b.textContent = 'Sending…';
         const body = { row: t.row, code: t.code, status: job ? st : 'Xong lượt này', report: job ? rep : rep || 'done', files };
         if (t.checks.length) { body.checks = cks(); }
@@ -275,10 +331,10 @@
   /* ---------- tải ---------- */
   async function load(force) {
     try {
-      const d = await api('viecEn', null, force ? '&refresh=1' : ''); S.tasks = d.tasks; S.guests = d.guests; S.doan = d.doan; S.missing = d.missing; S.at = Date.now();
+      const d = await api('viecEn', null, force ? '&refresh=1' : ''); S.tasks = d.tasks; S.reports = d.reports || []; S.guests = d.guests; S.doan = d.doan; S.missing = d.missing; S.at = Date.now();
       if (!S.open) render();
       // Câu chưa có tiếng Anh: nhờ máy chủ dịch ở nền, xong thì hiện lại
-      if (S.missing && !S.asked) { S.asked = 1; const e = await api('viecEn', null, '&ai=1'); if (e.missing < S.missing) { S.tasks = e.tasks; S.missing = e.missing; if (!S.open) render(); } }
+      if (S.missing && !S.asked) { S.asked = 1; const e = await api('viecEn', null, '&ai=1'); if (e.missing < S.missing) { S.tasks = e.tasks; S.reports = e.reports || []; S.missing = e.missing; if (!S.open) render(); } }
     } catch (e) { if (S.user) { if (!S.tasks.length) $app.innerHTML = `<main class="w">${empty(esc(e.message))}<button class="btn" id="wr">Try again</button></main>`, on('#wr', () => load()); else { render(); toast(e.message); } } }
   }
   async function loadKpi() {
@@ -287,7 +343,7 @@
     if (S.tab === 'kpi' && !S.open) render();
   }
   function login(msg) {
-    S.open = ''; S.tasks = []; S.kpi = null; S.tick = {}; S.asked = 0; S.tab = '';
+    S.open = ''; S.tasks = []; S.reports = []; S.kpi = null; S.tick = {}; S.asked = 0; S.tab = '';
     $app.innerHTML = `<div class="login"><form class="card form" id="lf"><img src="assets/logo.png" alt="Vườn Của Ngoại"><h1>Staff sign in</h1>
       <label>Phone number<input name="phone" type="tel" autocomplete="username" required></label><label>PIN<input name="pin" class="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label>
       ${msg ? `<div class="msg err" role="alert">${esc(msg)}</div>` : ''}<button class="btn">Sign in</button></form></div>`;

@@ -776,9 +776,12 @@
   const groupHead = (d, a) => `<h2>${esc(d)} · ${a.length}</h2><div class="small muted" style="margin:-6px 0 8px">👤 Người làm: <b>${esc(uniqWho(a.flatMap(taskWho)).join(', '))}</b></div>`;
 
   const LVL = { 'Khẩn': 'red', 'Cao': 'sun', 'Thường': '' };
+  /** Góp ý, sự cố gửi từ trang tiếng Anh (work.js MARK): kèm link mở Google Dịch sang tiếng Việt. */
+  const EN_MARK = '— Gửi từ trang tiếng Anh';
+  const enLink = (s) => String(s || '').includes(EN_MARK) ? `<a class="small" target="_blank" rel="noopener" onclick="event.stopPropagation()" href="${esc('https://translate.google.com/?sl=auto&tl=vi&op=translate&text=' + encodeURIComponent(String(s).replace(EN_MARK, '').trim()))}">🌐 Dịch sang tiếng Việt</a>` : '';
   const incLi = (x) => `<li class="click" data-inc="${esc(x['Mã sự cố'])}"><div class="body">
       <div class="row"><span class="chip ${x['Loại'] === 'Khách phàn nàn' ? 'blue' : x['Loại'] === 'An toàn' ? 'red' : 'sun'}">${esc(x['Loại'])}</span>${x['Mức độ'] && x['Mức độ'] !== 'Thường' ? `<span class="chip ${LVL[x['Mức độ']] || ''}">${esc(x['Mức độ'])}</span>` : ''}<span class="small muted">${esc(x['Thời điểm'])} · ${esc(x['Người ghi'])}${x['Khu / hạng mục'] ? ' · ' + esc(x['Khu / hạng mục']) : ''}</span></div>
-      <div class="t" style="margin-top:3px;white-space:pre-line">${esc(x['Chuyện gì xảy ra'])}</div>
+      <div class="t" style="margin-top:3px;white-space:pre-line">${esc(x['Chuyện gì xảy ra'])}</div>${enLink(x['Chuyện gì xảy ra'])}
       ${x['Cách xử lý / kết quả'] ? `<div class="s" style="white-space:pre-line">💬 ${esc(String(x['Cách xử lý / kết quả']).split('\n').slice(-1)[0])}</div>` : x['Đã xử lý tại chỗ'] ? `<div class="s">Tại chỗ: ${esc(x['Đã xử lý tại chỗ'])}</div>` : ''}
     </div>${chip(x['Trạng thái'] || 'Mới')}</li>`;
 
@@ -1557,7 +1560,7 @@
       const rw = (x) => boss && x['Thưởng'] !== '' && x['Thưởng'] !== undefined && num(x['Thưởng']) > 0 ? `<span class="small muted">· thưởng ${money(num(x['Thưởng']) * 1000)}</span>` : '';
       const item = (x) => `<li ${boss ? `class="click" data-fbx="${esc(x['Mã góp ý'])}"` : ''}><div class="av">${esc(initials(x['Người gửi']))}</div><div class="body">
           <div class="row"><span class="chip sun">${esc(x['Hệ thống'])}</span><span class="chip">${esc(x['Loại'])}</span>${/gấp/i.test(x['Mức độ']) ? '<span class="chip red">Gấp</span>' : ''}<span class="small muted">${esc(x['Người gửi'])} · ${esc(x['Thời điểm'])}</span>${rw(x)}</div>
-          <div style="margin-top:4px;white-space:pre-line">${esc(x['Nội dung'])}</div>
+          <div style="margin-top:4px;white-space:pre-line">${esc(x['Nội dung'])}</div>${enLink(x['Nội dung'])}
           ${evidence(x['File đính kèm'])}
           ${x['Phản hồi / cách xử lý'] ? `<div class="fbre">💬 ${esc(x['Phản hồi / cách xử lý'])}</div>` : ''}
           </div><span class="chip ${tone[st(x)] || ''}">${esc(label[st(x)] || st(x))}</span></li>`;
@@ -3464,7 +3467,7 @@
     const links = String(x['Bằng chứng'] || '').split(/\s+/).filter((l) => /^https:\/\//.test(l));
     const el = sheet(`<form class="form" id="xf"><h2>${esc(x['Loại'])} · ${esc(x['Mã sự cố'])}</h2>
       <div class="row">${chip(x['Trạng thái'] || 'Mới')}${x['Mức độ'] ? `<span class="chip ${LVL[x['Mức độ']] || ''}">${esc(x['Mức độ'])}</span>` : ''}<span class="small muted">${esc(x['Thời điểm'])} · ${esc(x['Người ghi'])} (${esc(x['Vai trò'])})</span></div>
-      <div style="white-space:pre-line">${esc(x['Chuyện gì xảy ra'])}</div>
+      <div style="white-space:pre-line">${esc(x['Chuyện gì xảy ra'])}</div>${enLink(x['Chuyện gì xảy ra'])}
       ${x['Khu / hạng mục'] ? `<div class="s">📍 ${esc(x['Khu / hạng mục'])}</div>` : ''}
       ${x['Mã booking'] ? `<div class="s">🎟️ ${esc(x['Mã booking'])}</div>` : ''}
       ${x['Đã xử lý tại chỗ'] ? `<div class="s">Tại chỗ: ${esc(x['Đã xử lý tại chỗ'])}</div>` : ''}
@@ -3499,7 +3502,7 @@
     const x = (S.data.feedback || []).find((y) => y['Mã góp ý'] === code); if (!x) return;
     const cur = x['Thưởng'] === '' || x['Thưởng'] === undefined ? '' : String(num(x['Thưởng']));
     const el = sheet(`<form class="form" id="fbf"><h2>Xử lý góp ý</h2><div class="s">${esc(x['Người gửi'])} · ${esc(x['Hệ thống'])}</div>
-      <div class="banner" style="margin:0;white-space:pre-line">${esc(x['Nội dung'])}</div>
+      <div class="banner" style="margin:0;white-space:pre-line">${esc(x['Nội dung'])}</div>${enLink(x['Nội dung'])}
       <label>Tình trạng<select name="status">${FB_ST.map((t) => `<option value="${t}" ${t === (x['Trạng thái'] || 'Mới') ? 'selected' : ''}>${{ 'Mới': 'Chưa xem', 'Đã nghiệm thu': 'Đã xong (nghiệm thu)' }[t] || t}</option>`).join('')}</select></label>
       <label>Trả lời, cách xử lý (người gửi đọc được)<textarea name="reply" placeholder="Ví dụ: đã sửa, từ mai bấm nút Lưu là ghi luôn">${esc(x['Phản hồi / cách xử lý'] || '')}</textarea></label>
       <label>Có thưởng không<select name="reward"><option value="" ${cur === '' ? 'selected' : ''}>Chưa chấm</option>${FB_TIERS.map(([k]) => `<option value="${k}" ${cur === String(k) ? 'selected' : ''}>${k ? k + '.000 đ' : 'Không thưởng'}</option>`).join('')}</select></label>
