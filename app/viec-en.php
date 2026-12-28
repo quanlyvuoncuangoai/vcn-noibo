@@ -11,6 +11,7 @@ declare(strict_types=1);
  * Chưa có bản dịch thì để null, trang hiện câu tiếng Việt kèm nút mở Google Dịch.
  */
 require_once __DIR__ . '/ai.php';
+require_once __DIR__ . '/xin-doi.php';
 
 const VE_BATCH = 40;      // số câu tối đa mỗi lần nhờ AI dịch
 const VE_RETRY = 900;     // AI lỗi thì 15 phút sau mới thử lại
@@ -129,15 +130,17 @@ function ve_can_report(array $u): bool { return ($u['lang'] ?? '') === 'en'; }
 /** Góp ý và sự cố do chính người này gửi, mới nhất trước, kèm trả lời đã dịch. */
 function ve_reports(array $u, array &$miss): array
 {
-    $d = sheet_data(false); $out = [];
+    $d = sheet_data(false); $out = []; $ask = [];
+    foreach (xd_load()['list'] as $x) if ($x['by'] === $u['name']) $ask[$x['code']] = ['op' => $x['op'], 'to' => $x['to'], 'st' => $x['st'], 'note' => $x['note'] === '' ? null : ve_pair($x['note'], $miss)]; // yêu cầu mới nhất
     $text = fn($s) => trim(str_replace(VE_MARK, '', (string) $s));
     foreach (['inc' => ['incidents', 'Người ghi', 'Mã sự cố', 'Chuyện gì xảy ra'], 'fb' => ['feedback', 'Người gửi', 'Mã góp ý', 'Nội dung']] as $k => [$list, $who, $id, $body]) {
         $mine = array_filter($d[$list] ?? [], fn($r) => trim((string) ($r[$who] ?? '')) === $u['name']);
         foreach (array_slice(array_reverse($mine), 0, 10) as $r) {
             // Cách xử lý sự cố ghi mỗi lần một dòng "28/12/2026 17:00 Tên: nội dung": lấy lần mới nhất
             $re = $k === 'fb' ? (string) ($r['Phản hồi / cách xử lý'] ?? '') : (string) preg_replace('/^\d{1,2}\/\d{1,2}\/\d{4} \d{1,2}:\d{2} [^:]+: /u', '', (string) array_slice(explode("\n", trim((string) ($r['Cách xử lý / kết quả'] ?? ''))), -1)[0]);
+            if (str_starts_with($re, 'Đổi trạng thái theo yêu cầu của ')) $re = ''; // dòng máy tự ghi (xd_apply), không phải câu trả lời
             $out[] = ['k' => $k, 'code' => (string) ($r[$id] ?? ''), 'at' => (string) ($r['Thời điểm'] ?? ''), 'kind' => (string) ($r['Loại'] ?? ''), 'text' => $text($r[$body] ?? ''),
-                'status' => (string) ($r['Trạng thái'] ?? '') ?: 'Mới', 'reply' => trim($re) === '' ? null : ve_pair($re, $miss)];
+                'status' => (string) ($r['Trạng thái'] ?? '') ?: 'Mới', 'reply' => trim($re) === '' ? null : ve_pair($re, $miss), 'ask' => $ask[(string) ($r[$id] ?? '')] ?? null];
         }
     }
     return $out;

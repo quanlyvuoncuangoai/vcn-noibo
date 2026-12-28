@@ -12,7 +12,7 @@
   /* ---------- máy chủ ---------- */
   const ERR = [[/Số điện thoại hoặc mã PIN/, 'Wrong phone number or PIN.'], [/Nhập sai nhiều lần/, 'Too many wrong tries. Please wait 15 minutes.'], [/Phiên đã cũ/, 'Please reload the page and try again.'],
     [/Cần đăng nhập/, 'Please sign in again.'], [/Không tìm thấy việc/, 'This task has changed. Please reload the page.'], [/quá 10MB/, 'This file is too big (over 10 MB).'],
-    [/Loại file/, 'This file type cannot be sent. Please send a photo.'], [/đính kèm/, 'Your account cannot send photos yet. Please tell Duy.'], [/chưa có quyền|bộ phận khác/, 'Your account cannot do this. Please tell Duy.']];
+    [/Loại file/, 'This file type cannot be sent. Please send a photo.'], [/đính kèm/, 'Your account cannot send photos yet. Please tell Duy.'], [/đang ở trạng thái đó/, 'It already has this status.'], [/Không tìm thấy (SC|GY)-/, 'This was deleted. Please reload the page.'], [/chưa có quyền|bộ phận khác/, 'Your account cannot do this. Please tell Duy.']];
   const enErr = (m) => { const x = ERR.find(([r]) => r.test(m || '')); return x ? x[1] : 'It did not work. Please try again, or tell Duy.'; };
   async function api(a, body, q = '') {
     let r, j;
@@ -230,6 +230,32 @@
   const LEVEL = [['Thường', 'Normal'], ['Cao', 'High'], ['Khẩn', 'Urgent']];
   const ABOUT = [['SOP / quy trình', 'How we work'], ['Trang noibo', 'This website'], ['Khác', 'Something else']];
   const RST = { 'Mới': ['Sent', 'amber'], 'Đã xem': ['Seen', 'blue'], 'Đang xử lý': ['In progress', 'blue'], 'Theo dõi thêm': ['Watching', 'blue'], 'Đã xong': ['Fixed', 'green'], 'Đã nghiệm thu': ['Done', 'green'], 'Không áp dụng': ['Not used', ''] };
+  /** Trạng thái người gửi xin đổi sang; chị đồng ý thì mới đổi (app/xin-doi.php). */
+  const ASK = { inc: [['Mới', 'Not fixed yet'], ['Đang xử lý', 'In progress'], ['Theo dõi thêm', 'Watching'], ['Đã xong', 'Fixed']], fb: [['Mới', 'Open again'], ['Đang xử lý', 'In progress'], ['Đã nghiệm thu', 'Done'], ['Không áp dụng', 'Not needed']] };
+  const askName = (k, a) => a.op === 'del' ? 'delete' : 'change to “' + ((ASK[k].find(([x]) => x === a.to) || [])[1] || a.to) + '”';
+  function askBox(r) {
+    const a = r.ask, wait = a && a.st === 'wait';
+    return (wait ? `<div class="w-re">⏳ You asked to ${esc(askName(r.k, a))}. Waiting for an answer.</div>` : a && a.st === 'no' ? `<div class="w-re">Your request to ${esc(askName(r.k, a))} was not accepted.${a.note ? '<br>' + two(a.note, true) : ''}</div>` : '')
+      + `<details class="w-ask" data-code="${esc(r.code)}"><summary>${wait ? 'Change my request' : 'Ask to delete or change status'}</summary>
+        <div class="w-st">${[['del', '🗑 Delete it'], ...ASK[r.k].filter(([x]) => x !== r.status)].map(([x, n]) => `<button type="button" data-ask="${esc(x)}" aria-pressed="false">${n}</button>`).join('')}</div>
+        <input class="w-in" maxlength="300" aria-label="Why? (optional)" placeholder="Why? (optional)"><button type="button" class="btn" data-asksend>Send request</button><p class="small w-late" role="alert"></p></details>`;
+  }
+  function bindAsk(k, root = document) {
+    root.querySelectorAll('.w-ask').forEach((box) => {
+      let to = ''; const er = box.querySelector('[role=alert]'), btns = box.querySelectorAll('[data-ask]'), send = box.querySelector('[data-asksend]');
+      btns.forEach((b) => (b.onclick = () => { to = b.dataset.ask; btns.forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); }));
+      send.onclick = async () => {
+        if (!to) { er.textContent = 'Please choose one first.'; return; }
+        send.disabled = true; er.textContent = '';
+        try {
+          await api('xinDoi', { kind: k, code: box.dataset.code, op: to === 'del' ? 'del' : 'st', to: to === 'del' ? '' : to, why: box.querySelector('input').value.trim() });
+          await load(); toast('Request sent. We will check it first.'); 
+          // chỉ vẽ lại khung này, giữ nguyên tin và ảnh đang soạn ở trên
+          const n = S.reports.find((x) => x.code === box.dataset.code), w = box.parentNode; if (n && w) { w.innerHTML = askBox(n); bindAsk(k, w); }
+        } catch (e) { er.textContent = e.message; send.disabled = false; }
+      };
+    });
+  }
   const can = (p) => (S.user.perms || []).includes(p), canSend = (k) => S.user.lang === 'en' || can(k === 'inc' ? 'suco' : 'gopy');
   const plain = (s) => s.replace(/^[^\w]+/, '');
   function reportForm(k) {
@@ -249,10 +275,11 @@
         ${photos ? `<p class="w-lab" style="margin-top:12px">Photos (optional)</p>${photoBox}` : ''}
       </div><div id="wmsg" role="alert"></div>
       <div class="w-bar"><button class="btn sun" id="wsave">Send</button></div></form>
-      ${sent.length ? `<div class="card"><h2>What you sent</h2><ul class="w-list">${sent.map((r) => { const s = RST[r.status] || [r.status, '']; return `<li><div class="w-t" style="cursor:default"><span class="small">${chip(s[0], s[1])} <span class="muted">${esc(plain((KIND[k].find(([x]) => x === r.kind) || ['', 'Other'])[1]))} · ${esc(r.at)}</span></span><div style="white-space:pre-line">${esc(r.text)}</div>${r.reply ? `<div class="w-re"><p class="w-lab">Reply</p>${two(r.reply, true)}</div>` : ''}</div></li>`; }).join('')}</ul></div>` : ''}</main>`;
+      ${sent.length ? `<div class="card"><h2>What you sent</h2><ul class="w-list">${sent.map((r) => { const s = RST[r.status] || [r.status, '']; return `<li><div class="w-t" style="cursor:default"><span class="small">${chip(s[0], s[1])} <span class="muted">${esc(plain((KIND[k].find(([x]) => x === r.kind) || ['', 'Other'])[1]))} · ${esc(r.at)}</span></span><div style="white-space:pre-line">${esc(r.text)}</div>${r.reply ? `<div class="w-re"><p class="w-lab">Reply</p>${two(r.reply, true)}</div>` : ''}<div>${askBox(r)}</div></div></li>`; }).join('')}</ul></div>` : ''}</main>`;
     on('#wb', () => history.back());
     on('[data-v]', (b) => { v[b.dataset.v] = b.dataset.x; document.querySelectorAll(`[data-v="${b.dataset.v}"]`).forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); });
     if (photos) bindPhotos(ph, 10);
+    bindAsk(k);
     document.getElementById('wf').onsubmit = async (e) => {
       e.preventDefault(); const b = document.getElementById('wsave'), val = (id) => document.getElementById(id).value.trim(), text = val('wtx');
       const fail = (t) => { const m = document.getElementById('wmsg'); if (!m) return; m.innerHTML = `<div class="msg err">${esc(t)}</div>`; m.scrollIntoView({ block: 'center' }); b.disabled = false; b.textContent = 'Send'; };
