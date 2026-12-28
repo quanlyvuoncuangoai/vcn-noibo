@@ -57,7 +57,7 @@ const LS_API = [
     'idea' => ['chienluoc', 'Thêm ý tưởng'], 'ideaUpdate' => ['chienluoc', 'Sửa ý tưởng'], 'stratEdit' => ['chienluoc', 'Sửa chiến lược'], 'projEdit' => ['chienluoc', 'Sửa dự án'],
     'stratAdd' => ['chienluoc', 'Tạo chiến lược'], 'projAdd' => ['chienluoc', 'Tạo dự án'], 'dhSave' => ['chienluoc', 'Sửa định hướng'], 'permSave' => ['chienluoc', 'Phân quyền dự án'],
     'marketAssign' => ['chienluoc', 'Giao thị trường'], 'productAdd' => ['sanpham', 'Thêm dịch vụ mới'],
-    'feedback' => ['chung', 'Góp ý'], 'fbUpdate' => ['chung', 'Xử lý góp ý'], 'workflows' => ['chung', 'Sửa quy trình các phòng'],
+    'feedback' => ['chung', 'Góp ý'], 'fbUpdate' => ['chung', 'Xử lý góp ý'], 'xinDoi' => ['chung', 'Xin xoá, đổi trạng thái góp ý, sự cố'], 'xdDecide' => ['chung', 'Duyệt yêu cầu xoá, đổi trạng thái'], 'workflows' => ['chung', 'Sửa quy trình các phòng'],
     'saveUser' => ['chung', 'Sửa người dùng'], 'deleteUser' => ['chung', 'Xoá người dùng'],
 ];
 const LS_SCRIPT = [
