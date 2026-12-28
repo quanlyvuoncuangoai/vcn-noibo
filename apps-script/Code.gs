@@ -3188,6 +3188,8 @@ function hnvPlan_(b) {
     let sh = ss.getSheetByName('Phân công HNV');
     if (!sh) { sh = ss.insertSheet('Phân công HNV'); sh.getRange(1, 1, 1, HNV_PLAN_COLS.length).setValues([HNV_PLAN_COLS]).setFontWeight('bold'); sh.setFrozenRows(1); }
     const n = Math.max(sh.getLastRow() - 1, 0);
+    // Google không cho xoá hết hàng dưới tiêu đề, và xoá mãi thì tab hết hàng trống: thêm hàng trống trước (28/12)
+    if (sh.getMaxRows() - n - 1 < 100) sh.insertRowsAfter(sh.getMaxRows(), 500);
     if (n) { const ids = sh.getRange(2, 2, n, 1).getDisplayValues(); for (let i = n - 1; i >= 0; i--) if (String(ids[i][0]).trim() === code) sh.deleteRow(2 + i); }
     const stamp = stampOf_(b) + (b.by ? ' · ' + b.by : '');
     const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 80).map((r) => [String(r.date || ''), code, String(b.name || '').slice(0, 120), String(r.time || ''), String(r.act || '').slice(0, 200), Number(r.min) || '', String(r.codes || '').slice(0, 300), String(r.names || '').slice(0, 300), String(r.note || '').slice(0, 500), String(b.note || '').slice(0, 500), stamp]);
