@@ -44,8 +44,11 @@
 .w :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .w-day{border-top:1px solid var(--line);padding:10px 0}.w-day .w-list li{border-top:0;padding:4px 0}.w-day.on{background:var(--sun-2);margin:0 -10px;padding:10px;border-radius:12px}.w details summary{cursor:pointer;padding:4px 0}
 /* Báo sự cố, góp ý */
-.w-say{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+.w-say button:last-child:nth-child(odd){grid-column:1/-1}
+.w-say{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 .w-say button{border:1px solid var(--brand-2);background:#fff;border-radius:12px;padding:10px 8px;min-height:46px;cursor:pointer;font-weight:600;color:var(--brand-2)}
 .w-st3{grid-template-columns:repeat(3,1fr)}
 .w-in{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff}
 .w-re{background:var(--sun-2);border-radius:12px;padding:10px;margin-top:8px}
+/* Xin nghỉ */
+.w-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.w-two label{display:block;min-width:0}.w-two .w-in{margin-top:4px;font-weight:400;color:var(--ink);min-width:0}
