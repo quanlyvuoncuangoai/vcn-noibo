@@ -120,6 +120,29 @@ function ve_translate(array $miss): int
     return count($new);
 }
 
+/** Dòng work.js thêm vào cuối góp ý, sự cố gửi bằng tiếng Anh; trang tiếng Việt thấy dòng này thì hiện nút dịch (app.js enLink). */
+const VE_MARK = '— Gửi từ trang tiếng Anh';
+
+/** Tài khoản đặt tiếng Anh luôn gửi được góp ý và sự cố, không cần tick quyền (chị dặn 28/12). */
+function ve_can_report(array $u): bool { return ($u['lang'] ?? '') === 'en'; }
+
+/** Góp ý và sự cố do chính người này gửi, mới nhất trước, kèm trả lời đã dịch. */
+function ve_reports(array $u, array &$miss): array
+{
+    $d = sheet_data(false); $out = [];
+    $text = fn($s) => trim(str_replace(VE_MARK, '', (string) $s));
+    foreach (['inc' => ['incidents', 'Người ghi', 'Mã sự cố', 'Chuyện gì xảy ra'], 'fb' => ['feedback', 'Người gửi', 'Mã góp ý', 'Nội dung']] as $k => [$list, $who, $id, $body]) {
+        $mine = array_filter($d[$list] ?? [], fn($r) => trim((string) ($r[$who] ?? '')) === $u['name']);
+        foreach (array_slice(array_reverse($mine), 0, 10) as $r) {
+            // Cách xử lý sự cố ghi mỗi lần một dòng "28/12/2026 17:00 Tên: nội dung": lấy lần mới nhất
+            $re = $k === 'fb' ? (string) ($r['Phản hồi / cách xử lý'] ?? '') : (string) preg_replace('/^\d{1,2}\/\d{1,2}\/\d{4} \d{1,2}:\d{2} [^:]+: /u', '', (string) array_slice(explode("\n", trim((string) ($r['Cách xử lý / kết quả'] ?? ''))), -1)[0]);
+            $out[] = ['k' => $k, 'code' => (string) ($r[$id] ?? ''), 'at' => (string) ($r['Thời điểm'] ?? ''), 'kind' => (string) ($r['Loại'] ?? ''), 'text' => $text($r[$body] ?? ''),
+                'status' => (string) ($r['Trạng thái'] ?? '') ?: 'Mới', 'reply' => trim($re) === '' ? null : ve_pair($re, $miss)];
+        }
+    }
+    return $out;
+}
+
 /** Dữ liệu cho work.php. $ai: nhờ AI dịch câu còn thiếu trước khi trả (chậm, trang gọi lần hai ở nền). */
 function ve_view(array $u, bool $ai, bool $force): array
 {
@@ -131,10 +154,10 @@ function ve_view(array $u, bool $ai, bool $force): array
     // Việc hằng ngày có khung giờ ở đầu tên ("07:00 …") thì xếp theo giờ (chị dặn 23/12)
     $hour = fn($t) => preg_match('/^\s*(\d{1,2}):(\d{2})/', (string) ($t['Công việc'] ?? ''), $m) ? sprintf('%02d:%s', $m[1], $m[2]) : '99';
     usort($src, fn($a, $b) => strcmp($hour($a), $hour($b)));
-    $build = function () use ($src): array { $miss = []; $l = array_map(function ($t) use (&$miss) { return ve_task($t, $miss); }, $src); return [$l, array_keys($miss)]; };
-    [$list, $miss] = $build();
-    if ($ai && $miss && ve_translate($miss)) [$list, $miss] = $build();
-    return ['tasks' => $list, 'missing' => count($miss), 'guests' => guests_today($u, sheet_data(false)), 'doan' => doan_days(sheet_data(false))];
+    $build = function () use ($src, $u): array { $miss = []; $l = array_map(function ($t) use (&$miss) { return ve_task($t, $miss); }, $src); $r = ve_reports($u, $miss); return [$l, $r, array_keys($miss)]; };
+    [$list, $reps, $miss] = $build();
+    if ($ai && $miss && ve_translate($miss)) [$list, $reps, $miss] = $build();
+    return ['tasks' => $list, 'missing' => count($miss), 'reports' => $reps, 'guests' => guests_today($u, sheet_data(false)), 'doan' => doan_days(sheet_data(false))];
 }
 
 /** Điểm KPI của chính người này. */
