@@ -466,6 +466,8 @@ function paidForm(code) {
   }, 'Báo đã trả');
 }
 /** Sửa, xoá khoản thu chi đã ghi (Nhập nhanh, chưa vào sổ 06). Chị: đổi ngay. Người khác: gửi chị duyệt. */
+/* 28/12: trạng thái khoản ghi đổi tay được; "Loại…" là không tính vào sổ */
+const QST = ['Chờ đối soát', 'Loại · trùng', 'Loại · ghi nhầm'];
 function quickEditForm(code) {
   const o = ((RAW.fin || {}).quick || []).find((x) => x['Mã nhập'] === code); if (!o) return toast('Không thấy khoản ' + code, 1);
   const pdIso = (v) => { const d = pdv(v); return d ? isoOf(d) : ''; };
@@ -477,11 +479,13 @@ function quickEditForm(code) {
     <div class="two"><label>Ngày<input type="date" name="date" value="${pdIso(o['Ngày giao dịch'])}"></label>
       <label>Hình thức<select name="method">${(M.includes(cm) || !cm ? M : M.concat([cm])).map((m) => `<option ${m === cm ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label></div>
     <label>Dự án<select name="project">${projOptions(o['Mã dự án'] || '', true)}</select></label>
+    <label>Trạng thái<select name="status">${(QST.includes(o['Trạng thái'] || 'Chờ đối soát') ? QST : QST.concat([o['Trạng thái']])).map((t) => `<option ${t === (o['Trạng thái'] || 'Chờ đối soát') ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
     ${ME.chi ? '' : '<label>Vì sao sửa<input name="why" placeholder="Ví dụ: ghi nhầm ngày"></label>'}
     <button type="button" class="btn gh sm" data-qdel="${esc(code)}" style="color:#c0392b;justify-self:start">🗑 ${ME.chi ? 'Xoá khoản này' : 'Xin chị xoá khoản này'}</button>
     <p class="muted sm" style="margin:0">Người ghi: ${esc(o['Người nhập'] || '')} · ${esc(o['Thời điểm nhập'] || '')}. Ai sửa gì ghi lại trên Sheets (ghi chú ô Nội dung).</p>`, async (el) => {
     const dd = fv(el, 'date');
     const b = { code, type: fv(el, 'type'), amount: fv(el, 'amount'), content: fv(el, 'content'), date: dd ? dd.split('-').reverse().join('/') : '', method: fv(el, 'method'), project: fv(el, 'project') };
+    if (fv(el, 'status') !== (o['Trạng thái'] || 'Chờ đối soát')) b.status = fv(el, 'status');
     if (!ME.chi) b.why = fv(el, 'why');
     sxDone(await papi('quickEdit', b), code); await load(false, false);
   }, ME.chi ? 'Lưu' : 'Gửi chị duyệt');

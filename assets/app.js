@@ -806,14 +806,14 @@
   const proofView = (links) => links.map((l, i) => { const id = driveId(l); return `<a href="${esc(l)}" target="_blank" rel="noopener" style="display:inline-block;margin:4px 6px 0 0">${id ? `<img src="https://drive.google.com/thumbnail?id=${esc(id)}&sz=w400" alt="chứng từ ${i + 1}" style="max-width:150px;max-height:150px;border-radius:8px;border:1px solid var(--line)" onerror="this.replaceWith(document.createTextNode('📎 chứng từ ${i + 1}'))">` : '📎 chứng từ ' + (i + 1)}</a>`; }).join('');
   function openQuickItem(code) {
     const x = (S.data.quick || []).find((o) => o['Mã nhập'] === code); if (!x) return;
-    const pf = qProof(x), mine = x['Người nhập'] === S.user.name, fin = can('taichinh') || S.user.role === 'chi';
+    const pf = qProof(x), mine = x['Người nhập'] === S.user.name, fin = can('taichinh') || S.user.role === 'chi', ask = mine || fin || can('thuchi_all'), gone = /^loại/i.test(x['Trạng thái'] || '');
     const el = sheet(`<div class="row"><span class="chip ${x['Thu / Chi'] === 'Thu' ? 'green' : 'sun'}">${esc(x['Thu / Chi'])}</span>${chip(x['Trạng thái'])}${pf.has ? '' : '<span class="chip red">Thiếu chứng từ</span>'}</div>
       <h2 style="margin-top:8px" class="${x['Thu / Chi'] === 'Thu' ? 'in' : 'out'}">${x['Thu / Chi'] === 'Thu' ? '+' : '−'}${money(x['Số tiền'])}</h2><div>${esc(qText(x))}</div>
       ${kv([['Mã', esc(x['Mã nhập'])], ['Ngày giao dịch', esc(x['Ngày giao dịch'])], ['Người nhập', esc(x['Người nhập'])], ['Lúc nhập', esc(x['Thời điểm nhập'])], ['Hình thức', esc(x['Hình thức / tài khoản'])], ['Dự án', esc(x['Mã dự án'])]])}
       <div style="margin-top:10px"><b>Chứng từ</b><div>${pf.links.length ? proofView(pf.links) : ''}${pf.wait ? '<div class="small muted">Ảnh mới đang chờ gửi lên Drive (đợt gửi tới).</div>' : ''}${pf.has ? '' : '<div class="msg err" style="margin-top:6px">Chưa có ảnh chứng từ.</div>'}</div></div>
       ${mine || fin ? `<div class="form" style="margin-top:10px"><label class="drop">📷 Thêm ảnh chứng từ<input type="file" data-max="20" id="qpf" multiple accept="image/*,application/pdf"></label><div id="qpmsg"></div><button class="btn" id="qpok">Lưu ảnh chứng từ</button></div>` : ''}
       ${sxWaitFor(code) ? `<div class="msg" style="margin-top:10px">⏳ Đang có yêu cầu ${sxWaitFor(code).op === 'delete' ? 'xoá' : 'sửa'} của ${esc(sxWaitFor(code).by)} chờ chị duyệt.</div>` : ''}
-      ${(mine || fin) && !/^loại/i.test(x['Trạng thái'] || '') ? `<div class="row" style="margin-top:12px"><button class="btn ghost" id="qed">✏️ ${S.user.role === 'chi' ? 'Sửa' : 'Xin sửa'}</button><button class="btn ghost" id="qdel" style="color:var(--red)">🗑 ${S.user.role === 'chi' ? 'Xoá khoản' : 'Xin xoá'}</button></div><div id="qdmsg"></div>` : ''}`);
+      ${ask && x['Trạng thái'] !== 'Loại · xoá' ? `<div class="row" style="margin-top:12px"><button class="btn ghost" id="qed">✏️ ${S.user.role === 'chi' ? 'Sửa, đổi trạng thái' : 'Xin sửa, đổi trạng thái'}</button>${gone ? '' : `<button class="btn ghost" id="qdel" style="color:var(--red)">🗑 ${S.user.role === 'chi' ? 'Xoá khoản' : 'Xin xoá'}</button>`}</div><div id="qdmsg"></div>` : ''}`);
     const qed = el.querySelector('#qed'); if (qed) qed.onclick = () => { el.remove(); openQuickEdit(x); };
     const qdel = el.querySelector('#qdel');
     if (qdel) qdel.onclick = async () => {
@@ -849,7 +849,7 @@
       <div class="s">${esc([typeN(reqType(r)), r['Người yêu cầu'], r['Hạn chi'] ? 'cần trước ' + r['Hạn chi'] : '', c.more].filter(Boolean).join(' · '))}</div></div>
       <div style="text-align:right"><div class="num out">${money(r['Số tiền đề nghị'])}</div>${reqOver(r) ? '<span class="chip red" title="Vượt mức quản lý được chi, chờ chị duyệt">Chờ chi</span>' : chip(r._st === 'Chờ thanh toán' ? 'Đã duyệt · chờ chuyển tiền' : r._st)}</div></li>`; };
   /** Yêu cầu sửa, xoá thu chi (21/12): người khác sửa → chờ chị duyệt. Chị bấm Đồng ý là web đổi khoản đó. */
-  const SXL = { type: 'Loại', amount: 'Số tiền', content: 'Nội dung', due: 'Hạn chi', project: 'Dự án', ref: 'Mã booking', decision: 'Trạng thái', date: 'Ngày', method: 'Hình thức' };
+  const SXL = { type: 'Loại', amount: 'Số tiền', content: 'Nội dung', due: 'Hạn chi', project: 'Dự án', ref: 'Mã booking', decision: 'Trạng thái', status: 'Trạng thái', date: 'Ngày', method: 'Hình thức' };
   const sxLi = (x) => `<li><div class="body"><div class="row"><span class="chip ${x.op === 'delete' ? 'red' : 'sun'}">${x.op === 'delete' ? '🗑 Xin xoá' : '✏️ Xin sửa'}</span><span class="small muted">${esc(x.kind === 'req' ? typeN(x.tk || 'Phiếu') : (x.tk || '') + ' đã ghi')} · ${esc(x.code)} · ${esc(x.by)} · ${esc(x.at)}</span></div>
       <div class="t" style="margin-top:3px">${esc(cleanT(x.title).t)} · <b>${money(x.amt)}</b></div>
       ${x.op === 'delete' ? '' : Object.entries(x.diff || {}).map(([k, [o, n]]) => `<div class="s">${esc(SXL[k] || k)}: <s>${esc(String(o || '(trống)').slice(0, 80))}</s> → <b>${esc(String(n || '(trống)').slice(0, 80))}</b></div>`).join('')}
@@ -3575,6 +3575,10 @@
   }
 
   const canTouchReq = (r) => S.user.role === 'chi' || can('taichinh') || (can('denghi') && r['Người yêu cầu'] === S.user.name);
+  /* 28/12 chị dặn: bên Vận hành xem được phiếu thì cũng xin xoá, xin sửa, xin đổi trạng thái được (gửi chị duyệt, chị thấy ở Việc cần xử lý) */
+  const canAskReq = (r) => canTouchReq(r) || can('denghi_all') || can('duyetchi') || can('thanhtoan');
+  const QUICK_ST = ['Chờ đối soát', 'Loại · trùng', 'Loại · ghi nhầm'];
+  const REQ_ST = ['Chờ duyệt', 'Chờ chi', 'Đồng ý', 'Từ chối', 'Hủy'];
   /** Sau khi bấm sửa/xoá: chị thì đổi ngay; người khác thì báo đã gửi chị duyệt, ghi tạm vào danh sách yêu cầu. */
   function sxAfter(j, code, applied) {
     const r = (j && j.result) || {};
@@ -3625,6 +3629,7 @@
       <label>Cần chi trước ngày<input name="due" type="date" value="${isoOfVN(r['Hạn chi'])}"></label>
       <label>Dự án<select name="project">${projSel(r['Mã dự án'] || '')}</select></label>
       <label>Mã booking / đơn mua<input name="ref" value="${esc(r['Mã booking / mua hàng'] || '')}"></label>
+      <label>Trạng thái${paid ? ' (phiếu đã trả, không đổi được)' : ''}<select name="decision" ${paid ? 'disabled' : ''}>${REQ_ST.concat(REQ_ST.includes(r['Quyết định'] || 'Chờ duyệt') ? [] : [r['Quyết định']]).map((t) => `<option ${t === (r['Quyết định'] || 'Chờ duyệt') ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
       ${boss ? '' : '<label>Vì sao sửa<input name="why" placeholder="Ví dụ: ghi nhầm số tiền theo hoá đơn"></label>'}
       <label class="drop">📷 Bổ sung ảnh chứng từ: hoá đơn, ảnh chuyển khoản (không bắt buộc, chọn được nhiều ảnh, tối đa 20)<input type="file" data-max="20" id="repf" multiple accept="image/*,application/pdf"></label>
       <div id="remsg"></div><button class="btn">${boss ? 'Lưu' : 'Gửi chị duyệt'}</button></form>`);
@@ -3636,6 +3641,7 @@
       e.preventDefault(); const btn = f.querySelector('.btn'); if (btn.disabled) return; btn.disabled = true;
       const b = { code, content: f.content.value, due: vnOfIso(f.due.value), project: f.project.value, ref: f.ref.value, why: f.why ? f.why.value : '' };
       if (!paid) b.amount = f.amount.value;
+      if (!paid && f.decision.value !== (r['Quyết định'] || 'Chờ duyệt')) b.decision = f.decision.value;
       if (reqType(r) !== 'Sửa phiếu') b.type = type;
       try {
         // 28/12 góp ý Duy: xin sửa phiếu kèm bổ sung ảnh. Ảnh gắn thẳng vào phiếu (thêm ảnh không cần chị duyệt), phần sửa vẫn chờ chị.
@@ -3660,6 +3666,7 @@
       <label>Ngày<input name="date" type="date" value="${isoOfVN(x['Ngày giao dịch'])}"></label>
       <label>Hình thức<select name="method">${['Tiền mặt', 'Chuyển khoản', 'Khác'].concat(['Tiền mặt', 'Chuyển khoản', 'Khác'].includes(x['Hình thức / tài khoản'] || 'Tiền mặt') ? [] : [x['Hình thức / tài khoản']]).map((m) => `<option ${m === (x['Hình thức / tài khoản'] || '') ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>
       <label>Dự án<select name="project">${projSel(x['Mã dự án'] || '')}</select></label>
+      <label>Trạng thái<select name="status">${QUICK_ST.concat(QUICK_ST.includes(x['Trạng thái'] || 'Chờ đối soát') ? [] : [x['Trạng thái']]).map((t) => `<option ${t === (x['Trạng thái'] || 'Chờ đối soát') ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select><span class="small muted">"Loại…" là không tính khoản này vào sổ.</span></label>
       ${boss ? '' : '<label>Vì sao sửa<input name="why" placeholder="Ví dụ: ghi nhầm ngày"></label>'}
       <div id="qemsg"></div><button class="btn">${boss ? 'Lưu' : 'Gửi chị duyệt'}</button></form>`);
     const f = el.querySelector('#qef');
@@ -3669,9 +3676,10 @@
     f.onsubmit = async (e) => {
       e.preventDefault(); const btn = f.querySelector('.btn'); if (btn.disabled) return; btn.disabled = true;
       const b = { code, type, amount: f.amount.value, content: f.content.value, date: vnOfIso(f.date.value), method: f.method.value, project: f.project.value, why: f.why ? f.why.value : '' };
+      if (f.status.value !== (x['Trạng thái'] || 'Chờ đối soát')) b.status = f.status.value;
       try {
         const j = await api('quickEdit', b); el.remove();
-        sxAfter(j, code, () => Object.assign(x, { 'Thu / Chi': type, 'Số tiền': num(b.amount), 'Nội dung': b.content, 'Ngày giao dịch': b.date, 'Hình thức / tài khoản': b.method, 'Mã dự án': b.project }));
+        sxAfter(j, code, () => Object.assign(x, { 'Thu / Chi': type, 'Số tiền': num(b.amount), 'Nội dung': b.content, 'Ngày giao dịch': b.date, 'Hình thức / tài khoản': b.method, 'Mã dự án': b.project }, b.status ? { 'Trạng thái': b.status } : {}));
         render(); toast(); load();
       } catch (err) { el.querySelector('#qemsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
     };
@@ -3687,7 +3695,7 @@
     // 21/12 chị dặn: chỉ chị sửa/xoá là đổi ngay; Tài chính, người lập phiếu bấm sửa/xoá thì gửi chị duyệt (mục Yêu cầu sửa riêng)
     const sw = sxWaitFor(code);
     if (sw) acts.push(`<div class="msg" style="flex-basis:100%">⏳ Đang có yêu cầu ${sw.op === 'delete' ? 'xoá' : 'sửa'} của ${esc(sw.by)} chờ chị duyệt.</div>`);
-    if (canTouchReq(r)) {
+    if (canAskReq(r)) {
       acts.push(`<button class="btn ghost" data-act="sua">✏️ ${S.user.role === 'chi' ? 'Sửa' : 'Xin sửa'}</button>`);
       if (r._st !== 'Đã thanh toán') acts.push(`<button class="btn ghost" data-act="xoa" style="color:var(--red)">🗑 ${S.user.role === 'chi' ? 'Xoá phiếu' : 'Xin xoá'}</button>`);
     }
