@@ -4,6 +4,9 @@ declare(strict_types=1);
 require_once __DIR__ . '/viec.php';
 require_once __DIR__ . '/outbox.php';
 
+/** Mục checklist bước Chuẩn bị, khớp PREP trong assets/chotdoan.js */
+const CD_PREP = ['ct', 'food', 'hnv', 'nvl', 'goi', 'may', 'xe'];
+
 /** 8 bước theo thứ tự. 'who' là bộ phận được bấm (chi luôn được). */
 const CD_STEPS = [
     // 19/12 chị chốt một bộ 8 tên chung cho hồ sơ khách và khung chốt đoàn: 1 Liên hệ, 2 Báo giá, 3 Giữ chỗ, 4 Cọc, 5 Chuẩn bị,

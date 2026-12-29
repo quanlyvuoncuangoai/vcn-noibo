@@ -169,7 +169,9 @@ try {
                 $idx = array_search($k, array_keys(CD_STEPS), true);
                 $prevOk = $idx === 0 || cd_done($r, array_keys(CD_STEPS)[$idx - 1]) || ($k === 'rv' && cd_done($r, 'tt'));
                 if (!$prevOk) throw new RuntimeException('Bước trước chưa tích xong, bước này còn khoá');
-                if (cd_done($r, $k) && !$chi && $k !== 'csk') throw new RuntimeException('Bước này đã tích, nhờ chị mở lại nếu cần sửa');
+                // Chuẩn bị đã tích vẫn bổ sung được hoạt náo viên, lịch, NVL tới khi xong ngày đón
+                $more = $k === 'cb' && $op === 'save' && !cd_done($r, 'ngay');
+                if (cd_done($r, $k) && !$chi && $k !== 'csk' && !$more) throw new RuntimeException('Bước này đã tích, nhờ chị mở lại nếu cần sửa');
                 $s = $r[$k] ?? [];
                 // Hoa hồng: nguồn khách tự áp từ lúc thêm trường (meta.src), % riêng chỉ chị chỉnh
                 if (isset($patch['src']) && isset(CD_RATES[$patch['src']])) $r['com']['src'] = $patch['src'];
@@ -184,11 +186,8 @@ try {
                     // Ngày đón chỉ tích được từ ngày đoàn đến (lỗi 19/12: tích trước cả tháng được); chị vẫn tích được khi cần
                     $dd = (string) ($r['meta']['date'] ?? '');
                     if ($k === 'ngay' && !$chi && preg_match('/^\d{4}-\d{2}-\d{2}/', $dd) && substr($dd, 0, 10) > ob_now()->format('Y-m-d')) throw new RuntimeException('Chưa tới ngày đón (' . substr($dd, 8, 2) . '/' . substr($dd, 5, 2) . '), tích bước này vào ngày đoàn đến');
-                    // Chuẩn bị xong phải xếp đủ hoạt náo viên: 1 bạn cho 20 bé (chạy thử 19/12: đoàn cần 4 vẫn tích xong với 2). Chị vẫn tích được khi cần.
-                    if ($k === 'cb' && !$chi) {
-                        $kids = (int) ($r['meta']['kids'] ?? 0); $needH = max(1, (int) ceil($kids / 25)); $hasH = count(array_filter((array) ($s['d']['hnv'] ?? []), 'is_string'));
-                        if ($hasH < $needH) throw new RuntimeException("Đoàn $kids bé cần ít nhất $needH hoạt náo viên, mới xếp $hasH. Xếp thêm ở phần 👥 Hoạt náo viên rồi tích.");
-                    }
+                    // Chị dặn 29/12: Vận hành bấm chuẩn bị xong lúc nào cũng được, không cần tích đủ mục hay xếp đủ hoạt náo viên. Bấm xong là mọi mục tính hoàn thành.
+                    if ($k === 'cb') $s['d']['prep'] = array_fill_keys(CD_PREP, true) + (array) ($s['d']['prep'] ?? []);
                     if ($k === 'tt' && $part === 'vh') { /* chỉ là báo thu, chưa xong bước */ }
                     else {
                         if ($k === 'tt' && empty($s['d']['rep'])) throw new RuntimeException('Chờ Vận hành báo số tiền thu tại vườn');
