@@ -332,11 +332,12 @@ function kp_view(array $u, string $ky): array
         default => [$d->format('Y-m-01'), $today],
     };
     $see = kp_visible($u); $rows = []; $data = sheet_data(false); $leaves = $data['leaves'] ?? [];
-    foreach ($see as $p) $rows[$p] = ['p' => $p, 'n' => 0, 'max' => 0, 'pt' => 0, 'dat' => 0, 'tre' => 0, 'lai' => 0, 'bo' => 0, 'mien' => 0, 'today' => [0, 0], 'off' => kp_off($p, $today, $leaves), 'miss' => []];
+    foreach ($see as $p) $rows[$p] = ['p' => $p, 'n' => 0, 'max' => 0, 'pt' => 0, 'dat' => 0, 'tre' => 0, 'lai' => 0, 'bo' => 0, 'mien' => 0, 'tru' => 0, 'today' => [0, 0], 'off' => kp_off($p, $today, $leaves), 'miss' => []];
     for ($f = kp_day(substr($from, 0, 7) . '-01'); $f->format('Y-m-d') <= $to; $f = $f->modify('+1 month')) foreach (jload('kpi-' . $f->format('Y-m'), []) as $id => $i) {
         if ($i['d'] < $from || $i['d'] > $to || !isset($rows[$i['p']])) continue;
         $r = &$rows[$i['p']]; $w = $i['k'] === 'ngay' ? 1 : 2;
-        if (isset($i['mien'])) $r['mien']++;
+        if ($i['k'] === 'tru') { if (!isset($i['mien'])) $r['tru'] += (int) $i['pt']; }
+        elseif (isset($i['mien'])) $r['mien']++;
         else { $r['n']++; $r['max'] += $w; $r['pt'] += $w * ['dat' => 1, 'tre' => .5, 'lai' => .5, 'bo' => 0][$i['r']]; $r[$i['r']]++; }
         if ($i['r'] !== 'dat') $r['miss'][] = ['id' => (string) $id] + $i;
         unset($r);
@@ -351,7 +352,7 @@ function kp_view(array $u, string $ky): array
         foreach (kp_people((string) ($t['Người làm'] ?? ''), (string) ($t['Bộ phận'] ?? '')) as $p) if (isset($rows[$p])) { $rows[$p]['today'][0] += $ok; $rows[$p]['today'][1]++; }
     }
     foreach ($rows as &$r) {
-        $r['score'] = $r['max'] ? (int) round($r['pt'] / $r['max'] * 100) : null;
+        $r['score'] = $r['max'] ? max(0, (int) round($r['pt'] / $r['max'] * 100) - $r['tru']) : null;
         usort($r['miss'], fn($a, $b) => strcmp($b['d'], $a['d'])); $r['miss'] = array_slice($r['miss'], 0, 60); unset($r['pt'], $r['max']);
     }
     unset($r);
@@ -364,9 +365,27 @@ function kp_view(array $u, string $ky): array
             $rows[$p]['th'] = ['ky' => $mo, 'thu' => $mo < KP_PAY, 'bac' => $bac, 'amt' => kp_tien($r['score'], $bac), 'duyet' => $paid["$mo|$p"] ?? null];
         } catch (Throwable $e) { /* chưa đọc được People OS thì chỉ hiện điểm */ }
     }
-    $rows = array_values(array_filter($rows, fn($r) => $r['n'] || $r['mien'] || $r['today'][1] || $r['p'] === $u['name']));
+    $rows = array_values(array_filter($rows, fn($r) => $r['n'] || $r['mien'] || $r['miss'] || $r['today'][1] || $r['p'] === $u['name']));
     usort($rows, fn($a, $b) => ($a['score'] ?? 999) <=> ($b['score'] ?? 999));
     return ['ky' => $ky, 'from' => max($from, KP_START), 'to' => $to, 'start' => KP_START, 'boss' => kp_boss($u), 'me' => (string) $u['name'], 'rows' => $rows];
+}
+
+/** Chị trừ điểm trực tiếp một người (lỗi an toàn, lỗi không nằm trong việc nào), trừ thẳng vào tỷ lệ đạt của kỳ có ngày đó. */
+function kp_tru(array $u, string $p, int $pt, string $day, string $why, string $key): void
+{
+    if (($u['role'] ?? '') !== 'chi') throw new RuntimeException('Chỉ chị trừ điểm được');
+    $why = mb_substr(trim($why), 0, 300); $today = ob_now()->format('Y-m-d');
+    if (!in_array($p, kp_visible($u), true)) throw new RuntimeException('Không thấy người này trong danh sách');
+    if ($pt < 1 || $pt > 100) throw new RuntimeException('Số điểm trừ từ 1 tới 100');
+    if (!preg_match('/^\d{4}-\d\d-\d\d$/', $day) || kp_day($day)->format('Y-m-d') !== $day || $day < KP_START || $day > $today) throw new RuntimeException('Ngày phải từ ' . kp_day(KP_START)->format('d/m/Y') . ' tới hôm nay');
+    if (mb_strlen($why) < 3) throw new RuntimeException('Ghi lý do trừ điểm giúp nha');
+    if (!preg_match('/^[a-z0-9]{6,20}$/', $key)) throw new RuntimeException('Tải lại trang rồi bấm lại giúp nha');
+    ob_locked(function () use ($u, $p, $pt, $day, $why, $key) {
+        $f = kp_file($day); $items = jload($f, []); $id = "TRU-$key|$day|$p";
+        if (isset($items[$id])) return; // bấm hai lần thì chỉ trừ một lần
+        $items[$id] = ['p' => $p, 'k' => 'tru', 'c' => '', 't' => $why, 'd' => $day, 'r' => 'tru', 'pt' => $pt, 'by' => giver_name($u), 'at' => ob_stamp()];
+        jsave($f, $items);
+    });
 }
 
 /** Bỏ tính một lượt (mưa không cần tưới, chị đổi việc…) hoặc tính lại. Không tự bỏ lượt của chính mình. */
@@ -380,6 +399,7 @@ function kp_mien(array $u, string $id, string $why, bool $undo): void
             $n = basename($f, '.json'); $items = jload($n, []); if (!isset($items[$id])) continue;
             $p = $items[$id]['p'];
             if (($u['role'] ?? '') !== 'chi' && $p === $u['name']) throw new RuntimeException('Lượt của mình thì nhờ chị bỏ tính');
+            if ($items[$id]['k'] === 'tru' && ($u['role'] ?? '') !== 'chi') throw new RuntimeException('Điểm chị trừ thì chỉ chị bỏ được');
             if (!in_array($p, kp_visible($u), true)) throw new RuntimeException('Bạn không xem được điểm của người này');
             if ($undo) unset($items[$id]['mien']); else $items[$id]['mien'] = ['by' => giver_name($u), 'at' => ob_stamp(), 'why' => $why];
             jsave($n, $items); return;
