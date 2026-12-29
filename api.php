@@ -169,11 +169,13 @@ try {
 
         case 'kpi':
         case 'kpiMien':
+        case 'kpiTru':
         case 'kpiThuong':
             if (!can($u, 'viec')) out(['ok' => false, 'error' => 'Bạn chưa có quyền xem việc'], 403);
             if (!ob_on('viec')) out(['ok' => true, 'kpi' => null]);
             if ($action !== 'kpi' && $_SERVER['REQUEST_METHOD'] !== 'POST') out(['ok' => false, 'error' => 'Sai cách gọi'], 405);
             if ($action === 'kpiMien') kp_mien($u, (string) ($body['id'] ?? ''), (string) ($body['why'] ?? ''), !empty($body['undo']));
+            if ($action === 'kpiTru') kp_tru($u, (string) ($body['p'] ?? ''), (int) ($body['pt'] ?? 0), (string) ($body['d'] ?? ''), (string) ($body['why'] ?? ''), (string) ($body['key'] ?? ''));
             if ($action === 'kpiThuong') kp_duyet($u, (string) ($body['p'] ?? ''));
             out(['ok' => true, 'kpi' => kp_view($u, (string) ($_GET['ky'] ?? $body['ky'] ?? 'm'))]);
 
