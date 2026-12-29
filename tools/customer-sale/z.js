@@ -45,8 +45,12 @@ function zMeta(cid) { const c = cust(cid) || {}, lq = zLastQ(cid), q = lq && lq.
     prog: k ? k.name : (b?.prog || ''), acts: q ? yActs(q).slice(0, 30) : [], total: lq ? (q ? calc(q).total : +lq.r.total || 0) : 0,
     special: [...new Set([q?.special, b?.special].map((x) => String(x || '').trim()).filter(Boolean))].join(' · '),
     kidMeal: q?.kidMeal || '', adultMeal: aQty && q?.adultMeal ? q.adultMeal : '', parents: q ? +q.parents || 0 : 0, diet: q?.diet || '',
-    menu: q && typeof qItems === 'function' ? qItems(q).filter((x) => +x.qty > 0).slice(0, 30).map((x) => x.name + ' × ' + x.qty + (x.unit ? ' ' + x.unit : '')) : [], src: typeof zdSrc === 'function' ? zdSrc(c) : '', money: q && typeof zdMoneyTxt === 'function' ? zdMoneyTxt(q) : null }; }
-function zLoadKit() { if (window.ChotDoan || document.getElementById('cdjs')) return; const s = document.createElement('script'); s.id = 'cdjs'; s.src = 'assets/chotdoan.js?v=20261223a'; document.head.appendChild(s); }
+    menu: q && typeof qItems === 'function' ? qItems(q).filter((x) => +x.qty > 0).slice(0, 30).map((x) => x.name + ' × ' + x.qty + (x.unit ? ' ' + x.unit : '')) : [], src: typeof zdSrc === 'function' ? zdSrc(c) : '', money: q && typeof zdMoneyTxt === 'function' ? zdMoneyTxt(q) : null,
+    tiers: zTiers(q, k), free: q ? zFree(q) : null }; }
+// Bậc giá và mức tặng suất của báo giá, để khung chốt đoàn tính lại tiền khi số bé đổi (29/12). [] là chương trình riêng, không có bậc.
+const zTiers = (q, k) => (!q ? null : q.mode === 'preset' && k && k.p ? { 30: +k.p.p30 || 0, 50: +k.p.p50 || 0, 80: +k.p.p80 || 0, 120: +k.p.p120 || 0 } : []);
+const zFree = (q) => ({ every: +R('mealFree') || 20, per: (q.offers || []).map((c) => S.cfg.offers.find((o) => o.code === c)).filter((o) => o && /suất/i.test(o.kind)).reduce((a, o) => a + (+o.val || 1), 0) || 1, ...(q.freeN !== '' && q.freeN != null ? { fixed: +q.freeN || 0 } : {}) });
+function zLoadKit() { if (window.ChotDoan || document.getElementById('cdjs')) return; const s = document.createElement('script'); s.id = 'cdjs'; s.src = 'assets/chotdoan.js?v=20261229a'; document.head.appendChild(s); }
 function zCard(cid) { const c = cust(cid); if (!c || c.ws !== 'doan') return '';
   const r = zRow(cid);
   const started = /Đồng ý đặt đoàn|Đã đến/.test(c.stage) || Object.keys(r).length || c.dep || S.data.tasks.some((t) => t.key === 'close:' + cid);

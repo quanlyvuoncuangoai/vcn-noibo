@@ -3169,6 +3169,8 @@ function cdBook_(b) {
     const set = (k, v) => { if (idx[k]) sh.getRange(row, idx[k]).setValue(String(v || '').slice(0, 1500)); };
     set('Chốt đoàn', b.step); set('Sale xác nhận', b.sale); set('Tài chính xác nhận', b.tc); set('Vận hành xác nhận', b.vh);
     set('Chốt đoàn cập nhật', stampOf_(b) + (b.by ? ' · ' + b.by : ''));
+    // Điều hành xác nhận số bé trên khung chốt đoàn (29/12): dòng đã có cũng đổi cột Trẻ em
+    if (Number(b.kids) > 0 && idx['Trẻ em']) { const c = sh.getRange(row, idx['Trẻ em']); if (!c.getFormula()) c.setValue(Number(b.kids)); }
     if (b.dep === 'Đã cọc' && idx['Tình trạng cọc']) { try { sh.getRange(row, idx['Tình trạng cọc']).setValue('Đã cọc'); } catch (err) { /* ô có kiểm dữ liệu thì để nguyên */ } }
     return { code, row };
   } finally { lock.releaseLock(); }

@@ -134,13 +134,55 @@ try {
             if ($cid === '') cd_fail('Thiếu mã khách');
             $m = cd_clean($b['meta'] ?? []);
             if (!is_array($m) || strlen(json_encode($m)) > 12000) cd_fail('Thông tin đoàn quá dài');
-            $row = ob_locked(function () use ($cid, $m) {
+            $was = '';
+            $row = ob_locked(function () use ($cid, $m, $by, &$was) {
                 $d = jload('close_flow', []); $d['rows'] = $d['rows'] ?? [];
                 $r = $d['rows'][$cid] ?? [];
-                $r['meta'] = array_merge($r['meta'] ?? [], $m, ['upd' => ob_now()->format('Y-m-d H:i')]);
+                $was = (string) ($r['sb']['st'] ?? '');
+                $r = cd_sb_meta($r, $m + ['upd' => ob_now()->format('Y-m-d H:i')], $by);
                 $d['rows'][$cid] = $r; jsave('close_flow', $d); return $r;
             });
+            // Sale làm báo giá mới lúc đang chờ chị: hết hụt thì đóng SOS
+            if ($was === 'wait' && ($row['sb']['st'] ?? '') !== 'wait') { cd_sb_sos($cid, $row, $by, 'Sale đã làm báo giá mới'); cd_sb_sync($cid, $row, $by); }
             cd_out(['ok' => true, 'row' => cd_view($row, $roles)]);
+
+        // Điều hành xác nhận số bé (chị dặn 29/12): đổi số ở mọi chỗ, làm lại tiền. Hụt quá mức hoặc đổi bậc giá thì tiền dừng, chờ chị.
+        case 'kids':
+            if (!$chi && !in_array('vh', $roles, true)) cd_fail('Vận hành xác nhận số bé', 403);
+            $n = (int) ($b['kids'] ?? 0);
+            if ($n < 1 || $n > 2000) cd_fail('Ghi số bé giúp nha');
+            [$row, $was] = ob_locked(function () use ($cid, $n, $by, $chi) {
+                $d = jload('close_flow', []); $r = $d['rows'][$cid] ?? null;
+                if (!is_array($r)) throw new RuntimeException('Đoàn chưa vào bước cọc');
+                if (cd_done($r, 'tt')) throw new RuntimeException('Đoàn đã thu đủ tiền, mở lại bước 7 rồi mới đổi số bé');
+                if (!$chi && (cd_done($r, 'ky') || !empty($r['tt']['d']['rep']))) throw new RuntimeException('Cô đã ký số bé, nhờ chị đổi giúp');
+                $was = (string) ($r['sb']['st'] ?? '');
+                $r = cd_sb_set($r, $n, $by);
+                $d['rows'][$cid] = $r; jsave('close_flow', $d); return [$r, $was];
+            });
+            if ($row['sb']['st'] === 'wait') {
+                cd_sb_sos($cid, $row, $by);
+                $m = $row['meta']; $nm = (string) ($m['name'] ?? $cid);
+                cd_notify('Sale', (string) ($m['owner'] ?? '') ?: 'Sale', 'Đoàn ' . $nm . ' còn ' . $n . ' bé (chốt ' . (int) $row['sb']['base']['kids'] . '): ' . $row['sb']['why'] . ', chờ chị chọn cách tính tiền', $m, $by, $cid, ['Hỏi trường lý do hụt', 'Báo trường cách tính tiền sau khi chị chọn']);
+            } elseif ($was === 'wait') cd_sb_sos($cid, $row, $by, 'Số bé đổi lại ' . $n . ', trong mức tự tính');
+            $note = cd_sb_sync($cid, $row, $by);
+            cd_out(['ok' => true, 'row' => cd_view($row, $roles), 'note' => $note]);
+
+        // Chị chọn cách tính tiền khi hụt nhiều: real số thực tế giữ đơn giá, table theo bảng giá, keep giữ nguyên tiền đã chốt, min tính theo số bé tối thiểu
+        case 'kidsOk':
+            if (!$chi) cd_fail('Chỉ chị duyệt cách tính tiền', 403);
+            $way = (string) ($b['way'] ?? ''); $bill = (int) ($b['bill'] ?? 0);
+            $row = ob_locked(function () use ($cid, $way, $bill, $by) {
+                $d = jload('close_flow', []); $r = $d['rows'][$cid] ?? null;
+                if (!is_array($r) || ($r['sb']['st'] ?? '') !== 'wait') throw new RuntimeException('Đoàn này không còn chờ duyệt số bé');
+                if ($way === 'min') { if ($bill < (int) $r['sb']['kids'] || $bill > (int) $r['sb']['base']['kids']) throw new RuntimeException('Số bé tính tiền nằm từ ' . (int) $r['sb']['kids'] . ' tới ' . (int) $r['sb']['base']['kids']); }
+                elseif (!isset(cd_sb_opts($r)[$way])) throw new RuntimeException('Chọn một cách tính tiền');
+                $r['sb'] = array_merge($r['sb'], ['st' => 'ok', 'way' => $way, 'okAt' => ob_now()->format('Y-m-d H:i'), 'okBy' => $by] + ($way === 'min' ? ['bill' => $bill] : []));
+                $r = cd_sb_apply($r); $d['rows'][$cid] = $r; jsave('close_flow', $d); return $r;
+            });
+            cd_sb_sos($cid, $row, $by, 'Chị chọn cách tính: ' . number_format((float) $row['meta']['total'], 0, ',', '.') . 'đ');
+            $note = cd_sb_sync($cid, $row, $by);
+            cd_out(['ok' => true, 'row' => cd_view($row, $roles), 'note' => $note]);
 
         // Lưu dở phần của một bước (tick checklist, xếp hoạt náo viên, lịch, số liệu ngày đón...). Chưa phải tích xong.
         case 'save':
@@ -156,6 +198,7 @@ try {
             if (!$chi && !array_intersect($need, $roles)) cd_fail('Bước này của bộ phận ' . implode(', ', $need) . ', bạn chỉ xem được', 403);
             $patch = cd_clean($b['d'] ?? []);
             if (!is_array($patch)) $patch = [];
+            if ($k === 'ngay') unset($patch['kids']); // số bé chỉ đổi qua op kids
             if (strlen(json_encode($patch)) > 20000) cd_fail('Dữ liệu quá dài');
             if ($k === 'rv' && isset($patch['kc']) && !$chi) foreach (array_keys((array) $patch['kc']) as $dp) if (!in_array($dp, $roles, true)) cd_fail('Mỗi bộ phận tích phần kết ca của mình', 403);
             $at = ob_now()->format('Y-m-d H:i');
@@ -182,6 +225,8 @@ try {
                 foreach (['sched', 'hnv', 'plan', 'mat'] as $wk) if (array_key_exists($wk, $patch)) $s['d'][$wk] = $patch[$wk];
                 if ($k === 'tt' && $part === 'vh') { $s['d']['rep'] = ['by' => 'Vận hành', 'u' => $by, 'at' => $at]; }
                 if ($op === 'done') {
+                    if ($k === 'tt' && ($r['sb']['st'] ?? '') === 'wait') throw new RuntimeException('Số bé hụt nhiều, chờ chị chọn cách tính tiền rồi mới thu');
+                    if ($k === 'ngay' && !$chi && empty($s['d']['kids'])) throw new RuntimeException('Bấm "Xác nhận số bé" trước');
                     if ($k === 'ky' || $k === 'rv') throw new RuntimeException('Bước này do cô bấm trên điện thoại');
                     // Ngày đón chỉ tích được từ ngày đoàn đến (lỗi 19/12: tích trước cả tháng được); chị vẫn tích được khi cần
                     $dd = (string) ($r['meta']['date'] ?? '');
@@ -198,7 +243,7 @@ try {
                     // Doanh thu thực tế và hoa hồng chốt lúc Tài chính xác nhận thu đủ
                     $rev = (float) ($s['d']['rev'] ?? 0);
                     if ($rev <= 0) { // chưa sửa thì lấy tạm tính theo số bé thực tế
-                        $plan = (int) ($r['meta']['kids'] ?? 0); $kids = (int) ($r['ngay']['d']['kids'] ?? $plan); $tot = (float) ($r['meta']['total'] ?? 0);
+                        $kids = (int) ($r['ngay']['d']['kids'] ?? ($r['meta']['kids'] ?? 0));
                         $rev = cd_est((array) ($r['meta'] ?? []), $kids); $s['d']['rev'] = $rev;
                     }
                     $rate = isset($r['com']['adj']) && $r['com']['adj'] !== null ? (float) $r['com']['adj'] : (float) (CD_RATES[$r['com']['src'] ?? $r['meta']['src'] ?? 'tu'] ?? 4);

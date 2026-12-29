@@ -131,10 +131,11 @@ $day = $row['ngay']['d'] ?? [];
 $v = vuon_info();
 $esc = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 $date = preg_match('/^(\d{4})-(\d\d)-(\d\d)/', (string) ($m['date'] ?? ''), $mm) ? "$mm[3]/$mm[2]/$mm[1]" : '';
-$dep = (float) ($row['coc']['info']['amt'] ?? $row['hd']['info']['amt'] ?? 0);
+$dep = is_array($row) ? cd_dep($row) : 0.0;
 $kidsPlan = (int) ($m['kids'] ?? 0); $kids = (int) ($day['kids'] ?? $kidsPlan);
 $total = (float) ($m['total'] ?? 0); $est = cd_est($m, $kids);
 $remain = max(0, $est - $dep);
+$cho = ($row['sb']['st'] ?? '') === 'wait'; // số bé hụt nhiều, chờ chị chọn cách tính tiền
 header('Content-Type: text/html; charset=utf-8');
 ?><!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
@@ -158,7 +159,8 @@ button{min-height:48px;padding:10px 18px;border-radius:12px;border:0;background:
 <h1>Link không còn dùng được</h1><p>Link đã hết hạn hoặc không đúng. <?= $Co ?> nhờ nhân viên vườn gửi lại link mới giúp em.</p>
 <?php elseif (!empty($row[$kind]['done'])): ?>
 <h1>Cảm ơn <?= $co ?></h1><div class="ok"><?= $review ? 'Vườn đã nhận đánh giá của ' . $co . '.' : 'Biên bản đã được ký lúc ' . $esc(preg_replace('/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d).*$/', '$4 ngày $3/$2/$1', (string) ($row['ky']['at'] ?? ''))) . '.' ?></div>
-<?php if (!$review && $remain > 0 && !empty($v['acc']) && empty($row['tt']['done'])): ?><h1 style="margin-top:18px">Thanh toán phần còn lại</h1><div id="qr"></div><?php endif; ?>
+<?php if (!$review && $cho): ?><p class="note">Vườn đang tính lại phần còn lại theo số bé thực tế, sẽ gửi <?= $co ?> phiếu thanh toán ngay khi xong.</p><?php endif; ?>
+<?php if (!$review && !$cho && $remain > 0 && !empty($v['acc']) && empty($row['tt']['done'])): ?><h1 style="margin-top:18px">Thanh toán phần còn lại</h1><div id="qr"></div><?php endif; ?>
 <?php elseif ($review): ?>
 <h1><?= $Co ?> thấy buổi trải nghiệm thế nào?</h1><p><?= $esc($m['name'] ?? '') ?><?= $date ? ' · ' . $date : '' ?></p>
 <p class="note">Mỗi mục <?= $co ?> chấm từ 1 đến 5 sao giúp vườn làm tốt hơn.</p>

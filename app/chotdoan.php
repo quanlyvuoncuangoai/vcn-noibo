@@ -138,6 +138,9 @@ function cd_view(array $r, array $roles): array
     if ($only_sale && isset($r['ky'])) $r['ky'] = array_intersect_key($r['ky'], ['done' => 1, 'at' => 1, 'by' => 1, 'kids' => 1, 'doc' => 1]);
     if (!$chi && !in_array('sale', $roles, true)) unset($r['com']);
     unset($r['ky']['tok'], $r['rv']['tok']);
+    // Tiền tính một chỗ ở máy chủ, trang chỉ hiện
+    $r['est'] = cd_est((array) ($r['meta'] ?? []), (int) ($r['ngay']['d']['kids'] ?? 0) ?: (int) ($r['meta']['kids'] ?? 0));
+    if (($r['sb']['st'] ?? '') === 'wait') $r['sb']['opts'] = cd_sb_opts($r);
     return $r;
 }
 
@@ -432,6 +435,8 @@ function cd_sheet(string $cid, array $r, string $by): void
             'sale' => cd_sheet_lines($r, 'sale'), 'tc' => cd_sheet_lines($r, 'tc'), 'vh' => cd_sheet_lines($r, 'vh'),
             'dep' => cd_done($r, 'coc') ? 'Đã cọc' : '',
             'meta' => ['name' => $m['name'] ?? '', 'date' => $m['date'] ?? '', 'from' => $m['from'] ?? '', 'to' => $m['to'] ?? '', 'prog' => $m['prog'] ?? '', 'kids' => $m['kids'] ?? '', 'owner' => $m['owner'] ?? '']];
+        // Đã xác nhận số bé trên khung thì ghi đè cột Trẻ em
+        if (!empty($r['sb'])) $args['kids'] = (int) $r['sb']['kids'];
         ob_push('sale', $args, [], $by);
     } catch (Throwable $e) { /* không chặn việc tích trên web */ }
 }
@@ -466,19 +471,161 @@ function cd_money_in(string $cid, string $k, array $r, string $by): void
 }
 
 /**
- * Doanh thu theo số bé thực tế (19/12 chị duyệt): dòng tính theo bé (ghi "× N bé" hoặc "N bé ×") nhân tỉ lệ bé thực tế / bé đặt,
- * dòng khác (suất ăn thầy cô, xe, phụ thu…) giữ nguyên. Báo giá cũ chưa có từng dòng thì nhân cả tổng như trước.
+ * Tính lại từng dòng tiền của báo giá theo số bé $n (chị dặn 29/12). $unit: đơn giá mới mỗi bé, null là giữ đơn giá đã chốt.
+ * Dòng theo bé nhân số bé mới; ưu đãi % tính lại trên tiền chương trình mới (trước 29/12 khoản "Giảm thêm 10%" đứng yên nên tổng sai);
+ * suất ăn tặng tính lại theo mỗi 20 bé; suất thầy cô, xe… giữ nguyên. Trả [money, total].
  */
-function cd_est(array $m, int $kids): float
+function cd_recount(array $m, int $n, ?float $unit = null): array
 {
-    $plan = (int) ($m['kids'] ?? 0); $tot = (float) ($m['total'] ?? 0);
-    if ($plan <= 0 || $kids === $plan) return $tot;
-    $mo = $m['money'] ?? null;
-    if (!is_array($mo) || empty($mo['up'])) return round($tot * $kids / $plan);
-    $kid = fn($l) => (bool) preg_match('/\bbé\b/u', (string) ($l[0] ?? ''));
-    $r = $kids / $plan; $sum = 0.0;
-    foreach ((array) $mo['up'] as $l) $sum += (float) ($l[1] ?? 0) * ($kid($l) ? $r : 1);
-    foreach ((array) ($mo['off'] ?? []) as $l) $sum -= (float) ($l[1] ?? 0) * ($kid($l) ? $r : 1);
-    return round(max(0, $sum));
+    $plan = (int) ($m['kids'] ?? 0); $tot = (float) ($m['total'] ?? 0); $mo = $m['money'] ?? null;
+    if ($plan <= 0) return [$mo, $tot];
+    if ($n === $plan && $unit === null) return [$mo, $tot];
+    if (!is_array($mo) || empty($mo['up'])) return [$mo, round($tot * $n / $plan)];
+    $dot = fn($x) => number_format((float) $x, 0, ',', '.');
+    $relab = fn(string $t) => preg_replace('/(?<![\d.,])' . $plan . '(?=\s*(?:bé|khách)(?!\p{L}))/u', (string) $n, $t);
+    // Dòng theo bé: ghi "83 bé" / "83 khách", hoặc dịch vụ có số lượng đúng bằng số bé ("· 83 cái")
+    $perKid = fn(string $t) => (bool) preg_match('/(?<!\p{L})bé(?!\p{L})/u', $t) || (bool) preg_match('/(?<![\d.,])' . $plan . '\s*khách(?!\p{L})/u', $t);
+    $old = ['up' => 0.0, 'off' => 0.0]; $up = []; $base0 = $base = 0.0;
+    foreach (array_values((array) $mo['up']) as $i => $l) {
+        $t = (string) ($l[0] ?? ''); $a = (float) ($l[1] ?? 0); $old['up'] += $a; $b = $a;
+        if ($i === 0) {
+            $base0 = $a; $b = $unit !== null ? $unit * $n : $a * $n / $plan; $t = (string) $relab($t);
+            if ($unit !== null) $t = (string) preg_replace('/(bé|khách)\s*×\s*[\d.]+/u', '$1 × ' . $dot($unit), $t);
+            $base = $b;
+        } elseif ($perKid($t)) { $b = $a * $n / $plan; $t = (string) $relab($t); }
+        elseif ($plan >= 10 && preg_match('/· ' . $plan . '(?=\s+(?!suất|×)\p{L})/u', $t)) { $b = $a * $n / $plan; $t = (string) preg_replace('/· ' . $plan . '(?=\s)/u', '· ' . $n, $t); }
+        $up[] = [$t, round($b)];
+    }
+    // Ưu đãi: trừ mỗi bé trước, rồi % mã ưu đãi, rồi "Giảm thêm %" (cùng thứ tự với máy tính báo giá)
+    $off = []; $kidOff = 0.0; $pcts = []; $extra = [];
+    foreach (array_values((array) ($mo['off'] ?? [])) as $i => $l) {
+        $t = (string) ($l[0] ?? ''); $a = (float) ($l[1] ?? 0); $old['off'] += $a; $b = $a;
+        if (preg_match('/tặng (\d+) suất × ([\d.]+)/u', $t, $x)) {
+            $every = max(1, (int) ($m['free']['every'] ?? 20)); $per = max(1, (int) ($m['free']['per'] ?? 1));
+            $c = isset($m['free']['fixed']) ? (int) $m['free']['fixed'] : intdiv($n, $every) * $per; $cap = (int) ($m['teachers'] ?? 0); if ($cap > 0) $c = min($c, $cap);
+            $b = $c * (int) str_replace('.', '', $x[2]); $t = str_replace('tặng ' . $x[1] . ' suất', 'tặng ' . $c . ' suất', $t);
+        } elseif (preg_match('/^Giảm thêm ([\d.]+)%/u', $t, $x)) $extra[$i] = (float) $x[1];
+        elseif (preg_match('/giảm ([\d.]+)%/u', $t, $x)) $pcts[$i] = (float) $x[1];
+        elseif ($perKid($t)) { $b = $a * $n / $plan; $t = (string) $relab($t); $kidOff += $b; }
+        $off[$i] = [$t, round($b)];
+    }
+    $pctOff = round(($base - $kidOff) * array_sum($pcts) / 100); $sum = 0.0; $last = array_key_last($pcts);
+    foreach ($pcts as $i => $v) { $a = $i === $last ? $pctOff - $sum : round(($base - $kidOff) * $v / 100); $off[$i][1] = $a; $sum += $a; }
+    foreach ($extra as $i => $v) $off[$i][1] = round(($base - $kidOff - $pctOff) * $v / 100);
+    $sub = array_sum(array_column($up, 1)); $totOff = array_sum(array_column($off, 1));
+    $total = round(max(0, $sub - $totOff + ($tot - ($old['up'] - $old['off'])))); // giữ phần chênh làm tròn của báo giá
+    return [['up' => $up, 'off' => array_values($off), 'sub' => $sub, 'totOff' => $totOff, 'total' => $total], $total];
 }
+/** Doanh thu theo số bé thực tế, giữ đơn giá đã chốt. */
+function cd_est(array $m, int $kids): float { return (float) cd_recount($m, $kids)[1]; }
 
+/* ---------- Điều hành xác nhận số bé (chị dặn 29/12) ----------
+ * r.sb = {base: số liệu báo giá Sale chốt, kids: số bé xác nhận, st: ok | wait, way: cách tính tiền, bill: số bé tính tiền, why, at, by, log}
+ * Số bé luôn cập nhật ngay (bếp, hoạt náo viên, biên bản cần số thật). Hụt nhiều thì chỉ TIỀN dừng lại, chờ chị chọn cách tính. */
+const CD_HUT_PCT = 10;            // chị chọn 29/12: hụt quá 10% hoặc đổi bậc giá thì chờ chị duyệt
+const CD_TIERS = [30, 50, 80, 120]; // mốc bậc giá theo số bé (Product OS)
+const CD_SB_FIELDS = ['kids', 'total', 'money', 'menu', 'special'];
+function cd_tier(int $n): int { $t = 0; foreach (CD_TIERS as $x) if ($n >= $x) $t = $x; return $t; }
+/** Lý do phải chờ chị; chuỗi rỗng là tự tính được. */
+function cd_sb_why(array $base, array $m, int $n): string
+{
+    $plan = (int) ($base['kids'] ?? 0); $o = [];
+    if ($plan <= 0) return '';
+    if (($plan - $n) * 100 > $plan * CD_HUT_PCT) $o[] = 'hụt ' . str_replace('.', ',', (string) round(($plan - $n) * 100 / $plan, 1)) . '% (quá ' . CD_HUT_PCT . '%)';
+    // tiers = [] là chương trình riêng, không có bậc giá; chưa có tiers (đoàn cũ) thì coi như có
+    if (($m['tiers'] ?? null) !== [] && cd_tier($n) !== cd_tier($plan)) $o[] = 'đổi bậc giá' . (cd_tier($n) ? ' (từ ' . cd_tier($n) . ' bé)' : ' (dưới 30 bé, báo giá riêng)');
+    return implode(', ', $o);
+}
+/** Các cách tính tiền cho chị chọn: [mã => tổng tiền]. */
+function cd_sb_opts(array $r): array
+{
+    $sb = $r['sb'] ?? null; if (!is_array($sb)) return [];
+    $b = $sb['base'] + (array) ($r['meta'] ?? []); $n = (int) $sb['kids'];
+    $o = ['real' => cd_recount($b, $n)[1]];
+    $t = cd_tier($n); $u = (float) ($r['meta']['tiers'][(string) $t] ?? 0);
+    if ($t && $u > 0 && $t !== cd_tier((int) $b['kids'])) $o['table'] = cd_recount($b, $n, $u)[1];
+    $o['keep'] = (float) ($b['total'] ?? 0);
+    return $o;
+}
+/** Ghép số bé đã xác nhận và tiền vào meta: mọi phiếu, danh sách, sổ đều đọc meta. Luôn tính từ số gốc, đổi nhiều lần không cộng dồn sai số. */
+function cd_sb_apply(array $r): array
+{
+    $sb = $r['sb'] ?? null; if (!is_array($sb)) return $r;
+    $b = $sb['base'] + (array) ($r['meta'] ?? []); $n = (int) $sb['kids']; $plan = (int) $b['kids'];
+    [$mo, $tot] = [$b['money'] ?? null, (float) ($b['total'] ?? 0)];
+    if ($sb['st'] === 'ok') {
+        if ($sb['way'] === 'real') [$mo, $tot] = cd_recount($b, $n);
+        elseif ($sb['way'] === 'table') [$mo, $tot] = cd_recount($b, $n, (float) ($r['meta']['tiers'][(string) cd_tier($n)] ?? 0));
+        elseif ($sb['way'] === 'min') [$mo, $tot] = cd_recount($b, (int) $sb['bill']);
+    }
+    // Món ghi "× 83 suất": đổi theo số bé, trừ khi trùng số thầy cô
+    $fix = fn($t) => $plan > 0 && $plan !== (int) ($r['meta']['teachers'] ?? 0) ? (string) preg_replace('/×\s*' . $plan . '(?![\d.,])/u', '× ' . $n, (string) $t) : (string) $t;
+    $r['meta'] = array_merge((array) $r['meta'], ['kids' => $n, 'total' => $tot, 'money' => $mo, 'menu' => array_map($fix, (array) ($b['menu'] ?? [])), 'special' => $fix($b['special'] ?? '')]);
+    return $r;
+}
+/** Đặt số bé mới trên một đoàn. Gọi trong ob_locked. */
+function cd_sb_set(array $r, int $n, string $by): array
+{
+    $m = (array) ($r['meta'] ?? []);
+    $base = $r['sb']['base'] ?? array_intersect_key($m, array_flip(CD_SB_FIELDS)); $from = (int) ($m['kids'] ?? 0);
+    $base += ['kids' => 0, 'total' => 0]; if ((int) $base['kids'] <= 0) $base['kids'] = $n;
+    $why = cd_sb_why($base, $m, $n); $at = ob_now()->format('Y-m-d H:i');
+    $log = array_slice(array_merge($r['sb']['log'] ?? [], [['from' => $from, 'to' => $n, 'at' => $at, 'by' => $by, 'why' => $why]]), -20);
+    $r['sb'] = ['base' => $base, 'kids' => $n, 'st' => $why === '' ? 'ok' : 'wait', 'way' => $why === '' ? 'real' : '', 'why' => $why, 'at' => $at, 'by' => $by, 'log' => $log];
+    // Từ ngày đón trở đi thì đây cũng là số bé thực tế trên biên bản
+    if (cd_done($r, 'cb')) $r['ngay']['d']['kids'] = $n;
+    unset($r['tt']['d']['rev']);
+    return cd_sb_apply($r);
+}
+/** Báo giá mới từ Sale lên khung. Đã xác nhận số bé thì giữ số đó, trừ khi Sale thật sự làm báo giá khác. */
+function cd_sb_meta(array $r, array $m, string $by): array
+{
+    $sb = $r['sb'] ?? null; $old = (array) ($r['meta'] ?? []);
+    $r['meta'] = array_merge($old, $m);
+    if (!is_array($sb)) return $r;
+    $b0 = $sb['base']; $r['sb']['base'] = array_merge($b0, array_intersect_key($m, array_flip(CD_SB_FIELDS)));
+    $b1 = $r['sb']['base'];
+    $new = (int) $b0['kids'] !== (int) $b1['kids'] || abs((float) $b0['total'] - (float) $b1['total']) > 0.5;
+    if (!$new) return cd_sb_apply($r);
+    // Báo giá đổi: đang ở ngày đón thì vẫn số bé đã đếm, xét lại mức hụt; chưa tới ngày đón thì theo báo giá mới
+    if (!empty($r['ngay']['d']['kids'])) return cd_sb_set($r, (int) $sb['kids'], $by);
+    unset($r['sb']); return $r;
+}
+/** Sau khi số bé hoặc tiền đổi: lịch Booking, số còn phải thu ở KeHoach. Trả phần không tự ghi được. */
+function cd_sb_sync(string $cid, array $r, string $by): string
+{
+    cd_sheet($cid, $r, $by);
+    if (($r['sb']['st'] ?? '') !== 'ok' || !function_exists('ob_on') || !ob_on('taichinh')) return '';
+    try {
+        require_once __DIR__ . '/taichinh.php';
+        $hit = array_values(array_filter(qf_rows('plan'), fn($p) => trim((string) ($p['Mã booking / dự án'] ?? '')) === $cid && ($p['Thu / Chi'] ?? '') === 'Thu'
+            && ($p['Tình trạng web'] ?? '') !== 'Đã bỏ' && trim((string) ($p['Mã thực chi/thu'] ?? '')) === '' && preg_match('/còn lại|còn thu|thu nốt/iu', ($p['Nội dung'] ?? '') . ' ' . ($p['Danh mục'] ?? ''))));
+        if (!$hit) return '';
+        if (count($hit) > 1) return 'KeHoach có ' . count($hit) . ' dòng thu còn lại của đoàn, Tài chính sửa tay giúp';
+        $left = (int) round((float) $r['meta']['total'] - cd_dep($r)); $n = (int) $r['sb']['kids'];
+        if ($left <= 0) return 'Đoàn không còn khoản phải thu, Tài chính xem lại dòng ' . $hit[0]['Mã kế hoạch'] . ' ở KeHoach';
+        $txt = (string) ($hit[0]['Nội dung'] ?? ''); $f = ['amount' => $left];
+        $t2 = (string) preg_replace('/\d+(?=\s*bé(?!\p{L}))/u', (string) $n, $txt, 1); if ($t2 !== $txt) $f['text'] = $t2;
+        qf_plan(['op' => 'edit', 'code' => $hit[0]['Mã kế hoạch'], 'f' => $f], $by);
+        return '';
+    } catch (Throwable $e) { return 'Chưa ghi được số còn thu vào KeHoach: ' . $e->getMessage(); }
+}
+/** Tiền cọc, cùng thứ tự với money() trong assets/chotdoan.js. */
+function cd_dep(array $r): float { return (float) (($r['coc']['info']['amt'] ?? 0) ?: (($r['hd']['d']['amt'] ?? 0) ?: ($r['hd']['info']['amt'] ?? 0))); }
+/** SOS cho chị khi hụt nhiều (hiện ngay ở Hôm nay); $close: đóng lại khi chị đã chọn hoặc số bé hết hụt. */
+function cd_sb_sos(string $cid, array $r, string $by, string $close = ''): void
+{
+    $out = [];
+    ob_locked(function () use ($cid, $r, $by, $close, &$out) {
+        $d = jload('sos', []); $d['rows'] = $d['rows'] ?? []; $at = ob_now()->format('Y-m-d H:i');
+        foreach ($d['rows'] as $i => $x) if (($x['cid'] ?? '') === $cid && !empty($x['sb']) && ($x['st'] ?? '') !== 'Đã xử lý') { $d['rows'][$i] = array_merge($x, ['st' => 'Đã xử lý', 'fix' => $close ?: 'Số bé vừa đổi lần nữa', 'fixAt' => $at]); $out[] = $d['rows'][$i]; }
+        if ($close === '') {
+            $x = ['code' => 'SOS-' . ob_now()->format('ymd-His') . '-' . bin2hex(random_bytes(2)), 'cid' => $cid, 'name' => (string) ($r['meta']['name'] ?? $cid),
+                't' => 'Số bé ' . (int) $r['sb']['base']['kids'] . ' → ' . (int) $r['sb']['kids'] . ': ' . $r['sb']['why'] . '. Hóa đơn đang dừng, chị mở khung chốt đoàn chọn cách tính tiền.',
+                'dept' => 'Vận hành', 'by' => $by, 'at' => $at, 'st' => 'Mở', 'fix' => '', 'sb' => 1];
+            $d['rows'][] = $x; $out[] = $x;
+        }
+        if ($out) jsave('sos', $d);
+    });
+    if (function_exists('ob_on') && ob_on('sale')) foreach ($out as $x) { try { ob_push('sale', ['action' => 'sos'] + $x, [], $by); } catch (Throwable $e) { /* vẫn hiện trên web */ } }
+}
