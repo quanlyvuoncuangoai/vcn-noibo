@@ -104,6 +104,14 @@ function kp_plan(string $c, string $day): bool
     return $p === 'q' && ((int) $d->format('n') - 1) % 3 === $q;
 }
 
+/** Việc tuần người làm tự chọn ngày (chị dặn 30/12): số lần phải làm mỗi kỳ, giống flexN() ở assets/app.js; 0 = không phải loại này. */
+function kp_flex(string $c): int
+{
+    $p = kp_period($c);
+    if ($p === 'w' || $p === 14) return 1;
+    return $p === 1 && !kp_doan($c) && !str_contains(kp_in($c), 'co doan') ? count(kp_dows($c)) : 0;
+}
+
 /** Kỳ của việc lặp lại kết thúc đúng ngày $day thì trả ngày đầu kỳ; chưa hết kỳ thì ''. */
 function kp_block(int|string $p, string $day, array $dow = [], bool $doan = false): string
 {
@@ -210,14 +218,23 @@ function kp_run(bool $force = false): void
                     foreach ($who as $p) if ($x || !kp_off($p, $plan, $leaves)) $put($day, $p, $t, 'ky', $r);
                     continue;
                 }
+                if (kp_flex($cyc) > 1) { // vài lần một tuần: chốt cuối Chủ nhật, đếm số ngày đã làm, không xét đúng thứ
+                    $t2 = kp_add($day, -6); if (kp_day($day)->format('N') !== '7' || $t2 < KP_START || $seen[$c] > $t2) continue;
+                    $xs = []; for ($i = 0; $i < 7; $i++) if ($x = kp_done($vx, $c, $e = kp_add($t2, $i), $e)) $xs[] = $x;
+                    $dow = kp_dows($cyc); sort($dow);
+                    foreach ($who as $p) {
+                        $n = 0;
+                        foreach ($dow as $w) { $e = kp_add($t2, $w - 1); $x = $xs[$n] ?? null; if (!$x && kp_off($p, $e, $leaves)) continue; $n++; $put($e, $p, $t, 'ngay', !$x ? 'bo' : (kp_redo($x) ? 'lai' : 'dat')); }
+                    }
+                    continue;
+                }
                 $per = kp_period($cyc); $dow = kp_dows((string) ($t['Chu kỳ'] ?? '')); $from = kp_block($per, $day, $dow, kp_vidoan($cyc, $day));
                 if ($from === '' || $from < KP_START || $seen[$c] > $from) continue;
                 $x = kp_done($vx, $c, $from, $day); $r = !$x ? 'bo' : (kp_redo($x) ? 'lai' : 'dat');
-                // Việc tuần và hai tuần có hẹn thứ: làm sau thứ cuối đã hẹn là trễ
+                // Việc tuần và hai tuần: làm ngày nào trong kỳ cũng đạt; không làm mà nghỉ đúng thứ gợi ý thì không tính
                 if ($dow && ($per === 'w' || $per === 14)) {
                     $due = kp_add($day, max($dow) - 7);
-                    if ($r === 'dat' && !kp_done($vx, $c, $from, $due)) $r = 'tre';
-                    foreach ($who as $p) { $off = kp_off($p, $due, $leaves); if ($r !== 'bo' || !$off) $put($day, $p, $t, 'ky', $r === 'tre' && $off ? 'dat' : $r); }
+                    foreach ($who as $p) if ($r !== 'bo' || !kp_off($p, $due, $leaves)) $put($day, $p, $t, 'ky', $r);
                     continue;
                 }
                 foreach ($who as $p) if (!($from === $day && kp_off($p, $day, $leaves))) $put($day, $p, $t, is_int($per) && $per <= 3 ? 'ngay' : 'ky', $r);
@@ -346,6 +363,7 @@ function kp_view(array $u, string $ky): array
     $vx = jload('viec_xong', []);
     foreach ($data['tasks'] ?? [] as $t) {
         if (($t['Loại'] ?? '') === 'Việc giao' || ($t['Trạng thái'] ?? '') !== 'Đang áp dụng' || !kp_plan((string) ($t['Chu kỳ'] ?? ''), $today)) continue;
+        if (kp_flex((string) $t['Chu kỳ']) && !kp_vidoan((string) $t['Chu kỳ'], $today)) continue; // việc tuần tự chọn ngày, không phải việc của riêng hôm nay
         $per = kp_period((string) $t['Chu kỳ']);
         $back = is_int($per) && $per <= 3 ? $per - 1 : ($per === 'w' ? (int) $d->format('N') - 1 : ($per === 'm' ? (int) $d->format('j') - 1 : ($per === 14 ? 13 : 91)));
         $ok = kp_done($vx, (string) $t['Mã'], kp_add($today, -$back), $today) ? 1 : 0;
