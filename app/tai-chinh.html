@@ -400,6 +400,12 @@ const isSua = (r) => /^SUA_/.test(r.code || r['Mã yêu cầu'] || '') || (r.typ
 /** Chứng từ của phiếu: mỗi ảnh một link (ô Chứng từ có thể nhiều link, mỗi link một dòng); ảnh vừa thêm ghi "chờ gửi". */
 const proofLinks = (p) => [...(String(p || '').match(/https?:\/\/\S+/g) || []).map((l, i, a) => `<a href="${esc(l)}" target="_blank" rel="noopener">${a.length > 1 ? 'Chứng từ ' + (i + 1) : 'Chứng từ'}</a>`), /chờ gửi/.test(p || '') ? 'ảnh mới chờ gửi lên Drive' : ''].filter(Boolean).join(' · ');
 const cleanT = (t) => { const a = String(t || '').split(/\s*\|\s*/); return { t: a[0] || String(t || ''), more: a.slice(1).filter((x) => !/^Chứng từ:/.test(x)).join(' · ') }; };
+/* 30/12 chị dặn: ghi chi, xin chi phải chọn tiền mặt hay chuyển khoản. Bảng YeuCauChi không có cột hình thức nên ghi ở đuôi Nội dung "| Hình thức: …"
+   (cùng kiểu Duy đã ghi từ sổ cũ); ô sửa tách đuôi này ra thành mục chọn. */
+const HOWS = ['Tiền mặt', 'Chuyển khoản'];
+const splitHow = (t) => { let how = ''; const text = String(t || '').replace(/\s*\|\s*Hình thức:\s*([^|\n]*)/i, (m, h) => { how = h.trim(); return ''; }).trim(); return { text, how: HOWS.find((h) => h.toLowerCase() === how.toLowerCase()) || how }; };
+/** Ghép lại nội dung; không đổi gì thì trả đúng nguyên văn cũ để khỏi thành một lần sửa. */
+const joinHow = (text, how, old) => { const o = splitHow(old); text = String(text || '').trim(); return old && o.text === text && o.how === how ? String(old).trim() : text + (how ? ' | Hình thức: ' + how : ''); };
 /* 23/12 chị dặn: tiền chị đưa, chuyển cho nhân viên để chi không phải tiền thu của vườn; để riêng, không cộng vào thu chi, lời lỗ */
 const isMove = (o) => o['Thu / Chi'] === 'Thu' && /^\s*(chuyển nội bộ|(nhận )?(tiền )?chị (thương )?(đưa|chuyển|gửi))/i.test(o['Nội dung'] || '');
 let MOVE = [];
@@ -430,7 +436,7 @@ function build() {
     if (/^loại/i.test(st) || /đã (ghi|chuyển|vào|đối soát)/i.test(st) || String(o['Mã dòng tiền 06'] || '').trim()) return;
     if (isMove(o)) { MOVE.push({ d: pdv(o['Ngày giao dịch']), text: o['Nội dung'], v: num(o['Số tiền']), who: o['Người nhập'] || '', code: o['Mã nhập'] }); return; }
     ACT.push({ src: 'quick', pending: true, code: o['Mã nhập'], d: pdv(o['Ngày giao dịch']) || pdv(o['Thời điểm nhập']), text: o['Nội dung'], k: o['Thu / Chi'] === 'Thu' ? 'Thu' : 'Chi', v: num(o['Số tiền']), cat: o['Danh mục'] || '', proj: o['Mã dự án'] || '', ownProj: o['Mã dự án'] || '', st: st || 'Chờ đối soát', who: o['Người nhập'] || '', acc: o['Hình thức / tài khoản'] || '',
-      noPf: !/^loại/i.test(st || '') && !/https?:\/\/|chờ gửi/.test(String(o['Chứng từ'] || '') + ' ' + String(o['Nội dung'] || '')) });
+      noPf: !(/^NN-\d{6}-99\d{4}$/.test(o['Mã nhập'] || '') && /Doanh thu quầy ngày/.test(o['Nội dung'] || '')) && !/https?:\/\/|chờ gửi/.test(String(o['Chứng từ'] || '') + ' ' + String(o['Nội dung'] || '')) });
   });
   // Phiếu đã trả nhưng sổ chưa có giao dịch: vẫn tính là đã chi (chờ vào sổ), để dự án không thiếu
   REQ.filter((r) => r.st === 'paid' && !(r.cf && ledgerCodes.has(r.cf))).forEach((r) => ACT.push({ src: 'req', pending: true, code: r.code, d: pdv(r.payD) || r.d, text: r.text, k: 'Chi', v: r.v, cat: '', proj: r.proj, st: 'Đã trả · chờ vào sổ', who: r.who }));
@@ -747,11 +753,13 @@ function tagForm(src, code) {
 function reqForm(proj) {
   modal('Đề nghị chi', `<div class="two"><label>Loại<select name="type"><option>Đề nghị chi</option><option value="Tạm ứng">Trả lại tiền đã chi (nhân viên đã bỏ tiền túi)</option><option value="Chờ chi">Chờ chi (vượt mức quản lý, chị duyệt)</option></select></label><label>Số tiền (đồng)<input name="amount" inputmode="numeric" placeholder="1.500.000"></label></div>
     <label>Chi cho việc gì<textarea name="content" rows="3" placeholder="Nội dung, nhà cung cấp, số lượng"></textarea></label>
+    <label>Hình thức<select name="how"><option value="">— Chọn tiền mặt hay chuyển khoản —</option>${HOWS.map((h) => `<option>${h}</option>`).join('')}</select></label>
     <div class="two"><label>Dự án<select name="project">${projOptions(proj, true)}</select></label><label>Cần chi trước<input type="date" name="due"></label></div>
     <label>Mã booking / mua hàng (nếu có)<input name="ref"></label>
     <p class="muted sm" style="margin:0">Ghi vào Financial OS · YeuCauChi, trạng thái Chờ duyệt.</p>`, async (el) => {
+    if (!fv(el, 'how')) throw new Error('Chọn tiền mặt hay chuyển khoản');
     const due = fv(el, 'due'), d = due ? due.split('-').reverse().join('/') : '';
-    await papi('request', { type: fv(el, 'type'), amount: fv(el, 'amount'), content: fv(el, 'content'), project: fv(el, 'project'), due: d, ref: fv(el, 'ref') });
+    await papi('request', { type: fv(el, 'type'), amount: fv(el, 'amount'), content: joinHow(fv(el, 'content'), fv(el, 'how')), project: fv(el, 'project'), due: d, ref: fv(el, 'ref') });
     toast('Đã tạo phiếu, chờ duyệt'); await load(false, false);
   }, 'Gửi đề nghị');
 }
@@ -765,21 +773,22 @@ async function decide(code, decision, btn) {
 /** Sửa phiếu đề nghị chi / tạm ứng (chị dặn 21/12): chị và Phòng Tài chính sửa loại, số tiền, nội dung, dự án, hạn, trạng thái (có Chờ chi). */
 function reqEditForm(code) {
   const r = REQ.find((x) => x.code === code); if (!r) return;
-  const paid = r.st === 'paid' || !!r.cf, cur = r.dec || 'Chờ duyệt';
+  const paid = r.st === 'paid' || !!r.cf, cur = r.dec || 'Chờ duyệt', h0 = splitHow(r.text);
   const DEC = [['Chờ duyệt', 'Chờ duyệt'], ['Chờ chi', 'Chờ chi · vượt mức quản lý, chờ chị duyệt'], ['Đồng ý', 'Đã duyệt (chờ trả)'], ['Từ chối', 'Không duyệt'], ['Hủy', 'Huỷ phiếu']];
   const opt = (a, sel) => a.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
   modal((ME.chi ? 'Sửa phiếu ' : 'Xin sửa phiếu ') + esc(r.code), `${ME.chi ? '' : '<div class="note">Chỉ chị sửa là đổi ngay. Bạn sửa xong bấm gửi, <b>chị duyệt thì phiếu mới đổi</b>.</div>'}${paid ? '<div class="note">Phiếu đã trả: không đổi số tiền, trạng thái được. Lệch tiền thì lập phiếu thu/chi bù ở Thu chi · phiếu.</div>' : ''}
     <div class="two"><label>Loại<select name="type" ${r.type === 'Sửa phiếu' ? 'disabled' : ''}>${opt([['Đề nghị chi', 'Đề nghị chi'], ['Tạm ứng', 'Trả lại tiền đã chi']].concat(r.type === 'Sửa phiếu' ? [['Sửa phiếu', 'Sửa phiếu']] : []), r.type)}</select></label>
       <label>Số tiền (đồng)<input name="amount" inputmode="numeric" value="${r.v.toLocaleString('vi-VN')}" ${paid ? 'disabled' : ''}></label></div>
     <label>Trạng thái<select name="decision" ${paid ? 'disabled' : ''}>${opt(DEC.some(([v]) => v === cur) ? DEC : DEC.concat([[cur, cur]]), cur)}</select></label>
-    <label>Chi cho việc gì<textarea name="content" rows="3">${esc(r.text || '')}</textarea></label>
+    <label>Chi cho việc gì<textarea name="content" rows="3">${esc(h0.text)}</textarea></label>
+    <label>Hình thức<select name="how">${opt((h0.how ? [] : [['', 'Chưa ghi']]).concat(HOWS.map((h) => [h, h]), h0.how && !HOWS.includes(h0.how) ? [[h0.how, h0.how]] : []), h0.how)}</select></label>
     <div class="two"><label>Dự án<select name="project">${projOptions(r.proj, true)}${r.proj && !PROJ[r.proj] ? `<option value="${esc(r.proj)}" selected>${esc(r.proj)}</option>` : ''}</select></label><label>Cần chi trước<input type="date" name="due" value="${r.due ? isoOf(r.due) : ''}"></label></div>
     <label>Mã booking / mua hàng<input name="ref" value="${esc(r.ref || '')}"></label>
     <div><b class="sm">Chứng từ</b> ${(String(r.proof || '').match(/https?:\/\/\S+/g) || []).map((l, i) => `<a href="${esc(l)}" target="_blank" rel="noopener">📎 file ${i + 1}</a>`).join(' · ') || `<span class="muted sm">${esc(r.proof || 'chưa có')}</span>`}</div>
     ${ME.chi ? '' : '<label>Vì sao sửa<input name="why" placeholder="Ví dụ: ghi nhầm số tiền theo hoá đơn"></label>'}
     ${paid ? '' : `<button type="button" class="btn gh sm" data-reqdel="${esc(r.code)}" style="color:#c0392b;justify-self:start">🗑 ${ME.chi ? 'Xoá phiếu' : 'Xin chị xoá phiếu'}</button>`}
     <p class="muted sm" style="margin:0">Người đề nghị: ${esc(r.who || '')} · ${dmy(r.d)}. Mỗi lần sửa ghi lại trên Sheets (ghi chú ô Nội dung: ai sửa, sửa gì). Lưu trên web ngay, Financial OS nhận ở đợt gửi tới.</p>`, async (el) => {
-    const due = fv(el, 'due'), b = { code, content: fv(el, 'content'), project: fv(el, 'project'), due: due ? due.split('-').reverse().join('/') : '', ref: fv(el, 'ref') };
+    const due = fv(el, 'due'), b = { code, content: joinHow(fv(el, 'content'), fv(el, 'how'), r.text), project: fv(el, 'project'), due: due ? due.split('-').reverse().join('/') : '', ref: fv(el, 'ref') };
     if (r.type !== 'Sửa phiếu') b.type = fv(el, 'type');
     if (!paid) { b.amount = fv(el, 'amount'); b.decision = fv(el, 'decision'); }
     if (!ME.chi) b.why = fv(el, 'why');
@@ -1353,8 +1362,10 @@ function reqQ(r) {
 /** Phiếu "Sửa phiếu" kiểu cũ còn treo (trước 21/12 bấm Đồng ý không đổi phiếu gốc) */
 const suaOld = () => (RAW.requests || []).filter((r) => isSua(r) && !['Đã xoá', 'Hủy', 'Từ chối'].includes(r['Quyết định'] || ''));
 const SXL = { type: 'Loại', amount: 'Số tiền', content: 'Nội dung', due: 'Hạn chi', project: 'Dự án', ref: 'Mã booking', decision: 'Trạng thái', status: 'Trạng thái', date: 'Ngày', method: 'Hình thức' };
+/** Đổi hình thức nằm ở đuôi Nội dung: tách thành một dòng riêng. */
+const sxRows = (diff) => Object.entries(diff || {}).flatMap(([k, [o, n]]) => { if (k !== 'content') return [[k, [o, n]]]; const a = splitHow(o), b = splitHow(n); return (a.text !== b.text ? [[k, [a.text, b.text]]] : []).concat(a.how !== b.how ? [['method', [a.how, b.how]]] : []); });
 function sxCard(x) {
-  const diff = x.op === 'delete' ? '<b style="color:#c0392b">Xoá khoản này</b>' : Object.entries(x.diff || {}).map(([k, [o, n]]) => `${esc(SXL[k] || k)}: <s>${esc(short(o || '(trống)', 60))}</s> → <b>${esc(short(n || '(trống)', 60))}</b>`).join('<br>');
+  const diff = x.op === 'delete' ? '<b style="color:#c0392b">Xoá khoản này</b>' : sxRows(x.diff).map(([k, [o, n]]) => `${esc(SXL[k] || k)}: <s>${esc(short(o || '(trống)', 60))}</s> → <b>${esc(short(n || '(trống)', 60))}</b>`).join('<br>');
   return qCard({ key: 's:' + x.id, kind: (x.op === 'delete' ? 'Xin xoá' : 'Xin sửa') + ' · ' + (x.kind === 'req' ? typeN(x.tk || 'phiếu') : 'khoản ' + String(x.tk || '').toLowerCase() + ' đã ghi'), tagc: 'r', cls: 'wait', noDue: true, noLater: true,
     title: cleanT(x.title).t, dept: deptOf(x.by), who: x.by, code: x.code + ' · gửi ' + x.at, amt: x.amt, note: diff + (x.op === 'delete' && (REQ.find((r) => r.code === x.code) || {}).st === 'paid' ? '<br>⚠️ Phiếu này đã bấm Báo đã trả. Đồng ý thì khoản này không còn tính vào tiền đã chi.' : '') + (x.why ? '<br>💬 ' + esc(x.why) : ''),
     btns: ME.chi ? `<button class="btn sm" data-sxok="${esc(x.id)}">Đồng ý</button><button class="btn gh sm" data-sxno="${esc(x.id)}">Không</button>` : '<span class="tag y">chờ chị duyệt</span>' });

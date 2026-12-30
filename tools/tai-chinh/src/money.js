@@ -384,8 +384,10 @@ function reqQ(r) {
 /** Phiếu "Sửa phiếu" kiểu cũ còn treo (trước 21/12 bấm Đồng ý không đổi phiếu gốc) */
 const suaOld = () => (RAW.requests || []).filter((r) => isSua(r) && !['Đã xoá', 'Hủy', 'Từ chối'].includes(r['Quyết định'] || ''));
 const SXL = { type: 'Loại', amount: 'Số tiền', content: 'Nội dung', due: 'Hạn chi', project: 'Dự án', ref: 'Mã booking', decision: 'Trạng thái', status: 'Trạng thái', date: 'Ngày', method: 'Hình thức' };
+/** Đổi hình thức nằm ở đuôi Nội dung: tách thành một dòng riêng. */
+const sxRows = (diff) => Object.entries(diff || {}).flatMap(([k, [o, n]]) => { if (k !== 'content') return [[k, [o, n]]]; const a = splitHow(o), b = splitHow(n); return (a.text !== b.text ? [[k, [a.text, b.text]]] : []).concat(a.how !== b.how ? [['method', [a.how, b.how]]] : []); });
 function sxCard(x) {
-  const diff = x.op === 'delete' ? '<b style="color:#c0392b">Xoá khoản này</b>' : Object.entries(x.diff || {}).map(([k, [o, n]]) => `${esc(SXL[k] || k)}: <s>${esc(short(o || '(trống)', 60))}</s> → <b>${esc(short(n || '(trống)', 60))}</b>`).join('<br>');
+  const diff = x.op === 'delete' ? '<b style="color:#c0392b">Xoá khoản này</b>' : sxRows(x.diff).map(([k, [o, n]]) => `${esc(SXL[k] || k)}: <s>${esc(short(o || '(trống)', 60))}</s> → <b>${esc(short(n || '(trống)', 60))}</b>`).join('<br>');
   return qCard({ key: 's:' + x.id, kind: (x.op === 'delete' ? 'Xin xoá' : 'Xin sửa') + ' · ' + (x.kind === 'req' ? typeN(x.tk || 'phiếu') : 'khoản ' + String(x.tk || '').toLowerCase() + ' đã ghi'), tagc: 'r', cls: 'wait', noDue: true, noLater: true,
     title: cleanT(x.title).t, dept: deptOf(x.by), who: x.by, code: x.code + ' · gửi ' + x.at, amt: x.amt, note: diff + (x.op === 'delete' && (REQ.find((r) => r.code === x.code) || {}).st === 'paid' ? '<br>⚠️ Phiếu này đã bấm Báo đã trả. Đồng ý thì khoản này không còn tính vào tiền đã chi.' : '') + (x.why ? '<br>💬 ' + esc(x.why) : ''),
     btns: ME.chi ? `<button class="btn sm" data-sxok="${esc(x.id)}">Đồng ý</button><button class="btn gh sm" data-sxno="${esc(x.id)}">Không</button>` : '<span class="tag y">chờ chị duyệt</span>' });
