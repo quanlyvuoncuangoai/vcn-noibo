@@ -79,8 +79,23 @@ function qv_update(array $u, array $t, array $b, array $files, array $depts): ar
     $status = (string) ($b['status'] ?? '');
     $stamp = ob_stamp();
     $report = isset($b['report']) && $b['report'] !== null ? mb_substr(trim((string) $b['report']), 0, 1000) : null;
+    // Bổ sung hình vào báo cáo đã gửi (chị dặn 01/01/2027): giữ nguyên ngày giờ đã báo, không tính là báo lại, không bắt coi lại
+    $giao = ($t['Loại'] ?? '') === 'Việc giao'; $days = $giao ? [] : qv_ngaybao($t); $today = ob_now()->format('Y-m-d');
+    $bs = $giao ? $status === ($t['Trạng thái'] ?? '') && in_array($status, ['Chờ kiểm tra', 'Hoàn thành'], true) : !empty($b['bosung']) || ($files && in_array($today, $days, true));
+    $bsDay = (string) ($b['day'] ?? '') ?: ($days[0] ?? '');
+    if ($bs && !$giao) {
+        if (!in_array($bsDay, $days, true)) throw new RuntimeException('Ngày này chưa có báo cáo để bổ sung hình');
+        if (!$files && (string) $report === '') throw new RuntimeException('Chọn hình cần bổ sung');
+        $status = 'Xong lượt này';
+    }
+    if ($bs && preg_match('~^\d{2}/\d{2}/\d{4} \d{2}:\d{2}~', $giao ? (string) ($t['Cập nhật lúc'] ?? '') : trim((string) ($t['Báo cáo kết quả'] ?? '')), $m)) $stamp = $m[0];
+    $them = '';
+    if ($bs && !$giao) {
+        $them = in_array($report, [null, '', 'done', 'xong'], true) ? '' : $report;
+        $report = $b['report'] = 'bổ sung' . ($files ? ' ' . count($files) . ' hình' : '') . ' cho ngày ' . substr($bsDay, 8, 2) . '/' . substr($bsDay, 5, 2) . ($them !== '' ? ': ' . $them : '');
+    }
     $cols = ['Cập nhật lúc' => $stamp . ' · ' . $by];
-    if (($t['Loại'] ?? '') !== 'Việc giao') {
+    if (!$giao) {
         if ($status !== 'Xong lượt này') throw new RuntimeException('Việc lặp lại chỉ bấm được "Xong lượt này"');
         $lines = array_values(array_filter(explode("\n", (string) ($t['Báo cáo kết quả'] ?? '')), 'strlen'));
         $cols['Báo cáo kết quả'] = implode("\n", array_slice(array_merge([$stamp . ' · ' . $by . ': ' . ($report ?: 'xong')], $lines), 0, 15));
@@ -104,7 +119,8 @@ function qv_update(array $u, array $t, array $b, array $files, array $depts): ar
     if (in_array($status, ['Đã hủy', 'Tạm cất'], true)) $patch = [['op' => 'del', 'list' => 'tasks', 'key' => 'Mã', 'id' => $code]];
     ob_push('viec', ['action' => 'updateTask', 'row' => (int) ($t['_row'] ?? 0), 'code' => $code, 'status' => $status, 'report' => $b['report'] ?? null,
         'by' => $by, 'files' => $files, 'checks' => is_array($b['checks'] ?? null) ? array_map(fn($x) => !empty($x), array_slice($b['checks'], 0, 40)) : null,
-        'depts' => $depts], $patch, $by);
+        'depts' => $depts] + ($bs ? ['atGoc' => $stamp, 'vxBs' => $giao ? $code : "$code|$bsDay"] : []), $patch, $by);
+    if ($bs) { vx_bosung($t, $giao ? $code : "$code|$bsDay", $by, $giao ? $report : null, $them, count($files)); return ['code' => $code, 'status' => $status, 'files' => [], 'queued' => true, 'bosung' => true]; }
     // người khác bấm duyệt ở thẻ Việc chờ kiểm tra: ghi là một lần coi lại, không phải người làm báo xong
     if (empty($b['xem']) && in_array($status, ['Hoàn thành', 'Cần làm lại'], true) && preg_match('/Chờ kiểm tra/u', (string) ($t['Trạng thái'] ?? '')) && !vx_cua($t, $by)) vx_coi($t, $status === 'Hoàn thành', giver_name($u), $why);
     elseif (in_array($status, ['Chờ kiểm tra', 'Hoàn thành', 'Xong lượt này'], true) && empty($b['xem'])) vx_ghi($t, $status, $by, (string) $report, count($files));
@@ -150,6 +166,52 @@ function vx_ghi(array $t, string $status, string $by, string $rep, int $n): void
         $x['cho'] = $n; $x['moi'] = 1; unset($x['qua']); $d[$id] = $x;
         $min = $now->modify('-' . VX_NGAY . ' days')->format('Y-m-d');
         jsave('viec_xong', array_filter($d, fn($r) => substr((string) $r['at'], 0, 10) >= $min));
+    });
+}
+/** Các ngày đã báo xong của việc lặp lại trong 14 ngày qua, mới nhất trước (Y-m-d), đọc từ cột Báo cáo kết quả. */
+function qv_ngaybao(array $t): array
+{
+    $min = ob_now()->modify('-14 days')->format('Y-m-d'); $out = [];
+    foreach (explode("\n", (string) ($t['Báo cáo kết quả'] ?? '')) as $l)
+        if (preg_match('~^\s*(\d{2})/(\d{2})/(\d{4})~', $l, $m) && ($d = "$m[3]-$m[2]-$m[1]") >= $min) $out[$d] = 1;
+    krsort($out);
+    return array_keys($out);
+}
+/** Giờ và người của lần báo ngày $day trong cột Báo cáo kết quả (dòng cũ nhất của ngày đó là lần báo đầu). */
+function vx_lanbao(array $t, string $day): array
+{
+    $r = [$day . ' 00:00', '', ''];
+    foreach (explode("\n", (string) ($t['Báo cáo kết quả'] ?? '')) as $l)
+        if (preg_match('~^\s*(\d{2})/(\d{2})/(\d{4}) (\d{2}:\d{2}) · ([^:]+): *(.*)$~u', $l, $m) && "$m[3]-$m[2]-$m[1]" === $day) $r = ["$day $m[4]", trim($m[5]), $m[6]];
+    return $r;
+}
+/** Thêm hình, ghi chú vào lần báo cáo đã có: giữ giờ báo, tình trạng và lần coi lại. */
+function vx_bosung(array $t, string $id, string $by, ?string $rep, string $them, int $n): void
+{
+    ob_locked(function () use ($t, $id, $by, $rep, $them, $n) {
+        $d = jload('viec_xong', []); $giao = ($t['Loại'] ?? '') === 'Việc giao';
+        if (!isset($d[$id])) { // báo từ trước khi có sổ: dựng lại theo giờ báo thật, không lấy giờ thêm hình
+            if ($giao) [$at, $who, $old] = [preg_match('~^(\d{2})/(\d{2})/(\d{4}) (\d{2}:\d{2})(?: · (.+))?~u', (string) ($t['Cập nhật lúc'] ?? ''), $m) ? "$m[3]-$m[2]-$m[1] $m[4]" : ob_now()->format('Y-m-d H:i'), $m[5] ?? $by, (string) ($t['Báo cáo kết quả'] ?? '')];
+            else [$at, $who, $old] = vx_lanbao($t, substr($id, -10));
+            $d[$id] = vx_dong($t, $giao ? (string) $t['Trạng thái'] : 'Xong lượt này', $at, $who ?: $by, $old);
+            if ($giao) { $d[$id]['anh'] = $d[$id]['cu']; $d[$id]['cu'] = []; }
+            if ($giao ? $t['Trạng thái'] === 'Hoàn thành' : substr($at, 0, 10) !== ob_now()->format('Y-m-d')) $d[$id]['qua'] = 1;
+        }
+        if ($rep !== null) $d[$id]['rep'] = $rep; elseif ($them !== '') $d[$id]['rep'] = trim($d[$id]['rep'] . "\n" . $them);
+        if ($n) { $d[$id]['cho'] = (int) $d[$id]['cho'] + $n; $d[$id]['them'][] = ['by' => $by, 'at' => ob_now()->format('Y-m-d H:i'), 'n' => $n]; }
+        jsave('viec_xong', $d);
+    });
+}
+/** Hình bổ sung đã lên Drive: thêm vào đúng lần báo cáo, các lần khác của việc đó không nhận nhầm hình này. */
+function vx_bosung_link(string $id, string $code, array $links): void
+{
+    ob_locked(function () use ($id, $code, $links) {
+        $d = jload('viec_xong', []);
+        foreach ($d as $k => $x) {
+            if ($k === $id) { $d[$k]['anh'] = array_values(array_unique(array_merge($x['anh'], $links))); $d[$k]['cho'] = max(0, (int) $x['cho'] - count($links)); }
+            elseif (($x['code'] ?? '') === $code) $d[$k]['cu'] = array_values(array_unique(array_merge($x['cu'], $links)));
+        }
+        jsave('viec_xong', $d);
     });
 }
 /** Danh sách cho tab Việc đã làm: sổ trên web, ghép việc đã xong đang có ở Task OS và link ảnh Drive. */

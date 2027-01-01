@@ -96,7 +96,8 @@ function ob_push(string $room, array $args, array $patch, string $by): string
 {
     $files = $args['files'] ?? [];
     unset($args['files']);
-    $args['at'] = ob_stamp(); // Apps Script ghi giờ lúc bấm lưu, không phải giờ gửi đợt
+    $args['at'] = $args['atGoc'] ?? ob_stamp(); // Apps Script ghi giờ lúc bấm lưu, không phải giờ gửi đợt; atGoc: bổ sung hình thì giữ giờ báo cáo cũ
+    unset($args['atGoc']);
     return ob_locked(function () use ($room, $args, $patch, $by, $files) {
         $d = ob_load();
         if (count($d['queue']) >= 3000) throw new RuntimeException('Hàng chờ gửi về Sheets đã đầy, chị bấm Gửi ngay giúp em');
@@ -248,6 +249,8 @@ function ob_sync(string $by, int $maxSeconds = 240): array
                 }
                 jsave('outbox', $d);
             });
+            // Hình bổ sung lên Drive xong: gắn link vào đúng lần báo cáo cũ
+            if (!empty($it['args']['vxBs']) && !empty($r['files'])) { require_once __DIR__ . '/viec.php'; vx_bosung_link((string) $it['args']['vxBs'], (string) ($it['args']['code'] ?? ''), (array) $r['files']); }
             ob_log_set($it['id'], ['st' => 'Đã gửi', 'sentAt' => time(), 'sentBy' => $by, 'err' => '', 'code2' => (string) ($r['code'] ?? '')]);
             @unlink(ob_files_path($it['id']));
             $sent++;

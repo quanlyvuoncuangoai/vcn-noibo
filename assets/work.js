@@ -369,7 +369,7 @@
       <form id="wf">
       ${t.checks.length ? `<div class="card"><p class="w-lab">Checklist</p>${t.checks.map((c, i) => `<label class="w-ck"><input type="checkbox" data-ck="${i}" ${c.done ? 'checked' : ''}><span>${two(c)}</span></label>`).join('')}</div>` : ''}
       ${t.note.length ? `<div class="card"><p class="w-lab">Notes</p>${t.note.map((x) => `<div style="margin-bottom:6px">${two(x, true)}</div>`).join('')}</div>` : ''}
-      ${!job && done ? '<div class="banner" style="margin:0 0 12px">✓ Already reported for this time.</div>' : ''}
+      ${!job && done ? '<div class="banner" style="margin:0 0 12px">✓ Already reported. You can still add photos to this report.</div>' : ''}
       <div class="card">
         ${job ? `<p class="w-lab">Status</p><div class="w-st">${['Chưa làm', 'Đang làm', 'Chờ kiểm tra', 'Hoàn thành'].map((s) => `<button type="button" data-st="${s}" class="${s === st ? 'on' : ''}">${ST[s]}</button>`).join('')}</div>` : ''}
         <label class="w-lab" for="wrep" style="display:block;margin-top:${job ? 14 : 0}px">Your report${job ? '' : ' (optional)'}</label>
@@ -380,7 +380,7 @@
       </div>
       ${t.hist.length ? `<details class="card"><summary>Past reports</summary><div class="small" style="white-space:pre-line">${esc(t.hist.join('\n'))}</div></details>` : ''}
       <div id="wmsg" role="alert"></div>
-      <div class="w-bar"><button class="btn sun" id="wsave">Send report</button></div></form></main>`;
+      <div class="w-bar"><button class="btn sun" id="wsave">${!job && done ? 'Add photos' : 'Send report'}</button></div></form></main>`;
     on('#wb', () => history.back());
     const pick = (s) => { st = s; document.querySelectorAll('[data-st]').forEach((b) => b.classList.toggle('on', b.dataset.st === s)); };
     on('[data-st]', (b) => pick(b.dataset.st));
@@ -393,11 +393,13 @@
         const files = await packPhotos(ph, b);
         b.textContent = 'Sending…';
         const body = { row: t.row, code: t.code, status: job ? st : 'Xong lượt này', report: job ? rep : rep || 'done', files };
+        // đã báo rồi: chỉ bổ sung hình vào báo cáo cũ, không tính là báo lại
+        const add = !job && done && /^\d{2}\/\d{2}\/\d{4}/.test(t.hist[0] || ''); if (add) { if (!files.length && !rep) throw new Error('Please choose photos to add.'); body.bosung = 1; }
         if (t.checks.length) { body.checks = cks(); }
         await api('task', body);
         if (body.checks) t.checks.forEach((c, i) => { c.done = body.checks[i]; });
-        mark(t, st, rep); delete S.tick[t.code]; history.back(); toast('Report sent. Thank you!'); load();
-      } catch (err) { const m = document.getElementById('wmsg'); if (!m) return; m.innerHTML = `<div class="msg err">${esc(err.message)}</div>`; b.disabled = false; b.textContent = 'Send report'; }
+        if (!add) mark(t, st, rep); delete S.tick[t.code]; history.back(); toast('Report sent. Thank you!'); load();
+      } catch (err) { const m = document.getElementById('wmsg'); if (!m) return; m.innerHTML = `<div class="msg err">${esc(err.message)}</div>`; b.disabled = false; b.textContent = !job && done ? 'Add photos' : 'Send report'; }
     };
   }
   /** Nén ảnh như trang chính: cạnh dài 1280px, JPEG 0.7. */
