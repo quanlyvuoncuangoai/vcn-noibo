@@ -19,7 +19,7 @@
   async function setStatus(code, status) {
     if (inFrame) return ask({ vtask: 'status', code, status });
     if (!csrf) csrf = (await (await fetch('api.php?a=me', { credentials: 'same-origin' })).json()).csrf || '';
-    const r = await fetch('api.php?a=task', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf }, body: JSON.stringify({ code, status, report: '' }) });
+    const r = await fetch('api.php?a=task', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf }, body: JSON.stringify({ code, status }) });
     const j = await r.json().catch(() => ({ ok: false, error: 'Máy chủ trả lỗi ' + r.status })); if (!j.ok) throw new Error(j.error || 'Lỗi');
   }
   const open = (code) => { if (inFrame) window.top.postMessage({ vtask: 'open', code }, location.origin); else window.open('index.php?task=' + encodeURIComponent(code), '_blank', 'noopener'); };

@@ -73,6 +73,10 @@ Chị chốt 17/12: mọi phòng lưu trên máy chủ web trước (nhân viên
 - Tên việc: ghi "Tiếng Việt / English" trong Task OS thì lấy luôn; không thì `app/viec-en.json`; câu mới nhờ ChatGPT/Gemini dịch bằng khoá ở Phòng AI, lưu `data/viec_en.json`. Chưa có khoá thì hiện tiếng Việt kèm nút mở Google Dịch.
 - Kỳ lặp và lịch tuần trong `assets/work.js` (`period`, `planned`, `missed`, `isDone`) phải khớp `assets/app.js` và `app/kpi.php`.
 
+## Bổ sung hình vào báo cáo đã gửi (chị dặn 01/01/2027)
+- Việc đã báo xong thì không đòi báo lại. Thêm hình gửi `api.php?a=task` với `bosung`, `day` (việc lặp lại, 14 ngày gần nhất) hoặc giữ nguyên trạng thái (việc giao): `qv_update` giữ ngày giờ báo cũ (`atGoc`), không đổi KPI, không bắt coi lại (`vx_bosung` trong `app/viec.php`).
+- Apps Script không đổi: việc lặp lại có thêm một dòng "bổ sung N hình cho ngày …" cùng ngày giờ với lần báo gần nhất. Hình lên Drive xong thì `vx_bosung_link` gắn link vào đúng ngày.
+
 ## Nội quy (noi-quy.php, chị dặn 24/12/2026)
 - Thêm người ở Quản trị thì bắt buộc chọn Tiếng Việt hay English (`lang`); chọn English thì vào thẳng work.php và nội quy tiếng Anh.
 - Mục Nội quy là tab cuối cùng ở menu, ai đăng nhập cũng đọc được; `noi-quy?lang=en` là bản tiếng Anh. Nội dung hai thứ tiếng ở `app/noi-quy.json`, `{days}` và `{max}` lấy theo cài đặt Lịch nghỉ.
